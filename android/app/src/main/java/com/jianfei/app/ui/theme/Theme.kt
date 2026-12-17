@@ -69,6 +69,21 @@ val CardShadow = Color(0x1F234235)
 val DisplayFont = FontFamily.Serif
 val UiFont = FontFamily.SansSerif
 
+// 原生控件尺寸与形状：普通交互用明确圆角，胶囊只留给标签与选择 chip。
+object Dimens {
+    val TouchMin = 48.dp
+    val Icon = 24.dp
+    val ButtonHeight = 52.dp
+    val CompactHeight = 36.dp
+    val ActionIcon = 20.dp
+    val IconButton = 48.dp
+}
+
+object AppShapes {
+    val Control = RoundedCornerShape(14.dp)
+    val Compact = RoundedCornerShape(10.dp)
+}
+
 private val colors = lightColorScheme(
     primary = Green700,
     onPrimary = Color.White,

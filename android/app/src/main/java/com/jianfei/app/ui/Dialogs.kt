@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -56,8 +58,8 @@ private fun DialogTitle(label: String, title: String) {
 private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = Modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.heightIn(min = Dimens.ButtonHeight),
+        shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (danger) Danger else Green800, contentColor = Color.White,
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
@@ -201,9 +203,11 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
 private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)
 
 private fun toneForFood(name: String): FoodTone = when {
-    listOf("蛋", "奶", "豆", "豆腐", "豆浆").any { it in name } -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
+    "蛋" in name -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
+    listOf("奶", "酸奶", "奶酪", "豆浆").any { it in name } -> FoodTone(Mist, MistInk, AppGlyph.DROP)
+    listOf("豆腐", "豆").any { it in name } -> FoodTone(Green50, Green700, AppGlyph.LEAF)
     listOf("鸡", "牛", "肉", "鱼", "虾", "排").any { it in name } -> FoodTone(ApricotSoft, ApricotInk, AppGlyph.MEAL)
-    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(Green100, Green700, AppGlyph.LEAF)
+    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(Green100, Green700, AppGlyph.APPLE)
     else -> FoodTone(Green50, Green700, AppGlyph.MEAL)
 }
 
@@ -241,7 +245,10 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                         QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            SelectPill(if (favOnly) "★ 只看收藏" else "☆ 只看收藏", favOnly, { favOnly = !favOnly })
+                            SelectPill(
+                                "只看收藏", favOnly, { favOnly = !favOnly },
+                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = favOnly, role = Role.Checkbox,
+                            )
                             Spacer(Modifier.width(10.dp))
                             Text("本地演示食物库", color = Muted, fontSize = 12.sp)
                         }
@@ -279,9 +286,10 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                                 Spacer(Modifier.height(2.dp))
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Box(Modifier.size(48.dp).clip(CircleShape).clickable { vm.toggleFavorite(item.food.id) }, contentAlignment = Alignment.Center) {
-                                                Text(if (fav) "★" else "☆", color = if (fav) ApricotStrong else Faint, fontSize = 20.sp)
-                                            }
+                                            IconActionButton(
+                                                AppGlyph.STAR, if (fav) "取消收藏${item.food.name}" else "收藏${item.food.name}",
+                                                { vm.toggleFavorite(item.food.id) }, tint = if (fav) ApricotInk else Muted, isFilled = fav,
+                                            )
                                             Box(Modifier.size(40.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
                                                 AppIcon(AppGlyph.PLUS, Green700, Modifier.size(18.dp), 2.dp)
                                             }
@@ -427,11 +435,11 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
                     val active = selected?.id == item.id
                     val shape = RoundedCornerShape(14.dp)
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (active) Green50 else SurfaceSoft.copy(alpha = .7f))
-                            .border(1.dp, if (active) Green600 else Line, shape).clickable { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = Dimens.TouchMin).clip(shape).background(if (active) Green50 else SurfaceSoft.copy(alpha = .7f))
+                            .border(1.dp, if (active) Green600 else Line, shape).selectable(selected = active, role = Role.RadioButton) { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppIcon(AppGlyph.SPARK, if (active) Green700 else Muted, Modifier.size(18.dp), 1.8.dp)
+                        AppIcon(AppGlyph.EXERCISE, if (active) Green700 else Muted, Modifier.size(18.dp), 1.8.dp)
                         Spacer(Modifier.width(9.dp))
                         Text(item.name, modifier = Modifier.weight(1f), color = if (active) Green900 else InkSoft, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                         Text("MET ${item.met}", color = if (active) Green700 else Muted, fontSize = 12.sp)

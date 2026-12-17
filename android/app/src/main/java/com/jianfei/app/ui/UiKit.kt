@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +43,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,13 +54,22 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class AppGlyph {
-    HOME, DIARY, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
-    MEAL, SPARK, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN, CLOSE, TRASH, INFO,
+    HOME, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
+    CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
+    CLOSE, TRASH, INFO,
 }
 
 @Composable
-fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, strokeWidth: Dp = 1.8.dp) {
-    Canvas(modifier.size(22.dp)) {
+fun AppIcon(
+    glyph: AppGlyph,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    strokeWidth: Dp = 1.8.dp,
+    contentDescription: String? = null,
+    isFilled: Boolean = false,
+) {
+    val described = if (contentDescription == null) modifier else modifier.semantics { this.contentDescription = contentDescription }
+    Canvas(described.size(22.dp)) {
         val w = size.width
         val h = size.height
         val s = strokeWidth.toPx()
@@ -69,13 +82,6 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, strokeW
                 path { moveTo(w * .12f, h * .48f); lineTo(w * .5f, h * .16f); lineTo(w * .88f, h * .48f) }
                 path { moveTo(w * .24f, h * .43f); lineTo(w * .24f, h * .84f); lineTo(w * .76f, h * .84f); lineTo(w * .76f, h * .43f) }
                 path { moveTo(w * .43f, h * .84f); lineTo(w * .43f, h * .64f); lineTo(w * .57f, h * .64f); lineTo(w * .57f, h * .84f) }
-            }
-            AppGlyph.DIARY -> {
-                drawRoundRect(tint, at(.2f, .16f), Size(w * .58f, h * .68f), CornerRadius(w * .12f), style = stroke)
-                line(.67f, .16f, .67f, .84f)
-                line(.34f, .38f, .55f, .38f)
-                line(.34f, .52f, .55f, .52f)
-                line(.34f, .66f, .48f, .66f)
             }
             AppGlyph.TREND -> {
                 path { moveTo(w * .12f, h * .7f); lineTo(w * .34f, h * .48f); lineTo(w * .53f, h * .63f); lineTo(w * .86f, h * .26f) }
@@ -118,31 +124,64 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, strokeW
                 }
             }
             AppGlyph.SCALE -> {
-                drawRoundRect(tint, at(.15f, .2f), Size(w * .7f, h * .64f), CornerRadius(w * .18f), style = stroke)
-                drawArc(tint, 195f, 150f, false, at(.3f, .34f), Size(w * .4f, h * .38f), style = stroke)
-                line(.5f, .52f, .64f, .4f)
-                drawCircle(tint, w * .035f, at(.5f, .55f))
+                drawRoundRect(tint, at(.12f, .13f), Size(w * .76f, h * .74f), CornerRadius(w * .18f), style = stroke)
+                drawRoundRect(tint, at(.3f, .25f), Size(w * .4f, h * .17f), CornerRadius(w * .04f), style = stroke)
+                line(.32f, .67f, .68f, .67f)
+                line(.32f, .78f, .68f, .78f)
             }
             AppGlyph.MEAL -> {
                 path {
-                    moveTo(w * .13f, h * .47f); lineTo(w * .87f, h * .47f)
-                    cubicTo(w * .84f, h * .68f, w * .72f, h * .84f, w * .5f, h * .84f)
-                    cubicTo(w * .28f, h * .84f, w * .16f, h * .68f, w * .13f, h * .47f)
+                    moveTo(w * .29f, h * .1f); lineTo(w * .29f, h * .33f)
+                    cubicTo(w * .29f, h * .46f, w * .5f, h * .46f, w * .5f, h * .33f)
+                    lineTo(w * .5f, h * .1f)
+                }
+                line(.395f, .1f, .395f, .9f)
+                path {
+                    moveTo(w * .86f, h * .1f)
+                    cubicTo(w * .73f, h * .2f, w * .68f, h * .4f, w * .7f, h * .61f)
+                    lineTo(w * .86f, h * .61f)
                     close()
                 }
-                path { moveTo(w * .37f, h * .34f); cubicTo(w * .3f, h * .25f, w * .44f, h * .2f, w * .38f, h * .11f) }
-                path { moveTo(w * .59f, h * .34f); cubicTo(w * .52f, h * .25f, w * .66f, h * .2f, w * .6f, h * .11f) }
+                line(.86f, .61f, .86f, .9f)
             }
-            AppGlyph.SPARK -> {
-                val star = Path().apply {
-                    moveTo(w * .5f, h * .06f)
-                    quadraticTo(w * .55f, h * .44f, w * .94f, h * .5f)
-                    quadraticTo(w * .55f, h * .56f, w * .5f, h * .94f)
-                    quadraticTo(w * .45f, h * .56f, w * .06f, h * .5f)
-                    quadraticTo(w * .45f, h * .44f, w * .5f, h * .06f)
+            AppGlyph.CALENDAR -> {
+                drawRoundRect(tint, at(.14f, .2f), Size(w * .72f, h * .68f), CornerRadius(w * .12f), style = stroke)
+                line(.14f, .41f, .86f, .41f)
+                line(.34f, .1f, .34f, .27f)
+                line(.66f, .1f, .66f, .27f)
+                path { moveTo(w * .35f, h * .62f); lineTo(w * .46f, h * .73f); lineTo(w * .66f, h * .52f) }
+            }
+            AppGlyph.EXERCISE -> {
+                line(.32f, .5f, .68f, .5f)
+                drawRoundRect(tint, at(.225f, .35f), Size(w * .12f, h * .3f), CornerRadius(w * .04f), style = stroke)
+                drawRoundRect(tint, at(.655f, .35f), Size(w * .12f, h * .3f), CornerRadius(w * .04f), style = stroke)
+                drawRoundRect(tint, at(.09f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
+                drawRoundRect(tint, at(.79f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
+            }
+            AppGlyph.APPLE -> {
+                path {
+                    moveTo(w * .5f, h * .3f)
+                    cubicTo(w * .37f, h * .21f, w * .17f, h * .28f, w * .18f, h * .5f)
+                    cubicTo(w * .18f, h * .73f, w * .33f, h * .9f, w * .5f, h * .87f)
+                    cubicTo(w * .67f, h * .9f, w * .82f, h * .73f, w * .82f, h * .5f)
+                    cubicTo(w * .83f, h * .28f, w * .63f, h * .21f, w * .5f, h * .3f)
                     close()
                 }
-                drawPath(star, tint)
+                path { moveTo(w * .5f, h * .3f); cubicTo(w * .49f, h * .2f, w * .52f, h * .12f, w * .55f, h * .09f) }
+                path { moveTo(w * .56f, h * .2f); quadraticTo(w * .72f, h * .08f, w * .82f, h * .15f); quadraticTo(w * .74f, h * .29f, w * .56f, h * .24f); close() }
+            }
+            AppGlyph.STAR -> {
+                val star = Path().apply {
+                    for (i in 0 until 10) {
+                        val angle = -Math.PI / 2 + i * Math.PI / 5
+                        val radius = if (i % 2 == 0) w * .41f else w * .19f
+                        val x = w * .5f + cos(angle).toFloat() * radius
+                        val y = h * .5f + sin(angle).toFloat() * radius
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }
+                if (isFilled) drawPath(star, tint) else drawPath(star, tint, style = stroke)
             }
             AppGlyph.BELL -> {
                 path {
@@ -197,10 +236,24 @@ fun AppIcon(glyph: AppGlyph, tint: Color, modifier: Modifier = Modifier, strokeW
             }
             AppGlyph.CLOSE -> { line(.2f, .2f, .8f, .8f); line(.8f, .2f, .2f, .8f) }
             AppGlyph.TRASH -> {
-                line(.18f, .27f, .82f, .27f)
-                path { moveTo(w * .38f, h * .27f); lineTo(w * .38f, h * .14f); lineTo(w * .62f, h * .14f); lineTo(w * .62f, h * .27f) }
-                path { moveTo(w * .26f, .27f); lineTo(w * .32f, .87f); lineTo(w * .68f, .87f); lineTo(w * .74f, .27f) }
-                line(.43f, .42f, .45f, .73f); line(.57f, .42f, .55f, .73f)
+                path {
+                    moveTo(w * .37f, h * .12f)
+                    lineTo(w * .63f, h * .12f)
+                    cubicTo(w * .68f, h * .12f, w * .71f, h * .15f, w * .72f, h * .21f)
+                    lineTo(w * .28f, h * .21f)
+                    cubicTo(w * .29f, h * .15f, w * .32f, h * .12f, w * .37f, h * .12f)
+                    close()
+                }
+                drawRoundRect(tint, at(.11f, .25f), Size(w * .78f, h * .13f), CornerRadius(w * .065f))
+                path {
+                    moveTo(w * .22f, h * .43f)
+                    lineTo(w * .78f, h * .43f)
+                    lineTo(w * .72f, h * .82f)
+                    cubicTo(w * .705f, h * .88f, w * .68f, h * .9f, w * .62f, h * .9f)
+                    lineTo(w * .38f, h * .9f)
+                    cubicTo(w * .32f, h * .9f, w * .295f, h * .88f, w * .28f, h * .82f)
+                    close()
+                }
             }
             AppGlyph.INFO -> {
                 drawCircle(tint, w * .37f, at(.5f, .5f), style = stroke)
@@ -233,7 +286,7 @@ fun SoftCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Color.White.copy(alpha = .72f), shape)
-    if (onClick != null) base = base.clickable(onClick = onClick)
+    if (onClick != null) base = base.clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
 
@@ -244,20 +297,25 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     trailingArrow: Boolean = true,
+    leadingGlyph: AppGlyph? = null,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = AppShapes.Control
     val base = if (enabled) Brush.horizontalGradient(listOf(Green900, Green700)) else SolidColor(Color(0xFFD9E1D6))
     Box(
         modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .then(if (enabled) Modifier.softShadow(shape, 10.dp) else Modifier)
+            .height(Dimens.ButtonHeight)
+            .then(if (enabled) Modifier.softShadow(shape, 7.dp) else Modifier)
             .clip(shape)
             .background(base)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, if (enabled) Color.White else Muted, Modifier.size(19.dp), 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(text, color = if (enabled) Color.White else Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) Color.White else Muted, Modifier.size(18.dp)) }
         }
@@ -272,43 +330,111 @@ fun SecondaryButton(
     enabled: Boolean = true,
     leadingGlyph: AppGlyph? = null,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = AppShapes.Control
     Row(
         modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(Dimens.ButtonHeight)
             .clip(shape)
             .background(Paper)
             .border(1.dp, Line, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) Green700 else Faint, Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)) }
+        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) Green700 else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
         Text(text, color = if (enabled) Green800 else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
-fun SelectPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SelectPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingGlyph: AppGlyph? = null,
+    leadingTint: Color = Green700,
+    leadingFilled: Boolean = false,
+    role: Role = Role.RadioButton,
+) {
     val shape = RoundedCornerShape(50)
+    val contentColor = if (selected) Color.White else InkSoft
     Box(
         modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = Dimens.TouchMin)
             .clip(shape)
             .background(if (selected) Green700 else Paper)
             .then(if (selected) Modifier else Modifier.border(1.dp, Line, shape))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .selectable(selected = selected, role = role, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            color = if (selected) Color.White else InkSoft,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, if (selected) Color.White else leadingTint, Modifier.size(18.dp), isFilled = leadingFilled)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                label,
+                color = contentColor,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
+@Composable
+fun CompactButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingGlyph: AppGlyph? = null,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val shape = AppShapes.Compact
+    val background = if (!enabled) SurfaceSink else if (filled) Green800 else Paper
+    val contentColor = if (!enabled) Muted else if (filled) Color.White else Green800
+    Box(
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.height(Dimens.CompactHeight).clip(shape).background(background)
+                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, contentColor, Modifier.size(16.dp), 2.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+fun IconActionButton(
+    glyph: AppGlyph,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Muted,
+    enabled: Boolean = true,
+    isFilled: Boolean = false,
+) {
+    Box(
+        modifier.size(Dimens.IconButton).clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(glyph, if (enabled) tint else Faint, Modifier.size(Dimens.ActionIcon), 1.9.dp, isFilled = isFilled)
     }
 }
 
@@ -381,14 +507,15 @@ fun IconCircleButton(
     modifier: Modifier = Modifier,
     background: Color = Green800,
     tint: Color = Color.White,
-    size: Dp = 50.dp,
+    size: Dp = Dimens.IconButton,
 ) {
     val shape = CircleShape
-    val target = if (size < 48.dp) 48.dp else size
+    val target = if (size < Dimens.TouchMin) Dimens.TouchMin else size
     Box(
-        modifier.size(target).softShadow(shape, 8.dp).clip(shape).background(background).clickable(onClick = onClick),
+        modifier.size(target).softShadow(shape, 8.dp).clip(shape).background(background)
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { AppIcon(glyph, tint, Modifier.size(target * .46f), strokeWidth = 2.dp) }
+    ) { AppIcon(glyph, tint, Modifier.size(Dimens.Icon), strokeWidth = 2.dp) }
 }
 
 @Composable

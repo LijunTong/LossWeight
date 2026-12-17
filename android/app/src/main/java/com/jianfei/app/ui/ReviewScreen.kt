@@ -224,7 +224,7 @@ fun ReviewScreen(s: AppUiState, vm: JianfeiViewModel, onClose: () -> Unit) {
                                 .padding(start = 17.dp, end = 17.dp, top = 17.dp, bottom = 17.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppIcon(AppGlyph.SPARK, Green700, Modifier.size(15.dp))
+                                AppIcon(AppGlyph.CALENDAR, Green700, Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text(statusLabel(session), color = Green700, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
                             }

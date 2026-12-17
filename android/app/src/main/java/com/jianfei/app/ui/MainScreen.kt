@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,7 +122,7 @@ private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () ->
         Box(
             Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).size(58.dp).softShadow(circle, 12.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
-                .clickable(onClick = onAdd),
+                .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "记一餐" },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
@@ -131,17 +135,17 @@ private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () ->
 private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val glyph = when (item) {
         MainTab.TODAY -> AppGlyph.HOME
-        MainTab.DIET -> AppGlyph.DIARY
+        MainTab.DIET -> AppGlyph.MEAL
         MainTab.TREND -> AppGlyph.TREND
         MainTab.ME -> AppGlyph.PERSON
     }
     val tint = if (selected) Green800 else Muted
     Column(
-        modifier.fillMaxHeight().clickable(onClick = onClick).padding(top = 10.dp, bottom = 6.dp),
+        modifier.fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick).padding(top = 10.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AppIcon(glyph, tint, Modifier.size(23.dp), if (selected) 2.dp else 1.7.dp)
+        AppIcon(glyph, tint, Modifier.size(Dimens.Icon), if (selected) 2.dp else 1.8.dp)
         Spacer(Modifier.height(4.dp))
         Text(item.label, fontSize = 12.sp, lineHeight = 14.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         Spacer(Modifier.height(3.dp))
@@ -252,7 +256,7 @@ private fun TodayScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(34.dp).clip(CircleShape).background(Mist.copy(alpha = .85f)), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.SPARK, MistInk, Modifier.size(18.dp), 1.8.dp)
+                    AppIcon(AppGlyph.EXERCISE, MistInk, Modifier.size(18.dp), 1.8.dp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -421,7 +425,7 @@ private fun toneFor(mealName: String, fallback: String?): MealTone = when (mealN
     "BREAKFAST" -> MealTone(AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk, "早餐")
     "LUNCH" -> MealTone(AppGlyph.MEAL, Green100, Green700, "午餐")
     "DINNER" -> MealTone(AppGlyph.MEAL, Mist, MistInk, "晚餐")
-    else -> MealTone(AppGlyph.SPARK, ApricotSoft, ApricotInk, fallback ?: "加餐")
+    else -> MealTone(AppGlyph.APPLE, ApricotSoft, ApricotInk, fallback ?: "加餐")
 }
 
 @Composable
@@ -484,9 +488,7 @@ private fun MealList(entries: List<FoodEntryEntity>, onAdd: (() -> Unit)?, onDel
                     }
                     Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     if (onDelete != null) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).clickable { onDelete(e.id) }, contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.TRASH, Faint, Modifier.size(17.dp), 1.6.dp)
-                        }
+                        IconActionButton(AppGlyph.TRASH, "删除饮食记录：${e.nameSnapshot}", { onDelete(e.id) })
                     }
                 }
             }
@@ -571,9 +573,9 @@ private fun DietScreen(
                     Text("喝水", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("$water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 12.sp)
                 }
-                PillAction("撤回", enabled = water > 0, onClick = onUndoWater)
+                CompactButton("撤回", onUndoWater, enabled = water > 0)
                 Spacer(Modifier.width(6.dp))
-                PillAction("+${s.prefs.waterServingMl} ml", primary = true, onClick = onWater)
+                CompactButton("${s.prefs.waterServingMl} ml", onWater, leadingGlyph = AppGlyph.PLUS, filled = true)
             }
             Spacer(Modifier.height(11.dp))
             val fraction = (water.toFloat() / s.prefs.waterGoalMl).coerceIn(0f, 1f)
@@ -587,14 +589,14 @@ private fun DietScreen(
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(ApricotSoft), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.SPARK, ApricotInk, Modifier.size(20.dp), 1.8.dp)
+                    AppIcon(AppGlyph.EXERCISE, ApricotInk, Modifier.size(20.dp), 1.8.dp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("运动记录", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text(if (exercises.isEmpty()) "今天还没有运动记录，按自己的节奏来。" else "已记 ${exercises.size} 项 · 消耗仅作估算", color = Muted, fontSize = 12.sp)
                 }
-                PillAction("＋ 记运动", onClick = onExercise)
+                CompactButton("记运动", onExercise, leadingGlyph = AppGlyph.PLUS)
             }
             if (exercises.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -605,9 +607,7 @@ private fun DietScreen(
                             Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
                             Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 12.sp)
                         }
-                        Box(Modifier.size(48.dp).clip(CircleShape).clickable { onDeleteExercise(e.id) }, contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.TRASH, Faint, Modifier.size(17.dp), 1.6.dp)
-                        }
+                        IconActionButton(AppGlyph.TRASH, "删除运动记录：${e.nameSnapshot}", { onDeleteExercise(e.id) })
                     }
                 }
             }
@@ -661,25 +661,6 @@ private fun LightMacro(label: String, value: Double, target: Int?, color: Color,
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSink)) {
             if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
         }
-    }
-}
-
-@Composable
-private fun PillAction(text: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(50)
-    Box(
-        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(shape)
-            .background(if (primary) Green800 else if (enabled) SurfaceSoft else SurfaceSink)
-            .then(if (primary || !enabled) Modifier else Modifier.background(SurfaceSoft))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            color = if (primary) Color.White else if (enabled) Green700 else Faint,
-            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-        )
     }
 }
 
@@ -821,9 +802,7 @@ private fun TrendScreen(s: AppUiState, vm: JianfeiViewModel, onWeight: () -> Uni
                             Text(if (w.epochDay == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
                         }
                         Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Box(Modifier.size(48.dp).clip(CircleShape).clickable { vm.deleteWeight(w.id) }, contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.TRASH, Faint, Modifier.size(17.dp), 1.6.dp)
-                        }
+                        IconActionButton(AppGlyph.TRASH, "删除体重记录：${LocalDate.ofEpochDay(w.epochDay).cnMonthDay()}", { vm.deleteWeight(w.id) })
                     }
                 }
             }
@@ -1049,7 +1028,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
             HairlineDivider()
             ReminderRow("喝水", AppGlyph.DROP, Mist, MistInk, s.prefs.waterEnabled, s.prefs.waterMinutes, { if (it) enableReminder("WATER") else vm.saveReminder("WATER", false, s.prefs.waterMinutes) }, { timeKind = "WATER" })
             HairlineDivider()
-            ReminderRow("周回顾", AppGlyph.SPARK, Green50, Green700, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
+            ReminderRow("周回顾", AppGlyph.CALENDAR, Green50, Green700, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
             Spacer(Modifier.height(4.dp))
             Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，每天最多 4 个，22:00–08:00 不安排提醒。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(9.dp))
@@ -1076,7 +1055,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
             Text("导出的完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。请把备份文件像健康记录一样妥善保管。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false)
+                PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
                 SecondaryButton("从备份恢复", onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.IMPORT)
             }
             if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理备份，请稍候…", color = Muted, fontSize = 12.sp) }
