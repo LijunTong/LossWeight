@@ -116,6 +116,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_item WHERE id = :id")
     suspend fun getItem(id: String): FoodItemEntity?
 
+    @Query("SELECT * FROM food_item WHERE is_archived = 0 AND name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findAvailableByName(name: String): FoodItemEntity?
+
     @Query("SELECT * FROM food_portion WHERE food_id = :foodId ORDER BY sort_order, id")
     suspend fun portionsFor(foodId: String): List<FoodPortionEntity>
 

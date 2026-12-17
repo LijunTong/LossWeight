@@ -25,6 +25,9 @@ import com.jianfei.app.domain.model.PlanOutcome
 import com.jianfei.app.domain.review.PlanAdjustmentPolicy
 import com.jianfei.app.domain.review.ReviewAdvice
 import com.jianfei.app.domain.review.RuleCode
+import com.jianfei.app.domain.rules.CustomFoodDraft
+import com.jianfei.app.domain.rules.CustomFoodRules
+import com.jianfei.app.domain.rules.CustomFoodValidation
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
 import com.jianfei.app.domain.rules.SCREENING_RULES_VERSION
@@ -237,6 +240,32 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
             kcal.proteinG, kcal.fatG, kcal.carbsG, portionLabel, null, nowMillis, nowMillis, nowMillis,
         ))
         return null
+    }
+    suspend fun addCustomFood(draft: CustomFoodDraft, nowMillis: Long): String? {
+        val values = when (val validation = CustomFoodRules.validate(draft)) {
+            is CustomFoodValidation.Invalid -> return validation.message
+            is CustomFoodValidation.Valid -> validation.values
+        }
+        var error: String? = null
+        db.withTransaction {
+            if (db.foodDao().findAvailableByName(values.name) != null) {
+                error = "已有同名食物，可以直接搜索使用。"
+                return@withTransaction
+            }
+            val foodId = "user_${UUID.randomUUID()}"
+            db.foodDao().upsertItems(listOf(FoodItemEntity(
+                id = foodId, name = values.name, aliases = "", category = "OTHER",
+                kcalPer100g = values.kcalPer100g, proteinPer100g = values.proteinPer100g,
+                fatPer100g = values.fatPer100g, carbsPer100g = values.carbsPer100g,
+                isBuiltin = false, isArchived = false, source = "user_input", sourceVersion = "manual-v1",
+                createdAtMillis = nowMillis, updatedAtMillis = nowMillis,
+            )))
+            db.foodDao().upsertPortions(listOf(FoodPortionEntity(
+                id = "user_portion_${UUID.randomUUID()}", foodId = foodId, label = values.portionLabel,
+                grams = values.portionGrams, sortOrder = 0, isDefault = true,
+            )))
+        }
+        return error
     }
     suspend fun deleteFoodEntry(id: String) = db.foodEntryDao().deleteById(id)
     suspend fun toggleFavorite(foodId: String, nowMillis: Long) {

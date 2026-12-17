@@ -34,6 +34,7 @@ import com.jianfei.app.domain.review.RuleCode
 import com.jianfei.app.domain.review.WeeklyReviewEvaluator
 import com.jianfei.app.domain.review.WeeklyBehaviorSummary
 import com.jianfei.app.domain.reminder.ReminderSchedule
+import com.jianfei.app.domain.rules.CustomFoodDraft
 import com.jianfei.app.domain.rules.SavedScreening
 import com.jianfei.app.domain.rules.ScreeningResult
 import com.jianfei.app.domain.rules.WeightReading
@@ -139,6 +140,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
     fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
+    fun addCustomFood(draft: CustomFoodDraft) = act("自定义食物已保存在本机") { repo.addCustomFood(draft, now()) }
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }

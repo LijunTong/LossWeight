@@ -36,6 +36,9 @@ import com.jianfei.app.domain.model.PlanInput
 import com.jianfei.app.domain.model.PlanOutcome
 import com.jianfei.app.domain.review.RuleCode
 import com.jianfei.app.domain.reminder.ReminderSchedule
+import com.jianfei.app.domain.rules.CustomFoodDraft
+import com.jianfei.app.domain.rules.CustomFoodRules
+import com.jianfei.app.domain.rules.CustomFoodValidation
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
 import com.jianfei.app.ui.theme.*
@@ -234,6 +237,7 @@ private fun toneForFood(name: String): FoodTone = when {
 internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var favOnly by remember { mutableStateOf(false) }
+    var creatingCustom by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
     var meal by remember { mutableStateOf(if (s.entries.none { it.loggedEpochDay == day.toEpochDay() }) "BREAKFAST" else "LUNCH") }
@@ -249,16 +253,25 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconCircleButton(if (selected != null) AppGlyph.ARROW_BACK else AppGlyph.CLOSE, if (selected != null) "返回" else "关闭", onClick = { if (selected != null) selected = null else onDismiss() }, background = Paper, tint = Green800, size = 48.dp)
+                        val hasBack = creatingCustom || selected != null
+                        IconCircleButton(if (hasBack) AppGlyph.ARROW_BACK else AppGlyph.CLOSE, if (hasBack) "返回" else "关闭", onClick = {
+                            if (creatingCustom) creatingCustom = false else if (selected != null) selected = null else onDismiss()
+                        }, background = Paper, tint = Green800, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            LabelText(if (selected == null) "今天的餐盘" else "选择份量")
+                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected == null -> "今天的餐盘"; else -> "选择份量" })
                             Spacer(Modifier.height(3.dp))
-                            Text(selected?.food?.name ?: "记一餐", style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (selected == null) TinyTag("${filtered.size} 种", Green50, Green700)
+                        if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", Green50, Green700)
                     }
                     Spacer(Modifier.height(12.dp))
+                    if (creatingCustom) {
+                        CustomFoodForm(
+                            vm = vm, initialName = query.trim(), foods = s.foods,
+                            onSaved = { savedName -> query = savedName; favOnly = false; creatingCustom = false },
+                        )
+                    } else {
                     val chosen = selected
                     if (chosen == null) {
                         QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
@@ -268,8 +281,8 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                 "只看收藏", favOnly, { favOnly = !favOnly },
                                 leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = favOnly, role = Role.Checkbox,
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Text("本地演示食物库", color = Muted, fontSize = 12.sp)
+                            Spacer(Modifier.weight(1f))
+                            CompactButton("自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
                         }
                         Spacer(Modifier.height(8.dp))
                         if (filtered.isEmpty()) {
@@ -279,6 +292,8 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                 Text(if (favOnly) "还没有收藏这类食物" else "没有找到这个食物", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(4.dp))
                                 Text(if (favOnly) "取消“只看收藏”，或换一个关键词试试。" else "演示库目前只有 37 种常见食物，试试更短的关键词。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                                Spacer(Modifier.height(14.dp))
+                                CompactButton("记一个自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, filled = true)
                             }
                         } else {
                             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
@@ -380,9 +395,83 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true, trailingArrow = false,
                         )
                     }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.CustomFoodForm(
+    vm: JianfeiViewModel,
+    initialName: String,
+    foods: List<FoodWithPortions>,
+    onSaved: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var kcal by remember { mutableStateOf("") }
+    var protein by remember { mutableStateOf("") }
+    var fat by remember { mutableStateOf("") }
+    var carbs by remember { mutableStateOf("") }
+    var portionLabel by remember { mutableStateOf("1 份") }
+    var portionGrams by remember { mutableStateOf("100") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().weight(1f)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Green50, contentPadding = PaddingValues(14.dp)) {
+                Text("照着你手边的包装或食谱填", color = Green900, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = InkSoft, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            QingheField(name, { name = it; error = null }, "食物名称", Modifier.fillMaxWidth(), placeholder = "例如：自制番茄牛肉汤")
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("每 100 g 的营养")
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumberField("热量 kcal", kcal, { kcal = it; error = null }, Modifier.weight(1f))
+                NumberField("蛋白质 g", protein, { protein = it; error = null }, Modifier.weight(1f))
+            }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NumberField("脂肪 g", fat, { fat = it; error = null }, Modifier.weight(1f))
+                NumberField("碳水 g", carbs, { carbs = it; error = null }, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("你常吃的一份是多少")
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                QingheField(portionLabel, { portionLabel = it; error = null }, "份量名称", Modifier.weight(1.1f), placeholder = "1 份 / 1 杯")
+                NumberField("这份多少 g", portionGrams, { portionGrams = it; error = null }, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            NoteBox("只在你的手机里", "不联网也能搜到并记录它；之后更新演示食物库，不会删掉你的自定义食物。")
+            Spacer(Modifier.height(6.dp))
+        }
+        error?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(
+            "保存自定义食物",
+            onClick = {
+                val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams)
+                when (val result = CustomFoodRules.validate(draft)) {
+                    is CustomFoodValidation.Invalid -> error = result.message
+                    is CustomFoodValidation.Valid -> {
+                        if (foods.any { it.food.name.equals(result.values.name, ignoreCase = true) }) {
+                            error = "已有同名食物，可以直接搜索使用。"
+                        } else {
+                            error = null
+                            vm.addCustomFood(draft)
+                            onSaved(result.values.name)
+                        }
+                    }
+                }
+            },
+            trailingArrow = false,
+        )
     }
 }
 
