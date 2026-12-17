@@ -47,7 +47,11 @@ private fun Double.toDisplayText(): String = if (this == toLong().toDouble()) to
 
 @Composable
 private fun DialogTitle(label: String, title: String) {
-    Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 24.sp)
+    Column {
+        LabelText(label)
+        Spacer(Modifier.height(5.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink)
+    }
 }
 
 @Composable
@@ -61,7 +65,7 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-    ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    ) { Text(text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
@@ -69,7 +73,7 @@ private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> U
     TextButton(
         onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+    ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
 }
 
 @Composable
@@ -77,9 +81,13 @@ internal fun DeleteConfirmDialog(title: String, message: String, onDismiss: () -
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Paper,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         title = {
-            Text(title, color = Ink, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+            Column {
+                LabelText("请再确认一下")
+                Spacer(Modifier.height(5.dp))
+                Text(title, color = Ink, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+            }
         },
         text = { Text(message, color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp) },
         confirmButton = { ConfirmButton("确认删除", danger = true, onClick = onConfirm) },
@@ -97,11 +105,11 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 }
 
 @Composable
-private fun NoteBox(title: String, body: String, tint: Color = SurfaceSoft) {
-    Column(Modifier.fillMaxWidth().clip(AppShapes.Control).background(if (tint == SurfaceSoft) SurfaceSoft else ApricotSoft).padding(horizontal = 13.dp, vertical = 11.dp)) {
-        Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Spacer(Modifier.height(3.dp))
-        Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 20.sp)
+private fun NoteBox(title: String, body: String, tint: Color = Sage.copy(alpha = .55f)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint).border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Spacer(Modifier.height(2.dp))
+        Text(body, color = InkSoft, fontSize = 12.sp, lineHeight = 18.sp)
     }
 }
 
@@ -109,8 +117,8 @@ private fun NoteBox(title: String, body: String, tint: Color = SurfaceSoft) {
 internal fun NameDialog(current: String, onDone: (String) -> Unit) {
     var value by remember { mutableStateOf(current) }
     AlertDialog(
-        onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("", "修改称呼") },
+        onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("怎么称呼你", "改个称呼") },
         text = {
             QingheField(value, { value = it.take(20) }, "称呼", Modifier.fillMaxWidth(), placeholder = "例如：小禾")
         },
@@ -130,8 +138,8 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
         else -> "24 小时制，例如 07:30"
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("", "提醒时间") },
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("轻提醒", "提醒时间") },
         text = {
             Column {
                 QingheField(value, { value = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, "HH:mm", Modifier.fillMaxWidth(), placeholder = "07:30", isError = parsed != null && !allowed)
@@ -156,8 +164,8 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
     val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
     val outcome = if (a != null && h != null && w != null && g != null) EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, sex, activity), true) else null
     AlertDialog(
-        onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("", "调整身体档案") },
+        onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("身体档案", "调整身体档案") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,7 +190,7 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                 Spacer(Modifier.height(6.dp))
                 ActivityLevel.entries.forEach { level ->
                     val selected = activity == level
-                    val shape = AppShapes.Control
+                    val shape = RoundedCornerShape(14.dp)
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) Green50 else Paper)
                             .border(1.dp, if (selected) Green600 else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -211,6 +219,17 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
     )
 }
 
+private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)
+
+private fun toneForFood(name: String): FoodTone = when {
+    "蛋" in name -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
+    listOf("奶", "酸奶", "奶酪", "豆浆").any { it in name } -> FoodTone(Mist, MistInk, AppGlyph.DROP)
+    listOf("豆腐", "豆").any { it in name } -> FoodTone(Green50, Green700, AppGlyph.LEAF)
+    listOf("鸡", "牛", "肉", "鱼", "虾", "排").any { it in name } -> FoodTone(ApricotSoft, ApricotInk, AppGlyph.MEAL)
+    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(Green100, Green700, AppGlyph.APPLE)
+    else -> FoodTone(Green50, Green700, AppGlyph.MEAL)
+}
+
 @Composable
 internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
@@ -225,7 +244,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.93f), shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), color = Bg, shadowElevation = 12.dp) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.93f), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp) {
                 Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
@@ -233,9 +252,11 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                         IconCircleButton(if (selected != null) AppGlyph.ARROW_BACK else AppGlyph.CLOSE, if (selected != null) "返回" else "关闭", onClick = { if (selected != null) selected = null else onDismiss() }, background = Paper, tint = Green800, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(selected?.food?.name ?: "记一餐", style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            LabelText(if (selected == null) "今天的餐盘" else "选择份量")
+                            Spacer(Modifier.height(3.dp))
+                            Text(selected?.food?.name ?: "记一餐", style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (selected == null) Text("${filtered.size} 种食物", color = Muted, fontSize = 13.sp)
+                        if (selected == null) TinyTag("${filtered.size} 种", Green50, Green700)
                     }
                     Spacer(Modifier.height(12.dp))
                     val chosen = selected
@@ -248,53 +269,68 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                 leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = favOnly, role = Role.Checkbox,
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("当前为演示数据", color = Muted, fontSize = 13.sp)
+                            Text("本地演示食物库", color = Muted, fontSize = 12.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         if (filtered.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(26.dp), 1.8.dp)
-                                Spacer(Modifier.height(10.dp))
+                                Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Green700, Modifier.size(26.dp), 1.8.dp) }
+                                Spacer(Modifier.height(12.dp))
                                 Text(if (favOnly) "还没有收藏这类食物" else "没有找到这个食物", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Spacer(Modifier.height(4.dp))
-                                Text(if (favOnly) "取消“只看收藏”，或换一个关键词。" else "演示库目前只有 37 种常见食物，可以换个更短的关键词。", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                                Text(if (favOnly) "取消“只看收藏”，或换一个关键词试试。" else "演示库目前只有 37 种常见食物，试试更短的关键词。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                             }
                         } else {
-                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                                 items(filtered, key = { it.food.id }) { item ->
+                                    val tone = toneForFood(item.food.name)
                                     SoftCard(
-                                        modifier = Modifier.fillMaxWidth(), shape = AppShapes.Control, color = Paper,
+                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper,
                                         onClick = {
                                             val defaultPortion = item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
                                             selected = item
                                             grams = defaultPortion?.grams?.toDisplayText() ?: "100"
                                             label = defaultPortion?.label
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+                                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(item.food.name, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Spacer(Modifier.height(3.dp))
-                                                Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(21.dp), 1.8.dp)
                                             }
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("选择", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                            Spacer(Modifier.width(11.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Spacer(Modifier.height(2.dp))
+                                                Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Box(Modifier.size(40.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
+                                                AppIcon(AppGlyph.PLUS, Green700, Modifier.size(18.dp), 2.dp)
+                                            }
                                         }
                                     }
                                 }
                             }
                             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("当前为演示食物数据，正式版会替换为可追溯食物库。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text("示例食物营养值仅用于演示，正式版会替换为可追溯食物库。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                             }
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.Control, color = Paper, contentPadding = PaddingValues(14.dp)) {
-                                Column {
-                                    Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text("${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val tone = toneForFood(chosen.food.name)
+                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                        AppIcon(tone.glyph, tone.foreground, Modifier.size(24.dp), 1.8.dp)
+                                    }
+                                    Spacer(Modifier.width(11.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        Spacer(Modifier.height(2.dp))
+                                        Text("${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
@@ -352,7 +388,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    Text(text, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
 }
 
 @Composable
@@ -366,8 +402,8 @@ internal fun WeightDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, o
     val latest = s.weights.lastOrNull()
     val anomaly = valid && latest != null && latest.epochDay != day.toEpochDay() && abs(value!! - latest.weightKg) > 3.0
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("", "记录体重") },
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("身体的变化", "记录体重") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("${day.cnMonthDay()} · 建议晨起、空腹、相近着装时称重。单日波动是正常的。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
@@ -413,15 +449,15 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
         }
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("", "记录运动") },
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("今天动一动", "记录运动") },
         text = {
             Column(Modifier.verticalScroll(exerciseScroll)) {
                 SectionTitle("选择今天的运动")
                 Spacer(Modifier.height(7.dp))
                 s.catalog.forEach { item ->
                     val active = selected?.id == item.id
-                    val shape = AppShapes.Control
+                    val shape = RoundedCornerShape(14.dp)
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = Dimens.TouchMin).clip(shape).background(if (active) Green50 else SurfaceSoft.copy(alpha = .7f))
                             .border(1.dp, if (active) Green600 else Line, shape).selectable(selected = active, role = Role.RadioButton) { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),

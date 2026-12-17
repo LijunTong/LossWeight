@@ -108,10 +108,10 @@ fun SwipeRevealDeleteRow(
     }
     val offset = state.offset.takeIf { it.isFinite() } ?: 0f
     val revealed = enabled && offset <= -actionWidthPx * 0.35f
-    val base = if (elevated) modifier.softShadow(shape, 3.dp) else modifier
+    val base = if (elevated) modifier.softShadow(shape, 10.dp) else modifier
     Box(
         base.clip(shape).background(containerColor)
-            .then(if (elevated) Modifier.border(1.dp, Line.copy(alpha = .72f), shape) else Modifier),
+            .then(if (elevated) Modifier.border(1.dp, Color.White.copy(alpha = .72f), shape) else Modifier),
     ) {
         if (revealed && enabled) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
