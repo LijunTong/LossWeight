@@ -53,6 +53,10 @@ data class ReviewEvidence(
     val exerciseSessions: Int,
     val exerciseMinutes: Int,
     val weeklyChangePercent: Double?,
+    val weeklyChangeKg: Double? = null,
+    val recentAverageWeightKg: Double? = null,
+    val priorAverageWeightKg: Double? = null,
+    val requiredProteinTargetDays: Int = 0,
 )
 
 data class AdjustmentProposal(

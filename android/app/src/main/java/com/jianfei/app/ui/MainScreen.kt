@@ -65,11 +65,19 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var showReview by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
+    LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
+    if (showReview) {
+        ReviewScreen(s, vm) {
+            showReview = false
+            tab = MainTab.TODAY
+        }
+        return
+    }
     val plan = s.planFor()
     val entriesToday = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
     val waterToday = s.water.filter { it.epochDay == s.today.toEpochDay() }.sumOf { it.amountMl }
     val exercisesToday = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
-    val openReview = { vm.evaluateReview(); showReview = true }
+    val openReview = { showReview = true }
     Scaffold(
         containerColor = Bg,
         snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) } },
@@ -87,7 +95,6 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
     if (showWeight) WeightDialog(s, vm, s.today) { showWeight = false }
     if (showExercise) ExerciseDialog(s, vm, s.today) { showExercise = false }
-    if (showReview && s.reviewAdvice != null) ReviewDialog(s, vm) { showReview = false }
 }
 
 @Composable

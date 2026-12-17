@@ -198,66 +198,6 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
     )
 }
 
-@Composable
-internal fun ReviewDialog(s: AppUiState, vm: JianfeiViewModel, onDismiss: () -> Unit) {
-    val advice = s.reviewAdvice ?: return
-    val canAccept = advice.code == RuleCode.TOO_FAST || advice.code == RuleCode.PLATEAU_CONFIRMED
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
-        title = { DialogTitle("每 14 天一次", "本周回顾") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Sage.copy(alpha = .48f), contentPadding = PaddingValues(14.dp)) {
-                    Row(verticalAlignment = Alignment.Top) {
-        LeafBadge(size = 34.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(advice.title, style = MaterialTheme.typography.titleLarge, color = Green900, fontSize = 18.sp, lineHeight = 25.sp)
-                            Spacer(Modifier.height(5.dp))
-                            Text(advice.detail, color = InkSoft, fontSize = 12.5.sp, lineHeight = 20.sp)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("这次看到的数据", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Spacer(Modifier.height(7.dp))
-                val e = advice.evidence
-                SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = SurfaceSoft.copy(alpha = .85f), contentPadding = PaddingValues(13.dp)) {
-                    EvidenceRow("有效饮食日", "${e.effectiveDietDays} 天")
-                    EvidenceRow("蛋白达标", "${e.proteinTargetDays} 天")
-                    EvidenceRow("近 7 天称重", "${e.recentWeightReadings} 次 · 前 7 天 ${e.priorWeightReadings} 次")
-                    EvidenceRow("运动记录", "${e.exerciseSessions} 次 / ${e.exerciseMinutes} 分钟")
-                    e.weeklyChangePercent?.let { EvidenceRow("周变化", "${if (it > 0) "+" else ""}${"%.2f".format(Locale.US, it)}%") }
-                }
-                advice.proposal?.let { p ->
-                    Spacer(Modifier.height(12.dp))
-                    Text("建议", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(p.explanation, color = InkSoft, fontSize = 12.5.sp, lineHeight = 20.sp)
-                    if (canAccept) {
-                        Spacer(Modifier.height(5.dp))
-                        Text("若采用，将从明天起执行新目标；今天仍按原计划。", color = Green700, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                }
-                Spacer(Modifier.height(11.dp))
-                Text("这是基于记录给出的估算建议，不替代医生或营养师意见。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-            }
-        },
-        confirmButton = {
-            if (canAccept) ConfirmButton("采用建议") { vm.acceptReview(); onDismiss() } else ConfirmButton("知道了") { onDismiss() }
-        },
-        dismissButton = { if (canAccept) CancelButton("暂不调整", onClick = onDismiss) },
-    )
-}
-
-@Composable
-private fun EvidenceRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-        Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)
 
 private fun toneForFood(name: String): FoodTone = when {

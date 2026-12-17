@@ -24,11 +24,15 @@ import com.jianfei.app.data.local.WaterEntryEntity
 import com.jianfei.app.domain.model.EnergySex
 import com.jianfei.app.domain.model.ExerciseIntensity
 import com.jianfei.app.domain.model.PlanInput
+import com.jianfei.app.domain.review.AdjustmentProposal
 import com.jianfei.app.domain.review.ReviewAdvice
+import com.jianfei.app.domain.review.ReviewEvidence
 import com.jianfei.app.domain.review.ReviewExerciseLog
 import com.jianfei.app.domain.review.ReviewInput
 import com.jianfei.app.domain.review.ReviewMealLog
+import com.jianfei.app.domain.review.RuleCode
 import com.jianfei.app.domain.review.WeeklyReviewEvaluator
+import com.jianfei.app.domain.review.WeeklyBehaviorSummary
 import com.jianfei.app.domain.reminder.ReminderSchedule
 import com.jianfei.app.domain.rules.SavedScreening
 import com.jianfei.app.domain.rules.ScreeningResult
@@ -42,6 +46,13 @@ import java.time.LocalDateTime
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+data class ReviewSession(
+    val advice: ReviewAdvice,
+    val recordId: String?,
+    val status: String,
+    val evaluatedOnEpochDay: Long,
+)
 
 data class AppUiState(
     val loading: Boolean = true,
@@ -61,8 +72,10 @@ data class AppUiState(
     val prefs: AppPreferences = AppPreferences(),
     val today: LocalDate = LocalDate.now(),
     val message: String? = null,
-    val reviewAdvice: ReviewAdvice? = null,
-    val reviewCompleted: Boolean = false,
+    val reviewSession: ReviewSession? = null,
+    val reviewBusy: Boolean = false,
+    val reviewDue: Boolean = false,
+    val reviewMessage: String? = null,
     val backupBusy: Boolean = false,
     val pendingRestore: BackupEnvelope? = null,
 ) {
@@ -189,32 +202,156 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         }
     }
 
-    fun evaluateReview() {
-        val s = _state.value
-        val plan = s.planFor() ?: return
-        val today = s.today
-        val end = today.toEpochDay()
-        val start = plan.effectiveFromEpochDay
-        val logs = s.entries.filter { it.loggedEpochDay in (end - 13)..end }.map { ReviewMealLog(it.loggedEpochDay, runCatching { com.jianfei.app.domain.model.MealType.valueOf(it.mealType) }.getOrDefault(com.jianfei.app.domain.model.MealType.SNACK), it.kcal, it.proteinG) }
+    private fun reviewInput(s: AppUiState, plan: PlanEntity, onDate: LocalDate, previous: PlanAdjustmentEntity? = null): ReviewInput {
+        val end = onDate.toEpochDay()
+        val logs = s.entries.filter { it.loggedEpochDay in (end - 13)..end }.map {
+            ReviewMealLog(it.loggedEpochDay, runCatching { com.jianfei.app.domain.model.MealType.valueOf(it.mealType) }.getOrDefault(com.jianfei.app.domain.model.MealType.SNACK), it.kcal, it.proteinG)
+        }
         val weights = s.weights.filter { it.epochDay in (end - 13)..end }.map { WeightReading(it.epochDay, it.weightKg) }
         val exercises = s.exercises.filter { it.loggedEpochDay in (end - 13)..end }.map { ReviewExerciseLog(it.loggedEpochDay, it.durationMin) }
-        val last = s.adjustments.maxByOrNull { it.evaluatedOnEpochDay }
-        val input = ReviewInput(
-            evaluationDate = today, planStartDate = LocalDate.ofEpochDay(start), currentTargetKcal = plan.targetKcal,
+        return ReviewInput(
+            evaluationDate = onDate, planStartDate = LocalDate.ofEpochDay(plan.effectiveFromEpochDay), currentTargetKcal = plan.targetKcal,
             currentProteinTargetG = plan.proteinG, floorKcal = if (s.profile?.sexForEnergy == EnergySex.MALE.name) 1500 else 1200,
             mealLogs = logs, weightReadings = weights, exerciseLogs = exercises,
-            previousTooFast = last?.ruleCode == "TOO_FAST",
-            plateauWatchActive = last?.ruleCode in listOf("PLATEAU_WATCH", "PROTEIN_FIRST"),
+            previousTooFast = previous?.ruleCode == RuleCode.TOO_FAST.name,
+            plateauWatchActive = previous?.ruleCode in setOf(RuleCode.PLATEAU_WATCH.name, RuleCode.PROTEIN_FIRST.name),
         )
-        val advice = WeeklyReviewEvaluator.evaluate(input)
-        _state.update { it.copy(reviewAdvice = advice, reviewCompleted = true) }
     }
-    fun acceptReview() = act("新预算将从明天开始生效") {
-        val s = _state.value; val advice = s.reviewAdvice ?: return@act "请先完成本次回顾。"; val plan = s.planFor() ?: return@act "未找到当前计划。"; val profile = s.profile ?: return@act "未找到身体档案。"
-        val error = repo.acceptAdjustment(advice, plan, profile, s.today, now())
-        if (error == null) _state.update { it.copy(reviewAdvice = null, reviewCompleted = false) }
-        error
+
+    /** 到期判断的唯一入口：首期满足 14 天；采纳后从新计划生效日起冷却 14 天；观察或拒绝后 14 天再评估。 */
+    private fun isReviewDue(s: AppUiState, plan: PlanEntity): Boolean {
+        if (s.manualOnly) return false
+        val today = s.today.toEpochDay()
+        if (WeeklyReviewEvaluator.planDaysCompleted(LocalDate.ofEpochDay(plan.effectiveFromEpochDay), s.today) < WeeklyReviewEvaluator.WINDOW_DAYS) return false
+        if (s.adjustments.any { it.status == "PROPOSED" && it.fromPlanId == plan.id }) return true
+        val lastAccepted = s.adjustments.filter { it.status == "ACCEPTED" }.maxByOrNull { it.decidedAtMillis ?: it.createdAtMillis }
+        if (lastAccepted != null) {
+            val effective = s.plans.firstOrNull { it.id == lastAccepted.toPlanId }?.effectiveFromEpochDay ?: (lastAccepted.evaluatedOnEpochDay + 1)
+            if (today < effective + WeeklyReviewEvaluator.WINDOW_DAYS) return false
+        }
+        val lastObservation = s.adjustments.filter { it.fromPlanId == plan.id && it.status in setOf("OBSERVED", "SKIPPED") }.maxByOrNull { it.evaluatedOnEpochDay }
+        if (lastObservation != null && today < lastObservation.evaluatedOnEpochDay + WeeklyReviewEvaluator.WINDOW_DAYS) return false
+        return true
     }
+
+    fun refreshReviewDue() {
+        val s = _state.value
+        if (s.loading) return
+        val plan = s.planFor()
+        _state.update { it.copy(reviewDue = plan != null && isReviewDue(it, plan)) }
+    }
+
+    private fun adviceFromRecord(rec: PlanAdjustmentEntity, plan: PlanEntity): ReviewAdvice? = runCatching {
+        val root = org.json.JSONObject(rec.evidenceJson)
+        fun nullableDouble(key: String): Double? = if (!root.has(key) || root.isNull(key)) null else root.optDouble(key)
+        fun nullableInt(key: String): Int? = if (!root.has(key) || root.isNull(key)) null else root.optInt(key)
+        val evidence = ReviewEvidence(
+            effectiveDietDays = root.optInt("effectiveDietDays"),
+            proteinTargetDays = root.optInt("proteinTargetDays"),
+            recentWeightReadings = root.optInt("recentWeightReadings"),
+            priorWeightReadings = root.optInt("priorWeightReadings"),
+            averageKcal = nullableInt("averageKcal"), averageProteinG = nullableDouble("averageProteinG"),
+            exerciseSessions = root.optInt("exerciseSessions"), exerciseMinutes = root.optInt("exerciseMinutes"),
+            weeklyChangePercent = nullableDouble("weeklyChangePercent"), weeklyChangeKg = nullableDouble("weeklyChangeKg"),
+            recentAverageWeightKg = nullableDouble("recentAverageWeightKg"), priorAverageWeightKg = nullableDouble("priorAverageWeightKg"),
+            requiredProteinTargetDays = root.optInt("requiredProteinTargetDays"),
+        )
+        val parts = rec.recommendation.split("：", limit = 2)
+        val code = RuleCode.valueOf(rec.ruleCode)
+        val oldTarget = root.optInt("currentTargetKcal", plan.targetKcal)
+        val proposal = if (rec.deltaKcal != 0 && rec.status != "OBSERVED") {
+            AdjustmentProposal(root.optInt("proposedTargetKcal", oldTarget + rec.deltaKcal), rec.deltaKcal, explanation = parts.getOrElse(1) { rec.recommendation })
+        } else if (code == RuleCode.INCREASE_ACTIVITY) {
+            AdjustmentProposal(oldTarget, 0, rec.userNote, parts.getOrElse(1) { rec.recommendation })
+        } else null
+        ReviewAdvice(code, parts.first(), parts.getOrElse(1) { "" }, evidence, proposal)
+    }.getOrNull()
+
+    /**
+     * 手动打开随时可看行为回顾；只有到期才把评估写入台账。
+     * 待决建议保持原样，直到用户采纳或选择暂不调整。
+     */
+    fun openReview() {
+        if (_state.value.reviewBusy) return
+        _state.update { it.copy(reviewBusy = true, reviewMessage = null, reviewSession = null) }
+        io.launch {
+            val s = _state.value
+            val plan = s.planFor()
+            if (plan == null) {
+                if (s.manualOnly) {
+                    val manualAdvice = ReviewAdvice(
+                        RuleCode.INSUFFICIENT_DATA, "记录本身就有意义",
+                        "记录模式不设置热量目标，也不给出增减建议。你只是在看见自己的节奏。",
+                        ReviewEvidence(
+                            effectiveDietDays = 0, proteinTargetDays = 0, recentWeightReadings = 0,
+                            priorWeightReadings = 0, averageKcal = null, averageProteinG = null,
+                            exerciseSessions = 0, exerciseMinutes = 0, weeklyChangePercent = null,
+                        ),
+                    )
+                    _state.update { it.copy(reviewBusy = false, reviewSession = ReviewSession(manualAdvice, null, "MANUAL", s.today.toEpochDay())) }
+                } else {
+                    _state.update { it.copy(reviewBusy = false, reviewMessage = "还没有可回顾的计划，完成筛查与计划设置后再来看看。") }
+                }
+                return@launch
+            }
+            val today = s.today
+            val existing = s.adjustments.firstOrNull { it.status == "PROPOSED" && it.fromPlanId == plan.id }
+                ?: s.adjustments.firstOrNull { it.fromPlanId == plan.id && it.evaluatedOnEpochDay == today.toEpochDay() }
+            val storedAdvice = existing?.let { adviceFromRecord(it, plan) }
+            if (existing != null && storedAdvice != null) {
+                _state.update { it.copy(reviewBusy = false, reviewSession = ReviewSession(storedAdvice, existing.id, existing.status, existing.evaluatedOnEpochDay)) }
+                refreshReviewDue()
+                return@launch
+            }
+            val prior = s.adjustments.filter { it.fromPlanId == plan.id && it.status in setOf("OBSERVED", "SKIPPED") }.maxByOrNull { it.evaluatedOnEpochDay }
+            val advice = WeeklyReviewEvaluator.evaluate(reviewInput(s, plan, today, prior))
+            if (isReviewDue(s, plan)) {
+                val saved = runCatching { repo.recordReview(advice, plan, today, now()) }.getOrNull()
+                if (saved != null) {
+                    _state.update { it.copy(reviewBusy = false, reviewSession = ReviewSession(advice, saved.id, saved.status, today.toEpochDay())) }
+                } else {
+                    _state.update { it.copy(reviewBusy = false, reviewMessage = "这次回顾暂时没能保存，请稍后再试。") }
+                }
+            } else {
+                _state.update { it.copy(reviewBusy = false, reviewSession = ReviewSession(advice, null, "PREVIEW", today.toEpochDay())) }
+            }
+        }
+    }
+
+    fun clearReviewNotice() = _state.update { it.copy(reviewMessage = null) }
+
+    /** 行为回顾可任选过去某一周；只读日志，不生成或修改目标。 */
+    fun weeklyBehavior(onDate: LocalDate): WeeklyBehaviorSummary? {
+        val s = _state.value
+        if (s.manualOnly) return null
+        val plan = s.planFor() ?: return null
+        return WeeklyReviewEvaluator.behaviorSummary(reviewInput(s, plan, onDate))
+    }
+
+    private fun decideReview(accept: Boolean) {
+        val session = _state.value.reviewSession ?: return
+        if (_state.value.reviewBusy || session.status != "PROPOSED") return
+        val id = session.recordId ?: return
+        _state.update { it.copy(reviewBusy = true, reviewMessage = null) }
+        io.launch {
+            val s = _state.value
+            val plan = s.planFor()
+            val profile = s.profile
+            val error = if (plan == null || profile == null) "未找到当前计划或身体档案。" else runCatching {
+                if (accept) repo.acceptAdjustment(id, session.advice, plan, profile, s.today, now()) else repo.skipAdjustment(id, plan, now())
+            }.getOrElse { "保存失败，请稍后重试。" }
+            _state.update {
+                if (error == null) it.copy(
+                    reviewBusy = false,
+                    reviewSession = session.copy(status = if (accept) "ACCEPTED" else "SKIPPED"),
+                    reviewDue = false,
+                    reviewMessage = if (accept) "已采用建议，新预算将从明天开始生效；今天仍按原计划。" else "已保持当前计划，未来 14 天内不会再重复提醒这条建议。",
+                ) else it.copy(reviewBusy = false, reviewMessage = error)
+            }
+        }
+    }
+    fun acceptReview() = decideReview(true)
+    fun skipReview() = decideReview(false)
 
     class Factory(private val repo: HealthRepository) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")

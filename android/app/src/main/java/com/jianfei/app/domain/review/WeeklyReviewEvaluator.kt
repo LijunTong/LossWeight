@@ -16,7 +16,7 @@ object WeeklyReviewEvaluator {
     const val EFFECTIVE_DIET_RATIO = 0.60
     const val EFFECTIVE_MAIN_MEALS = 2
     const val MIN_EFFECTIVE_DIET_DAYS = 7
-    const val MIN_PROTEIN_DAYS = 5
+    const val PROTEIN_TARGET_DAY_RATIO = 0.60
     const val MIN_WEIGHT_READINGS_EACH_WINDOW = 3
     const val FAST_LOSS_PERCENT = -1.0
     const val PLATEAU_PERCENT = -0.2
@@ -78,7 +78,7 @@ object WeeklyReviewEvaluator {
                     evidence,
                 )
             }
-            if (evidence.proteinTargetDays < MIN_PROTEIN_DAYS) {
+            if (evidence.proteinTargetDays < evidence.requiredProteinTargetDays) {
                 return ReviewAdvice(
                     RuleCode.PROTEIN_FIRST,
                     "先照顾蛋白质，不急着减预算",
@@ -109,7 +109,7 @@ object WeeklyReviewEvaluator {
                     AdjustmentProposal(
                         newTargetKcal = input.currentTargetKcal,
                         deltaKcal = 0,
-                        alternativeActivity = "每周约 150 分钟快走或等效中等强度活动，按自己的体力逐步增加。",
+                        alternativeActivity = "每天约多走 1500 步，或每周 2 次、每次 20–30 分钟快走，循序渐进。",
                         explanation = "预算已到安全下限，不调整摄入，优先增加活动或改善蛋白质分配。",
                     ),
                 )
@@ -145,11 +145,12 @@ object WeeklyReviewEvaluator {
             if (dayLogs.isNotEmpty()) trackedFoodDays++
             val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
             val kcal = dayLogs.sumOf { it.kcal }
-            if (mainMeals >= EFFECTIVE_MAIN_MEALS && kcal >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) {
+            val isEffective = mainMeals >= EFFECTIVE_MAIN_MEALS && kcal >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)
+            if (isEffective) {
                 effectiveDietDays++
+                val protein = dayLogs.sumOf { it.proteinG }
+                if (protein >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
             }
-            val protein = dayLogs.sumOf { it.proteinG }
-            if (protein >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
         }
         val recentLogs = logsInWindow.filter { it.epochDay >= recentStart }
         val recentDaysWithMeals = recentLogs.map { it.epochDay }.distinct().size
@@ -169,6 +170,10 @@ object WeeklyReviewEvaluator {
             exerciseSessions = recentExercise.size,
             exerciseMinutes = recentExercise.sumOf { it.durationMin },
             weeklyChangePercent = trend.weeklyChangePercent,
+            weeklyChangeKg = trend.weeklyChangeKg,
+            recentAverageWeightKg = trend.recent.meanKg,
+            priorAverageWeightKg = trend.prior.meanKg,
+            requiredProteinTargetDays = ceil(effectiveDietDays * PROTEIN_TARGET_DAY_RATIO).toInt(),
         )
     }
 
@@ -184,8 +189,10 @@ object WeeklyReviewEvaluator {
         for (day in start..end) {
             val dayLogs = byDay[day] ?: continue
             val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
-            if (mainMeals >= EFFECTIVE_MAIN_MEALS && dayLogs.sumOf { it.kcal } >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) effectiveDays++
-            if (dayLogs.sumOf { it.proteinG } >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
+            if (mainMeals >= EFFECTIVE_MAIN_MEALS && dayLogs.sumOf { it.kcal } >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) {
+                effectiveDays++
+                if (dayLogs.sumOf { it.proteinG } >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
+            }
         }
         val trend = WeightTrendCalculator.trend(input.weightReadings, input.evaluationDate)
         val exercise = input.exerciseLogs.filter { it.epochDay in start..end && it.durationMin > 0 }
@@ -210,7 +217,7 @@ object WeeklyReviewEvaluator {
     }
 
     fun planDaysCompleted(start: LocalDate, today: LocalDate): Long =
-        ChronoUnit.DAYS.between(start, today) + 1
+        maxOf(0L, ChronoUnit.DAYS.between(start, today))
 
     fun shouldOfferNextReview(planStart: LocalDate, today: LocalDate, lastCompletedReview: LocalDate?): Boolean {
         if (planDaysCompleted(planStart, today) < WINDOW_DAYS) return false

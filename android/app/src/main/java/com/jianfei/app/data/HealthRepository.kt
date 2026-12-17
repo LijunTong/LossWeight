@@ -24,6 +24,7 @@ import com.jianfei.app.domain.model.PlanInput
 import com.jianfei.app.domain.model.PlanOutcome
 import com.jianfei.app.domain.review.PlanAdjustmentPolicy
 import com.jianfei.app.domain.review.ReviewAdvice
+import com.jianfei.app.domain.review.RuleCode
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
 import com.jianfei.app.domain.rules.SCREENING_RULES_VERSION
@@ -43,6 +44,7 @@ import java.util.UUID
 
 const val PRIVACY_VERSION = "privacy-2026.12-local-1"
 const val USER_NOTICE_VERSION = "notice-2026.12-1"
+data class ReviewSaveResult(val id: String, val status: String)
 
 @Serializable private data class SeedPortion(val id: String, val label: String, val grams: Double, val sortOrder: Int = 0, val isDefault: Boolean = false)
 @Serializable private data class SeedFood(
@@ -286,8 +288,58 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
     }
     suspend fun deleteExercise(id: String) = db.exerciseDao().deleteById(id)
 
-    /** 用户明确接受后才创建新 ACTIVE 计划；旧计划留作历史。 */
-    suspend fun acceptAdjustment(advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? {
+    /**
+     * 每次到期评估只留一条台账；观察/建议冻结后不因同一天的再次打开被覆盖。
+     * 返回实际落库的 id 与状态，界面以它为准决定是否能采纳或拒绝。
+     */
+    suspend fun recordReview(advice: ReviewAdvice, plan: PlanEntity, today: LocalDate, nowMillis: Long): ReviewSaveResult = db.withTransaction {
+        val dao = db.planAdjustmentDao()
+        dao.pendingForPlan(plan.id)?.let { return@withTransaction ReviewSaveResult(it.id, it.status) }
+        dao.reviewForPlanOnDay(plan.id, today.toEpochDay())?.let { return@withTransaction ReviewSaveResult(it.id, it.status) }
+        val actionable = advice.proposal != null && (advice.code == RuleCode.TOO_FAST || advice.code == RuleCode.PLATEAU_CONFIRMED)
+        val status = if (actionable) "PROPOSED" else "OBSERVED"
+        val id = UUID.randomUUID().toString()
+        val evidence: JsonObject = buildJsonObject {
+            put("effectiveDietDays", advice.evidence.effectiveDietDays)
+            put("proteinTargetDays", advice.evidence.proteinTargetDays)
+            put("requiredProteinTargetDays", advice.evidence.requiredProteinTargetDays)
+            put("recentWeightReadings", advice.evidence.recentWeightReadings)
+            put("priorWeightReadings", advice.evidence.priorWeightReadings)
+            put("averageKcal", advice.evidence.averageKcal)
+            put("averageProteinG", advice.evidence.averageProteinG)
+            put("exerciseSessions", advice.evidence.exerciseSessions)
+            put("exerciseMinutes", advice.evidence.exerciseMinutes)
+            put("weeklyChangePercent", advice.evidence.weeklyChangePercent)
+            put("weeklyChangeKg", advice.evidence.weeklyChangeKg)
+            put("recentAverageWeightKg", advice.evidence.recentAverageWeightKg)
+            put("priorAverageWeightKg", advice.evidence.priorAverageWeightKg)
+            advice.proposal?.let { put("proposedTargetKcal", it.newTargetKcal) }
+            put("currentTargetKcal", plan.targetKcal)
+        }
+        dao.save(PlanAdjustmentEntity(
+            id, plan.id, null, today.toEpochDay(), advice.code.name,
+            advice.title + "：" + advice.detail, advice.proposal?.deltaKcal ?: 0, evidence.toString(), status,
+            advice.proposal?.alternativeActivity, nowMillis, null,
+        ))
+        ReviewSaveResult(id, status)
+    }
+
+    suspend fun skipAdjustment(recordId: String, currentPlan: PlanEntity, nowMillis: Long): String? {
+        val rec = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
+        if (rec.status != "PROPOSED") return "这条建议已经处理过了。"
+        if (rec.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看本周回顾。"
+        db.planAdjustmentDao().decide(recordId, "SKIPPED", null, null, nowMillis)
+        return null
+    }
+
+    /** 用户明确接受后才创建新 ACTIVE 计划；旧计划留作历史。台账必须仍为同计划的待决建议。 */
+    suspend fun acceptAdjustment(recordId: String, advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? {
+        val record = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
+        if (record.status != "PROPOSED") return "这条建议已经处理过了。"
+        if (record.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看本周回顾。"
+        if (record.ruleCode != advice.code.name || advice.proposal == null || record.deltaKcal != advice.proposal.deltaKcal) {
+            return "建议内容与记录不一致，请重新查看本周回顾。"
+        }
         val floor = if (profile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
         val decision = PlanAdjustmentPolicy.accept(advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg)
         if (decision !is PlanAdjustmentPolicy.Decision.Accepted) return (decision as PlanAdjustmentPolicy.Decision.Rejected).reason
@@ -301,7 +353,18 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
             put("averageProteinG", advice.evidence.averageProteinG)
             put("weeklyChangePercent", advice.evidence.weeklyChangePercent)
         }
+        var error: String? = null
         db.withTransaction {
+            val latest = db.planAdjustmentDao().getById(recordId)
+            if (latest?.status != "PROPOSED" || latest.fromPlanId != currentPlan.id) {
+                error = "这条建议已经处理过或计划已变化。"
+                return@withTransaction
+            }
+            val active = db.planDao().getActive()
+            if (active?.id != currentPlan.id) {
+                error = "当前生效计划已变化，请重新查看本周回顾。"
+                return@withTransaction
+            }
             db.planDao().updateStatus(currentPlan.id, "SUPERSEDED", nowMillis)
             db.planDao().insert(PlanEntity(
                 newId, "ACTIVE", currentPlan.startEpochDay, currentPlan.durationWeeks,
@@ -309,13 +372,9 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
                 decision.newTargetKcal, decision.newProteinG, decision.newFatG, decision.newCarbsG,
                 currentPlan.formulaVersion, currentPlan.id, nowMillis, nowMillis, decision.effectiveFromEpochDay,
             ))
-            db.planAdjustmentDao().save(PlanAdjustmentEntity(
-                UUID.randomUUID().toString(), currentPlan.id, newId, today.toEpochDay(), decision.reasonCode.name,
-                advice.title + "：" + advice.detail, proposal.deltaKcal, evidence.toString(), "ACCEPTED", null,
-                nowMillis, nowMillis,
-            ))
+            db.planAdjustmentDao().decide(recordId, "ACCEPTED", newId, null, nowMillis)
         }
-        return null
+        return error
     }
 
     suspend fun saveDisplayName(name: String) = settings.saveDisplayName(name)

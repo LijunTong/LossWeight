@@ -84,6 +84,18 @@ interface PlanAdjustmentDao {
     @Query("SELECT * FROM plan_adjustment WHERE status = 'PROPOSED' ORDER BY created_at_millis DESC LIMIT 1")
     suspend fun pendingProposal(): PlanAdjustmentEntity?
 
+    @Query("SELECT * FROM plan_adjustment WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): PlanAdjustmentEntity?
+
+    @Query("SELECT * FROM plan_adjustment WHERE from_plan_id = :planId AND status = 'PROPOSED' ORDER BY created_at_millis DESC LIMIT 1")
+    suspend fun pendingForPlan(planId: String): PlanAdjustmentEntity?
+
+    @Query("SELECT * FROM plan_adjustment WHERE from_plan_id = :planId AND evaluated_on_epoch_day = :epochDay ORDER BY created_at_millis DESC LIMIT 1")
+    suspend fun reviewForPlanOnDay(planId: String, epochDay: Long): PlanAdjustmentEntity?
+
+    @Query("SELECT * FROM plan_adjustment ORDER BY evaluated_on_epoch_day DESC, created_at_millis DESC")
+    suspend fun all(): List<PlanAdjustmentEntity>
+
     @Upsert
     suspend fun save(adjustment: PlanAdjustmentEntity)
 

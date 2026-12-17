@@ -12,7 +12,7 @@ import java.time.LocalDate
 class WeeklyReviewEvaluatorTest {
     private val date = LocalDate.of(2026, 2, 14)
     private val end = date.toEpochDay()
-    private val start = date.minusDays(13)
+    private val start = date.minusDays(14)
 
     private fun mealLogs(days: Int = 14, proteinLow: Boolean = false): List<ReviewMealLog> {
         val result = mutableListOf<ReviewMealLog>()
@@ -56,6 +56,16 @@ class WeeklyReviewEvaluatorTest {
         val advice = WeeklyReviewEvaluator.evaluate(input(planStart = date.minusDays(12)))
         assertEquals(RuleCode.TOO_EARLY, advice.code)
         assertNull(advice.proposal)
+        assertEquals(RuleCode.TOO_EARLY, WeeklyReviewEvaluator.evaluate(input(planStart = date.minusDays(13))).code)
+    }
+
+    @Test
+    fun fourteenCompletedPlanDaysAreTheEvaluationBoundary() {
+        val advice = WeeklyReviewEvaluator.evaluate(input(planStart = date.minusDays(14)))
+        assertTrue(advice.code != RuleCode.TOO_EARLY)
+        assertEquals(start, date.minusDays(14))
+        assertTrue(!WeeklyReviewEvaluator.shouldOfferNextReview(start, date.minusDays(1), null))
+        assertTrue(WeeklyReviewEvaluator.shouldOfferNextReview(start, date, null))
     }
 
     @Test
@@ -82,6 +92,12 @@ class WeeklyReviewEvaluatorTest {
         assertNull(advice.proposal)
         assertEquals(14, advice.evidence.effectiveDietDays)
         assertEquals(14, advice.evidence.proteinTargetDays)
+        assertEquals(9, advice.evidence.requiredProteinTargetDays)
+        assertEquals(7, advice.evidence.recentWeightReadings)
+        assertEquals(7, advice.evidence.priorWeightReadings)
+        assertEquals(60.4, advice.evidence.recentAverageWeightKg!!, 0.0001)
+        assertEquals(61.0, advice.evidence.priorAverageWeightKg!!, 0.0001)
+        assertEquals(-0.6, advice.evidence.weeklyChangeKg!!, 0.0001)
     }
 
     @Test
@@ -136,6 +152,42 @@ class WeeklyReviewEvaluatorTest {
     }
 
     @Test
+    fun plateauProteinTargetRequiresSixtyPercentOfEffectiveDays() {
+        fun mixed(proteinGoodDays: Int): List<ReviewMealLog> {
+            val good = mealLogs(days = 14)
+            return good.mapIndexed { index, log ->
+                if (index / 3 < proteinGoodDays) log else log.copy(proteinG = log.proteinG * 0.5)
+            }
+        }
+        val nineDays = WeeklyReviewEvaluator.evaluate(
+            input(meals = mixed(9), weightReadings = weights(recent = 60.97), plateauWatchActive = true),
+        )
+        assertEquals(14, nineDays.evidence.effectiveDietDays)
+        assertEquals(9, nineDays.evidence.proteinTargetDays)
+        assertEquals(RuleCode.PLATEAU_CONFIRMED, nineDays.code)
+        val eightDays = WeeklyReviewEvaluator.evaluate(
+            input(meals = mixed(8), weightReadings = weights(recent = 60.97), plateauWatchActive = true),
+        )
+        assertEquals(8, eightDays.evidence.proteinTargetDays)
+        assertEquals(RuleCode.PROTEIN_FIRST, eightDays.code)
+        assertNull(eightDays.proposal)
+    }
+
+    @Test
+    fun proteinOnNonEffectiveDaysDoesNotCount() {
+        val fullDaysOnlySix = mealLogs(days = 6) + (6 until 14).map { offset ->
+            ReviewMealLog(end - offset, MealType.SNACK, 250, 35.0)
+        }
+        val summary = WeeklyReviewEvaluator.behaviorSummary(input(meals = fullDaysOnlySix))
+        assertEquals(6, summary.effectiveDietDays)
+        assertEquals(6, summary.proteinTargetDays)
+        val advice = WeeklyReviewEvaluator.evaluate(
+            input(meals = fullDaysOnlySix, weightReadings = weights(recent = 60.97)),
+        )
+        assertEquals(RuleCode.INSUFFICIENT_DATA, advice.code)
+    }
+
+    @Test
     fun atFloorNeverLowersTargetAndOffersActivityAlternative() {
         val advice = WeeklyReviewEvaluator.evaluate(
             input(target = 1200, floor = 1200, weightReadings = weights(recent = 60.97), plateauWatchActive = true),
@@ -166,6 +218,9 @@ class WeeklyReviewEvaluatorTest {
         assertEquals(end - 6, summary.windowStartEpochDay)
         assertEquals(end, summary.windowEndEpochDay)
         assertEquals(5, summary.effectiveDietDays)
+        assertEquals(7, summary.trackedDays)
+        assertEquals(5, summary.proteinTargetDays)
+        assertEquals(-0.6, summary.weightChangeKg!!, 0.0001)
         assertEquals(2, summary.exerciseSessions)
         assertEquals(55, summary.exerciseMinutes)
         assertEquals(60.4, summary.averageWeightKg!!, 0.0001)
