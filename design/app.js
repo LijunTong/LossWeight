@@ -1,4 +1,4 @@
-/* 轻禾 · 高保真交互原型（HTML/CSS/JS，仅用于体验验证，不是正式 App 实现） */
+/* 减肥 · 高保真交互原型（HTML/CSS/JS，仅用于体验验证，不是正式 App 实现） */
 (function () {
   'use strict';
 
@@ -184,11 +184,11 @@
   function computePlan(profile) {
     const age = Number(profile.age), height = Number(profile.height), weight = Number(profile.weight), goal = Number(profile.goal);
     if (![age, height, weight, goal].every(Number.isFinite)) return { ok: false, message: '请先把身高、体重等信息填写完整。' };
-    if (age < 18 || age >= 65) return { ok: false, message: '轻禾目前只为 18–64 岁的成年人提供减脂计划。' };
+    if (age < 18 || age >= 65) return { ok: false, message: '「减肥」目前只为 18–64 岁的成年人提供减脂计划。' };
     if (height < 120 || height > 230) return { ok: false, message: '身高看起来不太对，请填写 120–230 厘米之间的数值。' };
     if (weight < 35 || weight > 250) return { ok: false, message: '体重看起来不太对，请填写 35–250 公斤之间的数值。' };
     if (goal > 250 || goal < 30) return { ok: false, message: '目标体重看起来不太对，请填写 30–250 公斤之间的数值。' };
-    if (goal >= weight) return { ok: false, message: '目标体重需要低于当前体重，轻禾目前只支持减脂计划。' };
+    if (goal >= weight) return { ok: false, message: '目标体重需要低于当前体重，「减肥」目前只支持减脂计划。' };
     const male = profile.sex === 'male';
     const factor = ({ sedentary: 1.2, light: 1.375, moderate: 1.55, high: 1.725 })[profile.activity] || 1.375;
     const bmr = 10 * weight + 6.25 * height - 5 * age + (male ? 5 : -161);
@@ -234,7 +234,7 @@
   }
 
   // ---------------------------------------------------------------- 状态与种子
-  const STORE_KEY = 'qinghe_proto_v1';
+  const STORE_KEY = 'jianfei_proto_v1';
   let memoryFallback = null;
   function loadRaw() {
     try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return memoryFallback; }
@@ -450,8 +450,8 @@
       phoneClass: 'welcome', nav: '', html: `
       <div class="sun-glow"></div>
       <header class="brand-row">
-        <div class="brand-lockup">${brandMarkMarkup()}<span class="brand-name">轻禾</span></div>
-        <span class="brand-edition">QINGHE · DAILY</span>
+        <div class="brand-lockup">${brandMarkMarkup()}<span class="brand-name">减肥</span></div>
+        <span class="brand-edition">JIANFEI · DAILY</span>
       </header>
       ${heroArt()}
       <section class="welcome-copy">
@@ -460,7 +460,7 @@
         <p class="lead">不催你瘦得快，只陪你吃得好。用一个 12 周的小计划，把身体慢慢带回舒服的节奏。</p>
       </section>
       <div class="welcome-actions">
-        <button class="btn primary" data-action="start-flow">开始我的轻禾计划 ${icon('arrow-right')}</button>
+        <button class="btn primary" data-action="start-flow">开始我的减肥计划 ${icon('arrow-right')}</button>
         <button class="restore-btn" data-action="import-json">${icon('upload')} 已有备份？从文件恢复</button>
       </div>
       <p class="welcome-privacy">${icon('shield')} 数据只保存在这台手机 · 无需注册，不联网</p>
@@ -486,13 +486,13 @@
           <div class="step-dot"><i>2</i><span>身体档案</span></div><div class="step-line"></div>
           <div class="step-dot"><i>3</i><span>12 周计划</span></div>
         </div>
-        <p>轻禾不做诊断。下面这些问题，是为了排除不适合自行减脂的情况。</p>
+        <p>「减肥」不做诊断。下面这些问题，是为了排除不适合自行减脂的情况。</p>
       </div>
       <div class="question-list">
         ${SCREEN_QUESTIONS.map((q) => {
           const yes = !!ans[q.key];
           return `<div class="question ${yes ? 'hit' : ''}" data-q="${q.key}">
-            <div class="q-text">${q.text}${yes ? '<small>有这一项时，轻禾不会生成减脂计划。</small>' : ''}</div>
+            <div class="q-text">${q.text}${yes ? '<small>有这一项时，「减肥」不会生成减脂计划。</small>' : ''}</div>
             <div class="yesno" role="group" aria-label="${q.text}">
               <button type="button" data-action="screening-answer" data-key="${q.key}" data-value="no" aria-pressed="${!yes}">没有</button>
               <button type="button" data-action="screening-answer" data-key="${q.key}" data-value="yes" aria-pressed="${yes}">有</button>
@@ -504,13 +504,13 @@
         <div class="blocked-card rise">
           <div class="bc-icon">${icon('shield')}</div>
           <h3>这次，我们先不急着算热量</h3>
-          <p>你的回答里有一些需要被更温柔、也更专业地对待的情况。轻禾不会为你生成减脂计划，也不会推荐代餐或任何产品。</p>
+          <p>你的回答里有一些需要被更温柔、也更专业地对待的情况。「减肥」不会为你生成减脂计划，也不会推荐代餐或任何产品。</p>
           <div class="blocked-reasons">${hits.map((q) => '· ' + q.hit).join('<br>')}</div>
         </div>
-        <div class="safety-note">${icon('info')}<span>可以带着这些记录去咨询医生或注册营养师。你仍然可以使用轻禾，只记录饮食、体重和活动，不设热量目标，也不评判。</span></div>
+        <div class="safety-note">${icon('info')}<span>可以带着这些记录去咨询医生或注册营养师。你仍然可以使用「减肥」，只记录饮食、体重和活动，不设热量目标，也不评判。</span></div>
         <div style="height:16px"></div>
       ` : `
-        <div class="safety-note">${icon('info')}<span>轻禾提供日常自我管理的参考，不替代医生、营养师或心理专业人士的诊断与治疗。如果情况有变化，请先咨询专业人士。</span></div>
+        <div class="safety-note">${icon('info')}<span>「减肥」提供日常自我管理的参考，不替代医生、营养师或心理专业人士的诊断与治疗。如果情况有变化，请先咨询专业人士。</span></div>
         <div style="height:16px"></div>
       `}`
     };
@@ -576,7 +576,7 @@
         </div>
       </div>
       <div id="plan-preview">${planPreviewHTML(res)}</div>
-      <p class="safety-note">${icon('info')}<span>减脂速度参考：每周不超过体重的 1%。轻禾不会推荐极低热量饮食；女性不低于 1200 千卡、男性不低于 1500 千卡。儿童、青少年、孕哺期及有相关疾病者请咨询专业人士。</span></p>
+      <p class="safety-note">${icon('info')}<span>减脂速度参考：每周不超过体重的 1%。「减肥」不会推荐极低热量饮食；女性不低于 1200 千卡、男性不低于 1500 千卡。儿童、青少年、孕哺期及有相关疾病者请咨询专业人士。</span></p>
       <div style="height:24px"></div>`
     };
   }
@@ -586,7 +586,7 @@
       return {
         phoneClass: '', nav: '', html: `
         ${topbar({ back: 'welcome', kicker: '12 周计划', title: '你的 12 周节奏' })}
-        <div class="empty-state"><div class="es-icon">${icon('sprout')}</div><h3>还没有生成计划</h3><p>先完成健康筛查和身体档案，<br>轻禾会和你一起排好这 12 周的节奏。</p><button class="btn primary" style="margin-top:16px" data-action="go" data-page="screening">开始建立计划 ${icon('arrow-right')}</button></div>`
+        <div class="empty-state"><div class="es-icon">${icon('sprout')}</div><h3>还没有生成计划</h3><p>先完成健康筛查和身体档案，<br>「减肥」会和你一起排好这 12 周的节奏。</p><button class="btn primary" style="margin-top:16px" data-action="go" data-page="screening">开始建立计划 ${icon('arrow-right')}</button></div>`
       };
     }
     const p = state.profile, plan = state.plan;
@@ -603,7 +603,7 @@
       </div>`, html: `
       ${topbar({ back: 'profile', kicker: '第 3 步 · 共 3 步', title: '你的 12 周节奏' })}
       <section class="plan-hero rise">
-        <div class="ph-kicker">${icon('leaf')} QINGHE · 12-WEEK RHYTHM</div>
+        <div class="ph-kicker">${icon('leaf')} JIANFEI · 12-WEEK RHYTHM</div>
         <h2>不赶路，<br><span>也在往前走。</span></h2>
         <p class="ph-sub">按现在的信息估算，12 周约减 ${(weekly * 12).toFixed(1)} kg。实际速度会随身体适应变慢，第 14 天起每两周复盘，再决定要不要微调。</p>
         <div class="ph-stats">
@@ -955,7 +955,7 @@
     on_track: ['稳稳地下降，<br><em>就很好。</em>', '本周 7 日均值处于 0.2%–1% 的温和区间。不需要再加码，保持现在的节奏。'],
     insufficient: ['先好好记录，<br><em>不急着调整。</em>', '目前的称重或饮食记录还不够完整，这一期先不下结论，也不改目标。'],
     protein_first: ['先把蛋白质<br><em>吃够。</em>', '平台期已确认，但蛋白质达标天数还偏少。先把每餐的蛋白质补足，再考虑调整热量。'],
-    underweight: ['体重偏轻了，<br><em>先停下来。</em>', '按目前体重，BMI 已低于 18.5。轻禾不建议继续减脂，请咨询医生或营养师。'],
+    underweight: ['体重偏轻了，<br><em>先停下来。</em>', '按目前体重，BMI 已低于 18.5。「减肥」不建议继续减脂，请咨询医生或营养师。'],
     manual: ['记录本身，<br><em>就很有意义。</em>', '记录模式不设置热量目标，也不给出增减建议。你只是在看见自己的节奏。'],
     accepted: ['新的节奏，<br><em>明天开始。</em>', '调整已经准备好。今天仍按原来的目标，不需要在晚上补做任何事。'],
     declined: ['按自己的节奏，<br><em>慢慢来。</em>', '已尊重你的选择。未来 14 天内不会再提醒这条建议，想重新考虑时可以随时回来。']
@@ -965,7 +965,7 @@
     if (m === 'plateau' || m === 'increase') {
       const dec = r.delta < 0;
       return `<section class="recommend-card">
-        <div class="rc-eyebrow">${icon('sparkles')} 轻禾的建议 · 可采纳，也可不采纳</div>
+        <div class="rc-eyebrow">${icon('sparkles')} 「减肥」的建议 · 可采纳，也可不采纳</div>
         <h3>${dec ? '把每日预算，轻轻收一点' : '把每日预算，加回一点'}</h3>
         <p class="rc-desc">${dec ? '平台期已连续两次得到确认，饮食记录和蛋白质完成度都不错。每天减少 100 千卡，比继续少吃一顿更温和。' : '这一周的下降超过 1%。每天加回 100 千卡，仍然保留温和缺口，也给身体多一点余量。'}</p>
         <div class="rc-compare">
@@ -1013,7 +1013,7 @@
     }
     if (m === 'on_track') {
       return `<section class="recommend-card calm">
-        <div class="rc-eyebrow">${icon('sprout')} 轻禾的观察</div>
+        <div class="rc-eyebrow">${icon('sprout')} 「减肥」的观察</div>
         <h3>节奏刚刚好，保持就好</h3>
         <p class="rc-desc">本周 7 日均值下降 ${r.ev.changePct != null ? Math.abs(r.ev.changePct).toFixed(2) : '—'}%，处于温和区间。不需要减少热量，也不需要加练来「加速」。继续好好吃饭、按自己的节奏动一动。</p>
         <div class="rc-actions"><button class="btn soft" data-action="go" data-page="today">回到今天</button></div>
@@ -1024,7 +1024,7 @@
       return `<section class="recommend-card warm">
         <div class="rc-eyebrow">${icon('clock')} 先观察 · 下一次评估在 14 天后</div>
         <h3>${plateau ? '先观察，不急着改' : '先确认，暂时别继续少吃'}</h3>
-        <p class="rc-desc">${plateau ? '这一周的周均变化落在平台区间，但单次评估还不能确认平台期。继续按现在的目标吃饭、记录，两周后再看趋势；不需要提前少吃。' : '这一周下降超过 1%，可能受称重时间、饮水和睡眠影响。先确认记录是否完整；如果下一次评估仍然偏快，轻禾会建议把每日预算加回 100 千卡。如果感到头晕、乏力或月经异常，请及时咨询专业人士。'}</p>
+        <p class="rc-desc">${plateau ? '这一周的周均变化落在平台区间，但单次评估还不能确认平台期。继续按现在的目标吃饭、记录，两周后再看趋势；不需要提前少吃。' : '这一周下降超过 1%，可能受称重时间、饮水和睡眠影响。先确认记录是否完整；如果下一次评估仍然偏快，「减肥」会建议把每日预算加回 100 千卡。如果感到头晕、乏力或月经异常，请及时咨询专业人士。'}</p>
         <div class="rc-actions"><button class="btn soft" data-action="go" data-page="today">知道了，继续记录</button></div>
       </section>`;
     }
@@ -1041,7 +1041,7 @@
       return `<section class="recommend-card warm">
         <div class="rc-eyebrow">${icon('shield')} 请先停下来</div>
         <h3>体重偏轻了，先照顾好自己</h3>
-        <p class="rc-desc">按目前的体重（${b ? b.bmi : '—'}，BMI 低于 18.5），轻禾不会给出继续减脂的建议。这不是需要自责的事。请预约医生或注册营养师，一起看看接下来的体重与饮食安排；这段时间可以先使用记录模式。</p>
+        <p class="rc-desc">按目前的体重（${b ? b.bmi : '—'}，BMI 低于 18.5），「减肥」不会给出继续减脂的建议。这不是需要自责的事。请预约医生或注册营养师，一起看看接下来的体重与饮食安排；这段时间可以先使用记录模式。</p>
         <div class="rc-actions"><button class="btn soft" data-action="go" data-page="today">回到今天</button></div>
       </section>`;
     }
@@ -1056,7 +1056,7 @@
     return `<section class="recommend-card calm">
       <div class="rc-eyebrow">${icon('clock')} 数据还不够，这一期不调整</div>
       <h3>再给记录一点时间</h3>
-      <p class="rc-desc">这一期的饮食有效记录 ${r.ev.effectiveDays} 天，称重 ${r.ev.readingsRecent + r.ev.readingsPrior} 次。轻禾需要至少 7 天有效饮食记录、且前后 7 天各至少 3 次称重，才会评估是否调整。这一期不改变任何目标，你也不用补记。</p>
+      <p class="rc-desc">这一期的饮食有效记录 ${r.ev.effectiveDays} 天，称重 ${r.ev.readingsRecent + r.ev.readingsPrior} 次。「减肥」需要至少 7 天有效饮食记录、且前后 7 天各至少 3 次称重，才会评估是否调整。这一期不改变任何目标，你也不用补记。</p>
       <div class="rc-actions"><button class="btn soft" data-action="go" data-page="today">回到今天</button></div>
     </section>`;
   }
@@ -1137,7 +1137,7 @@
       </div>
       <div class="settings-footer">
         <div class="privacy-pill">${icon('lock')} 本地存储 · 无网络权限 · 无账号系统</div>
-        <br><br><b>轻禾 QINGHE</b>v1.0 交互原型 · 示例数据仅用于演示<br>好好吃饭，就是照顾自己。
+        <br><br><b>减肥 JIANFEI</b>v1.0 交互原型 · 示例数据仅用于演示<br>好好吃饭，就是照顾自己。
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>`
     };
@@ -1384,7 +1384,7 @@
   function backupPayload() {
     const data = {};
     BACKUP_KEYS.forEach((k) => { data[k] = state[k] === undefined ? blankState()[k] : state[k]; });
-    return { schema: 'qinghe-backup', version: 1, app: '轻禾 QINGHE', exportedAt: new Date().toISOString(), data };
+    return { schema: 'jianfei-backup', version: 1, app: '减肥 JIANFEI', exportedAt: new Date().toISOString(), data };
   }
   function triggerDownload(filename, content, mime) {
     const blob = new Blob([content], { type: mime });
@@ -1398,7 +1398,7 @@
       const payload = backupPayload();
       const checksum = await sha256Hex(stableStringify(payload));
       const envelope = { ...payload, integrity: { algorithm: 'SHA-256', checksum } };
-      triggerDownload(`qinghe-backup-${TODAY}.json`, JSON.stringify(envelope, null, 2), 'application/json;charset=utf-8');
+      triggerDownload(`jianfei-backup-${TODAY}.json`, JSON.stringify(envelope, null, 2), 'application/json;charset=utf-8');
       showToast('JSON 备份已导出 · 含 SHA-256 校验');
     } catch (err) { showToast('导出失败：' + (err && err.message ? err.message : '未知错误')); }
   }
@@ -1410,7 +1410,7 @@
     const header = ['日期', '餐次', '食物名称', '份量_克', '份量描述', '热量_千卡', '蛋白质_g', '碳水_g', '脂肪_g', '记录时间'];
     const rows = state.logs.slice().sort((a, b) => a.day === b.day ? (a.at || 0) - (b.at || 0) : a.day.localeCompare(b.day)).map((e) => [e.day, MEAL_LABEL[e.meal] || e.meal, e.name, e.grams, e.portionLabel || '', e.kcal, e.p, e.c, e.f, e.at ? new Date(e.at).toLocaleString('zh-CN', { hour12: false }) : '']);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
-    triggerDownload(`qinghe-meals-${TODAY}.csv`, csv, 'text/csv;charset=utf-8');
+      triggerDownload(`jianfei-meals-${TODAY}.csv`, csv, 'text/csv;charset=utf-8');
     showToast(`饮食 CSV 已导出 · ${rows.length} 条记录`);
   }
   async function importJsonFile(file) {
@@ -1420,7 +1420,7 @@
       const text = await file.text();
       let obj;
       try { obj = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (_) { throw new Error('这不是有效的 JSON 文件'); }
-      if (!obj || obj.schema !== 'qinghe-backup' || obj.version !== 1) throw new Error('不是受支持的轻禾备份（需为 v1）');
+      if (!obj || obj.schema !== 'jianfei-backup' || obj.version !== 1) throw new Error('不是受支持的减肥备份（需为 v1）');
       if (!obj.data || typeof obj.data !== 'object' || !Array.isArray(obj.data.logs) || !Array.isArray(obj.data.weights)) throw new Error('备份缺少饮食或体重数据');
       if (!obj.integrity || obj.integrity.algorithm !== 'SHA-256' || !/^[a-f0-9]{64}$/i.test(obj.integrity.checksum || '')) throw new Error('备份缺少有效的 SHA-256 校验值，无法确认完整性');
       const { integrity, ...payload } = obj;
@@ -1458,7 +1458,7 @@
   function openPrivacySheet() {
     openSheet(`<div class="sheet-backdrop" data-action="close-sheet"><div class="sheet" data-action="noop" role="dialog" aria-modal="true" aria-label="隐私与数据说明">
       <div class="sheet-grab"></div>
-      <div class="sheet-head"><div><h3>你的记录，留在自己手里</h3><div class="sub">轻禾 v1.0 · 本地优先</div></div><button class="icon-btn ghost" data-action="close-sheet" aria-label="关闭">${icon('close')}</button></div>
+      <div class="sheet-head"><div><h3>你的记录，留在自己手里</h3><div class="sub">减肥 v1.0 · 本地优先</div></div><button class="icon-btn ghost" data-action="close-sheet" aria-label="关闭">${icon('close')}</button></div>
       <div class="portion-note" style="margin-top:0">${icon('lock')}<span><b>只存在本机。</b> 档案、饮食、体重、活动与提醒设置保存在这台设备的应用本地存储中，不需要账号，不向服务器上传，也不请求网络权限。</span></div>
       <div class="portion-note">${icon('download')}<span><b>你随时可以带走。</b> JSON 备份包含完整数据与 SHA-256 完整性校验；CSV 仅导出饮食明细，方便在表格软件中查看。请自行妥善保管导出的文件。</span></div>
       <div class="portion-note">${icon('info')}<span><b>卸载或清空会移除记录。</b> 原型阶段通过浏览器本地存储模拟；正式 Android 版卸载应用会清除数据库，请在卸载前先导出备份。</span></div>
