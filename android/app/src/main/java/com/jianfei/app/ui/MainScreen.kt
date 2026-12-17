@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +61,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 enum class MainTab(val label: String) {
-    TODAY("今日"), DIET("饮食"), TREND("趋势"), ME("我的"),
+    TODAY("今日"), RECORD("记录"), TREND("趋势"), ME("我的"),
 }
 
 private data class DeleteRequest(val title: String, val message: String, val onConfirm: () -> Unit)
@@ -65,13 +69,19 @@ private data class DeleteRequest(val title: String, val message: String, val onC
 @Composable
 fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
+    var showRecordMenu by rememberSaveable { mutableStateOf(false) }
     var showFood by remember { mutableStateOf(false) }
     var showWeight by remember { mutableStateOf(false) }
     var showExercise by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
+    LaunchedEffect(s.message, s.canUndoWater) {
+        val message = s.message ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(message = message, actionLabel = if (s.canUndoWater) "撤回" else null)
+        if (result == SnackbarResult.ActionPerformed && s.canUndoWater) vm.undoWater(s.today)
+        vm.clearMessage()
+    }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
     if (showReview) {
         ReviewScreen(s, vm) {
@@ -112,16 +122,33 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     }
     Scaffold(
         containerColor = Bg,
-        snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) } },
-        bottomBar = { QingheBottomBar(tab, onTab = { tab = it }, onAdd = { showFood = true }) },
+        snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp)) } },
+        bottomBar = {
+            QingheBottomBar(
+                tab = tab,
+                isAddExpanded = showRecordMenu,
+                onTab = { tab = it; showRecordMenu = false },
+                onAdd = { showRecordMenu = !showRecordMenu },
+            )
+        },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            when (tab) {
-                MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onDiet = { tab = MainTab.DIET })
-                MainTab.DIET -> DietScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete)
-                MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete)
-                MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview)
+            Box(Modifier.fillMaxSize().then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)) {
+                when (tab) {
+                    MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD })
+                    MainTab.RECORD -> RecordScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete)
+                    MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete)
+                    MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview)
+                }
             }
+            RecordQuickMenu(
+                visible = showRecordMenu,
+                onDismiss = { showRecordMenu = false },
+                onFood = { showRecordMenu = false; showFood = true },
+                onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
+                onWeight = { showRecordMenu = false; showWeight = true },
+                onExercise = { showRecordMenu = false; showExercise = true },
+            )
         }
     }
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
@@ -136,7 +163,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
 }
 
 @Composable
-private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () -> Unit) {
+private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTab) -> Unit, onAdd: () -> Unit) {
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 9.dp)) {
         val shape = RoundedCornerShape(28.dp)
         Row(
@@ -144,7 +171,7 @@ private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () ->
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf(MainTab.TODAY, MainTab.DIET).forEach { item ->
+            listOf(MainTab.TODAY, MainTab.RECORD).forEach { item ->
                 BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
@@ -153,14 +180,16 @@ private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () ->
             }
         }
         val circle = CircleShape
+        val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
             Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).size(58.dp).softShadow(circle, 12.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
-                .clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "记一餐" },
+                .clickable(role = Role.Button, onClick = onAdd)
+                .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
-            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(26.dp), 2.2.dp)
+            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(26.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
@@ -169,7 +198,7 @@ private fun QingheBottomBar(tab: MainTab, onTab: (MainTab) -> Unit, onAdd: () ->
 private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val glyph = when (item) {
         MainTab.TODAY -> AppGlyph.HOME
-        MainTab.DIET -> AppGlyph.MEAL
+        MainTab.RECORD -> AppGlyph.JOURNAL
         MainTab.TREND -> AppGlyph.TREND
         MainTab.ME -> AppGlyph.PERSON
     }
@@ -253,7 +282,7 @@ private fun TodayScreen(
     onWeight: () -> Unit,
     onExercise: () -> Unit,
     onWater: () -> Unit,
-    onDiet: () -> Unit,
+    onRecord: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName.ifBlank { "小禾" }
@@ -306,10 +335,10 @@ private fun TodayScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("今天的餐盘", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
             Row(
-                Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onDiet).padding(horizontal = 8.dp),
+                Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("饮食日记", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("今日记录", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(4.dp))
                 AppIcon(AppGlyph.ARROW_RIGHT, Green700, Modifier.size(15.dp), 1.9.dp)
             }
@@ -566,7 +595,7 @@ private fun MealGlyph(tone: MealTone, size: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun DietScreen(
+private fun RecordScreen(
     s: AppUiState,
     plan: PlanEntity?,
     entries: List<FoodEntryEntity>,
@@ -585,7 +614,7 @@ private fun DietScreen(
     LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
     val consumed = entries.sumOf { it.kcal }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader("一日三餐，慢慢吃", "饮食日记")
+        PageHeader("吃、喝、动、称，都在这里", "今日记录")
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LightCalorieRing(consumed, plan?.targetKcal)

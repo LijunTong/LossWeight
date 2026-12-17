@@ -54,7 +54,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class AppGlyph {
-    HOME, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
+    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO,
 }
@@ -82,6 +82,12 @@ fun AppIcon(
                 path { moveTo(w * .12f, h * .48f); lineTo(w * .5f, h * .16f); lineTo(w * .88f, h * .48f) }
                 path { moveTo(w * .24f, h * .43f); lineTo(w * .24f, h * .84f); lineTo(w * .76f, h * .84f); lineTo(w * .76f, h * .43f) }
                 path { moveTo(w * .43f, h * .84f); lineTo(w * .43f, h * .64f); lineTo(w * .57f, h * .64f); lineTo(w * .57f, h * .84f) }
+            }
+            AppGlyph.JOURNAL -> {
+                drawRoundRect(tint, at(.19f, .1f), Size(w * .62f, h * .8f), CornerRadius(w * .12f), style = stroke)
+                line(.34f, .36f, .66f, .36f)
+                line(.34f, .52f, .66f, .52f)
+                line(.34f, .68f, .54f, .68f)
             }
             AppGlyph.TREND -> {
                 path { moveTo(w * .12f, h * .7f); lineTo(w * .34f, h * .48f); lineTo(w * .53f, h * .63f); lineTo(w * .86f, h * .26f) }

@@ -72,6 +72,7 @@ data class AppUiState(
     val prefs: AppPreferences = AppPreferences(),
     val today: LocalDate = LocalDate.now(),
     val message: String? = null,
+    val canUndoWater: Boolean = false,
     val reviewSession: ReviewSession? = null,
     val reviewBusy: Boolean = false,
     val reviewDue: Boolean = false,
@@ -98,7 +99,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
 
     init {
         io.launch {
-            runCatching { repo.initialize() }.onFailure { e -> _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。") } }
+            runCatching { repo.initialize() }.onFailure { e -> _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。", canUndoWater = false) } }
             _state.update { it.copy(loading = false) }
             launch { repo.consentFlow.collect { v -> _state.update { it.copy(consent = v) } } }
             launch { repo.screeningFlow.collect { v -> _state.update { it.copy(screening = v) } } }
@@ -118,13 +119,13 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
     }
 
     private fun now() = System.currentTimeMillis()
-    private fun act(success: String = "已记录", block: suspend () -> String?): Unit {
+    private fun act(success: String = "已记录", canUndo: Boolean = false, block: suspend () -> String?): Unit {
         io.launch {
             val err = runCatching { block() }.getOrElse { "保存失败，请稍后重试。" }
-            _state.update { it.copy(message = err ?: success) }
+            _state.update { it.copy(message = err ?: success, canUndoWater = err == null && canUndo) }
         }
     }
-    fun clearMessage() = _state.update { it.copy(message = null) }
+    fun clearMessage() = _state.update { it.copy(message = null, canUndoWater = false) }
     fun refreshToday() = _state.update { it.copy(today = LocalDate.now()) }
     fun acceptConsent() = act("已了解，开始设置") { repo.acceptConsent(now()); null }
     fun saveScreening(result: ScreeningResult) = act("筛查结果已保存") { repo.saveScreening(result, now()); null }
@@ -138,7 +139,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
     fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
-    fun addWater(day: LocalDate, ml: Int) = act("已记下一杯水") { repo.addWater(day.toEpochDay(), ml, now()); null }
+    fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
     fun saveWeight(day: LocalDate, kg: Double) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now()) }
@@ -149,7 +150,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
     fun deleteExercise(id: String) = act("已删除这条运动记录") { repo.deleteExercise(id); null }
 
     fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
-    fun notifyUser(message: String) = _state.update { it.copy(message = message) }
+    fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false) }
     fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
         val prefs = repo.settings.current()
         if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
@@ -173,7 +174,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         _state.update { it.copy(backupBusy = true) }
         io.launch {
             val error = runCatching { repo.backup.writeBackupTo(uri) }.getOrElse { "导出未完成，请稍后重试；本地记录未受影响。" }
-            _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。") }
+            _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。", canUndoWater = false) }
         }
     }
     fun pickBackup(uri: Uri) {
@@ -182,8 +183,8 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         io.launch {
             val result = runCatching { repo.backup.readAndDecode(uri) }.getOrElse { BackupParseResult.Failure("无法读取备份文件，未导入。") }
             when (result) {
-                is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null) }
-                is BackupParseResult.Failure -> _state.update { it.copy(backupBusy = false, message = result.message) }
+                is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null, canUndoWater = false) }
+                is BackupParseResult.Failure -> _state.update { it.copy(backupBusy = false, message = result.message, canUndoWater = false) }
             }
         }
     }
@@ -198,7 +199,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
         io.launch {
             val error = runCatching { repo.backup.restore(envelope) }.getOrElse { "恢复失败，本地数据已保留。请稍后重试。" }
             if (error == null) runCatching { repo.syncReminders() }
-            _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。") }
+            _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。", canUndoWater = false) }
         }
     }
 
