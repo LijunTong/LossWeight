@@ -196,7 +196,8 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
             Modifier.fillMaxWidth().height(70.dp).softShadow(shape, 14.dp).clip(shape).background(Paper),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            val slotWidth = maxWidth / 5
+            val sidePadding = 6.dp
+            val slotWidth = (maxWidth - sidePadding * 2) / 5
             val selectedSlot = slots.indexOf(tab)
             val indicatorX by animateDpAsState(
                 targetValue = slotWidth * selectedSlot,
@@ -205,8 +206,8 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
             )
             val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
             Box(
-                Modifier.align(Alignment.CenterStart).offset { IntOffset((indicatorX + 5.dp).roundToPx(), 8.dp.roundToPx()) }
-                    .width(slotWidth - 10.dp).height(54.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.align(Alignment.CenterStart).offset { IntOffset((sidePadding + indicatorX + 4.dp).roundToPx(), 0) }
+                    .width(slotWidth - 8.dp).height(54.dp).clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
