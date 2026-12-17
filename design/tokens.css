@@ -1,0 +1,75 @@
+/* 轻禾 · 设计变量
+   主张：给认真生活、但不想被数字追着跑的人，一本清晨田野里的饮食手账。
+   记忆画面：微凉晨雾里的一只暖白陶碗，旁边是刚冒芽的青柠色叶子。
+   材质与字体：哑光纸感底、深松针绿大色块、宋体大标题配等宽数字。 */
+:root {
+  /* 画布与表面 */
+  --bg: #eef2e9;
+  --bg-deep: #e4eadf;
+  --surface: #fffdf7;
+  --surface-soft: #f7f6ee;
+  --surface-sink: #edf1e7;
+  --ink: #16261f;
+  --ink-soft: #34463d;
+  --muted: #65756c;
+  --faint: #8c9991;
+  --line: rgba(27, 58, 45, 0.1);
+  --line-strong: rgba(27, 58, 45, 0.18);
+
+  /* 品牌色 */
+  --green-950: #0e2e25;
+  --green-900: #143e33;
+  --green-800: #1b5041;
+  --green-700: #236654;
+  --green-600: #32806b;
+  --green-100: #dcebe1;
+  --green-50: #eaf3ec;
+  --lime: #d8e8ab;
+  --lime-strong: #c5dd88;
+  --lime-ink: #263d22;
+  --apricot: #ef9368;
+  --apricot-strong: #e47e50;
+  --apricot-soft: #fbe6d7;
+  --apricot-ink: #8a4426;
+  --mist: #dbe8ea;
+  --mist-strong: #9dc3c8;
+  --mist-ink: #2e5960;
+  --butter: #f4e7b8;
+  --danger: #b64a3d;
+  --danger-soft: #fbebe7;
+  --warning: #a8751f;
+  --warning-soft: #fbf1da;
+
+  /* 宏量与类别 */
+  --protein: #6fb39c;
+  --protein-deep: #2f725f;
+  --carbs: #b9cf82;
+  --carbs-deep: #637d2e;
+  --fat: #ef9b72;
+  --fat-deep: #a35632;
+  --cat-grain: #f4e4be;
+  --cat-protein: #dcead9;
+  --cat-vegetable: #e4efc9;
+  --cat-fruit: #fde3d3;
+  --cat-dairy: #e5edf3;
+  --cat-drink: #d9ecec;
+  --cat-dish: #f1e7d7;
+  --cat-snack: #f5e2e4;
+
+  /* 字体 */
+  --font-ui: "MiSans", "HarmonyOS Sans SC", "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --font-num: "DIN Alternate", "SF Pro Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+
+  /* 尺度 */
+  --r-xs: 10px;
+  --r-sm: 14px;
+  --r-md: 20px;
+  --r-lg: 26px;
+  --r-xl: 32px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 30px -22px rgba(18, 46, 37, 0.28);
+  --shadow-float: 0 18px 36px -16px rgba(14, 46, 37, 0.35);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --safe-top: 54px;
+  --safe-bottom: 34px;
+}

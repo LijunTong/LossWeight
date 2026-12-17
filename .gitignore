@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+*.key
+*.pem
+credentials*
+*.log
+.DS_Store
+Thumbs.db
