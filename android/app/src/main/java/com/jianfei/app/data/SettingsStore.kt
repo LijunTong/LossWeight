@@ -1,0 +1,137 @@
+package com.jianfei.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import java.io.IOException
+
+private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+
+@Serializable
+data class AppPreferences(
+    val displayName: String = "",
+    val breakfastEnabled: Boolean = false,
+    val breakfastMinutes: Int = 8 * 60,
+    val lunchEnabled: Boolean = false,
+    val lunchMinutes: Int = 12 * 60 + 15,
+    val dinnerEnabled: Boolean = false,
+    val dinnerMinutes: Int = 18 * 60 + 30,
+    val weightEnabled: Boolean = false,
+    val weightMinutes: Int = 9 * 60,
+    val waterEnabled: Boolean = false,
+    val waterMinutes: Int = 10 * 60,
+    val weeklyReviewEnabled: Boolean = false,
+    val waterGoalMl: Int = 1500,
+    val waterServingMl: Int = 250,
+    val stepGoal: Int = 6000,
+) {
+    fun isReminderEnabled(kind: String): Boolean = when (kind) {
+        "BREAKFAST" -> breakfastEnabled
+        "LUNCH" -> lunchEnabled
+        "DINNER" -> dinnerEnabled
+        "WEIGHT" -> weightEnabled
+        "WATER" -> waterEnabled
+        "WEEKLY" -> weeklyReviewEnabled
+        else -> false
+    }
+
+    fun reminderMinutes(kind: String): Int = when (kind) {
+        "BREAKFAST" -> breakfastMinutes
+        "LUNCH" -> lunchMinutes
+        "DINNER" -> dinnerMinutes
+        "WEIGHT" -> weightMinutes
+        "WATER" -> waterMinutes
+        "WEEKLY" -> 10 * 60
+        else -> 0
+    }
+
+    fun enabledReminderCount(): Int = listOf(breakfastEnabled, lunchEnabled, dinnerEnabled, weightEnabled, waterEnabled, weeklyReviewEnabled).count { it }
+}
+
+/** 设置只存偏好，不存健康记录；提醒时间以当天 0 点起的分钟数保存。 */
+class SettingsStore(private val context: Context) {
+    private object Keys {
+        val displayName = stringPreferencesKey("display_name")
+        val breakfastEnabled = booleanPreferencesKey("breakfast_enabled")
+        val breakfastMinutes = intPreferencesKey("breakfast_minutes")
+        val lunchEnabled = booleanPreferencesKey("lunch_enabled")
+        val lunchMinutes = intPreferencesKey("lunch_minutes")
+        val dinnerEnabled = booleanPreferencesKey("dinner_enabled")
+        val dinnerMinutes = intPreferencesKey("dinner_minutes")
+        val weightEnabled = booleanPreferencesKey("weight_enabled")
+        val weightMinutes = intPreferencesKey("weight_minutes")
+        val waterEnabled = booleanPreferencesKey("water_enabled")
+        val waterMinutes = intPreferencesKey("water_minutes")
+        val weeklyReviewEnabled = booleanPreferencesKey("weekly_review_enabled")
+        val waterGoalMl = intPreferencesKey("water_goal_ml")
+        val stepGoal = intPreferencesKey("step_goal")
+    }
+
+    val preferences: Flow<AppPreferences> = context.settingsDataStore.data
+        .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
+        .map { p ->
+            val defaults = AppPreferences()
+            AppPreferences(
+                displayName = p[Keys.displayName] ?: defaults.displayName,
+                breakfastEnabled = p[Keys.breakfastEnabled] ?: defaults.breakfastEnabled,
+                breakfastMinutes = p[Keys.breakfastMinutes] ?: defaults.breakfastMinutes,
+                lunchEnabled = p[Keys.lunchEnabled] ?: defaults.lunchEnabled,
+                lunchMinutes = p[Keys.lunchMinutes] ?: defaults.lunchMinutes,
+                dinnerEnabled = p[Keys.dinnerEnabled] ?: defaults.dinnerEnabled,
+                dinnerMinutes = p[Keys.dinnerMinutes] ?: defaults.dinnerMinutes,
+                weightEnabled = p[Keys.weightEnabled] ?: defaults.weightEnabled,
+                weightMinutes = p[Keys.weightMinutes] ?: defaults.weightMinutes,
+                waterEnabled = p[Keys.waterEnabled] ?: defaults.waterEnabled,
+                waterMinutes = p[Keys.waterMinutes] ?: defaults.waterMinutes,
+                weeklyReviewEnabled = p[Keys.weeklyReviewEnabled] ?: defaults.weeklyReviewEnabled,
+                waterGoalMl = (p[Keys.waterGoalMl] ?: defaults.waterGoalMl).coerceIn(500, 5000),
+                stepGoal = (p[Keys.stepGoal] ?: defaults.stepGoal).coerceIn(1000, 50000),
+            )
+    }
+
+    suspend fun current(): AppPreferences = preferences.first()
+    suspend fun saveDisplayName(value: String) = edit { it[Keys.displayName] = value.trim().take(20) }
+    suspend fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = edit {
+        val clamped = minutes.coerceIn(0, 23 * 60 + 59)
+        when (kind) {
+            "BREAKFAST" -> { it[Keys.breakfastEnabled] = enabled; it[Keys.breakfastMinutes] = clamped }
+            "LUNCH" -> { it[Keys.lunchEnabled] = enabled; it[Keys.lunchMinutes] = clamped }
+            "DINNER" -> { it[Keys.dinnerEnabled] = enabled; it[Keys.dinnerMinutes] = clamped }
+            "WEIGHT" -> { it[Keys.weightEnabled] = enabled; it[Keys.weightMinutes] = clamped }
+            "WATER" -> { it[Keys.waterEnabled] = enabled; it[Keys.waterMinutes] = clamped }
+        }
+    }
+    suspend fun saveWeeklyReview(enabled: Boolean) = edit { it[Keys.weeklyReviewEnabled] = enabled }
+    suspend fun saveGoals(waterMl: Int, steps: Int) = edit {
+        it[Keys.waterGoalMl] = waterMl.coerceIn(500, 5000)
+        it[Keys.stepGoal] = steps.coerceIn(1000, 50000)
+    }
+    suspend fun replaceAll(value: AppPreferences) = edit {
+        it.clear()
+        it[Keys.displayName] = value.displayName.take(20)
+        it[Keys.breakfastEnabled] = value.breakfastEnabled
+        it[Keys.breakfastMinutes] = value.breakfastMinutes.coerceIn(0, 1439)
+        it[Keys.lunchEnabled] = value.lunchEnabled
+        it[Keys.lunchMinutes] = value.lunchMinutes.coerceIn(0, 1439)
+        it[Keys.dinnerEnabled] = value.dinnerEnabled
+        it[Keys.dinnerMinutes] = value.dinnerMinutes.coerceIn(0, 1439)
+        it[Keys.weightEnabled] = value.weightEnabled
+        it[Keys.weightMinutes] = value.weightMinutes.coerceIn(0, 1439)
+        it[Keys.waterEnabled] = value.waterEnabled
+        it[Keys.waterMinutes] = value.waterMinutes.coerceIn(0, 1439)
+        it[Keys.weeklyReviewEnabled] = value.weeklyReviewEnabled
+        it[Keys.waterGoalMl] = value.waterGoalMl.coerceIn(500, 5000)
+        it[Keys.stepGoal] = value.stepGoal.coerceIn(1000, 50000)
+    }
+    private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.settingsDataStore.edit { block(it) }
+    }
+}

@@ -1,0 +1,983 @@
+{
+  "version": "demo-2026.12.1",
+  "items": [
+    {
+      "id": "demo_oats",
+      "name": "燕麦片",
+      "aliases": [
+        "燕麦",
+        "麦片",
+        "oats"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 377,
+      "proteinPer100g": 13.2,
+      "carbsPer100g": 60,
+      "fatPer100g": 6.7,
+      "portions": [
+        {
+          "id": "demo_oats_p1",
+          "label": "1 份",
+          "grams": 40,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_rice_cooked",
+      "name": "糙米饭",
+      "aliases": [
+        "糙米",
+        "杂粮饭"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 111,
+      "proteinPer100g": 2.6,
+      "carbsPer100g": 23,
+      "fatPer100g": 0.9,
+      "portions": [
+        {
+          "id": "demo_rice_cooked_p1",
+          "label": "半碗",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_rice_cooked_p2",
+          "label": "1 小碗",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": true
+        },
+        {
+          "id": "demo_rice_cooked_p3",
+          "label": "1 大碗",
+          "grams": 200,
+          "sortOrder": 2,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_rice_white",
+      "name": "白米饭",
+      "aliases": [
+        "白米",
+        "大米饭"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 116,
+      "proteinPer100g": 2.6,
+      "carbsPer100g": 25.9,
+      "fatPer100g": 0.3,
+      "portions": [
+        {
+          "id": "demo_rice_white_p1",
+          "label": "半碗",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_rice_white_p2",
+          "label": "1 小碗",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": true
+        },
+        {
+          "id": "demo_rice_white_p3",
+          "label": "1 大碗",
+          "grams": 200,
+          "sortOrder": 2,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_sweet_potato",
+      "name": "蒸红薯",
+      "aliases": [
+        "红薯",
+        "地瓜",
+        "番薯"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 86,
+      "proteinPer100g": 1.6,
+      "carbsPer100g": 20.1,
+      "fatPer100g": 0.1,
+      "portions": [
+        {
+          "id": "demo_sweet_potato_p1",
+          "label": "1 小个",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_sweet_potato_p2",
+          "label": "1 大个",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_corn",
+      "name": "甜玉米",
+      "aliases": [
+        "玉米",
+        "玉米棒"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 112,
+      "proteinPer100g": 4,
+      "carbsPer100g": 22.8,
+      "fatPer100g": 1.2,
+      "portions": [
+        {
+          "id": "demo_corn_p1",
+          "label": "半根",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_corn_p2",
+          "label": "1 根",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_wholewheat_bread",
+      "name": "全麦面包",
+      "aliases": [
+        "全麦吐司",
+        "面包"
+      ],
+      "category": "GRAIN",
+      "kcalPer100g": 246,
+      "proteinPer100g": 9,
+      "carbsPer100g": 45,
+      "fatPer100g": 3,
+      "portions": [
+        {
+          "id": "demo_wholewheat_bread_p1",
+          "label": "1 片",
+          "grams": 40,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_wholewheat_bread_p2",
+          "label": "2 片",
+          "grams": 80,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_chicken_breast",
+      "name": "香煎鸡胸肉",
+      "aliases": [
+        "鸡胸",
+        "鸡胸肉",
+        "鸡肉"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 165,
+      "proteinPer100g": 31,
+      "carbsPer100g": 0,
+      "fatPer100g": 3.6,
+      "portions": [
+        {
+          "id": "demo_chicken_breast_p1",
+          "label": "半块",
+          "grams": 60,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_chicken_breast_p2",
+          "label": "1 块",
+          "grams": 120,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_egg",
+      "name": "水煮蛋",
+      "aliases": [
+        "鸡蛋",
+        "蛋",
+        "煮蛋"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 144,
+      "proteinPer100g": 13.3,
+      "carbsPer100g": 2.8,
+      "fatPer100g": 8.8,
+      "portions": [
+        {
+          "id": "demo_egg_p1",
+          "label": "1 个",
+          "grams": 50,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_egg_p2",
+          "label": "2 个",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_shrimp",
+      "name": "白灼虾仁",
+      "aliases": [
+        "虾",
+        "虾仁",
+        "大虾"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 99,
+      "proteinPer100g": 20.8,
+      "carbsPer100g": 0,
+      "fatPer100g": 1,
+      "portions": [
+        {
+          "id": "demo_shrimp_p1",
+          "label": "1 小份",
+          "grams": 80,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_shrimp_p2",
+          "label": "1 份",
+          "grams": 120,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_salmon",
+      "name": "三文鱼",
+      "aliases": [
+        "鲑鱼",
+        "煎三文鱼"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 208,
+      "proteinPer100g": 20,
+      "carbsPer100g": 0,
+      "fatPer100g": 13,
+      "portions": [
+        {
+          "id": "demo_salmon_p1",
+          "label": "1 小块",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_salmon_p2",
+          "label": "1 块",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_tofu",
+      "name": "北豆腐",
+      "aliases": [
+        "豆腐",
+        "老豆腐"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 116,
+      "proteinPer100g": 12.2,
+      "carbsPer100g": 2,
+      "fatPer100g": 7.2,
+      "portions": [
+        {
+          "id": "demo_tofu_p1",
+          "label": "1 小块",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_tofu_p2",
+          "label": "半盒",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_beef",
+      "name": "瘦牛肉",
+      "aliases": [
+        "牛肉",
+        "牛腱"
+      ],
+      "category": "PROTEIN",
+      "kcalPer100g": 143,
+      "proteinPer100g": 22,
+      "carbsPer100g": 0,
+      "fatPer100g": 5.8,
+      "portions": [
+        {
+          "id": "demo_beef_p1",
+          "label": "1 小份",
+          "grams": 80,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_beef_p2",
+          "label": "1 份",
+          "grams": 120,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_milk",
+      "name": "纯牛奶",
+      "aliases": [
+        "牛奶",
+        "鲜奶"
+      ],
+      "category": "DAIRY",
+      "kcalPer100g": 61,
+      "proteinPer100g": 3.2,
+      "carbsPer100g": 4.8,
+      "fatPer100g": 3.4,
+      "portions": [
+        {
+          "id": "demo_milk_p1",
+          "label": "1 杯",
+          "grams": 200,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_milk_p2",
+          "label": "1 盒",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_yogurt",
+      "name": "无糖酸奶",
+      "aliases": [
+        "酸奶",
+        "原味酸奶"
+      ],
+      "category": "DAIRY",
+      "kcalPer100g": 63,
+      "proteinPer100g": 3.8,
+      "carbsPer100g": 4.8,
+      "fatPer100g": 3.2,
+      "portions": [
+        {
+          "id": "demo_yogurt_p1",
+          "label": "1 小杯",
+          "grams": 120,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_yogurt_p2",
+          "label": "1 杯",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_broccoli",
+      "name": "清炒西兰花",
+      "aliases": [
+        "西兰花",
+        "西蓝花"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 45,
+      "proteinPer100g": 3,
+      "carbsPer100g": 4.2,
+      "fatPer100g": 1.8,
+      "portions": [
+        {
+          "id": "demo_broccoli_p1",
+          "label": "1 小份",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_broccoli_p2",
+          "label": "1 份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_spinach",
+      "name": "蒜蓉菠菜",
+      "aliases": [
+        "菠菜",
+        "青菜"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 55,
+      "proteinPer100g": 2.6,
+      "carbsPer100g": 5.5,
+      "fatPer100g": 2.5,
+      "portions": [
+        {
+          "id": "demo_spinach_p1",
+          "label": "1 份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_tomato",
+      "name": "番茄",
+      "aliases": [
+        "西红柿"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 18,
+      "proteinPer100g": 0.9,
+      "carbsPer100g": 3.9,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_tomato_p1",
+          "label": "1 个",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_cucumber",
+      "name": "黄瓜",
+      "aliases": [
+        "青瓜"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 16,
+      "proteinPer100g": 0.8,
+      "carbsPer100g": 2.9,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_cucumber_p1",
+          "label": "半根",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_cucumber_p2",
+          "label": "1 根",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_mushroom",
+      "name": "口蘑",
+      "aliases": [
+        "蘑菇",
+        "鲜蘑"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 22,
+      "proteinPer100g": 3.1,
+      "carbsPer100g": 2,
+      "fatPer100g": 0.3,
+      "portions": [
+        {
+          "id": "demo_mushroom_p1",
+          "label": "1 份",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_carrot",
+      "name": "胡萝卜",
+      "aliases": [
+        "红萝卜"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 39,
+      "proteinPer100g": 1,
+      "carbsPer100g": 8.8,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_carrot_p1",
+          "label": "1 根",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_apple",
+      "name": "苹果",
+      "aliases": [
+        "红富士",
+        "苹果"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 53,
+      "proteinPer100g": 0.4,
+      "carbsPer100g": 13.7,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_apple_p1",
+          "label": "半个",
+          "grams": 90,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_apple_p2",
+          "label": "1 个",
+          "grams": 180,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_kiwi",
+      "name": "猕猴桃",
+      "aliases": [
+        "奇异果"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 61,
+      "proteinPer100g": 1.1,
+      "carbsPer100g": 14.5,
+      "fatPer100g": 0.5,
+      "portions": [
+        {
+          "id": "demo_kiwi_p1",
+          "label": "1 个",
+          "grams": 80,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_kiwi_p2",
+          "label": "2 个",
+          "grams": 160,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_banana",
+      "name": "香蕉",
+      "aliases": [
+        "蕉"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 93,
+      "proteinPer100g": 1.4,
+      "carbsPer100g": 22,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_banana_p1",
+          "label": "半根",
+          "grams": 60,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_banana_p2",
+          "label": "1 根",
+          "grams": 120,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_blueberry",
+      "name": "蓝莓",
+      "aliases": [
+        "莓果"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 57,
+      "proteinPer100g": 0.7,
+      "carbsPer100g": 14.5,
+      "fatPer100g": 0.3,
+      "portions": [
+        {
+          "id": "demo_blueberry_p1",
+          "label": "1 小盒",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_orange",
+      "name": "橙子",
+      "aliases": [
+        "脐橙",
+        "甜橙"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 48,
+      "proteinPer100g": 0.8,
+      "carbsPer100g": 11.1,
+      "fatPer100g": 0.2,
+      "portions": [
+        {
+          "id": "demo_orange_p1",
+          "label": "1 个",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_avocado",
+      "name": "牛油果",
+      "aliases": [
+        "鳄梨"
+      ],
+      "category": "FRUIT",
+      "kcalPer100g": 171,
+      "proteinPer100g": 2,
+      "carbsPer100g": 8,
+      "fatPer100g": 15,
+      "portions": [
+        {
+          "id": "demo_avocado_p1",
+          "label": "半个",
+          "grams": 70,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "demo_avocado_p2",
+          "label": "1 个",
+          "grams": 140,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "demo_soy_milk",
+      "name": "无糖豆浆",
+      "aliases": [
+        "豆浆",
+        "豆奶"
+      ],
+      "category": "BEVERAGE",
+      "kcalPer100g": 33,
+      "proteinPer100g": 3,
+      "carbsPer100g": 1.5,
+      "fatPer100g": 1.6,
+      "portions": [
+        {
+          "id": "demo_soy_milk_p1",
+          "label": "1 杯",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_latte",
+      "name": "拿铁咖啡",
+      "aliases": [
+        "咖啡",
+        "拿铁"
+      ],
+      "category": "BEVERAGE",
+      "kcalPer100g": 42,
+      "proteinPer100g": 2.3,
+      "carbsPer100g": 3.4,
+      "fatPer100g": 2.1,
+      "portions": [
+        {
+          "id": "demo_latte_p1",
+          "label": "1 杯",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_nuts",
+      "name": "每日坚果",
+      "aliases": [
+        "坚果",
+        "混合坚果"
+      ],
+      "category": "SNACK",
+      "kcalPer100g": 607,
+      "proteinPer100g": 20,
+      "carbsPer100g": 20,
+      "fatPer100g": 53,
+      "portions": [
+        {
+          "id": "demo_nuts_p1",
+          "label": "1 小包",
+          "grams": 25,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_dark_chocolate",
+      "name": "黑巧克力",
+      "aliases": [
+        "巧克力",
+        "黑巧"
+      ],
+      "category": "SNACK",
+      "kcalPer100g": 598,
+      "proteinPer100g": 7.8,
+      "carbsPer100g": 45.9,
+      "fatPer100g": 42.6,
+      "portions": [
+        {
+          "id": "demo_dark_chocolate_p1",
+          "label": "1 小块",
+          "grams": 10,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_salad",
+      "name": "鸡胸蔬菜沙拉",
+      "aliases": [
+        "沙拉",
+        "轻食"
+      ],
+      "category": "DISH",
+      "kcalPer100g": 92,
+      "proteinPer100g": 10.2,
+      "carbsPer100g": 5.3,
+      "fatPer100g": 3.6,
+      "portions": [
+        {
+          "id": "demo_salad_p1",
+          "label": "1 份",
+          "grams": 280,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_tomato_egg",
+      "name": "番茄炒蛋",
+      "aliases": [
+        "西红柿炒鸡蛋"
+      ],
+      "category": "DISH",
+      "kcalPer100g": 110,
+      "proteinPer100g": 6.5,
+      "carbsPer100g": 4.5,
+      "fatPer100g": 7.2,
+      "portions": [
+        {
+          "id": "demo_tomato_egg_p1",
+          "label": "1 小份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_tomato_egg_p2",
+          "label": "1 份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_dumpling",
+      "name": "猪肉白菜水饺",
+      "aliases": [
+        "饺子",
+        "水饺"
+      ],
+      "category": "DISH",
+      "kcalPer100g": 218,
+      "proteinPer100g": 11,
+      "carbsPer100g": 19,
+      "fatPer100g": 11,
+      "portions": [
+        {
+          "id": "demo_dumpling_p1",
+          "label": "半份 5 个",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_dumpling_p2",
+          "label": "1 份 10 个",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_noodles",
+      "name": "番茄鸡蛋面",
+      "aliases": [
+        "面条",
+        "汤面"
+      ],
+      "category": "DISH",
+      "kcalPer100g": 108,
+      "proteinPer100g": 5.2,
+      "carbsPer100g": 15.5,
+      "fatPer100g": 3,
+      "portions": [
+        {
+          "id": "demo_noodles_p1",
+          "label": "1 小碗",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": false
+        },
+        {
+          "id": "demo_noodles_p2",
+          "label": "1 碗",
+          "grams": 350,
+          "sortOrder": 1,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_milk_tea",
+      "name": "少糖奶茶",
+      "aliases": [
+        "奶茶",
+        "珍珠奶茶"
+      ],
+      "category": "BEVERAGE",
+      "kcalPer100g": 72,
+      "proteinPer100g": 1.2,
+      "carbsPer100g": 12.5,
+      "fatPer100g": 2,
+      "portions": [
+        {
+          "id": "demo_milk_tea_p1",
+          "label": "中杯",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_rice_ball",
+      "name": "饭团",
+      "aliases": [
+        "三角饭团",
+        "紫菜包饭"
+      ],
+      "category": "DISH",
+      "kcalPer100g": 158,
+      "proteinPer100g": 4.2,
+      "carbsPer100g": 30,
+      "fatPer100g": 2,
+      "portions": [
+        {
+          "id": "demo_rice_ball_p1",
+          "label": "1 个",
+          "grams": 120,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "demo_edamame",
+      "name": "盐水毛豆",
+      "aliases": [
+        "毛豆"
+      ],
+      "category": "VEGETABLE",
+      "kcalPer100g": 121,
+      "proteinPer100g": 11.9,
+      "carbsPer100g": 8.9,
+      "fatPer100g": 5.2,
+      "portions": [
+        {
+          "id": "demo_edamame_p1",
+          "label": "1 小碟",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+package com.jianfei.app.data
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.jianfei.app.data.backup.BackupRepository
+import com.jianfei.app.data.local.AppDatabase
+import com.jianfei.app.data.local.DailyStepsEntity
+import com.jianfei.app.data.local.ExerciseCatalogEntity
+import com.jianfei.app.data.local.ExerciseEntryEntity
+import com.jianfei.app.data.local.FoodEntryEntity
+import com.jianfei.app.data.local.FoodItemEntity
+import com.jianfei.app.data.local.FoodPortionEntity
+import com.jianfei.app.data.local.MetaEntity
+import com.jianfei.app.data.local.PlanAdjustmentEntity
+import com.jianfei.app.data.local.PlanEntity
+import com.jianfei.app.data.local.ScreeningStateEntity
+import com.jianfei.app.data.local.UserProfileEntity
+import com.jianfei.app.data.reminder.ReminderScheduler
+import com.jianfei.app.domain.model.ActivityLevel
+import com.jianfei.app.domain.model.DailyTargets
+import com.jianfei.app.domain.model.EnergySex
+import com.jianfei.app.domain.model.ExerciseIntensity
+import com.jianfei.app.domain.model.PlanInput
+import com.jianfei.app.domain.model.PlanOutcome
+import com.jianfei.app.domain.review.PlanAdjustmentPolicy
+import com.jianfei.app.domain.review.ReviewAdvice
+import com.jianfei.app.domain.rules.EnergyPlanCalculator
+import com.jianfei.app.domain.rules.ExerciseCalculator
+import com.jianfei.app.domain.rules.SCREENING_RULES_VERSION
+import com.jianfei.app.domain.rules.ScreeningResult
+import com.jianfei.app.domain.rules.ScreeningRules
+import com.jianfei.app.domain.rules.ScreeningStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.UUID
+
+const val PRIVACY_VERSION = "privacy-2026.12-local-1"
+const val USER_NOTICE_VERSION = "notice-2026.12-1"
+
+@Serializable private data class SeedPortion(val id: String, val label: String, val grams: Double, val sortOrder: Int = 0, val isDefault: Boolean = false)
+@Serializable private data class SeedFood(
+    val id: String, val name: String, val aliases: List<String> = emptyList(), val category: String,
+    val kcalPer100g: Double, val proteinPer100g: Double, val fatPer100g: Double, val carbsPer100g: Double,
+    val portions: List<SeedPortion> = emptyList(),
+)
+@Serializable private data class SeedFoodsFile(val version: String, val items: List<SeedFood>)
+@Serializable private data class SeedManifest(val version: String, val count: Int, val sha256: String, val source: String, val license: String)
+
+/**
+ * 本地数据的唯一写入口：负责演示种子导入、日志快照和事务。
+ * 这里不实现第二套健康公式；能量、宏量与计划调整全部委托给 domain。
+ */
+class HealthRepository(private val context: Context, val db: AppDatabase, val settings: SettingsStore) {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val reminderScheduler = ReminderScheduler(context)
+    val backup: BackupRepository = BackupRepository(context.applicationContext, db, settings)
+    private val metaDao get() = db.metaDao()
+    val profileFlow get() = db.profileDao().observe()
+    val screeningFlow get() = db.screeningDao().observe()
+    val consentFlow get() = db.consentDao().observe()
+    val plansFlow get() = db.planDao().observeAll()
+    val adjustmentsFlow get() = db.planAdjustmentDao().observeAll()
+    val foodsFlow get() = db.foodDao().observeAvailable()
+    val favoritesFlow get() = db.foodDao().observeFavorites()
+    val entriesFlow get() = db.foodEntryDao().observeAll()
+    val exercisesFlow get() = db.exerciseDao().observeAllEntries()
+    val catalogFlow get() = db.exerciseDao().observeCatalog()
+    val weightsFlow get() = db.weightDao().observeAll()
+    val waistFlow get() = db.bodyMetricDao().observeWaist()
+    val waterFlow get() = db.bodyMetricDao().observeAllWater()
+    val stepsFlow get() = db.bodyMetricDao().observeSteps(Long.MIN_VALUE, Long.MAX_VALUE)
+
+    suspend fun initialize() = withContext(Dispatchers.IO) {
+        importDemoFoodsIfNeeded()
+        seedExerciseCatalogIfNeeded()
+        reminderScheduler.sync(settings.current())
+    }
+    suspend fun syncReminders() = withContext(Dispatchers.IO) { reminderScheduler.sync(settings.current()) }
+
+    private suspend fun importDemoFoodsIfNeeded() {
+        val manifestText = context.assets.open("food/manifest.json").bufferedReader().use { it.readText() }
+        val foodsText = context.assets.open("food/foods_v1.json").bufferedReader().use { it.readText() }
+        val manifest = json.decodeFromString<SeedManifest>(manifestText)
+        val foods = json.decodeFromString<SeedFoodsFile>(foodsText)
+        val hash = MessageDigest.getInstance("SHA-256").digest(foodsText.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        require(hash.equals(manifest.sha256, ignoreCase = true)) { "食物演示数据校验失败" }
+        require(foods.items.size == manifest.count && foods.version == manifest.version) { "食物演示数据版本不一致" }
+        require(foods.items.all { it.id.isNotBlank() && it.name.isNotBlank() && it.kcalPer100g >= 0 && it.kcalPer100g < 2000 &&
+            it.proteinPer100g >= 0 && it.fatPer100g >= 0 && it.carbsPer100g >= 0 && it.portions.all { p -> p.grams > 0 } }) { "食物演示数据字段无效" }
+        require(foods.items.map { it.id }.distinct().size == foods.items.size) { "食物演示数据 id 重复" }
+        if (metaDao.get(SEED_VERSION_KEY) == manifest.version) return
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            val existing = db.foodDao().getAvailable().associateBy { it.food.id }
+            val incomingIds = foods.items.map { it.id }.toSet()
+            val entities = foods.items.map { item ->
+                FoodItemEntity(
+                    id = item.id, name = item.name, aliases = item.aliases.joinToString("|"), category = item.category,
+                    kcalPer100g = item.kcalPer100g, proteinPer100g = item.proteinPer100g,
+                    fatPer100g = item.fatPer100g, carbsPer100g = item.carbsPer100g,
+                    isBuiltin = true, isArchived = false, source = manifest.source, sourceVersion = manifest.version,
+                    createdAtMillis = existing[item.id]?.food?.createdAtMillis ?: now, updatedAtMillis = now,
+                )
+            }
+            db.foodDao().upsertItems(entities)
+            val ids = entities.map { it.id }
+            db.foodDao().deletePortions(ids)
+            db.foodDao().upsertPortions(foods.items.flatMap { item ->
+                item.portions.map { p -> FoodPortionEntity(p.id, item.id, p.label, p.grams, p.sortOrder, p.isDefault) }
+            })
+            val removedBuiltinIds = existing.keys.filter { it !in incomingIds && existing[it]?.food?.isBuiltin == true }
+            if (removedBuiltinIds.isNotEmpty()) db.foodDao().archiveBuiltins(removedBuiltinIds, now)
+            metaDao.put(MetaEntity(SEED_VERSION_KEY, manifest.version))
+            metaDao.put(MetaEntity("seed_food_sha256", manifest.sha256))
+            metaDao.put(MetaEntity("seed_food_count", manifest.count.toString()))
+            metaDao.put(MetaEntity("seed_food_license", manifest.license))
+        }
+    }
+
+    private suspend fun seedExerciseCatalogIfNeeded() {
+        if (metaDao.get("exercise_catalog_version") == "demo-met-1") return
+        // 演示 MET 值，仅用于运动消耗估算；正式版须换成可追溯来源。
+        val types = listOf(
+            Triple("walk", "步行", 3.5), Triple("brisk_walk", "快走", 4.3), Triple("jog", "慢跑", 7.0),
+            Triple("cycle", "骑行", 6.8), Triple("rope", "跳绳", 11.0), Triple("swim", "游泳", 6.0),
+            Triple("strength", "力量训练", 5.0), Triple("yoga", "瑜伽", 2.5),
+        )
+        db.exerciseDao().upsertCatalog(types.mapIndexed { index, (id, name, met) ->
+            ExerciseCatalogEntity(id, name, met, if (index < 5) "有氧" else if (index < 7) "力量" else "舒缓", true, "demo-met-1")
+        })
+        metaDao.put(MetaEntity("exercise_catalog_version", "demo-met-1"))
+    }
+
+    suspend fun acceptConsent(nowMillis: Long) = db.consentDao().save(
+        com.jianfei.app.data.local.ConsentStateEntity(privacyPolicyVersion = PRIVACY_VERSION, userNoticeVersion = USER_NOTICE_VERSION, acceptedAtMillis = nowMillis),
+    )
+    suspend fun saveScreening(result: ScreeningResult, nowMillis: Long) = db.screeningDao().save(
+        ScreeningStateEntity(
+            status = result.status.name, reasonCodes = result.reasons.joinToString(",") { it.code },
+            rulesVersion = result.rulesVersion, completedAtMillis = nowMillis,
+        ),
+    )
+    suspend fun enterManualOnly(nowMillis: Long): Boolean {
+        val saved = db.screeningDao().get() ?: return false
+        val current = com.jianfei.app.domain.rules.SavedScreening(
+            saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
+            saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
+        ).toResultOrNull() ?: return false
+        if (current.status != ScreeningStatus.BLOCKED) return false
+        val manual = ScreeningRules.manualOnly(current)
+        db.screeningDao().save(ScreeningStateEntity(status = manual.status.name, reasonCodes = manual.reasons.joinToString(",") { it.code }, rulesVersion = manual.rulesVersion, completedAtMillis = nowMillis))
+        db.profileDao().get()?.let { db.profileDao().save(it.copy(updatedAtMillis = nowMillis)) }
+        // 仅记录模式也保存档案，但不创建 plan 行。
+        return true
+    }
+
+    /** 返回 null 表示计划已生成；否则为安全拒绝原因。调用方必须先在 UI 展示，不得绕过。 */
+    suspend fun createInitialPlan(input: PlanInput, name: String, targets: DailyTargets, startEpochDay: Long, nowMillis: Long): String? {
+        val saved = db.screeningDao().get() ?: return "请先完成健康筛查。"
+        val screening = com.jianfei.app.domain.rules.SavedScreening(
+            saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
+            saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
+        ).toResultOrNull()
+        if (!ScreeningRules.canGeneratePlan(screening)) return "健康筛查未通过，不能生成减脂计划。"
+        val recalculated = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
+        val eligible = recalculated as? PlanOutcome.Eligible ?: return (recalculated as PlanOutcome.Rejected).message
+        // 只接受与领域计算结果一致的目标，避免 UI 传入被篡改的数值。
+        if (eligible.targets != targets) return "预算与当前档案不一致，请重新评估。"
+        val planId = UUID.randomUUID().toString()
+        db.withTransaction {
+            db.profileDao().save(UserProfileEntity(
+                1, input.age, input.heightCm, input.sex.name, input.activity.name,
+                input.weightKg, input.goalWeightKg, nowMillis,
+            ))
+            if (db.weightDao().getByDay(startEpochDay.toLong()) == null) {
+                db.weightDao().upsert(com.jianfei.app.data.local.WeightEntryEntity(
+                    UUID.randomUUID().toString(), startEpochDay, input.weightKg, nowMillis, null, nowMillis, nowMillis,
+                ))
+            }
+            db.planDao().getActive()?.let { db.planDao().updateStatus(it.id, "SUPERSEDED", nowMillis) }
+            db.planDao().insert(PlanEntity(
+                id = planId, status = "ACTIVE", startEpochDay = startEpochDay, durationWeeks = 12,
+                bmrKcal = targets.bmrKcal, tdeeKcal = targets.tdeeKcal, deficitKcal = targets.deficitKcal,
+                targetKcal = targets.kcal, proteinG = targets.proteinG, fatG = targets.fatG, carbsG = targets.carbsG,
+                formulaVersion = targets.formulaVersion, parentPlanId = null, createdAtMillis = nowMillis,
+                updatedAtMillis = nowMillis, effectiveFromEpochDay = startEpochDay,
+            ))
+            metaDao.put(MetaEntity("goal_weight_kg", input.goalWeightKg.toString()))
+        }
+        if (name.isNotBlank()) settings.saveDisplayName(name)
+        return null
+    }
+
+    /** 修改档案后重新估算；若预算改变，旧 ACTIVE 结束并插入从明天生效的新计划。 */
+    suspend fun revisePlan(input: PlanInput, targets: DailyTargets, today: LocalDate, nowMillis: Long): String? {
+        val eligible = EnergyPlanCalculator.evaluate(input, screeningPassed = true) as? PlanOutcome.Eligible
+            ?: return (EnergyPlanCalculator.evaluate(input, true) as PlanOutcome.Rejected).message
+        if (eligible.targets != targets) return "预算与当前档案不一致，请重新评估。"
+        val old = db.planDao().getActive() ?: return "当前没有可调整的计划。"
+        val effective = maxOf(today.toEpochDay() + 1, old.effectiveFromEpochDay)
+        db.withTransaction {
+            db.profileDao().save(UserProfileEntity(
+                1, input.age, input.heightCm, input.sex.name, input.activity.name,
+                input.weightKg, input.goalWeightKg, nowMillis,
+            ))
+            if (old.targetKcal == targets.kcal && old.proteinG == targets.proteinG &&
+                old.fatG == targets.fatG && old.carbsG == targets.carbsG) return@withTransaction
+            db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
+            db.planDao().insert(PlanEntity(
+                UUID.randomUUID().toString(), "ACTIVE", old.startEpochDay, old.durationWeeks,
+                targets.bmrKcal, targets.tdeeKcal, targets.deficitKcal, targets.kcal, targets.proteinG,
+                targets.fatG, targets.carbsG, targets.formulaVersion, old.id, nowMillis, nowMillis, effective,
+            ))
+        }
+        return null
+    }
+
+    suspend fun addFoodEntry(foodId: String, grams: Double, meal: String, day: Long, nowMillis: Long, portionLabel: String?): String? {
+        if (!grams.isFinite() || grams !in 1.0..2000.0) return "份量需在 1–2000 克之间。"
+        val item = db.foodDao().getItem(foodId) ?: return "食物不存在或已下架。"
+        if (item.isArchived) return "该食物已归档，不能再添加。"
+        val kcal = com.jianfei.app.domain.rules.NutritionCalculator.forEntry(
+            item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g, grams,
+        )
+        db.foodEntryDao().upsert(FoodEntryEntity(
+            UUID.randomUUID().toString(), day, meal, item.id, item.name, grams, kcal.kcal,
+            kcal.proteinG, kcal.fatG, kcal.carbsG, portionLabel, null, nowMillis, nowMillis, nowMillis,
+        ))
+        return null
+    }
+    suspend fun deleteFoodEntry(id: String) = db.foodEntryDao().deleteById(id)
+    suspend fun toggleFavorite(foodId: String, nowMillis: Long) {
+        if (foodId in db.foodDao().favoriteIds()) db.foodDao().removeFavorite(foodId)
+        else db.foodDao().addFavorite(com.jianfei.app.data.local.FavoriteFoodEntity(foodId, nowMillis))
+    }
+
+    suspend fun addWater(day: Long, amountMl: Int, nowMillis: Long) {
+        if (amountMl !in 50..1000) return
+        db.bodyMetricDao().insertWater(com.jianfei.app.data.local.WaterEntryEntity(UUID.randomUUID().toString(), day, amountMl, nowMillis))
+    }
+    suspend fun removeLastWaterToday(day: Long) {
+        db.bodyMetricDao().getWaterRange(day, day).lastOrNull()?.let { db.bodyMetricDao().deleteWater(it) }
+    }
+    suspend fun saveSteps(day: Long, steps: Int, nowMillis: Long) {
+        db.bodyMetricDao().upsertSteps(DailyStepsEntity(day, steps.coerceIn(0, 200000), "manual", nowMillis))
+    }
+
+    /** 每天一条体重记录；同一天再次记录会更新，并保留原 id。 */
+    suspend fun saveWeight(day: Long, kg: Double, nowMillis: Long): String? {
+        if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
+        val rounded = com.jianfei.app.domain.rules.NutritionCalculator.round1(kg)
+        val existing = db.weightDao().getByDay(day)
+        db.weightDao().upsert(com.jianfei.app.data.local.WeightEntryEntity(
+            existing?.id ?: UUID.randomUUID().toString(), day, rounded, nowMillis, null,
+            existing?.createdAtMillis ?: nowMillis, nowMillis,
+        ))
+        return null
+    }
+    suspend fun deleteWeight(id: String) = db.weightDao().deleteById(id)
+    suspend fun saveWaist(day: Long, cm: Double, nowMillis: Long): String? {
+        if (!cm.isFinite() || cm !in 30.0..250.0) return "腰围需在 30–250 cm 之间。"
+        db.bodyMetricDao().upsertWaist(com.jianfei.app.data.local.WaistEntryEntity(
+            UUID.randomUUID().toString(), day, com.jianfei.app.domain.rules.NutritionCalculator.round1(cm), nowMillis, nowMillis,
+        ))
+        return null
+    }
+
+    suspend fun addExercise(typeId: String, durationMin: Int, intensity: ExerciseIntensity, day: Long, nowMillis: Long): String? {
+        if (durationMin !in 1..1440) return "运动时长需在 1–1440 分钟之间。"
+        val type = db.exerciseDao().getType(typeId) ?: return "运动类型不存在。"
+        val weight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg ?: return "请先记录一次体重，才能估算运动消耗。"
+        val kcal = ExerciseCalculator.estimateKcal(type.met, weight, durationMin)
+        db.exerciseDao().upsert(ExerciseEntryEntity(
+            UUID.randomUUID().toString(), day, type.id, type.name, durationMin, intensity.name, type.met, weight, kcal,
+            type.id == "strength", null, nowMillis, nowMillis, nowMillis,
+        ))
+        return null
+    }
+    suspend fun deleteExercise(id: String) = db.exerciseDao().deleteById(id)
+
+    /** 用户明确接受后才创建新 ACTIVE 计划；旧计划留作历史。 */
+    suspend fun acceptAdjustment(advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? {
+        val floor = if (profile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
+        val decision = PlanAdjustmentPolicy.accept(advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg)
+        if (decision !is PlanAdjustmentPolicy.Decision.Accepted) return (decision as PlanAdjustmentPolicy.Decision.Rejected).reason
+        val proposal = advice.proposal ?: return "没有可采用的调整。"
+        val newId = UUID.randomUUID().toString()
+        val evidence: JsonObject = buildJsonObject {
+            put("effectiveDietDays", advice.evidence.effectiveDietDays)
+            put("proteinTargetDays", advice.evidence.proteinTargetDays)
+            put("exerciseMinutes", advice.evidence.exerciseMinutes)
+            put("averageKcal", advice.evidence.averageKcal)
+            put("averageProteinG", advice.evidence.averageProteinG)
+            put("weeklyChangePercent", advice.evidence.weeklyChangePercent)
+        }
+        db.withTransaction {
+            db.planDao().updateStatus(currentPlan.id, "SUPERSEDED", nowMillis)
+            db.planDao().insert(PlanEntity(
+                newId, "ACTIVE", currentPlan.startEpochDay, currentPlan.durationWeeks,
+                currentPlan.bmrKcal, currentPlan.tdeeKcal, currentPlan.tdeeKcal - decision.newTargetKcal,
+                decision.newTargetKcal, decision.newProteinG, decision.newFatG, decision.newCarbsG,
+                currentPlan.formulaVersion, currentPlan.id, nowMillis, nowMillis, decision.effectiveFromEpochDay,
+            ))
+            db.planAdjustmentDao().save(PlanAdjustmentEntity(
+                UUID.randomUUID().toString(), currentPlan.id, newId, today.toEpochDay(), decision.reasonCode.name,
+                advice.title + "：" + advice.detail, proposal.deltaKcal, evidence.toString(), "ACCEPTED", null,
+                nowMillis, nowMillis,
+            ))
+        }
+        return null
+    }
+
+    suspend fun saveDisplayName(name: String) = settings.saveDisplayName(name)
+    suspend fun clearAllData() = withContext(Dispatchers.IO) {
+        db.clearAllTables()
+        settings.replaceAll(AppPreferences())
+        initialize()
+    }
+
+    companion object { const val SEED_VERSION_KEY = "seed_food_version" }
+}

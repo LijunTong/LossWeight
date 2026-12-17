@@ -1,0 +1,270 @@
+package com.jianfei.app.domain.review
+
+import com.jianfei.app.domain.model.MealType
+import com.jianfei.app.domain.rules.WeightTrendCalculator
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.ceil
+
+/**
+ * 回顾只读取日志并产生建议；修改预算必须由用户明确接受后走 [PlanAdjustmentPolicy]。
+ * 所有阈值集中在常量中，与 docs/开发文档.md 的 review-v1 对应。
+ */
+object WeeklyReviewEvaluator {
+    const val REVIEW_RULE_VERSION = "review-v1"
+    const val EFFECTIVE_PROTEIN_RATIO = 0.80
+    const val EFFECTIVE_DIET_RATIO = 0.60
+    const val EFFECTIVE_MAIN_MEALS = 2
+    const val MIN_EFFECTIVE_DIET_DAYS = 7
+    const val MIN_PROTEIN_DAYS = 5
+    const val MIN_WEIGHT_READINGS_EACH_WINDOW = 3
+    const val FAST_LOSS_PERCENT = -1.0
+    const val PLATEAU_PERCENT = -0.2
+    const val STEP_KCAL = 100
+    const val ACTIVITY_ALTERNATIVE_MINUTES = 150
+    const val WINDOW_DAYS = 14L
+
+    fun evaluate(input: ReviewInput): ReviewAdvice {
+        val evidence = evidence(input)
+        if (planDaysCompleted(input.planStartDate, input.evaluationDate) < WINDOW_DAYS) {
+            return ReviewAdvice(
+                RuleCode.TOO_EARLY,
+                "先不急着下结论",
+                "给身体和记录习惯一点时间，完成至少 14 天后再一起看趋势。",
+                evidence,
+            )
+        }
+        if (evidence.effectiveDietDays < MIN_EFFECTIVE_DIET_DAYS ||
+            evidence.recentWeightReadings < MIN_WEIGHT_READINGS_EACH_WINDOW ||
+            evidence.priorWeightReadings < MIN_WEIGHT_READINGS_EACH_WINDOW ||
+            evidence.weeklyChangePercent == null
+        ) {
+            return ReviewAdvice(
+                RuleCode.INSUFFICIENT_DATA,
+                "再给数据一点时间",
+                "有效饮食记录和体重称重还不够完整，这一期先不下结论。继续按自己的节奏记录就好。",
+                evidence,
+            )
+        }
+        val changePercent = evidence.weeklyChangePercent
+        if (changePercent < FAST_LOSS_PERCENT) {
+            if (!input.previousTooFast) {
+                return ReviewAdvice(
+                    RuleCode.TOO_FAST,
+                    "下降有点快，先稳住看看",
+                    "本周降幅超过周体重的 1%。先确认是否漏记了饮食、身体是否不舒服；下一次回顾仍偏快时，再考虑温和调高预算。",
+                    evidence,
+                )
+            }
+            val newTarget = input.currentTargetKcal + STEP_KCAL
+            return ReviewAdvice(
+                RuleCode.TOO_FAST,
+                "把预算温和调高 100 千卡",
+                "连续两次下降偏快。把每日预算调到 $newTarget 千卡，观察身体感受；运动消耗仍不会加回摄入预算。",
+                evidence,
+                AdjustmentProposal(
+                    newTargetKcal = newTarget,
+                    deltaKcal = STEP_KCAL,
+                    explanation = "连续两次周降幅超过周体重的 1%，为防止掉得过快伤害身体，预算上调 100 千卡。",
+                ),
+            )
+        }
+        if (changePercent >= PLATEAU_PERCENT) {
+            if (!input.plateauWatchActive) {
+                return ReviewAdvice(
+                    RuleCode.PLATEAU_WATCH,
+                    "先观察一周，不急着改",
+                    "这一周体重变化不大。单周持平很常见；多走一点、睡好一点，下一期我们再确认。",
+                    evidence,
+                )
+            }
+            if (evidence.proteinTargetDays < MIN_PROTEIN_DAYS) {
+                return ReviewAdvice(
+                    RuleCode.PROTEIN_FIRST,
+                    "先照顾蛋白质，不急着减预算",
+                    "连续两周没有明显变化，且蛋白质达标天数偏少。先在三餐里安排足够的蛋、奶、豆制品、鱼禽肉，再回来看。",
+                    evidence,
+                )
+            }
+            val lowered = input.currentTargetKcal - STEP_KCAL
+            if (lowered >= input.floorKcal) {
+                return ReviewAdvice(
+                    RuleCode.PLATEAU_CONFIRMED,
+                    "小幅下调 100 千卡，仍在安全范围内",
+                    "连续两周持平、记录完整且蛋白质达标。可以把每日预算从 ${input.currentTargetKcal} 调到 $lowered 千卡，仍不低于你的安全下限；是否采用由你决定。",
+                    evidence,
+                    AdjustmentProposal(
+                        newTargetKcal = lowered,
+                        deltaKcal = -STEP_KCAL,
+                        explanation = "连续两周处于平台期（周均降幅不足 0.2%），且有效记录与蛋白质达标，预算小幅下调 100 千卡。",
+                    ),
+                )
+            }
+            if (evidence.exerciseMinutes < ACTIVITY_ALTERNATIVE_MINUTES) {
+                return ReviewAdvice(
+                    RuleCode.INCREASE_ACTIVITY,
+                    "已经到安全下限，换成更活跃的日常",
+                    "你的预算已经到下限，不再往下减。可以每周安排总计约 150 分钟快走或等效的中等强度活动；运动消耗不会加回餐盘。",
+                    evidence,
+                    AdjustmentProposal(
+                        newTargetKcal = input.currentTargetKcal,
+                        deltaKcal = 0,
+                        alternativeActivity = "每周约 150 分钟快走或等效中等强度活动，按自己的体力逐步增加。",
+                        explanation = "预算已到安全下限，不调整摄入，优先增加活动或改善蛋白质分配。",
+                    ),
+                )
+            }
+            return ReviewAdvice(
+                RuleCode.NEEDS_PROFESSIONAL,
+                "留一份记录，和专业人士聊聊",
+                "连续两周持平，预算已到安全下限且活动量不低。建议带着最近的饮食和体重记录咨询医生或注册营养师，不自行再减。",
+                evidence,
+            )
+        }
+        return ReviewAdvice(
+            RuleCode.ON_TRACK,
+            "节奏刚刚好，照着走就行",
+            "体重在温和变化的范围内，不需要调整预算。继续按自己的节奏吃饭、记录和休息。",
+            evidence,
+        )
+    }
+
+    fun evidence(input: ReviewInput): ReviewEvidence {
+        val end = input.evaluationDate.toEpochDay()
+        val start = end - WINDOW_DAYS + 1
+        val recentStart = end - 6
+        val priorStart = end - 13
+        val planStart = maxOf(start, input.planStartDate.toEpochDay())
+        val logsInWindow = input.mealLogs.filter { it.epochDay in start..end }
+        val byDay = logsInWindow.groupBy { it.epochDay }
+        var effectiveDietDays = 0
+        var proteinDays = 0
+        var trackedFoodDays = 0
+        for (day in planStart..end) {
+            val dayLogs = byDay[day] ?: continue
+            if (dayLogs.isNotEmpty()) trackedFoodDays++
+            val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
+            val kcal = dayLogs.sumOf { it.kcal }
+            if (mainMeals >= EFFECTIVE_MAIN_MEALS && kcal >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) {
+                effectiveDietDays++
+            }
+            val protein = dayLogs.sumOf { it.proteinG }
+            if (protein >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
+        }
+        val recentLogs = logsInWindow.filter { it.epochDay >= recentStart }
+        val recentDaysWithMeals = recentLogs.map { it.epochDay }.distinct().size
+        val avgKcal = if (recentDaysWithMeals > 0) recentLogs.sumOf { it.kcal } / recentDaysWithMeals else null
+        val avgProtein = if (recentDaysWithMeals > 0) {
+            NutritionFormatting.round1(recentLogs.groupBy { it.epochDay }.values.sumOf { it.sumOf { log -> log.proteinG } } / recentDaysWithMeals)
+        } else null
+        val trend = WeightTrendCalculator.trend(input.weightReadings, input.evaluationDate)
+        val recentExercise = input.exerciseLogs.filter { it.epochDay in recentStart..end && it.durationMin > 0 }
+        return ReviewEvidence(
+            effectiveDietDays = effectiveDietDays,
+            proteinTargetDays = proteinDays,
+            recentWeightReadings = trend.recent.validReadings,
+            priorWeightReadings = trend.prior.validReadings,
+            averageKcal = avgKcal,
+            averageProteinG = avgProtein,
+            exerciseSessions = recentExercise.size,
+            exerciseMinutes = recentExercise.sumOf { it.durationMin },
+            weeklyChangePercent = trend.weeklyChangePercent,
+        )
+    }
+
+    fun behaviorSummary(input: ReviewInput): WeeklyBehaviorSummary {
+        val end = input.evaluationDate.toEpochDay()
+        val start = end - 6
+        val recentStart = end - 6
+        val priorStart = end - 13
+        val recentLogs = input.mealLogs.filter { it.epochDay in start..end }
+        val byDay = recentLogs.groupBy { it.epochDay }
+        var effectiveDays = 0
+        var proteinDays = 0
+        for (day in start..end) {
+            val dayLogs = byDay[day] ?: continue
+            val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
+            if (mainMeals >= EFFECTIVE_MAIN_MEALS && dayLogs.sumOf { it.kcal } >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) effectiveDays++
+            if (dayLogs.sumOf { it.proteinG } >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
+        }
+        val trend = WeightTrendCalculator.trend(input.weightReadings, input.evaluationDate)
+        val exercise = input.exerciseLogs.filter { it.epochDay in start..end && it.durationMin > 0 }
+        val tracked = buildSet {
+            recentLogs.forEach { add(it.epochDay) }
+            input.weightReadings.forEach { if (it.epochDay in start..end) add(it.epochDay) }
+            exercise.forEach { add(it.epochDay) }
+        }.size
+        val avgKcal = if (byDay.isNotEmpty()) recentLogs.sumOf { it.kcal } / byDay.size else null
+        return WeeklyBehaviorSummary(
+            windowStartEpochDay = start,
+            windowEndEpochDay = end,
+            averageWeightKg = trend.recent.meanKg,
+            weightChangeKg = trend.weeklyChangeKg,
+            effectiveDietDays = effectiveDays,
+            trackedDays = tracked,
+            averageKcal = avgKcal,
+            proteinTargetDays = proteinDays,
+            exerciseSessions = exercise.size,
+            exerciseMinutes = exercise.sumOf { it.durationMin },
+        )
+    }
+
+    fun planDaysCompleted(start: LocalDate, today: LocalDate): Long =
+        ChronoUnit.DAYS.between(start, today) + 1
+
+    fun shouldOfferNextReview(planStart: LocalDate, today: LocalDate, lastCompletedReview: LocalDate?): Boolean {
+        if (planDaysCompleted(planStart, today) < WINDOW_DAYS) return false
+        if (lastCompletedReview == null) return true
+        return ChronoUnit.DAYS.between(lastCompletedReview, today) >= WINDOW_DAYS
+    }
+}
+
+private object NutritionFormatting {
+    fun round1(value: Double): Double = kotlin.math.floor(value * 10.0 + 0.5 + 1e-9) / 10.0
+}
+
+/**
+ * 调整预算只在这里按“用户接受”生成新计划值；原计划、目标下限与版本校验缺一不可。
+ */
+object PlanAdjustmentPolicy {
+    const val ADJUSTMENT_RULE_VERSION = "adjust-v1"
+
+    sealed interface Decision {
+        data class Accepted(
+            val effectiveFromEpochDay: Long,
+            val newTargetKcal: Int,
+            val newProteinG: Int,
+            val newFatG: Int,
+            val newCarbsG: Int,
+            val reasonCode: RuleCode,
+        ) : Decision
+        data class Rejected(val reason: String) : Decision
+    }
+
+    fun accept(
+        advice: ReviewAdvice,
+        today: LocalDate,
+        previousPlanTargetKcal: Int,
+        floorKcal: Int,
+        goalWeightKg: Double,
+    ): Decision {
+        val proposal = advice.proposal ?: return Decision.Rejected("这一条只是观察建议，没有需要采用的预算调整。")
+        if (advice.code != RuleCode.TOO_FAST && advice.code != RuleCode.PLATEAU_CONFIRMED) {
+            return Decision.Rejected("当前建议不修改热量目标。")
+        }
+        val expected = if (advice.code == RuleCode.TOO_FAST) previousPlanTargetKcal + WeeklyReviewEvaluator.STEP_KCAL
+        else previousPlanTargetKcal - WeeklyReviewEvaluator.STEP_KCAL
+        if (proposal.newTargetKcal != expected) return Decision.Rejected("建议值与当前计划不一致，请重新回顾后再试。")
+        if (proposal.newTargetKcal < floorKcal) return Decision.Rejected("新预算低于安全下限，不能采用。")
+        val macros = com.jianfei.app.domain.rules.MacroCalculator.forTarget(proposal.newTargetKcal, goalWeightKg)
+            ?: return Decision.Rejected("新预算无法得出合适的宏量分配。")
+        return Decision.Accepted(
+            effectiveFromEpochDay = today.toEpochDay() + 1,
+            newTargetKcal = proposal.newTargetKcal,
+            newProteinG = macros.proteinG,
+            newFatG = macros.fatG,
+            newCarbsG = macros.carbsG,
+            reasonCode = advice.code,
+        )
+    }
+}

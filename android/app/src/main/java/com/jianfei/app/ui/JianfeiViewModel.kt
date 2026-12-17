@@ -1,0 +1,237 @@
+package com.jianfei.app.ui
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.jianfei.app.data.AppPreferences
+import com.jianfei.app.data.HealthRepository
+import com.jianfei.app.data.SettingsStore
+import com.jianfei.app.data.backup.BackupCodec
+import com.jianfei.app.data.backup.BackupEnvelope
+import com.jianfei.app.data.backup.BackupParseResult
+import com.jianfei.app.data.local.ExerciseCatalogEntity
+import com.jianfei.app.data.local.ExerciseEntryEntity
+import com.jianfei.app.data.local.FoodEntryEntity
+import com.jianfei.app.data.local.FoodWithPortions
+import com.jianfei.app.data.local.PlanAdjustmentEntity
+import com.jianfei.app.data.local.PlanEntity
+import com.jianfei.app.data.local.ScreeningStateEntity
+import com.jianfei.app.data.local.UserProfileEntity
+import com.jianfei.app.data.local.WeightEntryEntity
+import com.jianfei.app.data.local.WaistEntryEntity
+import com.jianfei.app.data.local.WaterEntryEntity
+import com.jianfei.app.domain.model.EnergySex
+import com.jianfei.app.domain.model.ExerciseIntensity
+import com.jianfei.app.domain.model.PlanInput
+import com.jianfei.app.domain.review.ReviewAdvice
+import com.jianfei.app.domain.review.ReviewExerciseLog
+import com.jianfei.app.domain.review.ReviewInput
+import com.jianfei.app.domain.review.ReviewMealLog
+import com.jianfei.app.domain.review.WeeklyReviewEvaluator
+import com.jianfei.app.domain.reminder.ReminderSchedule
+import com.jianfei.app.domain.rules.SavedScreening
+import com.jianfei.app.domain.rules.ScreeningResult
+import com.jianfei.app.domain.rules.WeightReading
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+data class AppUiState(
+    val loading: Boolean = true,
+    val consent: com.jianfei.app.data.local.ConsentStateEntity? = null,
+    val screening: ScreeningStateEntity? = null,
+    val profile: UserProfileEntity? = null,
+    val plans: List<PlanEntity> = emptyList(),
+    val adjustments: List<PlanAdjustmentEntity> = emptyList(),
+    val foods: List<FoodWithPortions> = emptyList(),
+    val favorites: Set<String> = emptySet(),
+    val entries: List<FoodEntryEntity> = emptyList(),
+    val exercises: List<ExerciseEntryEntity> = emptyList(),
+    val catalog: List<ExerciseCatalogEntity> = emptyList(),
+    val weights: List<WeightEntryEntity> = emptyList(),
+    val waist: List<WaistEntryEntity> = emptyList(),
+    val water: List<WaterEntryEntity> = emptyList(),
+    val prefs: AppPreferences = AppPreferences(),
+    val today: LocalDate = LocalDate.now(),
+    val message: String? = null,
+    val reviewAdvice: ReviewAdvice? = null,
+    val reviewCompleted: Boolean = false,
+    val backupBusy: Boolean = false,
+    val pendingRestore: BackupEnvelope? = null,
+) {
+    val screeningResultOrNull: ScreeningResult?
+        get() {
+            val s = screening ?: return null
+            val status = runCatching { com.jianfei.app.domain.rules.ScreeningStatus.valueOf(s.status) }.getOrNull() ?: return null
+            return SavedScreening(status, s.reasonCodes.split(",").filter { it.isNotBlank() }, s.rulesVersion, s.completedAtMillis).toResultOrNull()
+        }
+    val needsOnboarding: Boolean get() = consent == null || screening == null || (profile == null && !manualOnly)
+    val manualOnly: Boolean get() = screeningResultOrNull?.status == com.jianfei.app.domain.rules.ScreeningStatus.MANUAL_ONLY
+    fun planFor(day: LocalDate = today): PlanEntity? =
+        plans.filter { it.effectiveFromEpochDay <= day.toEpochDay() }.maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.createdAtMillis })
+}
+
+class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
+    private val _state = MutableStateFlow(AppUiState())
+    val state: StateFlow<AppUiState> = _state
+    private val io = viewModelScope
+
+    init {
+        io.launch {
+            runCatching { repo.initialize() }.onFailure { e -> _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。") } }
+            _state.update { it.copy(loading = false) }
+            launch { repo.consentFlow.collect { v -> _state.update { it.copy(consent = v) } } }
+            launch { repo.screeningFlow.collect { v -> _state.update { it.copy(screening = v) } } }
+            launch { repo.profileFlow.collect { v -> _state.update { it.copy(profile = v) } } }
+            launch { repo.plansFlow.collect { v -> _state.update { it.copy(plans = v) } } }
+            launch { repo.adjustmentsFlow.collect { v -> _state.update { it.copy(adjustments = v) } } }
+            launch { repo.foodsFlow.collect { v -> _state.update { it.copy(foods = v) } } }
+            launch { repo.favoritesFlow.collect { v -> _state.update { it.copy(favorites = v.map { f -> f.foodId }.toSet()) } } }
+            launch { repo.entriesFlow.collect { v -> _state.update { it.copy(entries = v) } } }
+            launch { repo.exercisesFlow.collect { v -> _state.update { it.copy(exercises = v) } } }
+            launch { repo.catalogFlow.collect { v -> _state.update { it.copy(catalog = v) } } }
+            launch { repo.weightsFlow.collect { v -> _state.update { it.copy(weights = v) } } }
+            launch { repo.waistFlow.collect { v -> _state.update { it.copy(waist = v) } } }
+            launch { repo.waterFlow.collect { v -> _state.update { it.copy(water = v) } } }
+            launch { repo.settings.preferences.collect { v -> _state.update { it.copy(prefs = v) } } }
+        }
+    }
+
+    private fun now() = System.currentTimeMillis()
+    private fun act(success: String = "已记录", block: suspend () -> String?): Unit {
+        io.launch {
+            val err = runCatching { block() }.getOrElse { "保存失败，请稍后重试。" }
+            _state.update { it.copy(message = err ?: success) }
+        }
+    }
+    fun clearMessage() = _state.update { it.copy(message = null) }
+    fun refreshToday() = _state.update { it.copy(today = LocalDate.now()) }
+    fun acceptConsent() = act("已了解，开始设置") { repo.acceptConsent(now()); null }
+    fun saveScreening(result: ScreeningResult) = act("筛查结果已保存") { repo.saveScreening(result, now()); null }
+    fun enterManualOnly() = act("已进入仅记录模式") { if (repo.enterManualOnly(now())) null else "筛查状态已变化，请重新筛查。" }
+    fun createPlan(input: PlanInput, targets: com.jianfei.app.domain.model.DailyTargets, name: String) =
+        act("你的 12 周计划已生成") { repo.createInitialPlan(input, name, targets, _state.value.today.toEpochDay(), now()) }
+    fun reviseProfile(input: PlanInput, targets: com.jianfei.app.domain.model.DailyTargets) =
+        act("档案已更新") { val p = _state.value.profile; val plan = _state.value.planFor() ?: return@act "当前没有可更新的计划。"; if (plan.formulaVersion != targets.formulaVersion) null else repo.revisePlan(input, targets, _state.value.today, now()) }
+
+    fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
+        act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
+    fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
+    fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
+    fun addWater(day: LocalDate, ml: Int) = act("已记下一杯水") { repo.addWater(day.toEpochDay(), ml, now()); null }
+    fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
+    fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
+    fun saveWeight(day: LocalDate, kg: Double) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now()) }
+    fun deleteWeight(id: String) = act("已删除这条体重记录") { repo.deleteWeight(id); null }
+    fun saveWaist(day: LocalDate, cm: Double) = act("腰围已记录") { repo.saveWaist(day.toEpochDay(), cm, now()) }
+    fun addExercise(typeId: String, minutes: Int, intensity: ExerciseIntensity, day: LocalDate) =
+        act("运动已记录") { repo.addExercise(typeId, minutes, intensity, day.toEpochDay(), now()) }
+    fun deleteExercise(id: String) = act("已删除这条运动记录") { repo.deleteExercise(id); null }
+
+    fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
+    fun notifyUser(message: String) = _state.update { it.copy(message = message) }
+    fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
+        val prefs = repo.settings.current()
+        if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
+        if (enabled && !prefs.isReminderEnabled(kind) && prefs.enabledReminderCount() >= 4) return@act "每天最多设置 4 个提醒，请先关闭一个。"
+        repo.settings.saveReminder(kind, enabled, minutes)
+        repo.syncReminders()
+        null
+    }
+    fun saveWeeklyReview(enabled: Boolean) = act("回顾提醒已更新") {
+        val prefs = repo.settings.current()
+        if (enabled && !prefs.weeklyReviewEnabled && prefs.enabledReminderCount() >= 4) return@act "每天最多设置 4 个提醒，请先关闭一个。"
+        repo.settings.saveWeeklyReview(enabled)
+        repo.syncReminders()
+        null
+    }
+    fun saveGoals(water: Int, steps: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps); null }
+    fun clearAll() = act("数据已清空，可重新开始") { repo.clearAllData(); null }
+    fun suggestedBackupFileName(): String = repo.backup.suggestedFileName()
+    fun exportBackup(uri: Uri) {
+        if (_state.value.backupBusy) return
+        _state.update { it.copy(backupBusy = true) }
+        io.launch {
+            val error = runCatching { repo.backup.writeBackupTo(uri) }.getOrElse { "导出未完成，请稍后重试；本地记录未受影响。" }
+            _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。") }
+        }
+    }
+    fun pickBackup(uri: Uri) {
+        if (_state.value.backupBusy) return
+        _state.update { it.copy(backupBusy = true) }
+        io.launch {
+            val result = runCatching { repo.backup.readAndDecode(uri) }.getOrElse { BackupParseResult.Failure("无法读取备份文件，未导入。") }
+            when (result) {
+                is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null) }
+                is BackupParseResult.Failure -> _state.update { it.copy(backupBusy = false, message = result.message) }
+            }
+        }
+    }
+    fun cancelRestore() {
+        if (!_state.value.backupBusy) _state.update { it.copy(pendingRestore = null) }
+    }
+    fun confirmRestore() {
+        val s = _state.value
+        val envelope = s.pendingRestore ?: return
+        if (s.backupBusy) return
+        _state.update { it.copy(backupBusy = true) }
+        io.launch {
+            val error = runCatching { repo.backup.restore(envelope) }.getOrElse { "恢复失败，本地数据已保留。请稍后重试。" }
+            if (error == null) runCatching { repo.syncReminders() }
+            _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。") }
+        }
+    }
+
+    fun evaluateReview() {
+        val s = _state.value
+        val plan = s.planFor() ?: return
+        val today = s.today
+        val end = today.toEpochDay()
+        val start = plan.effectiveFromEpochDay
+        val logs = s.entries.filter { it.loggedEpochDay in (end - 13)..end }.map { ReviewMealLog(it.loggedEpochDay, runCatching { com.jianfei.app.domain.model.MealType.valueOf(it.mealType) }.getOrDefault(com.jianfei.app.domain.model.MealType.SNACK), it.kcal, it.proteinG) }
+        val weights = s.weights.filter { it.epochDay in (end - 13)..end }.map { WeightReading(it.epochDay, it.weightKg) }
+        val exercises = s.exercises.filter { it.loggedEpochDay in (end - 13)..end }.map { ReviewExerciseLog(it.loggedEpochDay, it.durationMin) }
+        val last = s.adjustments.maxByOrNull { it.evaluatedOnEpochDay }
+        val input = ReviewInput(
+            evaluationDate = today, planStartDate = LocalDate.ofEpochDay(start), currentTargetKcal = plan.targetKcal,
+            currentProteinTargetG = plan.proteinG, floorKcal = if (s.profile?.sexForEnergy == EnergySex.MALE.name) 1500 else 1200,
+            mealLogs = logs, weightReadings = weights, exerciseLogs = exercises,
+            previousTooFast = last?.ruleCode == "TOO_FAST",
+            plateauWatchActive = last?.ruleCode in listOf("PLATEAU_WATCH", "PROTEIN_FIRST"),
+        )
+        val advice = WeeklyReviewEvaluator.evaluate(input)
+        _state.update { it.copy(reviewAdvice = advice, reviewCompleted = true) }
+    }
+    fun acceptReview() = act("新预算将从明天开始生效") {
+        val s = _state.value; val advice = s.reviewAdvice ?: return@act "请先完成本次回顾。"; val plan = s.planFor() ?: return@act "未找到当前计划。"; val profile = s.profile ?: return@act "未找到身体档案。"
+        val error = repo.acceptAdjustment(advice, plan, profile, s.today, now())
+        if (error == null) _state.update { it.copy(reviewAdvice = null, reviewCompleted = false) }
+        error
+    }
+
+    class Factory(private val repo: HealthRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = JianfeiViewModel(repo) as T
+    }
+}
+
+fun formatKcal(value: Int): String = java.text.NumberFormat.getIntegerInstance(java.util.Locale.CHINA).format(value)
+fun LocalDate.cnMonthDay(): String = "${monthValue}月${dayOfMonth}日"
+fun minutesToClock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
+fun clockToMinutes(text: String): Int? {
+    val parts = text.split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    if (h !in 0..23 || m !in 0..59) return null
+    return h * 60 + m
+}
+fun formatBackupTime(iso: String): String = runCatching {
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault()).format(Instant.parse(iso))
+}.getOrDefault(iso)
