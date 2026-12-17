@@ -1,6 +1,5 @@
 package com.jianfei.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -9,48 +8,157 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Pine = Color(0xFF174D3B)
-val PineDeep = Color(0xFF10392C)
-val Leaf = Color(0xFF2E6B50)
-val Sage = Color(0xFFDDE9CD)
-val Mist = Color(0xFFE8EEE2)
-val Clay = Color(0xFFB96B4B)
-val Apricot = Color(0xFFFBE3D4)
-val Cream = Color(0xFFF5F3E9)
-val Paper = Color(0xFFFFFEF8)
-val Ink = Color(0xFF183D32)
-val Muted = Color(0xFF6C7F76)
-val Line = Color(0xFFE0E5D8)
-val Sun = Color(0xFFF3C96B)
+// 与 M0 原型 design/tokens.css 对齐的暖纸、松针绿视觉变量。
+val Bg = Color(0xFFEEF2E9)
+val BgDeep = Color(0xFFE4EADF)
+val Paper = Color(0xFFFFFDF7)
+val SurfaceSoft = Color(0xFFF7F6EE)
+val SurfaceSink = Color(0xFFEDF1E7)
+val Ink = Color(0xFF16261F)
+val InkSoft = Color(0xFF34463D)
+val Muted = Color(0xFF65756C)
+val Faint = Color(0xFF8C9991)
+val Line = Color(0xFFDCE4D9)
+val Hairline = Color(0x1A1B3A2D)
+
+val Green950 = Color(0xFF0E2E25)
+val Green900 = Color(0xFF143E33)
+val Green800 = Color(0xFF1B5041)
+val Green700 = Color(0xFF236654)
+val Green600 = Color(0xFF32806B)
+val Green100 = Color(0xFFDCEBE1)
+val Green50 = Color(0xFFEAF3EC)
+val Lime = Color(0xFFD8E8AB)
+val LimeStrong = Color(0xFFC5DD88)
+val LimeInk = Color(0xFF263D22)
+
+val Apricot = Color(0xFFEF9368)
+val ApricotStrong = Color(0xFFE47E50)
+val ApricotSoft = Color(0xFFFBE6D7)
+val ApricotInk = Color(0xFF8A4426)
+val Mist = Color(0xFFDBE8EA)
+val MistStrong = Color(0xFF9DC3C8)
+val MistInk = Color(0xFF2E5960)
+val Butter = Color(0xFFF4E7B8)
+val Warning = Color(0xFFA8751F)
+val Danger = Color(0xFFB64A3D)
+val DangerSoft = Color(0xFFFBEBE7)
+
+val Protein = Color(0xFF6FB39C)
+val ProteinDeep = Color(0xFF2F725F)
+val Carbs = Color(0xFFB9CF82)
+val CarbsDeep = Color(0xFF637D2E)
+val Fat = Color(0xFFEF9B72)
+val FatDeep = Color(0xFFA35632)
+
+// 语义别名，供页面表达保持在同一套色彩里。
+val Pine = Green700
+val PineDeep = Green950
+val Leaf = Green600
+val Sage = Green100
+val Cream = Bg
+val Clay = FatDeep
+val Sun = Color(0xFFF5D887)
+val CardShadow = Color(0x1F234235)
+
+val DisplayFont = FontFamily.Serif
+val UiFont = FontFamily.SansSerif
 
 private val colors = lightColorScheme(
-    primary = Pine, onPrimary = Color.White, primaryContainer = PineDeep, onPrimaryContainer = Color.White,
-    secondary = Clay, onSecondary = Color.White, secondaryContainer = Apricot, onSecondaryContainer = Ink,
-    tertiary = Leaf, onTertiary = Color.White, background = Cream, onBackground = Ink,
-    surface = Paper, onSurface = Ink, surfaceVariant = Mist, onSurfaceVariant = Muted,
-    outline = Line, outlineVariant = Line, error = Color(0xFFB3261E), onError = Color.White,
+    primary = Green700,
+    onPrimary = Color.White,
+    primaryContainer = Green100,
+    onPrimaryContainer = Green950,
+    secondary = ApricotStrong,
+    onSecondary = Color.White,
+    secondaryContainer = ApricotSoft,
+    onSecondaryContainer = ApricotInk,
+    tertiary = MistInk,
+    onTertiary = Color.White,
+    tertiaryContainer = Mist,
+    onTertiaryContainer = MistInk,
+    background = Bg,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = SurfaceSink,
+    onSurfaceVariant = Muted,
+    outline = Line,
+    outlineVariant = Hairline,
+    error = Danger,
+    onError = Color.White,
+    errorContainer = DangerSoft,
+    onErrorContainer = Danger,
+    surfaceContainer = Paper,
+    surfaceContainerLow = SurfaceSoft,
+    surfaceContainerHigh = Paper,
 )
 
 private val typography = Typography(
-    headlineLarge = TextStyle(fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
-    headlineMedium = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
-    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 26.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 22.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+    displayLarge = TextStyle(
+        fontFamily = DisplayFont, fontSize = 44.sp, lineHeight = 54.sp,
+        fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = DisplayFont, fontSize = 34.sp, lineHeight = 44.sp,
+        fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = DisplayFont, fontSize = 27.sp, lineHeight = 36.sp,
+        fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = UiFont, fontSize = 20.sp, lineHeight = 28.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp,
+    ),
+    titleMedium = TextStyle(
+        fontFamily = UiFont, fontSize = 16.sp, lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = UiFont, fontSize = 15.sp, lineHeight = 25.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = UiFont, fontSize = 14.sp, lineHeight = 22.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = UiFont, fontSize = 12.sp, lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal,
+    ),
+    labelLarge = TextStyle(
+        fontFamily = UiFont, fontSize = 15.sp, lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp,
+    ),
+    labelMedium = TextStyle(
+        fontFamily = UiFont, fontSize = 13.sp, lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelSmall = TextStyle(
+        fontFamily = UiFont, fontSize = 12.sp, lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp,
+    ),
 )
 
 @Composable
 fun JianfeiTheme(content: @Composable () -> Unit) {
-    // 第一版是明确的暖纸色主题；系统深色不强行反相，避免把浅色图表直接搬到深底。
-    MaterialTheme(colorScheme = colors, typography = typography, shapes = Shapes(
-        extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
-        medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(30.dp),
-    ), content = content)
+    // M0 只确认了浅色暖纸视觉；不强行把浅色图表反相成高对比深色。
+    MaterialTheme(
+        colorScheme = colors,
+        typography = typography,
+        shapes = Shapes(
+            extraSmall = RoundedCornerShape(12.dp),
+            small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp),
+            extraLarge = RoundedCornerShape(32.dp),
+        ),
+        content = content,
+    )
 }
