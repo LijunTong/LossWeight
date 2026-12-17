@@ -593,9 +593,9 @@
     const weekly = plan.predictedWeeklyKg || round2((plan.bmr * 1.375) * 0.3 / 100);
     const toGoal = Math.max(1, Math.ceil((p.weight - p.goal) / Math.max(weekly, 0.05)));
     const phases = [
-      { n: '01', week: '第 1–4 周', title: '先站稳，再出发', desc: '按预算吃够三餐，先把记录变成不费力的习惯。', tag: '从这里开始' },
-      { n: '02', week: '第 5–8 周', title: '找到自己的节奏', desc: '根据两周回顾，在安全范围内微调餐盘或活动。', tag: '下一阶段' },
-      { n: '03', week: '第 9–12 周', title: '把好习惯留下来', desc: '为维持体重做准备，让这段日子不只是「减下来」。', tag: '慢慢巩固' }
+      { n: '01', week: '第 1–2 周', title: '先站稳，再出发', desc: '建立记录习惯、认识份量、稳定三餐；不因初期的水分波动调整热量。', tag: '适应期' },
+      { n: '02', week: '第 3–8 周', title: '找到自己的节奏', desc: '保持缺口与蛋白质，根据两周回顾，在安全范围内微调餐盘或活动。', tag: '稳走期' },
+      { n: '03', week: '第 9–12 周', title: '把好习惯留下来', desc: '复盘习惯、维持结果，为之后是维持还是开始新周期做准备。', tag: '巩固期' }
     ];
     return {
       phoneClass: '', nav: '', actionbar: `<div class="action-bar">
