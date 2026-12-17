@@ -41,17 +41,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jianfei.app.ui.theme.ApricotInk
-import com.jianfei.app.ui.theme.ApricotSoft
-import com.jianfei.app.ui.theme.Butter
-import com.jianfei.app.ui.theme.Green50
 import com.jianfei.app.ui.theme.Green700
-import com.jianfei.app.ui.theme.Green800
 import com.jianfei.app.ui.theme.Green950
 import com.jianfei.app.ui.theme.Ink
-import com.jianfei.app.ui.theme.Mist
-import com.jianfei.app.ui.theme.MistInk
+import com.jianfei.app.ui.theme.Line
+import com.jianfei.app.ui.theme.Muted
 import com.jianfei.app.ui.theme.Paper
+import com.jianfei.app.ui.theme.SurfaceSoft
 
 @Composable
 internal fun RecordQuickMenu(
@@ -91,28 +87,28 @@ private fun RecordQuickPanel(
     onWeight: () -> Unit,
     onExercise: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier.fillMaxWidth()
-            .softShadow(shape, 18.dp)
+            .softShadow(shape, 10.dp)
             .clip(shape)
             .background(Paper)
-            .border(1.dp, Color.White.copy(alpha = .78f), shape)
-            .padding(PaddingValues(start = 18.dp, top = 17.dp, end = 18.dp, bottom = 18.dp)),
+            .border(1.dp, Line.copy(alpha = .7f), shape)
+            .padding(PaddingValues(horizontal = 20.dp, vertical = 18.dp)),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("想记点什么？", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-            LeafBadge(size = 30.dp, pale = true)
+            Text("记录", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
+            Text("选择一项", color = Muted, fontSize = 13.sp)
         }
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RecordChoiceTile("饮食", "记一餐", AppGlyph.MEAL, Green50, Green700, onFood, Modifier.weight(1f))
-            RecordChoiceTile("喝水", "记一杯", AppGlyph.DROP, Mist.copy(alpha = .72f), MistInk, onWater, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecordChoiceTile("饮食", AppGlyph.MEAL, onFood, Modifier.weight(1f))
+            RecordChoiceTile("运动", AppGlyph.EXERCISE, onExercise, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RecordChoiceTile("体重", "称一称", AppGlyph.SCALE, ApricotSoft.copy(alpha = .82f), ApricotInk, onWeight, Modifier.weight(1f))
-            RecordChoiceTile("运动", "动一动", AppGlyph.EXERCISE, Butter.copy(alpha = .72f), Green800, onExercise, Modifier.weight(1f))
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecordChoiceTile("喝水", AppGlyph.DROP, onWater, Modifier.weight(1f))
+            RecordChoiceTile("体重", AppGlyph.SCALE, onWeight, Modifier.weight(1f))
         }
     }
 }
@@ -120,34 +116,22 @@ private fun RecordQuickPanel(
 @Composable
 private fun RecordChoiceTile(
     title: String,
-    hint: String,
     glyph: AppGlyph,
-    background: Color,
-    tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier.defaultMinSize(minHeight = 72.dp)
+        modifier.defaultMinSize(minHeight = 60.dp)
             .clip(shape)
-            .background(background)
-            .border(1.dp, Color.White.copy(alpha = .58f), shape)
+            .background(SurfaceSoft)
+            .border(1.dp, Line.copy(alpha = .62f), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .62f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(glyph, tint, Modifier.size(21.dp), 1.9.dp)
-        }
+        AppIcon(glyph, Green700, Modifier.size(22.dp), 1.8.dp)
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(2.dp))
-            Text(hint, color = tint, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
-        }
+        Text(title, color = Ink, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
     }
 }

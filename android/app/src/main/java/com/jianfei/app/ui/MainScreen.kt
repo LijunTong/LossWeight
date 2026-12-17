@@ -122,7 +122,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     }
     Scaffold(
         containerColor = Bg,
-        snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp)) } },
+        snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Ink, contentColor = Paper, actionColor = Paper, shape = AppShapes.Compact) } },
         bottomBar = {
             QingheBottomBar(
                 tab = tab,
@@ -164,11 +164,10 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
 
 @Composable
 private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTab) -> Unit, onAdd: () -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 9.dp)) {
-        val shape = RoundedCornerShape(28.dp)
+    Box(Modifier.fillMaxWidth().background(Paper).navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Line).align(Alignment.TopCenter))
         Row(
-            Modifier.fillMaxWidth().height(70.dp).softShadow(shape, 14.dp).clip(shape).background(Paper)
-                .padding(horizontal = 6.dp),
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(MainTab.TODAY, MainTab.RECORD).forEach { item ->
@@ -182,14 +181,13 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
         val circle = CircleShape
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-9).dp).size(58.dp).softShadow(circle, 12.dp)
-                .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
+            Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(52.dp).softShadow(circle, 4.dp)
+                .clip(circle).background(if (isAddExpanded) Green900 else Green800)
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
-            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(26.dp).rotate(rotation), 2.2.dp)
+            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(24.dp).rotate(rotation), 2.1.dp)
         }
     }
 }
@@ -204,26 +202,20 @@ private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, mo
     }
     val tint = if (selected) Green800 else Muted
     Column(
-        modifier.fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick).padding(top = 10.dp, bottom = 6.dp),
+        modifier.fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick).padding(top = 8.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AppIcon(glyph, tint, Modifier.size(Dimens.Icon), if (selected) 2.dp else 1.8.dp)
-        Spacer(Modifier.height(4.dp))
-        Text(item.label, fontSize = 12.sp, lineHeight = 14.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        AppIcon(glyph, tint, Modifier.size(22.dp), if (selected) 2.dp else 1.7.dp)
         Spacer(Modifier.height(3.dp))
-        Box(Modifier.size(4.dp).clip(CircleShape).background(if (selected) Green700 else Color.Transparent))
+        Text(item.label, fontSize = 12.sp, lineHeight = 16.sp, color = tint, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
 @Composable
-private fun PageHeader(kicker: String, title: String, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            LabelText(kicker)
-            Spacer(Modifier.height(5.dp))
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
-        }
+private fun PageHeader(title: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, modifier = Modifier.weight(1f))
         action?.invoke()
     }
 }
@@ -232,19 +224,13 @@ private fun PageHeader(kicker: String, title: String, action: (@Composable () ->
 private fun GreetingHeader(name: String, today: LocalDate) {
     val greeting = when (LocalTime.now().hour) { in 5..10 -> "早上好"; in 11..17 -> "下午好"; else -> "晚上好" }
     val weekday = "一二三四五六日"[today.dayOfWeek.value - 1]
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "${greeting}，$name · ${today.monthValue}月${today.dayOfMonth}日 周$weekday",
-                color = Muted, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(5.dp))
-            Text("今天，也好好吃饭。", style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 33.sp, lineHeight = 43.sp)
-        }
-        Box(
-            Modifier.size(46.dp).softShadow(CircleShape, 6.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Green50, Sage))),
-            contentAlignment = Alignment.Center,
-        ) { AppIcon(AppGlyph.PERSON, Green700, Modifier.size(21.dp), 1.8.dp) }
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 2.dp)) {
+        Text(
+            "${today.monthValue}月${today.dayOfMonth}日 · 周$weekday",
+            color = Muted, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("$greeting，$name", style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 27.sp, lineHeight = 35.sp)
     }
 }
 
@@ -259,13 +245,12 @@ private fun WeekStrip(s: AppUiState) {
             val isToday = day == s.today
             val logged = s.entries.any { it.loggedEpochDay == epoch } || s.weights.any { it.epochDay == epoch } || s.water.any { it.epochDay == epoch } || s.exercises.any { it.loggedEpochDay == epoch }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("一二三四五六日"[i].toString(), fontSize = 12.sp, color = if (isToday) Green700 else Muted, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
-                Spacer(Modifier.height(7.dp))
-                Box(Modifier.size(35.dp).clip(CircleShape).background(if (isToday) Green800 else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(day.dayOfMonth.toString(), fontSize = 14.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium, color = if (isToday) Color.White else Ink)
+                Text("一二三四五六日"[i].toString(), fontSize = 12.sp, color = if (isToday) Green800 else Muted, fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.height(32.dp), contentAlignment = Alignment.Center) {
+                    Text(day.dayOfMonth.toString(), fontSize = 16.sp, fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal, color = if (isToday) Green900 else Ink)
                 }
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.size(4.dp).clip(CircleShape).background(if (logged) (if (isToday) Green700 else ApricotStrong) else Color.Transparent))
+                Box(Modifier.height(3.dp).width(if (isToday) 18.dp else 3.dp).clip(CircleShape).background(if (isToday) Green700 else if (logged) Green600.copy(alpha = .7f) else Color.Transparent))
             }
         }
     }
@@ -290,47 +275,32 @@ private fun TodayScreen(
         GreetingHeader(name, s.today)
         WeekStrip(s)
         if (plan == null) {
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Paper, contentPadding = PaddingValues(20.dp)) {
+            SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LeafBadge(size = 30.dp)
-                    Spacer(Modifier.width(9.dp))
-                    Text("仅记录模式", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("仅记录模式", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     Text(s.today.cnMonthDay(), color = Muted, fontSize = 12.sp)
                 }
-                Spacer(Modifier.height(12.dp))
-                Text("不计算缺口，\n只把吃过的、身体的感受记下来。", color = Ink, style = MaterialTheme.typography.titleLarge, lineHeight = 29.sp)
-                Spacer(Modifier.height(12.dp))
-                Text("今天已记录 $consumed kcal · ${entries.size} 条", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("不计算热量预算，只记录吃过的食物。", color = InkSoft, fontSize = 15.sp, lineHeight = 24.sp)
+                Spacer(Modifier.height(10.dp))
+                Text("今天已记录 $consumed 千卡 · ${entries.size} 条", color = Muted, fontSize = 13.sp)
             }
         } else {
             BudgetCard(s, plan, entries, consumed)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            QuickCard("记一餐", "搜食物", AppGlyph.MEAL, Green50, Green700, onFood, Modifier.weight(1f))
-            QuickCard("喝杯水", "$water/${s.prefs.waterGoalMl}ml", AppGlyph.DROP, Mist.copy(alpha = .72f), MistInk, onWater, Modifier.weight(1f))
-            QuickCard("称体重", s.weights.lastOrNull()?.let { "${"%.1f".format(Locale.US, it.weightKg)} kg" } ?: "还没记录", AppGlyph.SCALE, ApricotSoft.copy(alpha = .82f), ApricotInk, onWeight, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        SoftCard(
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = SurfaceSoft.copy(alpha = .88f),
-            onClick = onExercise, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 11.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Mist.copy(alpha = .85f)), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.EXERCISE, MistInk, Modifier.size(18.dp), 1.8.dp)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("今天动一动了吗？", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Spacer(Modifier.height(1.dp))
-                    Text("散步、拉伸或训练 · 消耗不会加回预算", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                }
-                Spacer(Modifier.width(6.dp))
-                TinyTag(if (exercises.isEmpty()) "＋ 记录" else "已记 ${exercises.size} 项", Green800, Color.White)
-            }
-        }
+        QuickActionPanel(
+            water = water,
+            waterGoal = s.prefs.waterGoalMl,
+            mealCount = entries.size,
+            latestWeight = s.weights.lastOrNull()?.weightKg,
+            exerciseCount = exercises.size,
+            onFood = onFood,
+            onWater = onWater,
+            onWeight = onWeight,
+            onExercise = onExercise,
+        )
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("今天的餐盘", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
@@ -338,9 +308,9 @@ private fun TodayScreen(
                 Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("今日记录", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("全部记录", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.width(4.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Green700, Modifier.size(15.dp), 1.9.dp)
+                AppIcon(AppGlyph.ARROW_RIGHT, Green700, Modifier.size(14.dp), 1.8.dp)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -353,142 +323,125 @@ private fun TodayScreen(
 private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryEntity>, consumed: Int) {
     val dayNo = (s.today.toEpochDay() - plan.startEpochDay + 1).coerceIn(1, 84)
     val remaining = (plan.targetKcal - consumed).coerceAtLeast(0)
-    val shape = RoundedCornerShape(30.dp)
-    Box(
-        Modifier.fillMaxWidth().softShadow(shape, 14.dp).clip(shape)
-            .background(Brush.linearGradient(listOf(Green950, Green900, Color(0xFF1D5848)))),
+    val overBy = (consumed - plan.targetKcal).coerceAtLeast(0)
+    SoftCard(
+        Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color.White.copy(alpha = .035f), size.width * .48f, Offset(size.width * .96f, size.height * .12f))
-            drawCircle(Color.White.copy(alpha = .028f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
-            drawCircle(Color.White.copy(alpha = .022f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("今日预算", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (plan.effectiveFromEpochDay > s.today.toEpochDay()) "新预算明天生效" else "第 $dayNo 天",
+                color = Muted, fontSize = 13.sp,
+            )
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppGlyph.LEAF, Lime, Modifier.size(16.dp), 1.8.dp)
-                Spacer(Modifier.width(6.dp))
-                Text("今日餐盘预算", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .3.sp)
-                Spacer(Modifier.weight(1f))
-                TinyTag(if (plan.effectiveFromEpochDay > s.today.toEpochDay()) "新预算明天生效" else "第 $dayNo 天 · 温和缺口", Color.White.copy(alpha = .10f), Lime)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CalorieRing(remaining = remaining, consumed = consumed, target = plan.targetKcal)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("已摄入", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 16.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(formatKcal(consumed), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp)
-                        Spacer(Modifier.width(4.dp))
-                        Text("千卡", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text("每日目标", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 16.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(formatKcal(plan.targetKcal), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(4.dp))
-                        Text("千卡", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 2.dp))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        when {
-                            consumed > plan.targetKcal -> "今天先到这里，下一餐慢慢来。明天继续就好。"
-                            remaining > 0 -> "缺口留得刚刚好。\n慢慢吃，不用赶。"
-                            else -> "刚刚好到达今日预算，\n不用再勉强自己吃。"
-                        },
-                        color = Lime.copy(alpha = .9f), fontSize = 12.sp, lineHeight = 18.sp,
-                    )
-                }
-            }
-            Spacer(Modifier.height(15.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
-                MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
-                MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
-            }
+        Spacer(Modifier.height(10.dp))
+        Text(if (overBy > 0) "超出预算" else "还可摄入", color = Muted, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                formatKcal(if (overBy > 0) overBy else remaining),
+                color = if (overBy > 0) Danger else Ink,
+                fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp,
+            )
+            Spacer(Modifier.width(7.dp))
+            Text("千卡", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text("已摄入 ${formatKcal(consumed)}", color = Muted, fontSize = 13.sp)
+            Text("每日目标 ${formatKcal(plan.targetKcal)}", color = Muted, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Modifier.weight(1f))
+            MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), Modifier.weight(1f))
+            MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun CalorieRing(remaining: Int, consumed: Int, target: Int) {
-    val fraction = (consumed.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(Color.White.copy(alpha = .12f), -90f, 360f, false, style = stroke)
-            if (fraction > 0f) drawArc(LimeStrong, -90f, 360f * fraction, false, style = stroke)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("还可摄入", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 15.sp)
-            Spacer(Modifier.height(1.dp))
-            Text(formatKcal(remaining), color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
-            Text("千卡", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-private fun MacroMeter(label: String, value: Double, target: Double, color: Color, modifier: Modifier = Modifier) {
+private fun MacroMeter(label: String, value: Double, target: Double, modifier: Modifier = Modifier) {
     val fraction = (value / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(4.dp))
-            Text(label, color = Color.White.copy(alpha = .68f), fontSize = 12.sp, maxLines = 1)
-        }
+        Text(label, color = Muted, fontSize = 13.sp, maxLines = 1)
         Spacer(Modifier.height(3.dp))
-        Text("${"%.1f".format(Locale.US, value)} / ${target.toInt()} g", color = Color.White.copy(alpha = .92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .13f))) {
-            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
+        Text("${"%.0f".format(Locale.US, value)} / ${target.toInt()} g", color = InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(1.5.dp)).background(SurfaceSink)) {
+            if (fraction > 0f) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(1.5.dp)).background(Green700))
+            }
         }
     }
 }
 
 @Composable
-private fun QuickCard(title: String, sub: String, glyph: AppGlyph, background: Color, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    SoftCard(modifier = modifier.height(74.dp), shape = RoundedCornerShape(20.dp), color = background, onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 11.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(11.dp)).background(Paper.copy(alpha = .68f)), contentAlignment = Alignment.Center) {
-                AppIcon(glyph, accent, Modifier.size(18.dp), 1.8.dp)
-            }
-            Spacer(Modifier.width(7.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
-                Spacer(Modifier.height(2.dp))
-                Text(sub, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+private fun QuickActionPanel(
+    water: Int,
+    waterGoal: Int,
+    mealCount: Int,
+    latestWeight: Double?,
+    exerciseCount: Int,
+    onFood: () -> Unit,
+    onWater: () -> Unit,
+    onWeight: () -> Unit,
+    onExercise: () -> Unit,
+) {
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            QuickActionCell("记一餐", if (mealCount == 0) "还没有记录" else "已记 $mealCount 条", AppGlyph.MEAL, onFood, Modifier.weight(1f))
+            QuickActionCell("喝水", "$water / $waterGoal ml", AppGlyph.DROP, onWater, Modifier.weight(1f))
+        }
+        HairlineDivider()
+        Row(Modifier.fillMaxWidth()) {
+            QuickActionCell("称体重", latestWeight?.let { "${"%.1f".format(Locale.US, it)} kg" } ?: "还没有记录", AppGlyph.SCALE, onWeight, Modifier.weight(1f))
+            QuickActionCell("运动", if (exerciseCount == 0) "还没有记录" else "已记 $exerciseCount 项", AppGlyph.EXERCISE, onExercise, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun QuickActionCell(title: String, value: String, glyph: AppGlyph, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(58.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(glyph, Green700, Modifier.size(20.dp), 1.7.dp)
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 1)
+            Spacer(Modifier.height(1.dp))
+            Text(value, color = Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
 private fun EmptyMealCard(onFood: () -> Unit) {
-    SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, onClick = onFood, contentPadding = PaddingValues(24.dp)) {
+    SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, onClick = onFood, contentPadding = PaddingValues(24.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
-                AppIcon(AppGlyph.MEAL, Green700, Modifier.size(28.dp), 1.7.dp)
-            }
-            Spacer(Modifier.height(11.dp))
-            Text("餐盘还是空的", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            AppIcon(AppGlyph.MEAL, Muted, Modifier.size(26.dp), 1.7.dp)
+            Spacer(Modifier.height(8.dp))
+            Text("还没有饮食记录", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Text("记下第一餐，从熟悉的家常味道开始。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text("记下一餐后会显示在这里。", color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            TinyTag("＋ 记一餐", Green800, Color.White)
+            Text("＋ 记一餐", color = Green800, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
-private data class MealTone(val glyph: AppGlyph, val background: Color, val foreground: Color, val label: String)
+private data class MealTone(val glyph: AppGlyph, val foreground: Color, val label: String)
 
 private fun toneFor(mealName: String, fallback: String?): MealTone = when (mealName) {
-    "BREAKFAST" -> MealTone(AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk, "早餐")
-    "LUNCH" -> MealTone(AppGlyph.MEAL, Green100, Green700, "午餐")
-    "DINNER" -> MealTone(AppGlyph.MEAL, Mist, MistInk, "晚餐")
-    else -> MealTone(AppGlyph.APPLE, ApricotSoft, ApricotInk, fallback ?: "加餐")
+    "BREAKFAST" -> MealTone(AppGlyph.SUN, Green700, "早餐")
+    "LUNCH" -> MealTone(AppGlyph.MEAL, Green700, "午餐")
+    "DINNER" -> MealTone(AppGlyph.MEAL, Green700, "晚餐")
+    else -> MealTone(AppGlyph.APPLE, Green700, fallback ?: "加餐")
 }
 
 @Composable
@@ -505,61 +458,53 @@ private fun MealList(
     } else {
         grouped.entries.map { it.key to it.value }.sortedBy { pair -> listOf("BREAKFAST", "LUNCH", "DINNER", "SNACK").indexOf(pair.first).let { if (it < 0) 4 else it } }
     }
-    groups.forEach { (mealName, list) ->
-        val enumLabel = MealType.entries.firstOrNull { it.name == mealName }?.label
-        val tone = toneFor(mealName, enumLabel)
-        val label = if (mealName == "BREAKFAST" || mealName == "LUNCH" || mealName == "DINNER") tone.label else enumLabel ?: "加餐"
-        val cardModifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-        if (list.isEmpty()) {
-            SoftCard(
-                modifier = cardModifier, shape = RoundedCornerShape(22.dp), color = Paper.copy(alpha = .68f),
-                onClick = onAdd, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp),
-            ) {
+    if (groups.isEmpty()) return
+    SoftCard(Modifier.fillMaxWidth().padding(bottom = 4.dp), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        groups.forEachIndexed { index, (mealName, list) ->
+            val enumLabel = MealType.entries.firstOrNull { it.name == mealName }?.label
+            val tone = toneFor(mealName, enumLabel)
+            val label = if (mealName == "BREAKFAST" || mealName == "LUNCH" || mealName == "DINNER") tone.label else enumLabel ?: "加餐"
+            if (index > 0) HairlineDivider()
+            if (list.isEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MealGlyph(tone, 38.dp)
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                        Text("还没有记录，想吃点什么？", color = Muted, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                            .then(if (onAdd != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAdd() } else Modifier)
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIcon(tone.glyph, Muted, Modifier.size(19.dp), 1.7.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(label, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Text("未记录", color = Muted, fontSize = 13.sp)
+                        if (onAdd != null) {
+                            Spacer(Modifier.width(12.dp))
+                            Text("＋ 添加", color = Green700, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        }
                     }
-                    if (onAdd != null) Text("＋ 添加", color = Green700, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
-            }
-            return@forEach
-        }
-        SoftCard(modifier = cardModifier, shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MealGlyph(tone, 42.dp)
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text("· ${list.size} 种", color = Muted, fontSize = 12.sp)
+            } else {
+                Column(Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp)) {
+                        AppIcon(tone.glyph, tone.foreground, Modifier.size(19.dp), 1.7.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(label, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Text("${list.sumOf { it.kcal }} 千卡", color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Text(list.joinToString(" · ") { it.nameSnapshot }, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("${list.sumOf { it.kcal }}", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("kcal", color = Muted, fontSize = 12.sp)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(4.dp))
-            list.forEach { e ->
-                if (onDelete == null) {
-                    MealEntryRow(e, compact = false, onManageDelete = null)
-                } else {
-                    key(e.id) {
-                        SwipeRevealDeleteRow(
-                            onDelete = { onDelete(e.id) },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !managing,
-                        ) {
-                            MealEntryRow(e, compact = true, onManageDelete = if (managing) ({ onDelete(e.id) }) else null)
+                    list.forEach { e ->
+                        if (onDelete == null) {
+                            MealEntryRow(e, compact = false, onManageDelete = null, showKcal = list.size > 1)
+                        } else {
+                            key(e.id) {
+                                SwipeRevealDeleteRow(
+                                    onDelete = { onDelete(e.id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !managing,
+                                ) {
+                                    MealEntryRow(e, compact = true, onManageDelete = if (managing) ({ onDelete(e.id) }) else null, showKcal = list.size > 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -569,28 +514,22 @@ private fun MealList(
 }
 
 @Composable
-private fun MealEntryRow(e: FoodEntryEntity, compact: Boolean, onManageDelete: (() -> Unit)?) {
+private fun MealEntryRow(e: FoodEntryEntity, compact: Boolean, onManageDelete: (() -> Unit)?, showKcal: Boolean) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 3.dp),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+            Text(e.nameSnapshot, color = Ink, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(1.dp))
-            Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp)
+            Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
-        Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(8.dp))
+        if (showKcal) Text("${e.kcal} 千卡", color = InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         if (onManageDelete != null) {
             Spacer(Modifier.width(2.dp))
             DangerCompactButton("删除", onClick = onManageDelete)
         }
-    }
-}
-
-@Composable
-private fun MealGlyph(tone: MealTone, size: androidx.compose.ui.unit.Dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-        AppIcon(tone.glyph, tone.foreground, Modifier.size(size * .52f), 1.8.dp)
     }
 }
 
@@ -614,38 +553,18 @@ private fun RecordScreen(
     LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
     val consumed = entries.sumOf { it.kcal }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader("吃、喝、动、称，都在这里", "今日记录")
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LightCalorieRing(consumed, plan?.targetKcal)
-                Spacer(Modifier.width(18.dp))
-                Column(Modifier.weight(1f)) {
-                    DietFigure("已摄入", "$consumed 千卡", Ink, 22.sp, FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    if (plan != null) {
-                        DietFigure("每日目标", "${plan.targetKcal} 千卡", InkSoft, 14.sp, FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                        DietFigure(if (consumed > plan.targetKcal) "已超出" else "还可摄入", "${abs(plan.targetKcal - consumed)} 千卡", if (consumed > plan.targetKcal) ApricotInk else Green700, 14.sp, FontWeight.SemiBold)
-                    } else {
-                        Text("仅记录模式\n不设热量预算", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
-                    }
+        PageHeader("今日记录")
+        if (plan != null) {
+            BudgetCard(s, plan, entries, consumed)
+        } else {
+            SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
+                Text("已摄入", color = Muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(formatKcal(consumed), color = Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
+                    Spacer(Modifier.width(7.dp))
+                    Text("千卡", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LightMacro("蛋白质", entries.sumOf { it.proteinG }, plan?.proteinG, Protein, Modifier.weight(1f))
-                LightMacro("碳水", entries.sumOf { it.carbsG }, plan?.carbsG, Color(0xFFAEC76B), Modifier.weight(1f))
-                LightMacro("脂肪", entries.sumOf { it.fatG }, plan?.fatG, Fat, Modifier.weight(1f))
-            }
-            if (plan != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    if (consumed <= plan.targetKcal) "今天吃得刚刚好，缺口留给明天，不用吃得太满。"
-                    else "今天比预算多了 ${consumed - plan.targetKcal} kcal，不需要补偿性节食，下一餐慢慢来。",
-                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
-                )
+                Text("仅记录模式，不设热量预算。", color = Muted, fontSize = 13.sp)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -662,65 +581,59 @@ private fun RecordScreen(
         Spacer(Modifier.height(10.dp))
         Text("喝水与运动", style = MaterialTheme.typography.titleLarge, color = Ink)
         Spacer(Modifier.height(10.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Mist), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.DROP, MistInk, Modifier.size(20.dp), 1.8.dp)
-                }
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(AppGlyph.DROP, Green700, Modifier.size(20.dp), 1.7.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("喝水", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("$water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 12.sp)
+                    Text("饮水", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
+                    Spacer(Modifier.height(1.dp))
+                    Text("$water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
                 if (water > 0) {
                     CompactButton("撤回", onUndoWater)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                 }
                 CompactButton("${s.prefs.waterServingMl} ml", onWater, leadingGlyph = AppGlyph.PLUS, filled = true)
             }
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(8.dp))
             val fraction = (water.toFloat() / s.prefs.waterGoalMl).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(SurfaceSink)) {
-                if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(Color(0xFF6FA9B5)))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(SurfaceSink)) {
+                if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Green600))
             }
-            Spacer(Modifier.height(6.dp))
-            Text("慢慢喝，不用等口渴；少量多次就好。", color = Muted, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(10.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(ApricotSoft), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.EXERCISE, ApricotInk, Modifier.size(20.dp), 1.8.dp)
-                }
+            Spacer(Modifier.height(10.dp))
+            HairlineDivider()
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(AppGlyph.EXERCISE, Green700, Modifier.size(20.dp), 1.7.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("运动记录", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(if (exercises.isEmpty()) "今天还没有运动记录，按自己的节奏来。" else "消耗仅作估算", color = Muted, fontSize = 12.sp)
+                    Text("运动", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
+                    Spacer(Modifier.height(1.dp))
+                    Text(if (exercises.isEmpty()) "还没有记录" else "已记 ${exercises.size} 项", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                CompactButton("记运动", onExercise, leadingGlyph = AppGlyph.PLUS)
+                CompactButton("记一项", onExercise, leadingGlyph = AppGlyph.PLUS)
             }
             if (exercises.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("已记 ${exercises.size} 项", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("今日运动", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     ManageToggle(managingExercise, onClick = { managingExercise = !managingExercise })
                 }
                 exercises.forEach { e ->
                     key(e.id) {
                         SwipeRevealDeleteRow(
                             onDelete = { onDeleteExercise(e.id) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !managingExercise,
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 1.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                                    Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 12.sp)
+                                    Text(e.nameSnapshot, color = Ink, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp)
+                                    Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} 千卡", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                                 }
                                 if (managingExercise) DangerCompactButton("删除", onClick = { onDeleteExercise(e.id) })
                             }
@@ -728,56 +641,13 @@ private fun RecordScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(9.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSoft).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(AppGlyph.INFO, Muted, Modifier.size(15.dp), 1.6.dp)
                 Spacer(Modifier.width(6.dp))
-                Text("运动消耗不会增加今日餐盘预算。", color = Muted, fontSize = 12.sp)
+                Text("运动消耗不计入饮食预算。", color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
         Spacer(Modifier.height(26.dp))
-    }
-}
-
-@Composable
-private fun DietFigure(label: String, value: String, valueColor: Color, valueSize: androidx.compose.ui.unit.TextUnit, weight: FontWeight) {
-    Column {
-        Text(label, color = Muted, fontSize = 12.sp, lineHeight = 15.sp)
-        Text(value, color = valueColor, fontSize = valueSize, fontWeight = weight, lineHeight = (valueSize.value * 1.3f).sp)
-    }
-}
-
-@Composable
-private fun LightCalorieRing(consumed: Int, target: Int?) {
-    val fraction = if (target == null || target <= 0) 0f else (consumed.toFloat() / target).coerceIn(0f, 1f)
-    Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(SurfaceSink, -90f, 360f, false, style = stroke)
-            if (fraction > 0f) drawArc(Green700, -90f, 360f * fraction, false, style = stroke)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(formatKcal(consumed), color = Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.7).sp)
-            Text("千卡 · 已摄入", color = Muted, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun LightMacro(label: String, value: Double, target: Int?, color: Color, modifier: Modifier) {
-    val fraction = if (target == null || target <= 0) 0f else (value / target).toFloat().coerceIn(0f, 1f)
-    Column(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(4.dp))
-            Text(label, color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-        Spacer(Modifier.height(3.dp))
-        Text("${"%.0f".format(Locale.US, value)}${target?.let { " / $it" } ?: ""} g", color = Muted, fontSize = 12.sp, maxLines = 1)
-        Spacer(Modifier.height(5.dp))
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSink)) {
-            if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
-        }
     }
 }
 
@@ -792,148 +662,128 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onReview: () -> Uni
     val prior = s.weights.filter { it.epochDay in (todayEpoch - 13)..(todayEpoch - 7) }.map { it.weightKg }
     val shownWeights = s.weights.filter { it.epochDay in (todayEpoch - rangeDays + 1)..todayEpoch }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader("身体的变化，不只看一天", "体重趋势", action = { IconCircleButton(AppGlyph.PLUS, "记录体重", onWeight) })
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
+        PageHeader("体重趋势", action = { IconCircleButton(AppGlyph.PLUS, "记录体重", onWeight) })
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Green600))
-                    Spacer(Modifier.width(6.dp))
-                    Text("最新体重" + (latest?.let { " · ${LocalDate.ofEpochDay(it.epochDay).cnMonthDay()}" } ?: ""), color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                Text("最新体重" + (latest?.let { " · ${LocalDate.ofEpochDay(it.epochDay).cnMonthDay()}" } ?: ""), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 if (recent.isNotEmpty() && prior.isNotEmpty()) {
                     val pct = (recent.average() - prior.average()) / prior.average() * 100
-                    TinyTag((if (pct <= 0) "↓ " else "↑ ") + "${"%.2f".format(Locale.US, abs(pct))}% · 较前 7 天", Butter.copy(alpha = .68f), Warning)
-                } else {
-                    TinyTag("慢慢记录", Green50, Green700)
+                    Text("较前 7 天 " + (if (pct <= 0) "↓ " else "↑ ") + "${"%.2f".format(Locale.US, abs(pct))}%", color = InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(latest?.let { "%.1f".format(Locale.US, it.weightKg) } ?: "—", color = Ink, fontSize = 43.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                Text(latest?.let { "%.1f".format(Locale.US, it.weightKg) } ?: "—", color = Ink, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp)
                 Spacer(Modifier.width(6.dp))
-                Text("kg", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
+                Text("kg", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 7.dp))
             }
             val trendText = when {
                 recent.size >= 4 -> "近 7 天均值 ${"%.2f".format(Locale.US, recent.average())} kg" + if (prior.isNotEmpty()) " · 较前 7 天 ${if (recent.average() - prior.average() > 0) "+" else ""}${"%.2f".format(Locale.US, recent.average() - prior.average())} kg" else ""
-                latest == null -> "还没有记录。第一次称重就是起点，不必和别人比较。"
-                else -> "记录满 4 天后会显示 7 日均值，单日波动不代表白努力。"
+                latest == null -> "还没有体重记录。"
+                else -> "再记 ${4 - recent.size} 天可查看 7 日均值。"
             }
-            Spacer(Modifier.height(3.dp))
-            Text(trendText, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(trendText, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             WeightChart(shownWeights, todayEpoch, rangeDays, Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(18.dp).height(2.dp).clip(RoundedCornerShape(50)).background(Green700))
+                Box(Modifier.width(18.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(Green700))
                 Spacer(Modifier.width(5.dp))
-                Text("7 日均值", color = Muted, fontSize = 12.sp)
+                Text("7 日均值", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.width(14.dp))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(ApricotStrong))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Tawny))
                 Spacer(Modifier.width(5.dp))
-                Text("称重记录", color = Muted, fontSize = 12.sp)
+                Text("称重记录", color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.weight(1f))
-                Text("单位：kg", color = Muted, fontSize = 12.sp)
+                Text("kg", color = Muted, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Surface(color = SurfaceSink.copy(alpha = .62f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf(7 to "近 7 天", 30 to "近 30 天", 90 to "近 90 天").forEach { (days, label) ->
+                    val selected = rangeDays == days
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(shape)
+                            .background(if (selected) Paper else Color.Transparent)
+                            .clickable(role = Role.Tab) { rangeDays = days },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = if (selected) Ink else Muted, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Surface(color = SurfaceSink.copy(alpha = .84f), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(7 to "近 7 天", 30 to "近 30 天", 90 to "近 90 天").forEach { (days, label) ->
-                    val selected = rangeDays == days
-                    val shape = RoundedCornerShape(16.dp)
-                    Box(
-                        Modifier.weight(1f).height(48.dp).then(if (selected) Modifier.softShadow(shape, 4.dp) else Modifier).clip(shape)
-                            .background(if (selected) Paper else Color.Transparent).clickable { rangeDays = days },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = if (selected) Ink else Muted, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) }
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        val shape = RoundedCornerShape(26.dp)
-        Box(
-            Modifier.fillMaxWidth().softShadow(shape, 10.dp).clip(shape)
-                .background(Brush.linearGradient(listOf(Green950, Green900, Color(0xFF1D5848)))).clickable(onClick = onReview),
-        ) {
-            Canvas(Modifier.matchParentSize()) {
-                drawCircle(Color.White.copy(alpha = .035f), size.width * .42f, Offset(size.width * 1.0f, size.height * .95f))
-                drawCircle(Color.White.copy(alpha = .025f), size.width * .30f, Offset(size.width * .88f, size.height * .8f))
-            }
-            Column(Modifier.fillMaxWidth().padding(19.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Color.White.copy(alpha = .09f)), contentAlignment = Alignment.Center) {
-                        AppIcon(AppGlyph.CLOCK, Lime, Modifier.size(20.dp), 1.8.dp)
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, onClick = onReview, contentPadding = PaddingValues(18.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                AppIcon(AppGlyph.CALENDAR, Green700, Modifier.size(21.dp), 1.7.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (s.reviewDue) "本周回顾可以查看" else "每周回顾", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    val dietDays = s.entries.filter { it.loggedEpochDay in (todayEpoch - 6)..todayEpoch }.map { it.loggedEpochDay }.distinct().size
+                    val weightDays = s.weights.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }.map { it.epochDay }.distinct().size
+                    Text(
+                        if (s.reviewDue) "根据最近两周的记录，查看计划是否需要调整。"
+                        else "本周已记录 $dietDays 天饮食、$weightDays 天体重。满足连续记录 14 天等条件后，回顾会给出计划调整建议。",
+                        color = Muted, fontSize = 13.sp, lineHeight = 20.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("查看本周回顾", color = Green800, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.width(4.dp))
+                        AppIcon(AppGlyph.ARROW_RIGHT, Green800, Modifier.size(15.dp), 1.9.dp)
                     }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("再给数据一点时间", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Spacer(Modifier.height(5.dp))
-                        Text("至少连续记录 14 天，并在最近两周有足够的饮食与称重记录，每周回顾才会给出调整建议。继续按自己的节奏记录就好。", color = Color.White.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 20.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                val dietDays = s.entries.filter { it.loggedEpochDay in (todayEpoch - 6)..todayEpoch }.map { it.loggedEpochDay }.distinct().size
-                val weightDays = s.weights.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }.map { it.epochDay }.distinct().size
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("本周已记录 $dietDays 天饮食 · $weightDays 天体重", color = Lime.copy(alpha = .86f), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("看看本周回顾", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(4.dp))
-                    AppIcon(AppGlyph.ARROW_RIGHT, Lime, Modifier.size(14.dp), 2.dp)
                 }
             }
         }
         val goal = s.profile?.currentWeightGoalKg
         if (goal != null) {
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.Top) {
-                AppIcon(AppGlyph.LEAF, Green700, Modifier.size(16.dp), 1.8.dp)
-                Spacer(Modifier.width(8.dp))
-                val copy = if (latest == null) "目标 ${"%.1f".format(Locale.US, goal)} kg。第一次称重只是起点，慢慢来。"
+            Spacer(Modifier.height(12.dp))
+            val copy = if (latest == null) "目标体重 ${"%.1f".format(Locale.US, goal)} kg。"
                 else {
                     val diff = latest.weightKg - goal
-                    if (diff > 0.05) "距离目标 ${"%.1f".format(Locale.US, goal)} kg 还有 ${"%.1f".format(Locale.US, diff)} kg。按自己的节奏，慢慢来。"
-                    else "已经到达目标 ${"%.1f".format(Locale.US, goal)} kg。好好吃饭，也继续照顾自己。"
+                    if (diff > 0.05) "目标体重 ${"%.1f".format(Locale.US, goal)} kg，距目标还差 ${"%.1f".format(Locale.US, diff)} kg。"
+                    else "已达到目标体重 ${"%.1f".format(Locale.US, goal)} kg。"
                 }
-                Text(copy, color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
-            }
+            Text(copy, color = Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 4.dp))
         }
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("记录明细", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
+            Text("称重记录", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
             if (s.weights.isNotEmpty()) {
-                Text("共 ${s.weights.size} 次称重", color = Muted, fontSize = 12.sp)
-                Spacer(Modifier.width(2.dp))
+                Text("共 ${s.weights.size} 次", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.width(4.dp))
                 ManageToggle(managingWeights, onClick = { managingWeights = !managingWeights })
             }
         }
         Spacer(Modifier.height(8.dp))
         if (s.weights.isEmpty()) {
-            InfoCard("还没有体重记录", "点右上角 + 记下晨起体重。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
+            InfoCard("还没有体重记录", "点右上角 + 记录体重。每周 1–3 次、条件相近的读数更适合观察趋势。")
         } else {
-            s.weights.takeLast(10).reversed().forEach { w ->
-                key(w.id) {
-                    SwipeRevealDeleteRow(
-                        onDelete = { onDeleteWeight(w.id) },
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        containerColor = Paper.copy(alpha = .88f),
-                        elevated = true,
-                        enabled = !managingWeights,
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 14.dp, end = if (managingWeights) 2.dp else 8.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                s.weights.takeLast(10).reversed().forEachIndexed { index, w ->
+                    if (index > 0) HairlineDivider()
+                    key(w.id) {
+                        SwipeRevealDeleteRow(
+                            onDelete = { onDeleteWeight(w.id) },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = Paper,
+                            enabled = !managingWeights,
                         ) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
-                                AppIcon(AppGlyph.SCALE, Muted, Modifier.size(18.dp), 1.7.dp)
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(LocalDate.ofEpochDay(w.epochDay).cnMonthDay(), color = Ink, fontWeight = FontWeight.Normal, fontSize = 15.sp)
+                                    if (w.epochDay == todayEpoch) Text("今天", color = Muted, fontSize = 12.sp)
+                                }
+                                Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                if (managingWeights) DangerCompactButton("删除", onClick = { onDeleteWeight(w.id) })
                             }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(LocalDate.ofEpochDay(w.epochDay).cnMonthDay(), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                                Text(if (w.epochDay == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
-                            }
-                            Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            if (managingWeights) DangerCompactButton("删除", onClick = { onDeleteWeight(w.id) })
                         }
                     }
                 }
@@ -946,13 +796,13 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onReview: () -> Uni
 @Composable
 private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rangeDays: Int, modifier: Modifier) {
     if (weights.isEmpty()) {
-        Box(modifier.height(182.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceSoft.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
+        Box(modifier.height(158.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(44.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.TREND, Green600, Modifier.size(22.dp), 1.7.dp)
-                }
-                Spacer(Modifier.height(9.dp))
-                Text("记下第一笔体重，曲线会从这里开始。", color = Muted, fontSize = 12.sp)
+                AppIcon(AppGlyph.TREND, Muted, Modifier.size(24.dp), 1.7.dp)
+                Spacer(Modifier.height(8.dp))
+                Text("还没有体重记录", color = InkSoft, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(2.dp))
+                Text("记录后会在这里显示变化趋势。", color = Muted, fontSize = 13.sp)
             }
         }
         return
@@ -976,7 +826,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(37.dp).height(166.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 listOf(hi, (hi + lo) / 2, lo).forEach { v ->
-                    Text("%.1f".format(Locale.US, v), color = Faint, fontSize = 12.sp, lineHeight = 12.sp)
+                    Text("%.1f".format(Locale.US, v), color = Muted, fontSize = 12.sp, lineHeight = 12.sp)
                 }
             }
             Canvas(Modifier.weight(1f).height(166.dp)) {
@@ -994,22 +844,18 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                 if (avgSeries.size >= 2) {
                     val pts = avgSeries.map { xy(it.first, it.second) }
                     val path = smoothPath(pts)
-                    val area = Path().apply {
-                        addPath(path); lineTo(pts.last().x, h - bottomPad); lineTo(pts.first().x, h - bottomPad); close()
-                    }
-                    drawPath(area, Brush.verticalGradient(listOf(Green600.copy(alpha = .20f), Color.Transparent), startY = topPad, endY = h - bottomPad), style = Fill)
-                    drawPath(path, Green700, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(path, Green700, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
                 sorted.forEach { item ->
                     val p = xy(item.epochDay, item.weightKg)
                     drawCircle(Paper, 5.dp.toPx(), p)
-                    drawCircle(ApricotStrong, 3.1.dp.toPx(), p)
+                    drawCircle(Paper, 4.6.dp.toPx(), p)
+                    drawCircle(Tawny, 2.6.dp.toPx(), p)
                 }
                 avgSeries.lastOrNull()?.let { last ->
                     val p = xy(last.first, last.second)
-                    drawCircle(Paper, 7.dp.toPx(), p)
-                    drawCircle(Green700, 4.7.dp.toPx(), p)
-                    drawCircle(LimeStrong, 1.6.dp.toPx(), p)
+                    drawCircle(Paper, 6.4.dp.toPx(), p)
+                    drawCircle(Green700, 4.2.dp.toPx(), p)
                 }
             }
         }
@@ -1018,7 +864,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
             val startDate = LocalDate.ofEpochDay(startEpoch)
             val midDate = LocalDate.ofEpochDay((startEpoch + endEpoch) / 2)
             listOf("${startDate.monthValue}/${startDate.dayOfMonth}", "${midDate.monthValue}/${midDate.dayOfMonth}", "今天").forEach {
-                Text(it, color = Faint, fontSize = 12.sp)
+                Text(it, color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -1075,131 +921,106 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
     }
     val profile = s.profile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader("我的节奏", "个人中心")
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, contentPadding = PaddingValues(17.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(62.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Lime, Sage))), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.LEAF, Green800, Modifier.size(32.dp), 1.9.dp)
-                }
-                Spacer(Modifier.width(13.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(s.prefs.displayName.ifBlank { "小禾" }, style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 24.sp, lineHeight = 30.sp)
-                        Spacer(Modifier.width(8.dp))
-                        TinyTag(if (profile == null) "仅记录" else "稳步向前", Green50, Green700)
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        if (profile == null) "仅记录模式"
-                        else "${profile.ageYears} 岁 · ${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
-                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
-                    )
-                }
-            }
-            Spacer(Modifier.height(13.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("改称呼", onClick = { editName = true }, modifier = Modifier.weight(if (profile == null) 1f else .78f), leadingGlyph = AppGlyph.EDIT)
-                if (profile != null) SecondaryButton("调整身体档案与目标", onClick = { editProfile = true }, modifier = Modifier.weight(1.45f), leadingGlyph = AppGlyph.SCALE)
+        PageHeader("我的")
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
+            Text(s.prefs.displayName.ifBlank { "小禾" }, style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 23.sp, lineHeight = 29.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                if (profile == null) "仅记录模式"
+                else "${profile.ageYears} 岁 · ${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
+                color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                SecondaryButton("改称呼", onClick = { editName = true }, modifier = Modifier.weight(1f), leadingGlyph = AppGlyph.EDIT)
+                if (profile != null) SecondaryButton("编辑档案与目标", onClick = { editProfile = true }, modifier = Modifier.weight(1.55f), leadingGlyph = AppGlyph.SCALE)
             }
         }
         if (plan != null) {
             Spacer(Modifier.height(12.dp))
             val day = (s.today.toEpochDay() - plan.startEpochDay + 1).coerceIn(1, 84)
-            val shape = RoundedCornerShape(26.dp)
-            Box(
-                Modifier.fillMaxWidth().softShadow(shape, 10.dp).clip(shape).background(Brush.linearGradient(listOf(Green950, Green900, Color(0xFF1D5848))))
-                    .clickable(onClick = onReview),
-            ) {
-                Canvas(Modifier.matchParentSize()) {
-                    drawCircle(Color.White.copy(alpha = .035f), size.width * .42f, Offset(size.width * .96f, size.height * .14f))
-                    drawCircle(Color.White.copy(alpha = .028f), size.width * .30f, Offset(size.width * .88f, size.height * .88f))
+            SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, onClick = onReview, contentPadding = PaddingValues(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(AppGlyph.CALENDAR, Green700, Modifier.size(21.dp), 1.7.dp)
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("12 周计划", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(1.dp))
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("第 $day 天", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("共 84 天", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        }
+                    }
+                    AppIcon(AppGlyph.ARROW_RIGHT, Muted, Modifier.size(18.dp), 1.8.dp)
                 }
-                Column(Modifier.fillMaxWidth().padding(17.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(39.dp).clip(CircleShape).background(Color.White.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.LEAF, Lime, Modifier.size(21.dp), 1.8.dp)
-                        }
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("第 $day 天", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                                TinyTag("进行中", Lime.copy(alpha = .16f), Lime)
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text("${plan.targetKcal} kcal / 天 · 蛋白 ${plan.proteinG} g", color = Color.White.copy(alpha = .78f), fontSize = 12.sp)
-                        }
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.ARROW_RIGHT, Lime, Modifier.size(17.dp), 1.9.dp)
-                        }
-                    }
-                    Spacer(Modifier.height(13.dp))
-                    val fraction = (day / 84f).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .13f))) {
-                        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(LimeStrong))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("12 周温和计划 · 每周回顾", color = Color.White.copy(alpha = .65f), fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text("查看本周回顾", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                Spacer(Modifier.height(12.dp))
+                Text("每日 ${plan.targetKcal} 千卡 · 蛋白 ${plan.proteinG} g", color = InkSoft, fontSize = 14.sp, lineHeight = 20.sp)
+                Spacer(Modifier.height(10.dp))
+                val fraction = (day / 84f).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(SurfaceSink)) {
+                    if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Green700))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("每周回顾", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("查看本周回顾", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.width(4.dp))
+                    AppIcon(AppGlyph.ARROW_RIGHT, Green800, Modifier.size(14.dp), 1.9.dp)
                 }
             }
         }
         Spacer(Modifier.height(20.dp))
-        SectionLabel("轻提醒")
+        SectionLabel("提醒")
         Spacer(Modifier.height(8.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) {
-            ReminderRow("早餐", AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk, s.prefs.breakfastEnabled, s.prefs.breakfastMinutes, { if (it) enableReminder("BREAKFAST") else vm.saveReminder("BREAKFAST", false, s.prefs.breakfastMinutes) }, { timeKind = "BREAKFAST" })
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            ReminderRow("早餐", AppGlyph.SUN, s.prefs.breakfastEnabled, s.prefs.breakfastMinutes, { if (it) enableReminder("BREAKFAST") else vm.saveReminder("BREAKFAST", false, s.prefs.breakfastMinutes) }, { timeKind = "BREAKFAST" })
             HairlineDivider()
-            ReminderRow("午餐", AppGlyph.MEAL, Green100, Green700, s.prefs.lunchEnabled, s.prefs.lunchMinutes, { if (it) enableReminder("LUNCH") else vm.saveReminder("LUNCH", false, s.prefs.lunchMinutes) }, { timeKind = "LUNCH" })
+            ReminderRow("午餐", AppGlyph.MEAL, s.prefs.lunchEnabled, s.prefs.lunchMinutes, { if (it) enableReminder("LUNCH") else vm.saveReminder("LUNCH", false, s.prefs.lunchMinutes) }, { timeKind = "LUNCH" })
             HairlineDivider()
-            ReminderRow("晚餐", AppGlyph.MEAL, Mist, MistInk, s.prefs.dinnerEnabled, s.prefs.dinnerMinutes, { if (it) enableReminder("DINNER") else vm.saveReminder("DINNER", false, s.prefs.dinnerMinutes) }, { timeKind = "DINNER" })
+            ReminderRow("晚餐", AppGlyph.MEAL, s.prefs.dinnerEnabled, s.prefs.dinnerMinutes, { if (it) enableReminder("DINNER") else vm.saveReminder("DINNER", false, s.prefs.dinnerMinutes) }, { timeKind = "DINNER" })
             HairlineDivider()
-            ReminderRow("称重", AppGlyph.SCALE, ApricotSoft, ApricotInk, s.prefs.weightEnabled, s.prefs.weightMinutes, { if (it) enableReminder("WEIGHT") else vm.saveReminder("WEIGHT", false, s.prefs.weightMinutes) }, { timeKind = "WEIGHT" })
+            ReminderRow("称重", AppGlyph.SCALE, s.prefs.weightEnabled, s.prefs.weightMinutes, { if (it) enableReminder("WEIGHT") else vm.saveReminder("WEIGHT", false, s.prefs.weightMinutes) }, { timeKind = "WEIGHT" })
             HairlineDivider()
-            ReminderRow("喝水", AppGlyph.DROP, Mist, MistInk, s.prefs.waterEnabled, s.prefs.waterMinutes, { if (it) enableReminder("WATER") else vm.saveReminder("WATER", false, s.prefs.waterMinutes) }, { timeKind = "WATER" })
+            ReminderRow("喝水", AppGlyph.DROP, s.prefs.waterEnabled, s.prefs.waterMinutes, { if (it) enableReminder("WATER") else vm.saveReminder("WATER", false, s.prefs.waterMinutes) }, { timeKind = "WATER" })
             HairlineDivider()
-            ReminderRow("周回顾", AppGlyph.CALENDAR, Green50, Green700, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
-            Spacer(Modifier.height(4.dp))
-            Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，每天最多 4 个，22:00–08:00 不安排提醒。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-            Spacer(Modifier.height(9.dp))
+            ReminderRow("周回顾", AppGlyph.CALENDAR, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
+            Spacer(Modifier.height(6.dp))
+            Text("提醒只在本机安排，省电模式下可能延迟。默认关闭，每天最多 4 个，22:00–08:00 不提醒。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(10.dp))
         }
         Spacer(Modifier.height(20.dp))
         SectionLabel("日常目标")
         Spacer(Modifier.height(8.dp))
         var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
         var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 QingheField(waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "饮水 ml", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
                 QingheField(stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "每日步数", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             SecondaryButton("保存目标", onClick = { vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal) }, leadingGlyph = AppGlyph.CHECK)
         }
         Spacer(Modifier.height(20.dp))
         SectionLabel("数据与隐私")
         Spacer(Modifier.height(8.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
-            Text("备份与恢复", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("导出的完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。请把备份文件像健康记录一样妥善保管。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
+            Text("备份与恢复", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("备份包含档案、计划、记录与设置。恢复前会校验文件并显示内容摘要。", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
                 SecondaryButton("从备份恢复", onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.IMPORT)
             }
-            if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理备份，请稍候…", color = Muted, fontSize = 12.sp) }
-            Spacer(Modifier.height(11.dp))
+            if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理备份，请稍候…", color = Muted, fontSize = 13.sp) }
+            Spacer(Modifier.height(12.dp))
             InfoCard("只保存在这台手机", "当前版本不联网、无账号。记录、档案和设置只存在本机应用数据库；卸载或清除数据后将无法找回。")
-            Spacer(Modifier.height(11.dp))
-            Box(
-                Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(DangerSoft.copy(alpha = .55f)).clickable { clearAsk = true },
-                contentAlignment = Alignment.Center,
-            ) { Text("清空全部本地数据", color = Danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-            Spacer(Modifier.height(10.dp))
-            Text("示例食物库为原型演示数据，营养值未经正式来源核验，不能代替权威食物成分表。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(6.dp))
+            SecondaryButton("清空全部本地数据", onClick = { clearAsk = true }, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(6.dp))
+            Text("当前内置食物为演示数据，营养值未经正式来源核验，不能代替权威食物成分表。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         }
         Spacer(Modifier.height(26.dp))
     }
@@ -1210,7 +1031,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
         TimeDialog(minutesToClock(s.prefs.reminderMinutes(kind)), onDismiss = { timeKind = null }, onSave = { v -> timeKind = null; vm.saveReminder(kind, s.prefs.isReminderEnabled(kind), v) })
     }
     if (clearAsk) AlertDialog(
-        onDismissRequest = { clearAsk = false }, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = { clearAsk = false }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { Text("清空全部本地数据？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
         text = { Text("所有饮食、运动、体重、档案与设置都会从这台设备删除，无法撤销。", color = InkSoft) },
         confirmButton = { TextButton(onClick = { clearAsk = false; vm.clearAll() }) { Text("确认清空", color = Danger, fontWeight = FontWeight.SemiBold) } },
@@ -1220,7 +1041,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
     if (pending != null) {
         val preview = BackupCodec.preview(pending)
         AlertDialog(
-            onDismissRequest = { vm.cancelRestore() }, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+            onDismissRequest = { vm.cancelRestore() }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
             title = { Text("恢复这份备份？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1237,7 +1058,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .8.sp, modifier = Modifier.padding(start = 4.dp))
+    Text(text, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 2.dp))
 }
 
 @Composable
@@ -1246,41 +1067,39 @@ private fun HairlineDivider() {
 }
 
 @Composable
-private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Color, enabled: Boolean, minutes: Int?, onToggle: (Boolean) -> Unit, onTime: (() -> Unit)?) {
+private fun ReminderRow(label: String, glyph: AppGlyph, enabled: Boolean, minutes: Int?, onToggle: (Boolean) -> Unit, onTime: (() -> Unit)?) {
     val description = when (label) {
-        "早餐" -> "给清晨留一点从容"
-        "午餐" -> "别忘了好好吃饭"
-        "晚餐" -> "早点收尾，不拖到深夜"
-        "称重" -> "每周 1–3 次，选相近的时间"
-        "喝水" -> "慢慢喝，不用等口渴"
-        else -> "每 14 天邀请你看一次本周回顾"
+        "早餐" -> "记录早餐的提醒时间"
+        "午餐" -> "记录午餐的提醒时间"
+        "晚餐" -> "记录晚餐的提醒时间"
+        "称重" -> "按设定时间提醒称重"
+        "喝水" -> "按设定时间提醒喝水"
+        else -> "每 14 天提醒查看本周回顾"
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(tintBg), contentAlignment = Alignment.Center) {
-            AppIcon(glyph, tint, Modifier.size(20.dp), 1.8.dp)
-        }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppIcon(glyph, if (enabled) Green700 else Faint, Modifier.size(20.dp), 1.7.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                Text(label, color = Ink, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                 if (minutes != null) {
                     Spacer(Modifier.width(7.dp))
                     Box(
-                        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (enabled) Green50 else SurfaceSink)
-                            .clickable(enabled = onTime != null) { onTime?.invoke() }.padding(horizontal = 8.dp, vertical = 5.dp),
+                        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(8.dp)).background(if (enabled) Green50 else SurfaceSoft)
+                            .clickable(enabled = onTime != null, role = Role.Button) { onTime?.invoke() }.padding(horizontal = 8.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(minutesToClock(minutes), color = if (enabled) Green800 else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(minutesToClock(minutes), color = if (enabled) Green800 else Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                 }
             }
             Spacer(Modifier.height(2.dp))
-            Text(description, color = Muted, fontSize = 12.sp)
+            Text(description, color = Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(6.dp))
         Switch(
             checked = enabled, onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White, checkedTrackColor = Green700,
-                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD3DCD2), uncheckedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD8D1C3), uncheckedBorderColor = Line,
             ),
         )
     }

@@ -34,10 +34,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -270,28 +268,19 @@ fun AppIcon(
     }
 }
 
-@Composable
-fun LeafBadge(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
-    val shape = CircleShape
-    val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Green600, Green900))
-    Box(modifier.size(size).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-        AppIcon(AppGlyph.LEAF, if (pale) Green900 else Color.White, Modifier.size(size * .56f), strokeWidth = if (size >= 32.dp) 1.8.dp else 1.4.dp)
-    }
-}
-
 fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifier =
     this.shadow(elevation = elevation, shape = shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
 
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = AppShapes.Card,
     color: Color = Paper,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Color.White.copy(alpha = .72f), shape)
+    var base = modifier.clip(shape).background(color).border(1.dp, Line.copy(alpha = .62f), shape)
     if (onClick != null) base = base.clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
@@ -306,14 +295,12 @@ fun PrimaryButton(
     leadingGlyph: AppGlyph? = null,
 ) {
     val shape = AppShapes.Control
-    val base = if (enabled) Brush.horizontalGradient(listOf(Green900, Green700)) else SolidColor(Color(0xFFD9E1D6))
     Box(
         modifier
             .fillMaxWidth()
             .height(Dimens.ButtonHeight)
-            .then(if (enabled) Modifier.softShadow(shape, 7.dp) else Modifier)
             .clip(shape)
-            .background(base)
+            .background(if (enabled) Green800 else SurfaceSink)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -322,7 +309,7 @@ fun PrimaryButton(
                 AppIcon(leadingGlyph, if (enabled) Color.White else Muted, Modifier.size(19.dp), 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = if (enabled) Color.White else Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(text, color = if (enabled) Color.White else Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) Color.White else Muted, Modifier.size(18.dp)) }
         }
     }
@@ -342,15 +329,14 @@ fun SecondaryButton(
             .fillMaxWidth()
             .height(Dimens.ButtonHeight)
             .clip(shape)
-            .background(Paper)
-            .border(1.dp, Line, shape)
+            .background(Color.Transparent)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) Green700 else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
-        Text(text, color = if (enabled) Green800 else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (enabled) Green800 else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -365,14 +351,14 @@ fun SelectPill(
     leadingFilled: Boolean = false,
     role: Role = Role.RadioButton,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = AppShapes.Compact
     val contentColor = if (selected) Color.White else InkSoft
     Box(
         modifier
             .defaultMinSize(minHeight = Dimens.TouchMin)
             .clip(shape)
-            .background(if (selected) Green700 else Paper)
-            .then(if (selected) Modifier else Modifier.border(1.dp, Line, shape))
+            .background(if (selected) Green800 else SurfaceSoft)
+            .then(if (selected) Modifier else Modifier.border(1.dp, Line.copy(alpha = .7f), shape))
             .selectable(selected = selected, role = role, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -402,7 +388,7 @@ fun CompactButton(
     enabled: Boolean = true,
 ) {
     val shape = AppShapes.Compact
-    val background = if (!enabled) SurfaceSink else if (filled) Green800 else Paper
+    val background = if (!enabled) SurfaceSink else if (filled) Green800 else SurfaceSoft
     val contentColor = if (!enabled) Muted else if (filled) Color.White else Green800
     Box(
         modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
@@ -411,7 +397,7 @@ fun CompactButton(
     ) {
         Row(
             Modifier.height(Dimens.CompactHeight).clip(shape).background(background)
-                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = 12.dp),
+                .then(if (filled) Modifier else Modifier.border(1.dp, Line.copy(alpha = .65f), shape)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -419,7 +405,7 @@ fun CompactButton(
                 AppIcon(leadingGlyph, contentColor, Modifier.size(16.dp), 2.dp)
                 Spacer(Modifier.width(4.dp))
             }
-            Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -456,12 +442,12 @@ fun QingheField(
     isError: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = AppShapes.Control
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label, fontSize = 12.sp) },
-        placeholder = placeholder?.let { { Text(it, color = Faint, fontSize = 13.sp) } },
+        label = { Text(label, fontSize = 13.sp) },
+        placeholder = placeholder?.let { { Text(it, color = Faint, fontSize = 14.sp) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = singleLine,
         isError = isError,
@@ -487,25 +473,6 @@ fun QingheField(
 }
 
 @Composable
-fun LabelText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        color = Muted,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 1.sp,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun TinyTag(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Text(text, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp)
-    }
-}
-
-@Composable
 fun IconCircleButton(
     glyph: AppGlyph,
     label: String,
@@ -518,7 +485,7 @@ fun IconCircleButton(
     val shape = CircleShape
     val target = if (size < Dimens.TouchMin) Dimens.TouchMin else size
     Box(
-        modifier.size(target).softShadow(shape, 8.dp).clip(shape).background(background)
+        modifier.size(target).clip(shape).background(background)
             .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { AppIcon(glyph, tint, Modifier.size(Dimens.Icon), strokeWidth = 2.dp) }

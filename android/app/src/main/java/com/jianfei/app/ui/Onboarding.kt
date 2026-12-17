@@ -69,8 +69,8 @@ fun JianfeiRoot(vm: JianfeiViewModel) {
             when {
                 s.loading -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        LeafBadge(size = 48.dp)
-                        Spacer(Modifier.height(14.dp))
+                        Text("减肥", style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(16.dp))
                         CircularProgressIndicator(color = Green700, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     }
                 }
@@ -84,10 +84,7 @@ fun JianfeiRoot(vm: JianfeiViewModel) {
 
 @Composable
 private fun BrandMark() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        LeafBadge(size = 38.dp)
-        Text("减肥", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-    }
+    Text("减肥", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold, fontSize = 23.sp)
 }
 
 @Composable
@@ -98,32 +95,19 @@ private fun OnboardingScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(ApricotSoft.copy(alpha = .5f), ApricotSoft.copy(alpha = .15f), Color.Transparent),
-                    center = Offset(size.width * .92f, size.height * .03f),
-                    radius = size.width * .65f,
-                ),
-                radius = size.width * .65f,
-                center = Offset(size.width * .92f, size.height * .03f),
-            )
-        }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BrandMark()
                 Spacer(Modifier.weight(1f))
                 if (stepText != null) {
-                    TinyTag(stepText, Paper.copy(alpha = .75f), Muted, Modifier)
-                } else {
-                    Text("JIANFEI · DAILY", color = Muted, fontSize = 12.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium)
+                    Text(stepText, color = Muted, fontSize = 13.sp)
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 31.sp, lineHeight = 41.sp)
-            Spacer(Modifier.height(9.dp))
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+            Spacer(Modifier.height(24.dp))
+            Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 29.sp, lineHeight = 38.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 23.sp)
             Spacer(Modifier.height(22.dp))
             content()
             Spacer(Modifier.height(36.dp))
@@ -144,47 +128,39 @@ private fun ConsentPage(vm: JianfeiViewModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark()
                     Spacer(Modifier.weight(1f))
-                    Text("JIANFEI · DAILY", color = Muted, fontSize = 12.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium)
+                    Text("每日记录", color = Muted, fontSize = 13.sp)
                 }
             }
-            HeroPlate(Modifier.fillMaxWidth().height(252.dp))
+            HeroPlate(Modifier.fillMaxWidth().height(206.dp))
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(24.dp).height(1.dp).background(Green700.copy(alpha = .7f)))
-                    Spacer(Modifier.width(8.dp))
-                    Text("温和减脂 · 好好吃饭", color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
-                }
-                Spacer(Modifier.height(9.dp))
-                Text("把健康，\n吃成一件小事。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 43.sp, lineHeight = 53.sp)
+                Text("吃得明白，\n减得踏实。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 36.sp, lineHeight = 46.sp)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "不催你瘦得快，只陪你把饭吃好，把身体慢慢带回舒服的节奏。用一个 12 周的小计划，把日子过慢一点。",
-                    color = InkSoft, fontSize = 14.sp, lineHeight = 24.sp,
+                    "记下每天吃了什么、动了多少、体重怎样变化。适合时，会根据你的身体情况给出 12 周计划和每日热量预算。",
+                    color = InkSoft, fontSize = 15.sp, lineHeight = 24.sp,
                 )
                 Spacer(Modifier.height(20.dp))
-                PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() })
+                PrimaryButton("开始设置", onClick = { vm.acceptConsent() })
                 Spacer(Modifier.height(4.dp))
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
                         .clickable { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    AppIcon(AppGlyph.IMPORT, Green800, Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("已有备份？从文件恢复", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("已有备份？从文件恢复", color = Green700, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     AppIcon(AppGlyph.LOCK, Muted, Modifier.size(13.dp), 1.4.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text("数据只保存在这台手机 · 无需注册，不联网", color = Muted, fontSize = 12.sp)
+                    Text("数据只保存在这台手机，无需注册，不联网", color = Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .58f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                Box(Modifier.fillMaxWidth().clip(AppShapes.Control).background(SurfaceSoft).padding(horizontal = 14.dp, vertical = 11.dp)) {
                     Text(
-                        "继续即表示你已了解健康提示与本地隐私说明：本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。记录、档案与设置仅保存在本机。",
-                        color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                        "本工具不是医生，不替代诊断或治疗。孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。记录、档案与设置仅保存在本机。",
+                        color = Muted, fontSize = 12.sp, lineHeight = 19.sp,
                     )
                 }
                 Spacer(Modifier.height(24.dp))
@@ -197,7 +173,7 @@ private fun ConsentPage(vm: JianfeiViewModel) {
         AlertDialog(
             onDismissRequest = { vm.cancelRestore() },
             containerColor = Paper,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(20.dp),
             title = { Text("恢复这份备份？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,38 +194,20 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            // 暖橙晨光
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Apricot.copy(alpha = .68f), ApricotSoft.copy(alpha = .58f), Color.Transparent),
-                    center = Offset(w * .67f, h * .37f), radius = w * .40f,
-                ),
-                radius = w * .40f, center = Offset(w * .67f, h * .37f),
-            )
-            // 远山与草地
             val hillBack = Path().apply {
                 moveTo(0f, h * .83f)
                 cubicTo(w * .2f, h * .72f, w * .46f, h * .73f, w * .66f, h * .82f)
                 cubicTo(w * .8f, h * .88f, w * .92f, h * .84f, w, h * .78f)
                 lineTo(w, h); lineTo(0f, h); close()
             }
-            drawPath(hillBack, Brush.verticalGradient(listOf(Green100.copy(alpha = .78f), Green100.copy(alpha = .2f)), startY = h * .7f, endY = h))
+            drawPath(hillBack, Green100)
             val hillFront = Path().apply {
                 moveTo(0f, h * .9f)
                 cubicTo(w * .26f, h * .78f, w * .5f, h * .84f, w * .78f, h * .9f)
                 cubicTo(w * .88f, h * .92f, w * .95f, h * .9f, w, h * .86f)
                 lineTo(w, h); lineTo(0f, h); close()
             }
-            drawPath(hillFront, Green100.copy(alpha = .55f))
-
-            // 晨光小星点
-            drawCircle(ApricotStrong.copy(alpha = .65f), w * .012f, Offset(w * .18f, h * .52f))
-            drawCircle(Sun, w * .012f, Offset(w * .82f, h * .31f))
-            drawCircle(Sun.copy(alpha = .9f), w * .009f, Offset(w * .84f, h * .59f))
-            drawLine(Sun.copy(alpha = .8f), Offset(w * .12f, h * .38f), Offset(w * .12f, h * .41f), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(Sun.copy(alpha = .8f), Offset(w * .105f, h * .395f), Offset(w * .135f, h * .395f), 2.dp.toPx(), StrokeCap.Round)
-
-            // 右上方飘动的鼠尾草叶
+            drawPath(hillFront, Green50)
             fun leaf(color: Color, cx: Float, cy: Float, length: Float, angle: Float) {
                 val p = Path().apply {
                     moveTo(cx - length * .5f, cy)
@@ -259,17 +217,10 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
                 }
                 rotate(angle, Offset(cx, cy)) { drawPath(p, color) }
             }
-            val leafX = w * .86f; val leafY = h * .26f
-            drawLine(Green700.copy(alpha = .75f), Offset(leafX - w * .09f, leafY + h * .12f), Offset(leafX + w * .02f, leafY - h * .07f), 2.dp.toPx(), StrokeCap.Round)
-            leaf(Green700, leafX, leafY, w * .085f, -24f)
-            leaf(Green600, leafX - w * .045f, leafY + h * .055f, w * .075f, -62f)
-            leaf(Green800, leafX + w * .042f, leafY + h * .06f, w * .06f, 22f)
-
-            // 碗与食物
             val cx = w * .43f
-            val cy = h * .58f
-            val bw = w * .62f
-            val bh = w * .19f
+            val cy = h * .53f
+            val bw = w * .56f
+            val bh = w * .155f
             drawOval(Green900.copy(alpha = .10f), Offset(cx - bw * .47f, cy + bh * .8f), Size(bw * .94f, h * .13f))
             val bowl = Path().apply {
                 moveTo(cx - bw * .5f, cy + bh * .05f)
@@ -277,7 +228,7 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
                 cubicTo(cx + bw * .25f, cy + bh * 1.45f, cx + bw * .46f, cy + bh * 1.15f, cx + bw * .5f, cy + bh * .05f)
                 close()
             }
-            drawPath(bowl, Brush.verticalGradient(listOf(Color(0xFFFFFEF8), Color(0xFFECE9DD)), startY = cy, endY = cy + bh * 1.5f))
+            drawPath(bowl, Color(0xFFFFFEF8))
             drawPath(bowl, Color.White.copy(alpha = .7f), style = Stroke(width = 1.4.dp.toPx()))
             // 碗足
             drawRoundRect(
@@ -292,10 +243,10 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
             // 燕麦与谷物底
             drawOval(Color(0xFFF0D7B2), Offset(cx - bw * .28f, cy - bh * .12f), Size(bw * .56f, bh * .36f))
             val seeds = listOf(
-                Triple(-.24f, -.03f, Sun), Triple(-.19f, .065f, Color(0xFFD9B78A)), Triple(-.08f, .08f, Sun),
-                Triple(.02f, .03f, Color(0xFFD9B78A)), Triple(.11f, .085f, Sun), Triple(.22f, .03f, Color(0xFFD9B78A)),
-                Triple(-.12f, -.02f, Color(0xFFD9B78A)), Triple(.18f, -.02f, Sun), Triple(-.26f, .07f, Color.White.copy(.7f)),
-                Triple(.26f, .075f, Sun), Triple(-.02f, .12f, Color(0xFFD9B78A)),
+                Triple(-.24f, -.03f, Grain), Triple(-.19f, .065f, Color(0xFFD9B78A)), Triple(-.08f, .08f, Grain),
+                Triple(.02f, .03f, Color(0xFFD9B78A)), Triple(.11f, .085f, Grain), Triple(.22f, .03f, Color(0xFFD9B78A)),
+                Triple(-.12f, -.02f, Color(0xFFD9B78A)), Triple(.18f, -.02f, Grain), Triple(-.26f, .07f, Color.White.copy(.7f)),
+                Triple(.26f, .075f, Grain), Triple(-.02f, .12f, Color(0xFFD9B78A)),
             )
             seeds.forEach { (dx, dy, color) ->
                 drawCircle(color, w * .0075f, Offset(cx + bw * dx, cy + bh * dy))
@@ -334,45 +285,17 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
             // 碗身高光
             drawArc(Color.White.copy(alpha = .85f), 56f, 54f, false, Offset(cx - bw * .34f, cy + bh * .42f), Size(bw * .68f, bh * 1.55f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
         }
-        Surface(
-            color = Paper.copy(alpha = .94f), shape = RoundedCornerShape(50), shadowElevation = 6.dp,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 44.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Green600))
-                Spacer(Modifier.width(6.dp))
-                Text("12 周温和计划 · 不赶路，也在往前走", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Surface(
-            color = Paper.copy(alpha = .95f), shape = RoundedCornerShape(50), shadowElevation = 6.dp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 22.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppGlyph.LEAF, Green700, Modifier.size(15.dp), 1.6.dp)
-                Spacer(Modifier.width(6.dp))
-                Text("吃够也吃好 · 给身体温和的缺口", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 }
 
 @Composable
 fun InfoCard(title: String, body: String) {
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier.fillMaxWidth().softShadow(shape, 3.dp).clip(shape).background(SurfaceSoft).padding(14.dp),
-        verticalAlignment = Alignment.Top,
+    Column(
+        Modifier.fillMaxWidth().clip(AppShapes.Control).background(SurfaceSoft).padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(Green100), contentAlignment = Alignment.Center) {
-            AppIcon(AppGlyph.LEAF, Green700, Modifier.size(17.dp), 1.7.dp)
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(body, color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
-        }
+        Text(title, fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(body, color = Muted, fontSize = 13.sp, lineHeight = 21.sp)
     }
 }
 
@@ -406,37 +329,35 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
     if (saved != null && saved.status != ScreeningStatus.PASSED) {
         val vm = LocalVm.current
         OnboardingScaffold(
-            "先照顾好自己，\n比算卡路里重要。",
-            "你的回答提示，现在不适合自行制造热量缺口。这不是诊断，但值得先听听医生或营养师的意见。",
+            "暂时不适合自行减重",
+            "你的回答提示，现在不适合自行制造热量缺口。这不是诊断，建议先咨询医生或营养师。",
             stepText = "安全筛查",
         ) {
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = ApricotSoft) {
+            SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = ApricotSoft) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(Paper.copy(alpha = .75f)), contentAlignment = Alignment.Center) {
-                        AppIcon(AppGlyph.SHIELD, ApricotInk, Modifier.size(21.dp), 1.8.dp)
-                    }
-                    Spacer(Modifier.width(12.dp))
+                    AppIcon(AppGlyph.SHIELD, ApricotInk, Modifier.size(21.dp), 1.8.dp)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("建议先咨询专业人士", color = ApricotInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(Modifier.height(5.dp))
+                        Text("建议先咨询专业人士", color = ApricotInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             when {
                                 saved.reasons.any { it.code == "eating_disorder" } -> "有进食障碍史或相关困扰时，限制热量可能让情况更糟。可以先保留规律进食的记录，不设减重目标。"
                                 saved.reasons.any { it.code == "pregnancy_medical_nutrition" } -> "孕期、哺乳期或有医学营养治疗需要时，能量和营养需求不同，需要由专业人士制定方案。"
                                 else -> "年龄范围、正在用药、近期检查异常或治疗中的疾病都可能影响体重和饮食。先咨询医生或营养师，会更稳妥。"
                             },
-                            color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp,
+                            color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp,
                         )
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            InfoCard("为什么没有直接给我方案？", "减肥不根据筛查答案自动诊断，也不会在命中风险时生成减脂计划。")
+            InfoCard("为什么没有生成方案", "减肥不根据筛查答案自动诊断，也不会在命中风险时生成减脂计划。")
             Spacer(Modifier.height(22.dp))
             PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly() }, trailingArrow = false)
             Spacer(Modifier.height(6.dp))
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { result = null },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { result = null },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) { Text("我想重新核对回答", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
         }
@@ -444,8 +365,8 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
     }
     OnboardingScaffold(
         if (saved == null) "开始前，先确认几件事" else "可以制定计划了",
-        "这些回答只在本机用于判断是否适合生成减脂计划，不会上传，也不会保存原始答案。",
-        stepText = "第 1 步 / 共 3 步",
+        "这些回答只在本机用于判断是否适合生成减脂计划，不会上传，也不保存原始答案。",
+        stepText = "第 1 步，共 3 步",
     ) {
         QingheField(
             value = age,
@@ -474,7 +395,7 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
             }
             SoftCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = AppShapes.Control,
                 color = if (checked) Green50 else Paper,
                 onClick = { answers = toggle(answers, i) },
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
@@ -482,12 +403,12 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ScreeningCheck(checked)
                     Spacer(Modifier.width(11.dp))
-                    Text(text, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(text, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 14.sp, lineHeight = 21.sp, fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal)
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text("以上都没有，就只填年龄后继续。", color = Muted, fontSize = 12.sp)
+        Text("以上都没有，只填年龄后继续。", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
         if (saved == null) {
             PrimaryButton(
@@ -507,9 +428,7 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            AppIcon(AppGlyph.LOCK, Faint, Modifier.size(13.dp), 1.4.dp)
-            Spacer(Modifier.width(5.dp))
-            Text("全程只在本机判断，不需要登录", color = Faint, fontSize = 12.sp)
+            Text("全程只在本机判断，不需要登录", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -533,9 +452,9 @@ private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
     val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
     val outcome = if (a != null && h != null && w != null && g != null) EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, sex, activity), screeningPassed = true) else PlanOutcome.Rejected(com.jianfei.app.domain.model.PlanRejectReason.INVALID_BODY_METRICS, "请填写年龄、身高、当前体重和目标体重。")
     OnboardingScaffold(
-        "给我一点基本信息",
-        "用来估算每日预算。结果只是起点，之后可随身体变化调整；不根据体重给你打分。",
-        stepText = "第 3 步 / 共 3 步",
+        "设置你的基本信息",
+        "用来估算每日预算。结果只是起点，之后可以随身体变化调整。",
+        stepText = "第 3 步，共 3 步",
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NumField("年龄", age, { age = it }, Modifier.weight(1f))
@@ -563,7 +482,7 @@ private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
             val selected = activity == level
             SoftCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = AppShapes.Control,
                 color = if (selected) Green50 else Paper,
                 onClick = { activity = level },
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
@@ -583,31 +502,24 @@ private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
         when (outcome) {
             is PlanOutcome.Eligible -> {
                 val t = outcome.targets
-                Box(
-                    Modifier.fillMaxWidth().softShadow(RoundedCornerShape(26.dp), 10.dp).clip(RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(Green950, Green800, Color(0xFF236654)))),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                    LeafBadge(size = 24.dp, pale = true)
-                            Spacer(Modifier.width(8.dp))
-                            Text("${if (name.isBlank()) "你" else name}的每日预算", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
-                            Spacer(Modifier.weight(1f))
-                            TinyTag("温和缺口", Color.White.copy(alpha = .12f), Lime)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(formatKcal(t.kcal), color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("千卡 / 天", color = Color.White.copy(alpha = .68f), fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("蛋白质 ${t.proteinG} g  ·  碳水 ${t.carbsG} g  ·  脂肪 ${t.fatG} g", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
-                        Spacer(Modifier.height(10.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
-                        Spacer(Modifier.height(10.dp))
-                        Text("预计每周约 ${"%.1f".format(java.util.Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(java.util.Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Color.White.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 18.sp)
+                SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, color = Paper, contentPadding = PaddingValues(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("每日热量预算", color = InkSoft, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.weight(1f))
+                        Text("温和缺口", color = Green800, fontSize = 13.sp)
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(formatKcal(t.kcal), color = Ink, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(7.dp))
+                        Text("千卡 / 天", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("蛋白质 ${t.proteinG} g · 碳水 ${t.carbsG} g · 脂肪 ${t.fatG} g", color = InkSoft, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                    Spacer(Modifier.height(10.dp))
+                    Text("预计每周约 ${"%.1f".format(java.util.Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(java.util.Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
                 }
                 Spacer(Modifier.height(14.dp))
                 InfoCard("估算依据", "Mifflin–St Jeor 公式 · 基础代谢约 ${t.bmrKcal.toInt()} kcal，日常消耗约 ${t.tdeeKcal.toInt()} kcal，计划缺口约 ${t.deficitKcal.toInt()} kcal/天。${if (t.isConservativeEstimate) "已采用保守估算。" else ""}")
