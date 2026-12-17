@@ -60,6 +60,8 @@ enum class MainTab(val label: String) {
     TODAY("今日"), DIET("饮食"), TREND("趋势"), ME("我的"),
 }
 
+private data class DeleteRequest(val title: String, val message: String, val onConfirm: () -> Unit)
+
 @Composable
 fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
@@ -67,6 +69,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var showWeight by remember { mutableStateOf(false) }
     var showExercise by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message) { s.message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
@@ -82,6 +85,31 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     val waterToday = s.water.filter { it.epochDay == s.today.toEpochDay() }.sumOf { it.amountMl }
     val exercisesToday = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
     val openReview = { showReview = true }
+    fun requestFoodDelete(id: String) {
+        val entry = s.entries.firstOrNull { it.id == id } ?: return
+        pendingDelete = DeleteRequest(
+            title = "删除这条饮食记录？",
+            message = "将删除「${entry.nameSnapshot}」这条记录，今日摄入与营养汇总会随之更新。删除后无法恢复。",
+            onConfirm = { vm.deleteFood(id) },
+        )
+    }
+    fun requestExerciseDelete(id: String) {
+        val entry = s.exercises.firstOrNull { it.id == id } ?: return
+        pendingDelete = DeleteRequest(
+            title = "删除这条运动记录？",
+            message = "将删除「${entry.nameSnapshot}」的 ${entry.durationMin} 分钟记录，今日运动摘要会随之更新。运动消耗不计入餐盘预算，删除后无法恢复。",
+            onConfirm = { vm.deleteExercise(id) },
+        )
+    }
+    fun requestWeightDelete(id: String) {
+        val entry = s.weights.firstOrNull { it.id == id } ?: return
+        val date = LocalDate.ofEpochDay(entry.epochDay).cnMonthDay()
+        pendingDelete = DeleteRequest(
+            title = "删除这条体重记录？",
+            message = "将删除 $date 的 ${"%.1f".format(Locale.US, entry.weightKg)} kg 记录，趋势曲线与摘要会重新计算。删除后无法恢复。",
+            onConfirm = { vm.deleteWeight(id) },
+        )
+    }
     Scaffold(
         containerColor = Bg,
         snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) } },
@@ -90,8 +118,8 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
                 MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onDiet = { tab = MainTab.DIET })
-                MainTab.DIET -> DietScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onDeleteFood = { vm.deleteFood(it) }, onDeleteExercise = { vm.deleteExercise(it) })
-                MainTab.TREND -> TrendScreen(s, vm, onWeight = { showWeight = true }, onReview = openReview)
+                MainTab.DIET -> DietScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete)
+                MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete)
                 MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview)
             }
         }
@@ -99,6 +127,12 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
     if (showWeight) WeightDialog(s, vm, s.today) { showWeight = false }
     if (showExercise) ExerciseDialog(s, vm, s.today) { showExercise = false }
+    pendingDelete?.let { request ->
+        DeleteConfirmDialog(request.title, request.message, onDismiss = { pendingDelete = null }) {
+            request.onConfirm()
+            pendingDelete = null
+        }
+    }
 }
 
 @Composable
@@ -429,7 +463,13 @@ private fun toneFor(mealName: String, fallback: String?): MealTone = when (mealN
 }
 
 @Composable
-private fun MealList(entries: List<FoodEntryEntity>, onAdd: (() -> Unit)?, onDelete: ((String) -> Unit)?, showEmptyMeals: Boolean) {
+private fun MealList(
+    entries: List<FoodEntryEntity>,
+    onAdd: (() -> Unit)?,
+    onDelete: ((String) -> Unit)?,
+    showEmptyMeals: Boolean,
+    managing: Boolean = false,
+) {
     val grouped = entries.groupBy { it.mealType }
     val groups: List<Pair<String, List<FoodEntryEntity>>> = if (showEmptyMeals) {
         MealType.entries.map { it.name to grouped[it.name].orEmpty() }
@@ -480,18 +520,40 @@ private fun MealList(entries: List<FoodEntryEntity>, onAdd: (() -> Unit)?, onDel
             Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
             Spacer(Modifier.height(4.dp))
             list.forEach { e ->
-                Row(Modifier.fillMaxWidth().padding(vertical = if (onDelete != null) 1.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                        Spacer(Modifier.height(1.dp))
-                        Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp)
-                    }
-                    Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    if (onDelete != null) {
-                        IconActionButton(AppGlyph.TRASH, "删除饮食记录：${e.nameSnapshot}", { onDelete(e.id) })
+                if (onDelete == null) {
+                    MealEntryRow(e, compact = false, onManageDelete = null)
+                } else {
+                    key(e.id) {
+                        SwipeRevealDeleteRow(
+                            onDelete = { onDelete(e.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !managing,
+                        ) {
+                            MealEntryRow(e, compact = true, onManageDelete = if (managing) ({ onDelete(e.id) }) else null)
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MealEntryRow(e: FoodEntryEntity, compact: Boolean, onManageDelete: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+            Spacer(Modifier.height(1.dp))
+            Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp)
+        }
+        Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        if (onManageDelete != null) {
+            Spacer(Modifier.width(2.dp))
+            DangerCompactButton("删除", onClick = onManageDelete)
         }
     }
 }
@@ -517,9 +579,13 @@ private fun DietScreen(
     onDeleteFood: (String) -> Unit,
     onDeleteExercise: (String) -> Unit,
 ) {
+    var managingFood by rememberSaveable { mutableStateOf(false) }
+    var managingExercise by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(entries.isEmpty()) { if (entries.isEmpty()) managingFood = false }
+    LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
     val consumed = entries.sumOf { it.kcal }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader("一日三餐，慢慢吃", "饮食日记", action = { IconCircleButton(AppGlyph.PLUS, "记一餐", onFood) })
+        PageHeader("一日三餐，慢慢吃", "饮食日记")
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LightCalorieRing(consumed, plan?.targetKcal)
@@ -555,11 +621,15 @@ private fun DietScreen(
         }
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("今天的餐盘", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-            Text(s.today.cnMonthDay() + " · " + entries.size + " 条记录", color = Muted, fontSize = 12.sp)
+            Column(Modifier.weight(1f)) {
+                Text("今天的餐盘", style = MaterialTheme.typography.titleLarge, color = Ink)
+                Spacer(Modifier.height(2.dp))
+                Text(s.today.cnMonthDay() + " · " + entries.size + " 条记录", color = Muted, fontSize = 12.sp)
+            }
+            if (entries.isNotEmpty()) ManageToggle(managingFood, onClick = { managingFood = !managingFood })
         }
-        Spacer(Modifier.height(10.dp))
-        MealList(entries, onAdd = onFood, onDelete = onDeleteFood, showEmptyMeals = true)
+        Spacer(Modifier.height(4.dp))
+        MealList(entries, onAdd = onFood, onDelete = onDeleteFood, showEmptyMeals = true, managing = managingFood)
         Spacer(Modifier.height(10.dp))
         Text("喝水与运动", style = MaterialTheme.typography.titleLarge, color = Ink)
         Spacer(Modifier.height(10.dp))
@@ -573,8 +643,10 @@ private fun DietScreen(
                     Text("喝水", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("$water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 12.sp)
                 }
-                CompactButton("撤回", onUndoWater, enabled = water > 0)
-                Spacer(Modifier.width(6.dp))
+                if (water > 0) {
+                    CompactButton("撤回", onUndoWater)
+                    Spacer(Modifier.width(6.dp))
+                }
                 CompactButton("${s.prefs.waterServingMl} ml", onWater, leadingGlyph = AppGlyph.PLUS, filled = true)
             }
             Spacer(Modifier.height(11.dp))
@@ -594,20 +666,36 @@ private fun DietScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("运动记录", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(if (exercises.isEmpty()) "今天还没有运动记录，按自己的节奏来。" else "已记 ${exercises.size} 项 · 消耗仅作估算", color = Muted, fontSize = 12.sp)
+                    Text(if (exercises.isEmpty()) "今天还没有运动记录，按自己的节奏来。" else "消耗仅作估算", color = Muted, fontSize = 12.sp)
                 }
                 CompactButton("记运动", onExercise, leadingGlyph = AppGlyph.PLUS)
             }
             if (exercises.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("已记 ${exercises.size} 项", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    ManageToggle(managingExercise, onClick = { managingExercise = !managingExercise })
+                }
                 exercises.forEach { e ->
-                    Row(Modifier.fillMaxWidth().padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                            Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 12.sp)
+                    key(e.id) {
+                        SwipeRevealDeleteRow(
+                            onDelete = { onDeleteExercise(e.id) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !managingExercise,
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                                    Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 12.sp)
+                                }
+                                if (managingExercise) DangerCompactButton("删除", onClick = { onDeleteExercise(e.id) })
+                            }
                         }
-                        IconActionButton(AppGlyph.TRASH, "删除运动记录：${e.nameSnapshot}", { onDeleteExercise(e.id) })
                     }
                 }
             }
@@ -665,8 +753,10 @@ private fun LightMacro(label: String, value: Double, target: Int?, color: Color,
 }
 
 @Composable
-private fun TrendScreen(s: AppUiState, vm: JianfeiViewModel, onWeight: () -> Unit, onReview: () -> Unit) {
+private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onReview: () -> Unit, onDeleteWeight: (String) -> Unit) {
     var rangeDays by rememberSaveable { mutableIntStateOf(30) }
+    var managingWeights by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(s.weights.isEmpty()) { if (s.weights.isEmpty()) managingWeights = false }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
     val recent = s.weights.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }.map { it.weightKg }
@@ -781,28 +871,41 @@ private fun TrendScreen(s: AppUiState, vm: JianfeiViewModel, onWeight: () -> Uni
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("记录明细", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-            if (s.weights.isNotEmpty()) Text("共 ${s.weights.size} 次称重", color = Muted, fontSize = 12.sp)
+            if (s.weights.isNotEmpty()) {
+                Text("共 ${s.weights.size} 次称重", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.width(2.dp))
+                ManageToggle(managingWeights, onClick = { managingWeights = !managingWeights })
+            }
         }
         Spacer(Modifier.height(8.dp))
         if (s.weights.isEmpty()) {
             InfoCard("还没有体重记录", "点右上角 + 记下晨起体重。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
         } else {
             s.weights.takeLast(10).reversed().forEach { w ->
-                SoftCard(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp),
-                    color = Paper.copy(alpha = .88f), contentPadding = PaddingValues(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
-                            AppIcon(AppGlyph.SCALE, Muted, Modifier.size(18.dp), 1.7.dp)
+                key(w.id) {
+                    SwipeRevealDeleteRow(
+                        onDelete = { onDeleteWeight(w.id) },
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        containerColor = Paper.copy(alpha = .88f),
+                        elevated = true,
+                        enabled = !managingWeights,
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 14.dp, end = if (managingWeights) 2.dp else 8.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
+                                AppIcon(AppGlyph.SCALE, Muted, Modifier.size(18.dp), 1.7.dp)
+                            }
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(LocalDate.ofEpochDay(w.epochDay).cnMonthDay(), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                                Text(if (w.epochDay == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
+                            }
+                            Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            if (managingWeights) DangerCompactButton("删除", onClick = { onDeleteWeight(w.id) })
                         }
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(LocalDate.ofEpochDay(w.epochDay).cnMonthDay(), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                            Text(if (w.epochDay == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
-                        }
-                        Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        IconActionButton(AppGlyph.TRASH, "删除体重记录：${LocalDate.ofEpochDay(w.epochDay).cnMonthDay()}", { vm.deleteWeight(w.id) })
                     }
                 }
             }

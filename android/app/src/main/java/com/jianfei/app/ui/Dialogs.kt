@@ -77,6 +77,25 @@ private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> U
 }
 
 @Composable
+internal fun DeleteConfirmDialog(title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Paper,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Column {
+                LabelText("请再确认一下")
+                Spacer(Modifier.height(5.dp))
+                Text(title, color = Ink, fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = { Text(message, color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp) },
+        confirmButton = { ConfirmButton("确认删除", danger = true, onClick = onConfirm) },
+        dismissButton = { CancelButton("先留着", onClick = onDismiss) },
+    )
+}
+
+@Composable
 private fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     QingheField(
         value = value,
@@ -265,7 +284,6 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                                 items(filtered, key = { it.food.id }) { item ->
                                     val tone = toneForFood(item.food.name)
-                                    val fav = item.food.id in s.favorites
                                     SoftCard(
                                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper,
                                         onClick = {
@@ -274,7 +292,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                             grams = defaultPortion?.grams?.toDisplayText() ?: "100"
                                             label = defaultPortion?.label
                                         },
-                                        contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
+                                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(tone.background), contentAlignment = Alignment.Center) {
@@ -286,14 +304,9 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                                 Spacer(Modifier.height(2.dp))
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            IconActionButton(
-                                                AppGlyph.STAR, if (fav) "取消收藏${item.food.name}" else "收藏${item.food.name}",
-                                                { vm.toggleFavorite(item.food.id) }, tint = if (fav) ApricotInk else Muted, isFilled = fav,
-                                            )
                                             Box(Modifier.size(40.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
                                                 AppIcon(AppGlyph.PLUS, Green700, Modifier.size(18.dp), 2.dp)
                                             }
-                                            Spacer(Modifier.width(6.dp))
                                         }
                                     }
                                 }
@@ -320,7 +333,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(15.dp))
+                            Spacer(Modifier.height(10.dp))
+                            val isFavorite = chosen.food.id in s.favorites
+                            SelectPill(
+                                label = if (isFavorite) "已收藏" else "收藏这个食物",
+                                selected = isFavorite,
+                                onClick = { vm.toggleFavorite(chosen.food.id) },
+                                leadingGlyph = AppGlyph.STAR,
+                                leadingTint = ApricotInk,
+                                leadingFilled = isFavorite,
+                                role = Role.Checkbox,
+                            )
+                            Spacer(Modifier.height(14.dp))
                             SectionTitle("选一份量")
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
