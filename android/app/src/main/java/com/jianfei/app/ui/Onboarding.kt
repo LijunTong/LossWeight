@@ -2,6 +2,17 @@ package com.jianfei.app.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +41,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -40,26 +56,121 @@ import com.jianfei.app.domain.model.ActivityLevel
 import com.jianfei.app.domain.model.EnergySex
 import com.jianfei.app.domain.model.PlanInput
 import com.jianfei.app.domain.model.PlanOutcome
+import com.jianfei.app.domain.model.PlanRejectReason
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ScreeningAnswers
 import com.jianfei.app.domain.rules.ScreeningResult
 import com.jianfei.app.domain.rules.ScreeningRules
 import com.jianfei.app.domain.rules.ScreeningStatus
 import com.jianfei.app.ui.theme.*
+import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
 fun OnboardingRoot(vm: JianfeiViewModel) {
     val s by vm.state.collectAsState()
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(s.consent) { if (s.consent != null && step == 0) step = 1 }
-    when (step) {
-        0 -> ConsentPage(vm)
-        1 -> ScreeningPage(onPassed = { step = 2 }) { result -> vm.saveScreening(result) }
-        else -> ProfilePage(s, vm)
+    var stage by rememberSaveable { mutableStateOf(OnboardingStage.WELCOME) }
+    LaunchedEffect(s.consent) { if (s.consent != null && stage == OnboardingStage.WELCOME) stage = OnboardingStage.IDENTITY }
+    var age by rememberSaveable { mutableStateOf("30") }
+    var height by rememberSaveable { mutableStateOf("165") }
+    var weight by rememberSaveable { mutableStateOf("62") }
+    var goal by rememberSaveable { mutableStateOf("59") }
+    var name by rememberSaveable { mutableStateOf(s.prefs.displayName) }
+    var sexName by rememberSaveable { mutableStateOf(EnergySex.FEMALE.name) }
+    var activityName by rememberSaveable { mutableStateOf(ActivityLevel.LIGHT.name) }
+    var draft by remember { mutableStateOf(ScreeningDraft()) }
+    var blocked by remember { mutableStateOf<ScreeningResult?>(null) }
+    val sex = EnergySex.valueOf(sexName)
+    val activity = ActivityLevel.valueOf(activityName)
+    val ageInt = age.toIntOrNull()
+    val h = height.toDoubleOrNull()
+    val w = weight.toDoubleOrNull()
+    val g = goal.toDoubleOrNull()
+    val bodyError = when {
+        h == null || w == null || g == null -> null
+        !h.isFinite() || h !in 120.0..230.0 || !w.isFinite() || w !in 35.0..300.0 ->
+            "请检查身高和体重是否在可估算范围内。"
+        !g.isFinite() || g >= w -> "目标体重需要低于当前体重。"
+        else -> {
+            val range = EnergyPlanCalculator.safeGoalRange(PlanInput(30, h, w, w - 0.5, sex, activity))
+            when {
+                range == null -> "按目前的身高和体重，暂时无法估算安全的 12 周目标，请咨询专业人士。"
+                g < range.start -> "这个目标低于 12 周的安全范围，建议先把目标定在 ${
+                    "%.1f".format(Locale.US, range.start)
+                } kg 或以上。"
+                else -> null
+            }
+        }
+    }
+    val canContinueBody = h != null && w != null && g != null && h.isFinite() && w.isFinite() && g.isFinite() &&
+        h in 120.0..230.0 && w in 35.0..300.0 && g < w && bodyError == null
+    val input = if (ageInt != null && h != null && w != null && g != null) PlanInput(ageInt, h, w, g, sex, activity) else null
+    val outcome: PlanOutcome = input?.let { EnergyPlanCalculator.evaluate(it, screeningPassed = true) }
+        ?: PlanOutcome.Rejected(PlanRejectReason.INVALID_BODY_METRICS, "请填写完整的年龄、身高、体重和目标。")
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = {
+            val forward = targetState.ordinal >= initialState.ordinal
+            (slideInHorizontally(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)) { width ->
+                if (forward) width / 3 else -width / 3
+            } + fadeIn(tween(220, delayMillis = 35)))
+                .togetherWith(
+                    slideOutHorizontally(tween(190)) { width -> if (forward) -width / 5 else width / 5 } + fadeOut(tween(140)),
+                )
+        },
+        label = "onboardingStage",
+    ) { current ->
+        when (current) {
+            OnboardingStage.WELCOME -> ConsentPage(vm)
+            OnboardingStage.IDENTITY -> IdentityPage(
+                age = age, onAge = { age = it }, sex = sex, onSex = { sexName = it.name },
+                name = name, onName = { name = it },
+                onNext = { if (ageInt?.let { it in 1..120 } == true) stage = OnboardingStage.BODY },
+            )
+            OnboardingStage.BODY -> BodyPage(
+                height, { height = it }, weight, { weight = it }, goal, { goal = it },
+                bodyError, canContinueBody,
+                onBack = { stage = OnboardingStage.IDENTITY },
+                onNext = { if (canContinueBody) stage = OnboardingStage.LIFESTYLE },
+            )
+            OnboardingStage.LIFESTYLE -> LifestylePage(
+                activity = activity, onActivity = { activityName = it.name },
+                onBack = { stage = OnboardingStage.BODY },
+                onNext = { stage = OnboardingStage.SCREENING },
+            )
+            OnboardingStage.SCREENING -> ScreeningPage(
+                age = ageInt ?: 30,
+                sex = sex,
+                draft = draft,
+                onDraft = { draft = it },
+                blocked = blocked,
+                onBlocked = { blocked = it },
+                onBack = { stage = OnboardingStage.LIFESTYLE },
+                onPassed = { stage = OnboardingStage.RESULT },
+                onSave = { result -> vm.saveScreening(result) },
+            )
+            OnboardingStage.RESULT -> PlanReadyPage(
+                name = name,
+                outcome = outcome,
+                onBack = { blocked = null; stage = OnboardingStage.SCREENING },
+                onCreate = { if (input != null && outcome is PlanOutcome.Eligible) vm.createPlan(input, outcome.targets, name) },
+                onManualOnly = { vm.enterManualOnly() },
+            )
+        }
     }
 }
+
+private enum class OnboardingStage { WELCOME, IDENTITY, BODY, LIFESTYLE, SCREENING, RESULT }
+
+private data class ScreeningDraft(
+    val pregnancyOrLactation: Boolean = false,
+    val medicalNutritionTherapy: Boolean = false,
+    val eatingDisorderHistoryOrCurrent: Boolean = false,
+    val dietTreatmentConditionOrSurgery: Boolean = false,
+    val weightAffectingMedication: Boolean = false,
+    val otherRecentMedicalWarning: Boolean = false,
+)
 
 @Composable
 fun JianfeiRoot(vm: JianfeiViewModel) {
@@ -94,7 +205,10 @@ private fun BrandMark() {
 private fun OnboardingScaffold(
     title: String,
     subtitle: String,
-    stepText: String? = null,
+    step: Int? = null,
+    totalSteps: Int = 4,
+    completed: Boolean = false,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Bg)) {
@@ -109,25 +223,73 @@ private fun OnboardingScaffold(
                 center = Offset(size.width * .92f, size.height * .03f),
             )
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BrandMark()
-                Spacer(Modifier.weight(1f))
-                if (stepText != null) {
-                    TinyTag(stepText, Paper.copy(alpha = .75f), Muted, Modifier)
-                } else {
-                    Text("JIANFEI · DAILY", color = Muted, fontSize = 12.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium)
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    BrandMark()
+                    Spacer(Modifier.weight(1f))
+                    if (step != null) StepProgress(current = step, total = totalSteps, completed = completed)
                 }
+                Spacer(Modifier.height(26.dp))
+                Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 31.sp, lineHeight = 41.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+                Spacer(Modifier.height(22.dp))
+                content()
+                Spacer(Modifier.height(24.dp))
             }
-            Spacer(Modifier.height(28.dp))
-            Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 31.sp, lineHeight = 41.sp)
-            Spacer(Modifier.height(9.dp))
-            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
-            Spacer(Modifier.height(22.dp))
-            content()
-            Spacer(Modifier.height(36.dp))
+            if (footer != null) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) { footer() }
+            }
         }
+    }
+}
+
+@Composable
+private fun StepProgress(current: Int, total: Int, completed: Boolean = false) {
+    Row(
+        Modifier.semantics {
+            contentDescription = if (completed) "引导设置已完成" else "第 $current 步，共 $total 步"
+        },
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (i in 1..total) {
+            val active = !completed && i == current
+            val done = completed || i < current
+            val width by animateDpAsState(if (active) 21.dp else 7.dp, tween(260), label = "stepWidth")
+            val color by animateColorAsState(
+                when {
+                    active -> Green700
+                    done -> if (completed) Green600 else Green100
+                    else -> Line
+                },
+                tween(220), label = "stepColor",
+            )
+            Box(Modifier.width(width).height(7.dp).clip(RoundedCornerShape(50)).background(color))
+        }
+    }
+}
+
+@Composable
+private fun OnboardingFooter(
+    primaryText: String,
+    onPrimary: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (onBack != null) {
+            val backShape = AppShapes.Control
+            Box(
+                Modifier.size(Dimens.ButtonHeight).clip(backShape).background(Paper).border(1.dp, Line, backShape)
+                    .clickable(role = Role.Button, onClick = onBack)
+                    .semantics(mergeDescendants = true) { contentDescription = "上一步" },
+                contentAlignment = Alignment.Center,
+            ) { AppIcon(AppGlyph.ARROW_BACK, InkSoft, Modifier.size(20.dp), 2.dp) }
+        }
+        PrimaryButton(primaryText, onClick = onPrimary, enabled = enabled, modifier = Modifier.weight(1f))
     }
 }
 
@@ -144,24 +306,18 @@ private fun ConsentPage(vm: JianfeiViewModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark()
                     Spacer(Modifier.weight(1f))
-                    Text("JIANFEI · DAILY", color = Muted, fontSize = 12.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium)
                 }
             }
             HeroPlate(Modifier.fillMaxWidth().height(252.dp))
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(24.dp).height(1.dp).background(Green700.copy(alpha = .7f)))
-                    Spacer(Modifier.width(8.dp))
-                    Text("温和减脂 · 好好吃饭", color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
-                }
                 Spacer(Modifier.height(9.dp))
                 Text("把健康，\n吃成一件小事。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 43.sp, lineHeight = 53.sp)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "不催你瘦得快，只陪你把饭吃好，把身体慢慢带回舒服的节奏。用一个 12 周的小计划，把日子过慢一点。",
+                    "不催你瘦得快，陪你好好吃饭。",
                     color = InkSoft, fontSize = 14.sp, lineHeight = 24.sp,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(22.dp))
                 PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() })
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -178,12 +334,12 @@ private fun ConsentPage(vm: JianfeiViewModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     AppIcon(AppGlyph.LOCK, Muted, Modifier.size(13.dp), 1.4.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text("数据只保存在这台手机 · 无需注册，不联网", color = Muted, fontSize = 12.sp)
+                    Text("数据只保存在这台手机 · 不联网", color = Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .58f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        "继续即表示你已了解健康提示与本地隐私说明：本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。记录、档案与设置仅保存在本机。",
+                        "继续即表示你已了解：本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。",
                         color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
@@ -341,17 +497,7 @@ private fun HeroPlate(modifier: Modifier = Modifier) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(Green600))
                 Spacer(Modifier.width(6.dp))
-                Text("12 周温和计划 · 不赶路，也在往前走", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Surface(
-            color = Paper.copy(alpha = .95f), shape = RoundedCornerShape(50), shadowElevation = 6.dp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 22.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppGlyph.LEAF, Green700, Modifier.size(15.dp), 1.6.dp)
-                Spacer(Modifier.width(6.dp))
-                Text("吃够也吃好 · 给身体温和的缺口", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("12 周温和计划", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -377,6 +523,129 @@ fun InfoCard(title: String, body: String) {
 }
 
 @Composable
+private fun IdentityPage(
+    age: String,
+    onAge: (String) -> Unit,
+    sex: EnergySex,
+    onSex: (EnergySex) -> Unit,
+    name: String,
+    onName: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    val validAge = age.toIntOrNull()?.let { it in 1..120 } == true
+    OnboardingScaffold(
+        "先认识你",
+        "年龄和生理性别，只用于估算每天的能量。",
+        step = 1,
+        footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (validAge) onNext() }, enabled = validAge) },
+    ) {
+        QingheField(
+            value = age,
+            onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
+            label = "年龄（周岁）",
+            keyboardType = KeyboardType.Number,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(22.dp))
+        Text("用于能量估算的生理性别", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EnergySex.entries.forEach { option ->
+                SelectPill(option.label, sex == option, onClick = { onSex(option) }, modifier = Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("仅用于估算，不代表身份认同；不确定可选「暂不提供」。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(22.dp))
+        QingheField(
+            value = name,
+            onValueChange = { onName(it.take(20)) },
+            label = "怎么称呼你（可不填）",
+            placeholder = "例如：小禾",
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun BodyPage(
+    height: String,
+    onHeight: (String) -> Unit,
+    weight: String,
+    onWeight: (String) -> Unit,
+    goal: String,
+    onGoal: (String) -> Unit,
+    bodyError: String?,
+    canContinue: Boolean,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    OnboardingScaffold(
+        "填一下身体数据",
+        "用来估算每日预算。结果只是起点，之后可以调整。",
+        step = 2,
+        footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, onBack = onBack, enabled = canContinue) },
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NumField("身高 cm", height, onHeight, Modifier.weight(1f))
+            NumField("当前体重 kg", weight, onWeight, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        NumField("目标体重 kg", goal, onGoal, Modifier.fillMaxWidth())
+        if (bodyError != null) {
+            Spacer(Modifier.height(14.dp))
+            InfoCard("再核对一下", bodyError)
+        } else if (canContinue) {
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(24.dp).clip(CircleShape).background(Green100), contentAlignment = Alignment.Center) {
+                    AppIcon(AppGlyph.CHECK, Green700, Modifier.size(14.dp), 2.2.dp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("目标在 12 周的温和范围内。", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifestylePage(
+    activity: ActivityLevel,
+    onActivity: (ActivityLevel) -> Unit,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    OnboardingScaffold(
+        "平常，你动得多吗？",
+        "选最接近平常一周的状态，用来估算日常消耗。",
+        step = 3,
+        footer = { OnboardingFooter(primaryText = "下一步：安全筛查", onPrimary = onNext, onBack = onBack) },
+    ) {
+        ActivityLevel.entries.forEach { level ->
+            val selected = activity == level
+            SoftCard(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = if (selected) Green50 else Paper,
+                onClick = { onActivity(level) },
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(level.label, fontWeight = FontWeight.SemiBold, color = InkSoft, fontSize = 14.sp)
+                        Text(level.description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                    Box(
+                        Modifier.size(22.dp).clip(CircleShape).background(if (selected) Green700 else SurfaceSink),
+                        contentAlignment = Alignment.Center,
+                    ) { if (selected) AppIcon(AppGlyph.CHECK, Color.White, Modifier.size(14.dp), 2.2.dp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ScreeningCheck(checked: Boolean) {
     val shape = RoundedCornerShape(8.dp)
     Box(
@@ -389,26 +658,31 @@ private fun ScreeningCheck(checked: Boolean) {
 }
 
 @Composable
-private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Unit) {
-    var age by rememberSaveable { mutableStateOf("30") }
-    var answers by remember { mutableStateOf(ScreeningAnswers(30)) }
-    var result by remember { mutableStateOf<ScreeningResult?>(null) }
-    val toggle = { a: ScreeningAnswers, key: Int ->
-        when (key) {
-            0 -> a.copy(pregnancyOrMedicalNutrition = !a.pregnancyOrMedicalNutrition)
-            1 -> a.copy(eatingDisorderHistoryOrCurrent = !a.eatingDisorderHistoryOrCurrent)
-            2 -> a.copy(dietTreatmentConditionOrSurgery = !a.dietTreatmentConditionOrSurgery)
-            3 -> a.copy(weightAffectingMedication = !a.weightAffectingMedication)
-            else -> a.copy(otherRecentMedicalWarning = !a.otherRecentMedicalWarning)
-        }
-    }
-    val saved = result
-    if (saved != null && saved.status != ScreeningStatus.PASSED) {
-        val vm = LocalVm.current
+private fun ScreeningPage(
+    age: Int,
+    sex: EnergySex,
+    draft: ScreeningDraft,
+    onDraft: (ScreeningDraft) -> Unit,
+    blocked: ScreeningResult?,
+    onBlocked: (ScreeningResult?) -> Unit,
+    onBack: () -> Unit,
+    onPassed: () -> Unit,
+    onSave: (ScreeningResult) -> Unit,
+) {
+    val vm = LocalVm.current
+    if (blocked != null) {
         OnboardingScaffold(
             "先照顾好自己，\n比算卡路里重要。",
-            "你的回答提示，现在不适合自行制造热量缺口。这不是诊断，但值得先听听医生或营养师的意见。",
-            stepText = "安全筛查",
+            "这不是诊断，但值得先听听医生或营养师的意见。",
+            step = 4,
+            footer = {
+                PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly() }, trailingArrow = false)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { onBlocked(null) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) { Text("我想重新核对回答", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+            },
         ) {
             SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = ApricotSoft) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -421,8 +695,11 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
                         Spacer(Modifier.height(5.dp))
                         Text(
                             when {
-                                saved.reasons.any { it.code == "eating_disorder" } -> "有进食障碍史或相关困扰时，限制热量可能让情况更糟。可以先保留规律进食的记录，不设减重目标。"
-                                saved.reasons.any { it.code == "pregnancy_medical_nutrition" } -> "孕期、哺乳期或有医学营养治疗需要时，能量和营养需求不同，需要由专业人士制定方案。"
+                                blocked.reasons.any { it.code == "eating_disorder" } -> "有进食障碍史或相关困扰时，限制热量可能让情况更糟。可以先保留规律进食的记录，不设减重目标。"
+                                blocked.reasons.any { it.code == "pregnancy_medical_nutrition" } && sex == EnergySex.MALE ->
+                                    "需要医学营养治疗时，能量和营养需求可能不同，需要由专业人士制定方案。"
+                                blocked.reasons.any { it.code == "pregnancy_medical_nutrition" } ->
+                                    "孕期、哺乳期或有医学营养治疗需要时，能量和营养需求不同，需要由专业人士制定方案。"
                                 else -> "年龄范围、正在用药、近期检查异常或治疗中的疾病都可能影响体重和饮食。先咨询医生或营养师，会更稳妥。"
                             },
                             color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp,
@@ -432,154 +709,119 @@ private fun ScreeningPage(onPassed: () -> Unit, onSave: (ScreeningResult) -> Uni
             }
             Spacer(Modifier.height(12.dp))
             InfoCard("为什么没有直接给我方案？", "减肥不根据筛查答案自动诊断，也不会在命中风险时生成减脂计划。")
-            Spacer(Modifier.height(22.dp))
-            PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly() }, trailingArrow = false)
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { result = null },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-            ) { Text("我想重新核对回答", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
         }
         return
     }
-    OnboardingScaffold(
-        if (saved == null) "开始前，先确认几件事" else "可以制定计划了",
-        "这些回答只在本机用于判断是否适合生成减脂计划，不会上传，也不会保存原始答案。",
-        stepText = "第 1 步 / 共 3 步",
-    ) {
-        QingheField(
-            value = age,
-            onValueChange = { age = it.filter(Char::isDigit).take(3) },
-            label = "年龄（周岁）",
-            keyboardType = KeyboardType.Number,
-            modifier = Modifier.fillMaxWidth(),
+    val showPregnancyItem = sex != EnergySex.MALE
+    val items = buildList {
+        if (showPregnancyItem) add(ScreeningItem.PREGNANCY to "正在孕期或哺乳期")
+        add(ScreeningItem.MEDICAL_NUTRITION to "需要医学营养治疗")
+        add(ScreeningItem.EATING_DISORDER to "现在或曾经有进食障碍、暴食/催吐困扰")
+        add(ScreeningItem.DIET_TREATMENT to "正在接受饮食治疗，或做过减重相关手术")
+        add(ScreeningItem.WEIGHT_MEDICATION to "正在使用可能明显影响体重的药物")
+        add(ScreeningItem.MEDICAL_WARNING to "近期体检或身体出现需要就医的异常")
+    }
+    val isChecked: (ScreeningItem) -> Boolean = { key ->
+        when (key) {
+            ScreeningItem.PREGNANCY -> draft.pregnancyOrLactation
+            ScreeningItem.MEDICAL_NUTRITION -> draft.medicalNutritionTherapy
+            ScreeningItem.EATING_DISORDER -> draft.eatingDisorderHistoryOrCurrent
+            ScreeningItem.DIET_TREATMENT -> draft.dietTreatmentConditionOrSurgery
+            ScreeningItem.WEIGHT_MEDICATION -> draft.weightAffectingMedication
+            ScreeningItem.MEDICAL_WARNING -> draft.otherRecentMedicalWarning
+        }
+    }
+    val toggle: (ScreeningItem) -> Unit = { key ->
+        onDraft(
+            when (key) {
+                ScreeningItem.PREGNANCY -> draft.copy(pregnancyOrLactation = !draft.pregnancyOrLactation)
+                ScreeningItem.MEDICAL_NUTRITION -> draft.copy(medicalNutritionTherapy = !draft.medicalNutritionTherapy)
+                ScreeningItem.EATING_DISORDER -> draft.copy(eatingDisorderHistoryOrCurrent = !draft.eatingDisorderHistoryOrCurrent)
+                ScreeningItem.DIET_TREATMENT -> draft.copy(dietTreatmentConditionOrSurgery = !draft.dietTreatmentConditionOrSurgery)
+                ScreeningItem.WEIGHT_MEDICATION -> draft.copy(weightAffectingMedication = !draft.weightAffectingMedication)
+                ScreeningItem.MEDICAL_WARNING -> draft.copy(otherRecentMedicalWarning = !draft.otherRecentMedicalWarning)
+            },
         )
-        Spacer(Modifier.height(16.dp))
+    }
+    OnboardingScaffold(
+        "最后一步，确认健康状况",
+        "只用来判断是否适合生成计划，原始回答不会保存。",
+        step = 4,
+        footer = {
+            OnboardingFooter(
+                primaryText = "完成筛查",
+                onPrimary = {
+                    val answers = ScreeningAnswers(
+                        age = age,
+                        pregnancyOrMedicalNutrition = (sex != EnergySex.MALE && draft.pregnancyOrLactation) || draft.medicalNutritionTherapy,
+                        eatingDisorderHistoryOrCurrent = draft.eatingDisorderHistoryOrCurrent,
+                        dietTreatmentConditionOrSurgery = draft.dietTreatmentConditionOrSurgery,
+                        weightAffectingMedication = draft.weightAffectingMedication,
+                        otherRecentMedicalWarning = draft.otherRecentMedicalWarning,
+                    )
+                    val evaluated = ScreeningRules.evaluate(answers)
+                    onSave(evaluated)
+                    if (evaluated.status == ScreeningStatus.PASSED) onPassed() else onBlocked(evaluated)
+                },
+                onBack = onBack,
+            )
+        },
+    ) {
         Text("请选择符合你目前情况的项目", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         Spacer(Modifier.height(8.dp))
-        val items = listOf(
-            "孕期、哺乳期，或需要医学营养治疗",
-            "现在或曾经有进食障碍、暴食/催吐困扰",
-            "正在接受饮食治疗，或做过减重相关手术",
-            "正在使用可能明显影响体重的药物",
-            "近期体检或身体出现需要就医的异常",
-        )
-        items.forEachIndexed { i, text ->
-            val checked = when (i) {
-                0 -> answers.pregnancyOrMedicalNutrition
-                1 -> answers.eatingDisorderHistoryOrCurrent
-                2 -> answers.dietTreatmentConditionOrSurgery
-                3 -> answers.weightAffectingMedication
-                else -> answers.otherRecentMedicalWarning
-            }
+        items.forEach { (key, label) ->
+            val checked = isChecked(key)
             SoftCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = if (checked) Green50 else Paper,
-                onClick = { answers = toggle(answers, i) },
+                onClick = { toggle(key) },
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ScreeningCheck(checked)
                     Spacer(Modifier.width(11.dp))
-                    Text(text, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 13.sp, lineHeight = 20.sp, fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(
+                        label, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 13.sp, lineHeight = 20.sp,
+                        fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("以上都没有，就只填年龄后继续。", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(20.dp))
-        if (saved == null) {
-            PrimaryButton(
-                "查看筛查结果",
-                onClick = {
-                    val parsed = age.toIntOrNull()
-                    if (parsed == null || parsed !in 1..120) return@PrimaryButton
-                    val r = ScreeningRules.evaluate(answers.copy(age = parsed))
-                    result = r
-                    onSave(r)
-                    if (r.status == ScreeningStatus.PASSED) onPassed()
-                },
-                enabled = age.toIntOrNull()?.let { it in 1..120 } == true,
-            )
-        } else {
-            PrimaryButton("适合，继续设置我的 12 周计划", onClick = onPassed)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            AppIcon(AppGlyph.LOCK, Faint, Modifier.size(13.dp), 1.4.dp)
-            Spacer(Modifier.width(5.dp))
-            Text("全程只在本机判断，不需要登录", color = Faint, fontSize = 12.sp)
-        }
+        Spacer(Modifier.height(2.dp))
+        Text("都没有就不用勾选，直接完成筛查。", color = Muted, fontSize = 12.sp)
     }
 }
 
-// 由根节点在组合前注入，避免把 ViewModel 一路传给每个小组件。
-private val LocalVm = androidx.compose.runtime.staticCompositionLocalOf<JianfeiViewModel> { error("ViewModel not provided") }
+private enum class ScreeningItem { PREGNANCY, MEDICAL_NUTRITION, EATING_DISORDER, DIET_TREATMENT, WEIGHT_MEDICATION, MEDICAL_WARNING }
 
 @Composable
-fun ProvideVm(vm: JianfeiViewModel, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVm provides vm, content = content)
-
-@Composable
-private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
-    val savedAge = s.screening?.let { 30 } ?: 30
-    var age by rememberSaveable { mutableStateOf(savedAge.toString()) }
-    var height by rememberSaveable { mutableStateOf("165") }
-    var weight by rememberSaveable { mutableStateOf("62") }
-    var goal by rememberSaveable { mutableStateOf("59") }
-    var name by rememberSaveable { mutableStateOf(s.prefs.displayName) }
-    var sex by rememberSaveable { mutableStateOf(EnergySex.FEMALE) }
-    var activity by rememberSaveable { mutableStateOf(ActivityLevel.LIGHT) }
-    val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
-    val outcome = if (a != null && h != null && w != null && g != null) EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, sex, activity), screeningPassed = true) else PlanOutcome.Rejected(com.jianfei.app.domain.model.PlanRejectReason.INVALID_BODY_METRICS, "请填写年龄、身高、当前体重和目标体重。")
+private fun PlanReadyPage(
+    name: String,
+    outcome: PlanOutcome,
+    onBack: () -> Unit,
+    onCreate: () -> Unit,
+    onManualOnly: () -> Unit,
+) {
+    val eligible = outcome is PlanOutcome.Eligible
     OnboardingScaffold(
-        "给我一点基本信息",
-        "用来估算每日预算。结果只是起点，之后可随身体变化调整；不根据体重给你打分。",
-        stepText = "第 3 步 / 共 3 步",
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumField("年龄", age, { age = it }, Modifier.weight(1f))
-            NumField("身高 cm", height, { height = it }, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumField("当前体重 kg", weight, { weight = it }, Modifier.weight(1f))
-            NumField("目标体重 kg", goal, { goal = it }, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(16.dp))
-        QingheField(value = name, onValueChange = { name = it.take(20) }, label = "怎么称呼你（可不填）", placeholder = "例如：小禾", modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(18.dp))
-        Text("用于能量估算的生理性别", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EnergySex.entries.forEach { option -> SelectPill(option.label, sex == option, onClick = { sex = option }) }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text("不同公式的估算结果不同；不确定可选「暂不提供」，会采用较保守的结果。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(18.dp))
-        Text("日常活动量", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Spacer(Modifier.height(8.dp))
-        ActivityLevel.entries.forEach { level ->
-            val selected = activity == level
-            SoftCard(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = if (selected) Green50 else Paper,
-                onClick = { activity = level },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(level.label, fontWeight = FontWeight.SemiBold, color = InkSoft, fontSize = 14.sp)
-                        Text(level.description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                    Box(Modifier.size(22.dp).clip(CircleShape).background(if (selected) Green700 else SurfaceSink), contentAlignment = Alignment.Center) {
-                        if (selected) AppIcon(AppGlyph.CHECK, Color.White, Modifier.size(14.dp), 2.2.dp)
-                    }
-                }
+        if (eligible) "计划已准备好" else "还不能开始计划",
+        if (eligible) "这是根据你的资料估算的每日预算。" else "先看看下面的原因，再决定下一步。",
+        step = 4,
+        completed = eligible,
+        footer = {
+            if (outcome is PlanOutcome.Eligible) {
+                OnboardingFooter(primaryText = "生成我的 12 周计划", onPrimary = onCreate, onBack = onBack)
+            } else {
+                SecondaryButton("暂不设计划，先只用记录功能", onClick = onManualOnly)
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onBack),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) { Text("返回修改资料", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             }
-        }
-        Spacer(Modifier.height(10.dp))
+        },
+    ) {
         when (outcome) {
             is PlanOutcome.Eligible -> {
                 val t = outcome.targets
@@ -589,7 +831,7 @@ private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                    LeafBadge(size = 24.dp, pale = true)
+                            LeafBadge(size = 24.dp, pale = true)
                             Spacer(Modifier.width(8.dp))
                             Text("${if (name.isBlank()) "你" else name}的每日预算", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
                             Spacer(Modifier.weight(1f))
@@ -606,22 +848,21 @@ private fun ProfilePage(s: AppUiState, vm: JianfeiViewModel) {
                         Spacer(Modifier.height(10.dp))
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
                         Spacer(Modifier.height(10.dp))
-                        Text("预计每周约 ${"%.1f".format(java.util.Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(java.util.Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Color.White.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Color.White.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 InfoCard("估算依据", "Mifflin–St Jeor 公式 · 基础代谢约 ${t.bmrKcal.toInt()} kcal，日常消耗约 ${t.tdeeKcal.toInt()} kcal，计划缺口约 ${t.deficitKcal.toInt()} kcal/天。${if (t.isConservativeEstimate) "已采用保守估算。" else ""}")
-                Spacer(Modifier.height(20.dp))
-                PrimaryButton("生成我的 12 周计划", onClick = { vm.createPlan(PlanInput(a!!, h!!, w!!, g!!, sex, activity), t, name) })
             }
-            is PlanOutcome.Rejected -> {
-                InfoCard("现在还不能生成计划", outcome.message)
-                Spacer(Modifier.height(14.dp))
-                SecondaryButton("暂不设计划，先只用记录功能", onClick = { vm.enterManualOnly() })
-            }
+            is PlanOutcome.Rejected -> InfoCard("为什么还不能生成？", outcome.message)
         }
     }
 }
+// 由根节点在组合前注入，避免把 ViewModel 一路传给每个小组件。
+private val LocalVm = androidx.compose.runtime.staticCompositionLocalOf<JianfeiViewModel> { error("ViewModel not provided") }
+
+@Composable
+fun ProvideVm(vm: JianfeiViewModel, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVm provides vm, content = content)
 
 @Composable
 private fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
