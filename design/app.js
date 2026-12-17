@@ -1125,7 +1125,7 @@
       </div>
       <div class="settings-group-title">轻轻提醒</div>
       <div class="settings-card">
-        ${Object.entries(REMINDERS).map(([key, meta]) => `<div class="settings-row reminder-row"><span class="sr-icon ${remIconColor[key]}">${icon(meta.icon)}</span><div class="sr-main"><div class="sr-title">${meta.label}<button class="time-pill" data-action="reminder-time" data-key="${key}" aria-label="修改${meta.label}时间">${state.reminders[key].time}</button></div><div class="sr-sub">${meta.sub}</div></div><button class="toggle" role="switch" aria-checked="${!!state.reminders[key].on}" aria-label="${meta.label}" data-action="toggle-reminder" data-key="${key}"></button></div>`).join('')}
+        ${Object.entries(REMINDERS).map(([key, meta]) => `<div class="settings-row reminder-row"><span class="sr-icon ${remIconColor[key]}">${icon(meta.icon)}</span><div class="sr-main"><div class="sr-title">${meta.label}<button class="time-pill" data-action="reminder-time" data-key="${key}" aria-label="修改${meta.label}时间"><span class="time-tag">${state.reminders[key].time}</span></button></div><div class="sr-sub">${meta.sub}</div></div><button class="toggle" role="switch" aria-checked="${!!state.reminders[key].on}" aria-label="${meta.label}" data-action="toggle-reminder" data-key="${key}"></button></div>`).join('')}
       </div>
       <div class="settings-group-title">数据与隐私</div>
       <div class="settings-card">
