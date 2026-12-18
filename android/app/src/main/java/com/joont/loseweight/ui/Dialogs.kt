@@ -248,7 +248,7 @@ private fun toneForFood(name: String): FoodTone = when {
 }
 
 @Composable
-internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate, onDismiss: () -> Unit) {
+internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate, initialMeal: MealType? = null, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(FoodFilter.ALL) }
     var category by remember { mutableStateOf<String?>(null) }
@@ -257,13 +257,14 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
     var creatingCustom by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
-    var meal by remember(day) {
+    var meal by remember(day, initialMeal) {
         mutableStateOf(
-            s.entries
-                .filter { it.loggedEpochDay == day.toEpochDay() }
-                .maxByOrNull { it.loggedAtMillis }
-                ?.mealType
-                ?.takeIf { name -> MealType.entries.any { it.name == name } }
+            initialMeal?.name
+                ?: s.entries
+                    .filter { it.loggedEpochDay == day.toEpochDay() }
+                    .maxByOrNull { it.loggedAtMillis }
+                    ?.mealType
+                    ?.takeIf { name -> MealType.entries.any { it.name == name } }
                 ?: MealSuggestionRules.mealForHour(LocalTime.now().hour).name
         )
     }

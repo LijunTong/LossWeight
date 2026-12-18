@@ -102,6 +102,39 @@ class NutritionAndTrendTest {
     }
 
     @Test
+    fun goalProgressUsesStartCurrentAndGoal() {
+        val progress = WeightTrendCalculator.goalProgress(startKg = 62.0, currentKg = 60.4, goalKg = 59.0)!!
+        assertEquals(1.6, progress.lostKg, 0.00001)
+        assertEquals(1.4, progress.remainingKg, 0.00001)
+        assertEquals(0.5333f, progress.fraction, 0.0001f)
+        assertFalse(progress.isReached)
+    }
+
+    @Test
+    fun goalProgressClampsAndHandlesReachedGainedAndInvalid() {
+        val reached = WeightTrendCalculator.goalProgress(62.0, 58.9, 59.0)!!
+        assertEquals(1f, reached.fraction)
+        assertTrue(reached.isReached)
+        assertTrue(reached.remainingKg < 0)
+
+        val gained = WeightTrendCalculator.goalProgress(62.0, 62.5, 59.0)!!
+        assertEquals(0f, gained.fraction)
+        assertFalse(gained.isReached)
+        assertTrue(gained.lostKg < 0)
+
+        val sameStartAndGoal = WeightTrendCalculator.goalProgress(59.0, 59.2, 59.0)!!
+        assertEquals(0f, sameStartAndGoal.fraction)
+        assertFalse(sameStartAndGoal.isReached)
+
+        val gainingGoal = WeightTrendCalculator.goalProgress(59.0, 60.4, 62.0)!!
+        assertEquals(0.4667f, gainingGoal.fraction, 0.0001f)
+        assertFalse(gainingGoal.isReached)
+
+        assertNull(WeightTrendCalculator.goalProgress(Double.NaN, 60.4, 59.0))
+        assertNull(WeightTrendCalculator.goalProgress(62.0, 0.0, 59.0))
+    }
+
+    @Test
     fun twelveWeekPlanPhasesUseElapsedDaysFromStart() {
         val start = LocalDate.of(2026, 1, 1).toEpochDay()
         assertEquals(1, PlanPhaseCalculator.weekFor(start, start))

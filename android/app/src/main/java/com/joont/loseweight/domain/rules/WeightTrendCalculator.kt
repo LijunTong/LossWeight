@@ -21,6 +21,18 @@ data class WeightTrend(
     val hasEnoughForAdjustment: Boolean,
 )
 
+data class WeightGoalProgress(
+    val startKg: Double,
+    val currentKg: Double,
+    val goalKg: Double,
+    /** 相对起点减少的体重；变重时为负。 */
+    val lostKg: Double,
+    /** 沿目标方向还需的体重；已达成时为 0 或负。 */
+    val remainingKg: Double,
+    val fraction: Float,
+    val isReached: Boolean,
+)
+
 object WeightTrendCalculator {
     const val WINDOW_DAYS = 7L
     const val MIN_READINGS_FOR_DISPLAY = 4
@@ -72,6 +84,30 @@ object WeightTrendCalculator {
     }
 
     fun isUnderweight(bmi: Double?): Boolean = bmi != null && bmi < BMI_UNDERWEIGHT
+
+    /** 起点 → 当前 → 目标的展示进度；不参与预算或计划调整。 */
+    fun goalProgress(startKg: Double, currentKg: Double, goalKg: Double): WeightGoalProgress? {
+        if (!startKg.isFinite() || !currentKg.isFinite() || !goalKg.isFinite()) return null
+        if (startKg <= 0.0 || currentKg <= 0.0 || goalKg <= 0.0) return null
+        val losing = goalKg <= startKg
+        val span = if (losing) startKg - goalKg else goalKg - startKg
+        val moved = if (losing) startKg - currentKg else currentKg - startKg
+        val remaining = if (losing) currentKg - goalKg else goalKg - currentKg
+        val fraction = if (span <= 1e-9) {
+            if (remaining <= 0.0) 1f else 0f
+        } else {
+            (moved / span).toFloat().coerceIn(0f, 1f)
+        }
+        return WeightGoalProgress(
+            startKg = startKg,
+            currentKg = currentKg,
+            goalKg = goalKg,
+            lostKg = startKg - currentKg,
+            remainingKg = remaining,
+            fraction = fraction,
+            isReached = remaining <= 0.0,
+        )
+    }
 
     fun needsAnomalyConfirmation(newWeightKg: Double, recentWeightKg: Double?, isFirst: Boolean): Boolean {
         if (isFirst || recentWeightKg == null) return false
