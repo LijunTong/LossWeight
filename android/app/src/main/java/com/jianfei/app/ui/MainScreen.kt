@@ -102,6 +102,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var showExercise by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
+    var reviewFromTab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
     var redoScreening by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
@@ -126,7 +127,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     if (showReview) {
         ReviewScreen(s, vm) {
             showReview = false
-            tab = MainTab.TODAY
+            tab = reviewFromTab
         }
         return
     }
@@ -134,7 +135,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     val entriesToday = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
     val waterToday = s.water.filter { it.epochDay == s.today.toEpochDay() }.sumOf { it.amountMl }
     val exercisesToday = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
-    val openReview = { showReview = true }
+    val openReview = { reviewFromTab = tab; showReview = true }
     fun requestFoodDelete(id: String) {
         val entry = s.entries.firstOrNull { it.id == id } ?: return
         pendingDelete = DeleteRequest(
@@ -1432,24 +1433,9 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
             onEditProfile = { editProfile = true },
         )
         Spacer(Modifier.height(20.dp))
-        SectionLabel("档案与筛查")
+        SectionLabel("筛查状态")
         Spacer(Modifier.height(8.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
-            val p = profile
-            if (p != null) {
-                Text("${p.ageYears} 岁 · ${if (p.sexForEnergy == "FEMALE") "女" else "男"} · ${p.heightCm} cm", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(3.dp))
-                Text("起始体重 ${p.startWeightKg} kg · 当前目标 ${p.currentWeightGoalKg} kg", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Spacer(Modifier.height(10.dp))
-                SecondaryButton("修改基础信息", onClick = { editProfile = true }, modifier = Modifier.fillMaxWidth(), leadingGlyph = AppGlyph.EDIT)
-            } else {
-                Text("当前仅记录，没有生成减脂计划。", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(3.dp))
-                Text("记录模式不会限制你的餐盘预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            }
-            Spacer(Modifier.height(11.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(11.dp))
             val statusText = when (s.screeningResultOrNull?.status) {
                 com.jianfei.app.domain.rules.ScreeningStatus.PASSED -> "筛查已通过，可按保守估算计划执行。"
                 com.jianfei.app.domain.rules.ScreeningStatus.BLOCKED -> "筛查命中需要注意的情况，当前不生成减脂计划。请先咨询专业人士。"
@@ -1506,7 +1492,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
             Text("备份与恢复", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Text("导出的完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。请把备份文件像健康记录一样妥善保管。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
+            Text("导出的完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。数据只保存在这台手机上，请把备份文件像健康记录一样妥善保管。", color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
@@ -1517,9 +1503,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
             Spacer(Modifier.height(7.dp))
             Text("明细包未加密，内含饮食、运动、体重、腰围四份带中文表头的表格，只用于自行分析，不能导回恢复。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理文件，请稍候…", color = Muted, fontSize = 12.sp) }
-            Spacer(Modifier.height(11.dp))
-            InfoCard("只保存在这台手机", "当前版本不联网、无账号。记录、档案和设置只存在本机应用数据库；卸载或清除数据后将无法找回。")
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(13.dp))
             Box(
                 Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(DangerSoft.copy(alpha = .55f)).clickable { clearAsk = true },
                 contentAlignment = Alignment.Center,
@@ -1549,7 +1533,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
     if (clearAsk) AlertDialog(
         onDismissRequest = { clearAsk = false }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { Text("清空全部本地数据？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
-        text = { Text("所有饮食、运动、体重、档案与设置都会从这台设备删除，无法撤销。", color = InkSoft) },
+        text = { Text("所有饮食、运动、体重、档案与设置都会被清空，且无法撤销。", color = InkSoft) },
         confirmButton = { TextButton(onClick = { clearAsk = false; vm.clearAll() }) { Text("确认清空", color = Danger, fontWeight = FontWeight.SemiBold) } },
         dismissButton = { TextButton(onClick = { clearAsk = false }) { Text("先不清空", color = Muted) } },
     )
@@ -1637,7 +1621,8 @@ private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit,
             if (profile != null) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .07f))
-                        .padding(vertical = 12.dp),
+                        .clickable(role = Role.Button, onClick = onEditProfile)
+                        .semantics { contentDescription = "修改身体档案与目标" }.padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DarkCardStat("年龄", "${profile.ageYears} 岁", Modifier.weight(1f))
@@ -1685,10 +1670,7 @@ private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit,
                     }
                 }
                 Spacer(Modifier.height(13.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DarkCardAction("调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.weight(1.35f))
-                    DarkCardAction("查看进展", AppGlyph.TREND, onReview, Modifier.weight(1f))
-                }
+                DarkCardAction("调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.fillMaxWidth())
             } else {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .065f))

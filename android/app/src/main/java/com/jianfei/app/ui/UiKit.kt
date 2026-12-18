@@ -219,14 +219,14 @@ fun AppIcon(
                 line(.58f, .25f, .75f, .42f)
             }
             AppGlyph.EXPORT -> {
-                line(.5f, .12f, .5f, .64f)
-                path { moveTo(w * .23f, .43f); lineTo(w * .5f, .7f); lineTo(w * .77f, .43f) }
-                path { moveTo(w * .16f, .64f); lineTo(w * .16f, .87f); lineTo(w * .84f, .87f); lineTo(w * .84f, .64f) }
+                line(.5f, .12f, .5f, .62f)
+                path { moveTo(w * .24f, h * .43f); lineTo(w * .5f, h * .69f); lineTo(w * .76f, h * .43f) }
+                path { moveTo(w * .16f, h * .7f); lineTo(w * .16f, h * .88f); lineTo(w * .84f, h * .88f); lineTo(w * .84f, h * .7f) }
             }
             AppGlyph.IMPORT -> {
-                line(.5f, .68f, .5f, .16f)
-                path { moveTo(w * .23f, .37f); lineTo(w * .5f, .1f); lineTo(w * .77f, .37f) }
-                path { moveTo(w * .16f, .64f); lineTo(w * .16f, .87f); lineTo(w * .84f, .87f); lineTo(w * .84f, .64f) }
+                line(.5f, .66f, .5f, .14f)
+                path { moveTo(w * .24f, h * .38f); lineTo(w * .5f, h * .12f); lineTo(w * .76f, h * .38f) }
+                path { moveTo(w * .16f, h * .7f); lineTo(w * .16f, h * .88f); lineTo(w * .84f, h * .88f); lineTo(w * .84f, h * .7f) }
             }
             AppGlyph.CLOCK -> {
                 drawCircle(tint, w * .37f, at(.5f, .5f), style = stroke)
