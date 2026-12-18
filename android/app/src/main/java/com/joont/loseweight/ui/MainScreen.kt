@@ -1519,7 +1519,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             HairlineDivider()
             ReminderRow("周回顾", AppGlyph.CALENDAR, Green50, Green700, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
             Spacer(Modifier.height(4.dp))
-            Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，每天最多 4 个，22:00–08:00 不安排提醒。腰围提醒固定周日，可修改到白天时间。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，22:00–08:00 不安排提醒。腰围提醒固定周日，可修改到白天时间。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(9.dp))
         }
         Spacer(Modifier.height(20.dp))

@@ -224,16 +224,12 @@ class LoseWeightViewModel(
         _state.update { it.copy(updateWork = UpdateWorkState()) }
     }
     fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
-        val prefs = repo.settings.current()
         if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
-        if (enabled && !prefs.isReminderEnabled(kind) && prefs.enabledReminderCount() >= 4) return@act "每天最多设置 4 个提醒，请先关闭一个。"
         repo.settings.saveReminder(kind, enabled, minutes)
         repo.syncReminders()
         null
     }
     fun saveWeeklyReview(enabled: Boolean) = act("回顾提醒已更新") {
-        val prefs = repo.settings.current()
-        if (enabled && !prefs.weeklyReviewEnabled && prefs.enabledReminderCount() >= 4) return@act "每天最多设置 4 个提醒，请先关闭一个。"
         repo.settings.saveWeeklyReview(enabled)
         repo.syncReminders()
         null

@@ -135,7 +135,7 @@ internal fun NameDialog(current: String, onDone: (String) -> Unit) {
     var value by remember { mutableStateOf(current) }
     AlertDialog(
         onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("怎么称呼你", "改个称呼") },
+        title = { Text(if (current.isBlank()) "怎么称呼你" else "改个称呼", style = MaterialTheme.typography.headlineMedium, color = Ink) },
         text = {
             QingheField(value, { value = it.take(20) }, "称呼", Modifier.fillMaxWidth(), placeholder = "例如：小禾")
         },
@@ -191,8 +191,8 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("当前体重", weight, { weight = it }, Modifier.weight(1f))
-                    NumberField("目标体重", goal, { goal = it }, Modifier.weight(1f))
+                    NumberField("当前体重 kg", weight, { weight = it }, Modifier.weight(1f))
+                    NumberField("目标体重 kg", goal, { goal = it }, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
@@ -220,7 +220,7 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                 }
                 Spacer(Modifier.height(6.dp))
                 when (outcome) {
-                    is PlanOutcome.Eligible -> NoteBox("新预算 ${outcome.targets.kcal} kcal / 天 · 蛋白 ${outcome.targets.proteinG} g", "若与当前不同，将从明天生效，旧计划会保留在历史中。")
+                    is PlanOutcome.Eligible -> NoteBox("新预算 ${outcome.targets.kcal} kcal / 天 · 蛋白 ${outcome.targets.proteinG} g", "预算变化从明天生效，旧计划留在历史；改当前体重会同步记入今天。")
                     is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
                     null -> NoteBox("请填写完整", "年龄、身高、当前体重与目标体重都需要填写，才能重新估算。")
                 }

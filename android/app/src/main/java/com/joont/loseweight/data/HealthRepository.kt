@@ -227,6 +227,13 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
                 1, input.age, input.heightCm, input.sex.name, input.activity.name,
                 input.weightKg, input.goalWeightKg, nowMillis,
             ))
+            // 档案里改了当前体重时同步到今天的体重记录，趋势图与档案值保持一致；
+            // 未改体重则不新增，避免只改年龄/目标也凭空生成一条记录。
+            val latest = db.weightDao().getLatest()
+            val incoming = com.joont.loseweight.domain.rules.NutritionCalculator.round1(input.weightKg)
+            if (latest == null || com.joont.loseweight.domain.rules.NutritionCalculator.round1(latest.weightKg) != incoming) {
+                saveWeight(today.toEpochDay(), input.weightKg, nowMillis)
+            }
             if (old.targetKcal == targets.kcal && old.proteinG == targets.proteinG &&
                 old.fatG == targets.fatG && old.carbsG == targets.carbsG) return@withTransaction
             db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
