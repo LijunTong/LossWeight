@@ -1175,6 +1175,9 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportBackup(uri)
     }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) vm.exportCsv(uri)
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.pickBackup(uri)
     }
@@ -1242,7 +1245,11 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
                 PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
                 SecondaryButton("从备份恢复", onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.IMPORT)
             }
-            if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理备份，请稍候…", color = Muted, fontSize = 12.sp) }
+            Spacer(Modifier.height(9.dp))
+            SecondaryButton("导出明细 CSV", onClick = { csvLauncher.launch(vm.suggestedCsvFileName()) }, modifier = Modifier.fillMaxWidth(), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.EXPORT)
+            Spacer(Modifier.height(7.dp))
+            Text("明细包未加密，内含饮食、运动、体重、腰围四份带中文表头的表格，只用于自行分析，不能导回恢复。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理文件，请稍候…", color = Muted, fontSize = 12.sp) }
             Spacer(Modifier.height(11.dp))
             InfoCard("只保存在这台手机", "当前版本不联网、无账号。记录、档案和设置只存在本机应用数据库；卸载或清除数据后将无法找回。")
             Spacer(Modifier.height(11.dp))

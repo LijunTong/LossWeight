@@ -38,6 +38,7 @@ import com.jianfei.app.domain.rules.CustomFoodDraft
 import com.jianfei.app.domain.rules.SavedScreening
 import com.jianfei.app.domain.rules.ScreeningResult
 import com.jianfei.app.domain.rules.WeightReading
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -173,6 +174,23 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
     fun saveGoals(water: Int, steps: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps); null }
     fun clearAll() = act("数据已清空，可重新开始") { repo.clearAllData(); null }
     fun suggestedBackupFileName(): String = repo.backup.suggestedFileName()
+    fun suggestedCsvFileName(): String = repo.backup.suggestedCsvFileName()
+    fun exportCsv(uri: Uri) {
+        if (_state.value.backupBusy) return
+        _state.update { it.copy(backupBusy = true) }
+        io.launch {
+            val error = try {
+                repo.backup.writeCsvBundleTo(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "CSV 导出未完成，请稍后重试；本地记录未受影响。"
+            }
+            _state.update {
+                it.copy(backupBusy = false, message = error ?: "明细已导出，请妥善保管这个未加密的压缩包。", canUndoWater = false)
+            }
+        }
+    }
     fun exportBackup(uri: Uri) {
         if (_state.value.backupBusy) return
         _state.update { it.copy(backupBusy = true) }

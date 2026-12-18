@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.jianfei.app.BuildConfig
 import com.jianfei.app.data.SettingsStore
 import com.jianfei.app.data.local.AppDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -36,6 +37,9 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
     fun suggestedFileName(nowMillis: Long = System.currentTimeMillis()): String =
         "jianfei-backup-${DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(nowMillis))}.jianfei.json"
 
+    fun suggestedCsvFileName(nowMillis: Long = System.currentTimeMillis()): String =
+        "jianfei-details-${DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(nowMillis))}.zip"
+
     /** 通过系统文件选择器保存；返回 null 表示成功，否则为可展示给用户的温和错误。 */
     suspend fun writeBackupTo(uri: Uri, nowMillis: Long = System.currentTimeMillis()): String? = withContext(Dispatchers.IO) {
         try {
@@ -45,6 +49,20 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
             null
         } catch (e: Exception) {
             "导出未完成。请确认所选位置可用并重试；本地记录未受影响。"
+        }
+    }
+
+    /** 明细包未加密，内含四份独立 CSV；不走 JSON 备份恢复。 */
+    suspend fun writeCsvBundleTo(uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            val bytes = CsvExporter.zip(collectPayload())
+            val output = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext "无法打开所选位置，明细未导出。"
+            output.use { it.write(bytes); it.flush() }
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "CSV 导出未完成。请确认所选位置可用并重试；本地记录未受影响。"
         }
     }
 
