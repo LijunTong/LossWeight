@@ -75,6 +75,7 @@ import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
 import com.joont.loseweight.domain.rules.NextMealAdvisor
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
+import com.joont.loseweight.domain.rules.WalkingKcalCalculator
 import com.joont.loseweight.ui.theme.*
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -119,14 +120,19 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
-    val snackbar = remember { SnackbarHostState() }
+    val infoSnackbar = remember { SnackbarHostState() }
+    val undoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
     LaunchedEffect(s.message, s.canUndoWater) {
         val message = s.message ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(message = message, actionLabel = if (s.canUndoWater) "撤回" else null)
-        if (result == SnackbarResult.ActionPerformed && s.canUndoWater) vm.undoWater(s.today)
+        if (s.canUndoWater) {
+            val result = undoSnackbar.showSnackbar(message = message, actionLabel = "撤回")
+            if (result == SnackbarResult.ActionPerformed) vm.undoWater(s.today)
+        } else {
+            infoSnackbar.showSnackbar(message = message)
+        }
         vm.clearMessage()
     }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
@@ -202,8 +208,19 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
         containerColor = Bg,
         contentWindowInsets = WindowInsets.statusBars,
         snackbarHost = {
-            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = Dimens.FloatingNavClearance).navigationBarsPadding()) { data ->
-                Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp))
+            Box(Modifier.fillMaxSize()) {
+                SnackbarHost(
+                    infoSnackbar,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
+                ) { data ->
+                    Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp))
+                }
+                SnackbarHost(
+                    undoSnackbar,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.FloatingNavClearance).navigationBarsPadding(),
+                ) { data ->
+                    Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp))
+                }
             }
         },
     ) { pad ->
@@ -470,6 +487,26 @@ private fun WeekStrip(s: AppUiState) {
     }
 }
 
+/** 今日活动摘要：运动消耗恒显示；走路消耗需同时有步数与有效体重，否则隐藏。均不回补餐盘。 */
+private data class ActivityBurn(val exerciseKcal: Int, val walkingKcal: Int?)
+
+private fun activityBurn(s: AppUiState, exercises: List<ExerciseEntryEntity>): ActivityBurn {
+    val exerciseKcal = exercises.sumOf { it.kcalEstimated }
+    val steps = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }?.steps ?: 0
+    val weightKg = s.weights.lastOrNull()?.weightKg
+    val walkingKcal = if (steps > 0 && weightKg != null && weightKg.isFinite() && weightKg > 0) {
+        WalkingKcalCalculator.estimateKcal(steps, weightKg)
+    } else null
+    return ActivityBurn(exerciseKcal, walkingKcal)
+}
+
+/** 运动与走路两个并列摘要；走路无体重/步数时不显示，绝不宣称回补。 */
+private fun activityBurnSummary(burn: ActivityBurn): String = buildString {
+    append("运动 ${burn.exerciseKcal} kcal")
+    if (burn.walkingKcal != null) append(" · 走路估算 ${burn.walkingKcal} kcal")
+    append(" · 不加回餐盘")
+}
+
 @Composable
 private fun TodayScreen(
     s: AppUiState,
@@ -527,14 +564,21 @@ private fun TodayScreen(
                 Column(Modifier.weight(1f)) {
                     Text("今天动一动了吗？", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Spacer(Modifier.height(1.dp))
-                    Text("散步、拉伸或训练 · 消耗不会加回预算", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(activityBurnSummary(activityBurn(s, exercises)), color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
                 Spacer(Modifier.width(6.dp))
                 TinyTag(if (exercises.isEmpty()) "＋ 记录" else "已记 ${exercises.size} 项", Green800, Color.White)
             }
         }
         Spacer(Modifier.height(20.dp))
-        val stepsToday = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }?.steps
+        val stepEntry = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }
+        val stepsToday = stepEntry?.steps
+        val stepSourceTag = when {
+            stepEntry?.source == "system" -> " · 自动"
+            stepEntry?.source == "manual" -> " · 手动"
+            s.stepAuto -> " · 正在读取设备计步"
+            else -> " · 手动填写"
+        }
         SoftCard(
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = SurfaceSoft.copy(alpha = .88f),
             onClick = onSteps, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 11.dp),
@@ -547,7 +591,7 @@ private fun TodayScreen(
                 Column(Modifier.weight(1f)) {
                     Text("今日步数", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Spacer(Modifier.height(1.dp))
-                    Text(if (stepsToday == null) "还没有记录 · 手动填写" else "$stepsToday / ${s.prefs.stepGoal} 步", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text(if (stepsToday == null) "还没有记录$stepSourceTag" else "$stepsToday / ${s.prefs.stepGoal} 步$stepSourceTag", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
                 Spacer(Modifier.width(6.dp))
                 TinyTag(if (stepsToday == null) "＋ 记录" else "修改", Green800, Color.White)
@@ -1008,7 +1052,7 @@ private fun RecordScreen(
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceSoft).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
                 Spacer(Modifier.width(6.dp))
-                Text("运动消耗不会增加今日餐盘预算。", color = Muted, fontSize = 12.sp)
+                Text(activityBurnSummary(activityBurn(s, exercises)), color = Muted, fontSize = 12.sp)
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -1501,6 +1545,19 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             SecondaryButton("重新筛查", onClick = onRedoScreening, modifier = Modifier.fillMaxWidth(), leadingGlyph = AppGlyph.SHIELD)
         }
         Spacer(Modifier.height(20.dp))
+        SectionLabel("日常目标")
+        Spacer(Modifier.height(8.dp))
+        var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
+        var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QingheField(waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "饮水 ml", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                QingheField(stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "每日步数", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+            }
+            Spacer(Modifier.height(10.dp))
+            SecondaryButton("保存目标", onClick = { vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal) }, leadingGlyph = AppGlyph.CHECK)
+        }
+        Spacer(Modifier.height(20.dp))
         SectionLabel("轻提醒")
 
         Spacer(Modifier.height(8.dp))
@@ -1521,19 +1578,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             Spacer(Modifier.height(4.dp))
             Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，22:00–08:00 不安排提醒。腰围提醒固定周日，可修改到白天时间。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(9.dp))
-        }
-        Spacer(Modifier.height(20.dp))
-        SectionLabel("日常目标")
-        Spacer(Modifier.height(8.dp))
-        var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
-        var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QingheField(waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "饮水 ml", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
-                QingheField(stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "每日步数", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
-            }
-            Spacer(Modifier.height(10.dp))
-            SecondaryButton("保存目标", onClick = { vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal) }, leadingGlyph = AppGlyph.CHECK)
         }
         Spacer(Modifier.height(20.dp))
         SectionLabel("数据与隐私")

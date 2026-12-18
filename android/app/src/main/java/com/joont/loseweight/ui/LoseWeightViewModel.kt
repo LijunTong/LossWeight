@@ -8,6 +8,7 @@ import com.joont.loseweight.data.AppPreferences
 import com.joont.loseweight.data.FoodBatchItem
 import com.joont.loseweight.data.HealthRepository
 import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.StepSensorSource
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.backup.BackupEnvelope
 import com.joont.loseweight.data.backup.BackupParseResult
@@ -43,6 +44,7 @@ import com.joont.loseweight.domain.rules.SavedScreening
 import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.WeightReading
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import com.joont.loseweight.domain.update.LatestRelease
 import com.joont.loseweight.domain.update.UpdateCheckResult
 import com.joont.loseweight.domain.update.UpdateRepository
@@ -84,6 +86,8 @@ data class AppUiState(
     val waist: List<WaistEntryEntity> = emptyList(),
     val water: List<WaterEntryEntity> = emptyList(),
     val steps: List<DailyStepsEntity> = emptyList(),
+    val stepSensorAvailable: Boolean = false,
+    val stepAuto: Boolean = false,
     val prefs: AppPreferences = AppPreferences(),
     val today: LocalDate = LocalDate.now(),
     val message: String? = null,
@@ -114,10 +118,12 @@ class LoseWeightViewModel(
     private val repo: HealthRepository,
     private val updateRepo: UpdateRepository,
     private val updateWorkController: UpdateWorkController,
+    private val stepSensorSource: StepSensorSource,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state
     private val io = viewModelScope
+    private var stepSensorJob: Job? = null
 
     init {
         io.launch {
@@ -150,6 +156,27 @@ class LoseWeightViewModel(
                 }
             }
         }
+        val available = stepSensorSource.isAvailable
+        val auto = stepSensorSource.canAutoCount()
+        _state.update { it.copy(stepSensorAvailable = available, stepAuto = auto) }
+        if (auto) startStepSync()
+    }
+
+    private fun startStepSync() {
+        if (stepSensorJob?.isActive == true) return
+        stepSensorJob = io.launch {
+            stepSensorSource.cumulativeSteps().collect { total ->
+                val day = LocalDate.now().toEpochDay()
+                runCatching { repo.syncSystemSteps(day, total, System.currentTimeMillis()) }
+            }
+        }
+    }
+
+    /** MainActivity 在 ACTIVITY_RECOGNITION 权限结果回调里调用；授予后开始自动计步。 */
+    fun onStepPermissionResult(granted: Boolean) {
+        val auto = granted && stepSensorSource.isAvailable
+        _state.update { it.copy(stepAuto = auto) }
+        if (auto) startStepSync()
     }
 
     private fun now() = System.currentTimeMillis()
@@ -443,9 +470,10 @@ class LoseWeightViewModel(
         private val repo: HealthRepository,
         private val updateRepo: UpdateRepository,
         private val updateWorkController: UpdateWorkController,
+        private val stepSensorSource: StepSensorSource,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoseWeightViewModel(repo, updateRepo, updateWorkController) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoseWeightViewModel(repo, updateRepo, updateWorkController, stepSensorSource) as T
     }
 }
 

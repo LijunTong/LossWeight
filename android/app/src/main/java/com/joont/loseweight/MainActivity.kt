@@ -1,8 +1,10 @@
 package com.joont.loseweight
 
 import android.graphics.Color as AndroidColor
+import android.Manifest
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,11 +22,16 @@ import com.joont.loseweight.ui.theme.Green900
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var viewModel: LoseWeightViewModel
+    private val requestStepPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.onStepPermissionResult(granted)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as LoseWeightApp
-        val vm = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController))[LoseWeightViewModel::class.java]
+        viewModel = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController, app.container.stepSensorSource))[LoseWeightViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
             contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -40,10 +47,13 @@ class MainActivity : ComponentActivity() {
                         onFinished = {
                             showSplash = false
                             setSplashSystemUi(false)
+                            if (app.container.stepSensorSource.isAvailable && !app.container.stepSensorSource.hasPermission()) {
+                                requestStepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                            }
                         },
                     )
                 } else {
-                    LoseWeightRoot(vm)
+                    LoseWeightRoot(viewModel)
                 }
             }
         }

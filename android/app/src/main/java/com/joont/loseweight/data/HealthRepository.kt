@@ -37,7 +37,10 @@ import com.joont.loseweight.domain.rules.SCREENING_RULES_VERSION
 import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.ScreeningRules
 import com.joont.loseweight.domain.rules.ScreeningStatus
+import com.joont.loseweight.domain.rules.StepCounterReading
+import com.joont.loseweight.domain.rules.SystemStepCalculator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -66,7 +69,7 @@ data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel
  * 本地数据的唯一写入口：负责演示种子导入、日志快照和事务。
  * 这里不实现第二套健康公式；能量、宏量与计划调整全部委托给 domain。
  */
-class HealthRepository(private val context: Context, val db: AppDatabase, val settings: SettingsStore) {
+class HealthRepository(private val context: Context, val db: AppDatabase, val settings: SettingsStore, private val stepCounterStore: StepCounterStore) {
     private val json = Json { ignoreUnknownKeys = true }
     private val reminderScheduler = ReminderScheduler(context)
     val backup: BackupRepository = BackupRepository(context.applicationContext, db, settings)
@@ -342,6 +345,22 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         db.bodyMetricDao().upsertSteps(DailyStepsEntity(day, steps.coerceIn(0, 200000), "manual", nowMillis))
     }
 
+    /**
+     * 把设备开机累计步数折算成当天步数并落库，来源标记为 system。
+     * 当天已有 manual 记录时保留手动值不覆盖，作为读不到传感器时的降级；
+     * 但基线仍持续推进，保证之后切回自动计步时折算连续。
+     */
+    suspend fun syncSystemSteps(epochDay: Long, totalSteps: Float, nowMillis: Long) = withContext(Dispatchers.IO) {
+        val previous = stepCounterStore.currentBaseline()
+        val result = SystemStepCalculator.dailySteps(StepCounterReading(epochDay, totalSteps), previous)
+        // 读数未变时基线不变，跳过写入，避免传感器高频发射反复读写。
+        if (result.baseline != previous) stepCounterStore.saveBaseline(result.baseline)
+        val existing = db.bodyMetricDao().observeSteps(epochDay, epochDay).first().firstOrNull()
+        if (existing != null && existing.source == "manual") return@withContext
+        if (existing != null && existing.source == "system" && existing.steps == result.stepsToday) return@withContext
+        db.bodyMetricDao().upsertSteps(DailyStepsEntity(epochDay, result.stepsToday, "system", nowMillis))
+    }
+
     /** 每天一条体重记录；同一天再次记录会更新，并保留原 id。 */
     suspend fun saveWeight(day: Long, kg: Double, nowMillis: Long, note: String? = null): String? {
         if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
@@ -515,6 +534,7 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         reminderScheduler.cancelAll()
         db.clearAllTables()
         settings.replaceAll(AppPreferences())
+        stepCounterStore.clear()
         initialize()
     }
 

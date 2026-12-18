@@ -905,7 +905,14 @@ internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, o
             Column {
                 NumberField("步数（0–200000）", text, { text = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(9.dp))
-                NoteBox("手动记录步数", "当前版本由你手动填写步数，不读取系统健康数据，也不会把步数或运动消耗加回餐盘预算。")
+                NoteBox(
+                    if (s.stepAuto) "自动读取中，可手动覆盖" else "手动记录步数",
+                    if (s.stepAuto) {
+                        "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回餐盘预算。"
+                    } else {
+                        "当前设备不支持自动计步或未获得权限，可手动填写；步数不会加回餐盘预算。"
+                    },
+                )
             }
         },
         confirmButton = { ConfirmButton("保存步数", enabled = valid) { value?.let(onSave); onDismiss() } },

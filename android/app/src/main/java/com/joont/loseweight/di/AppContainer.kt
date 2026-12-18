@@ -4,6 +4,8 @@ import android.content.Context
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.HealthRepository
 import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.StepCounterStore
+import com.joont.loseweight.data.StepSensorSource
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.update.GitHubUpdateRepository
 import com.joont.loseweight.data.update.UpdateWorkController
@@ -13,7 +15,9 @@ import com.joont.loseweight.domain.update.UpdateRepository
 class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.build(context)
     val settings: SettingsStore = SettingsStore(context)
-    val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings)
+    val stepCounterStore: StepCounterStore = StepCounterStore(context.applicationContext)
+    val stepSensorSource: StepSensorSource = StepSensorSource(context.applicationContext)
+    val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings, stepCounterStore)
     val updateRepository: UpdateRepository = GitHubUpdateRepository(BuildConfig.VERSION_NAME, context.applicationContext.cacheDir)
     val updateWorkController: UpdateWorkController = UpdateWorkController(context.applicationContext)
 }

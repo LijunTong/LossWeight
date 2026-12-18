@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 仅在本机读取设备计步传感器以折算当天步数，不上传健康数据。 -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- 仅用于主动检查 GitHub 公开发布信息，不上传任何健康数据。 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- WorkManager 声明了这些权限；提醒不使用网络约束或前台服务，移除以免扩大权限面。 -->
