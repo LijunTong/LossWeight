@@ -135,7 +135,11 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     LaunchedEffect(s.message, s.canUndoWater) {
         val message = s.message ?: return@LaunchedEffect
         if (s.canUndoWater) {
-            val result = undoSnackbar.showSnackbar(message = message, actionLabel = "撤回")
+            val result = undoSnackbar.showSnackbar(
+                message = message,
+                actionLabel = "撤回",
+                duration = SnackbarDuration.Long,
+            )
             if (result == SnackbarResult.ActionPerformed) vm.undoWater(s.today)
         } else {
             infoSnackbar.showSnackbar(message = message)
@@ -1183,18 +1187,18 @@ private fun RecordScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("饮水", color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 Spacer(Modifier.weight(1f))
-                Text("每杯 ${s.prefs.waterServingMl} ml", color = Muted, fontSize = 9.5.sp)
+                Text("已喝 $water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 9.5.sp)
             }
             Spacer(Modifier.height(9.dp))
             if (isToday) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactButton("${s.prefs.waterServingMl} ml 喝水", onWater, modifier = Modifier.weight(1f), leadingGlyph = AppGlyph.PLUS, filled = true)
-                    if (water > 0) CompactButton("撤回", onUndoWater, modifier = Modifier.width(86.dp))
+                    if (water > 0) CompactButton("撤回", onUndoWater, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(7.dp))
             }
             Text(
-                if (isToday) "总量在上面的指标卡里，这里只放下一步动作。" else "只能记录今天的饮水；总量在上面的指标卡里。",
+                if (isToday) "每杯 ${s.prefs.waterServingMl} ml，点一下记一杯。" else "只能记录今天的饮水。",
                 color = Muted, fontSize = 9.5.sp, lineHeight = 14.sp,
             )
         }
