@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -228,7 +231,7 @@ private fun QingheBottomBar(
 ) {
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = Dimens.FloatingNavBottomGap)) {
         val shape = RoundedCornerShape(50)
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
                 .softShadow(shape, 18.dp)
                 .clip(shape)
@@ -236,6 +239,20 @@ private fun QingheBottomBar(
                 .border(1.dp, Color.White.copy(alpha = .92f), shape),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
+            val slotWidth = (maxWidth - 12.dp) / slots.size
+            val selectedSlot = slots.indexOf(tab)
+            val indicatorX by animateDpAsState(
+                targetValue = slotWidth * selectedSlot,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
+                label = "tabIndicatorX",
+            )
+            val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
+            Box(
+                Modifier.align(Alignment.CenterStart)
+                    .offset { IntOffset(6.dp.roundToPx() + indicatorX.roundToPx(), 0) }
+                    .padding(vertical = 6.dp).width(slotWidth).fillMaxHeight().clip(RoundedCornerShape(50))
+                    .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
+            )
             Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 slots.forEach { item ->
                     if (item == null) Spacer(Modifier.weight(1f))
@@ -246,7 +263,7 @@ private fun QingheBottomBar(
         val circle = CircleShape
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-10).dp).size(54.dp).softShadow(circle, 14.dp)
+            Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(54.dp).softShadow(circle, 14.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
@@ -273,13 +290,13 @@ private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, mo
     }
 }
 
-private data class NavTone(val icon: Color)
+private data class NavTone(val icon: Color, val indicator: Color)
 
 private fun navTone(tab: MainTab): NavTone = when (tab) {
-    MainTab.TODAY -> NavTone(Green800)
-    MainTab.RECORD -> NavTone(ApricotInk)
-    MainTab.TREND -> NavTone(MistInk)
-    MainTab.ME -> NavTone(ButterInk)
+    MainTab.TODAY -> NavTone(Green800, Green100)
+    MainTab.RECORD -> NavTone(ApricotInk, ApricotSoft)
+    MainTab.TREND -> NavTone(MistInk, Mist)
+    MainTab.ME -> NavTone(ButterInk, Butter)
 }
 
 @Composable
@@ -1055,17 +1072,29 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onReview: () -> Uni
         }
         Spacer(Modifier.height(12.dp))
         Surface(color = SurfaceSink.copy(alpha = .84f), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(7 to "近 7 天", 30 to "近 30 天", 90 to "近 90 天").forEach { (days, label) ->
-                    val selected = rangeDays == days
-                    val shape = RoundedCornerShape(12.dp)
-                    val tabBackground by animateColorAsState(if (selected) Paper else Color.Transparent, tween(220), label = "rangeTabBackground")
-                    val tabText by animateColorAsState(if (selected) Ink else Muted, tween(220), label = "rangeTabText")
-                    Box(
-                        Modifier.weight(1f).height(48.dp).then(if (selected) Modifier.softShadow(shape, 4.dp) else Modifier).clip(shape)
-                            .background(tabBackground).clickable { rangeDays = days },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = tabText, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) }
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)) {
+                val ranges = listOf(7 to "近 7 天", 30 to "近 30 天", 90 to "近 90 天")
+                val slotWidth = maxWidth / ranges.size
+                val shape = RoundedCornerShape(12.dp)
+                val selectedIndex = ranges.indexOfFirst { it.first == rangeDays }.coerceAtLeast(0)
+                val indicatorX by animateDpAsState(
+                    targetValue = slotWidth * selectedIndex,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
+                    label = "rangeIndicatorX",
+                )
+                Box(
+                    Modifier.align(Alignment.CenterStart).offset { IntOffset(indicatorX.roundToPx(), 0) }
+                        .width(slotWidth).height(48.dp).softShadow(shape, 4.dp).clip(shape).background(Paper),
+                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ranges.forEach { (days, label) ->
+                        val selected = rangeDays == days
+                        val tabText by animateColorAsState(if (selected) Ink else Muted, tween(220), label = "rangeTabText")
+                        Box(
+                            Modifier.weight(1f).height(48.dp).clip(shape).clickable { rangeDays = days },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(label, color = tabText, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) }
+                    }
                 }
             }
         }

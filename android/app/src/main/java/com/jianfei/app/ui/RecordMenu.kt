@@ -76,7 +76,7 @@ internal fun RecordQuickMenu(
         }
         AnimatedVisibility(
             visible = visible,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = Dimens.FloatingNavClearance),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = Dimens.FloatingNavQuickMenuBottom),
             enter = slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(170)) { it / 3 } + fadeOut(tween(120)),
         ) {
