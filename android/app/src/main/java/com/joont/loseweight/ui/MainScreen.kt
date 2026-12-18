@@ -901,8 +901,8 @@ private fun RecordMetricsGrid(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             RecordMetricCard(
-                "卡路里", Modifier.weight(1f),
-                headerTrailing = if (target != null) "目标 $target" else "仅记录模式",
+                "摄入", Modifier.weight(1f),
+                headerTrailing = if (target != null) "目标 ${formatKcal(target)}" else "仅记录模式",
                 footer = kcalFooter,
             ) {
                 MiniProgressRing(
@@ -939,7 +939,7 @@ private fun RecordMetricsGrid(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             RecordMetricCard(
                 "饮水", Modifier.weight(1f),
-                headerTrailing = "目标 $waterGoal",
+                headerTrailing = "目标 ${formatKcal(waterGoal)}",
                 footer = waterFooter,
             ) {
                 MiniProgressRing(
@@ -956,7 +956,7 @@ private fun RecordMetricsGrid(
             }
             RecordMetricCard(
                 "体重", Modifier.weight(1f),
-                headerTrailing = if (isToday) "今日记录" else "当日记录",
+                headerTrailing = LocalDate.ofEpochDay(selectedEpochDay).let { "${it.monthValue}/${it.dayOfMonth}" },
                 footer = weightFooter,
             ) {
                 if (recordedWeight == null) {
