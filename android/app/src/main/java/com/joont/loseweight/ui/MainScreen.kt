@@ -123,6 +123,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var showReview by remember { mutableStateOf(false) }
     var reviewFromTab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
     var redoScreening by remember { mutableStateOf(false) }
+    var showPlanSetup by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
@@ -143,6 +144,25 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
         vm.clearMessage()
     }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
+    if (showPlanSetup) {
+        Box(Modifier.fillMaxSize()) {
+            OnboardingRoot(vm, onFinished = { showPlanSetup = false })
+            Text(
+                "取消",
+                color = Green700,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, end = 20.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { showPlanSetup = false }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        return
+    }
     if (redoScreening) {
         RescreenScreen(s, vm) { redoScreening = false; tab = MainTab.ME }
         return
@@ -265,7 +285,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         label = "mainTab",
                     ) { currentTab ->
                         when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onDaySelected = { epoch -> selectedEpochDay = epoch; tab = MainTab.RECORD }, onCreatePlan = { redoScreening = true })
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onDaySelected = { epoch -> selectedEpochDay = epoch; tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                             MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                             MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it })

@@ -69,7 +69,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun OnboardingRoot(vm: LoseWeightViewModel) {
+fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}) {
     val s by vm.state.collectAsState()
     var stage by rememberSaveable { mutableStateOf(OnboardingStage.WELCOME) }
     LaunchedEffect(s.consent) { if (s.consent != null && stage == OnboardingStage.WELCOME) stage = OnboardingStage.IDENTITY }
@@ -155,8 +155,13 @@ fun OnboardingRoot(vm: LoseWeightViewModel) {
                 name = name,
                 outcome = outcome,
                 onBack = { blocked = null; stage = OnboardingStage.SCREENING },
-                onCreate = { if (input != null && outcome is PlanOutcome.Eligible) vm.createPlan(input, outcome.targets, name) },
-                onManualOnly = { vm.enterManualOnly() },
+                onCreate = {
+                    if (input != null && outcome is PlanOutcome.Eligible) {
+                        vm.createPlan(input, outcome.targets, name)
+                        onFinished()
+                    }
+                },
+                onManualOnly = { vm.enterManualOnly(); onFinished() },
             )
         }
     }
