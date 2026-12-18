@@ -1234,13 +1234,10 @@ private fun RecordScreen(
 @Composable
 private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (String) -> Unit, onDeleteWaist: (String) -> Unit) {
     var rangeDays by rememberSaveable { mutableIntStateOf(30) }
-    var showRawPoints by rememberSaveable { mutableStateOf(true) }
     var managingRecords by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(s.weights.isEmpty() && s.waist.isEmpty()) { if (s.weights.isEmpty() && s.waist.isEmpty()) managingRecords = false }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
-    val recent = s.weights.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }.map { it.weightKg }
-    val prior = s.weights.filter { it.epochDay in (todayEpoch - 13)..(todayEpoch - 7) }.map { it.weightKg }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         PageHeader("", "体重趋势", action = { IconCircleButton(AppGlyph.PLUS, "记录体重", onWeight) })
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
@@ -1250,12 +1247,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                     Spacer(Modifier.width(6.dp))
                     Text("最新体重" + (latest?.let { " · ${LocalDate.ofEpochDay(it.epochDay).cnMonthDay()}" } ?: ""), color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (recent.isNotEmpty() && prior.isNotEmpty()) {
-                    val pct = (recent.average() - prior.average()) / prior.average() * 100
-                    TinyTag((if (pct <= 0) "↓ " else "↑ ") + "${"%.2f".format(Locale.US, abs(pct))}% · 较前 7 天", Butter.copy(alpha = .68f), Warning)
-                } else {
-                    Spacer(Modifier)
-                }
+                Text("已记 ${s.weights.size} 次", color = Muted, fontSize = 12.sp)
             }
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.Bottom) {
@@ -1263,11 +1255,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                 Spacer(Modifier.width(6.dp))
                 Text("kg", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
             }
-            val trendText = when {
-                recent.size >= 4 -> "近 7 天均值 ${"%.2f".format(Locale.US, recent.average())} kg" + if (prior.isNotEmpty()) " · 较前 7 天 ${if (recent.average() - prior.average() > 0) "+" else ""}${"%.2f".format(Locale.US, recent.average() - prior.average())} kg" else ""
-                latest == null -> "还没有记录。第一次称重就是起点，不必和别人比较。"
-                else -> "记录满 4 天后会显示 7 日均值。"
-            }
+            val trendText = if (latest == null) "还没有记录。第一次称重就是起点，不必和别人比较。" else "曲线按每次称重记录连接，共 ${s.weights.size} 次。"
             Spacer(Modifier.height(3.dp))
             Text(trendText, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
@@ -1283,28 +1271,32 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                 label = "trendRangeChart",
             ) { days ->
                 val visibleWeights = s.weights.filter { it.epochDay in (todayEpoch - days + 1)..todayEpoch }
-                WeightChart(visibleWeights, todayEpoch, days, showRawPoints, s.profile?.currentWeightGoalKg, Modifier.fillMaxWidth())
+                WeightChart(visibleWeights, todayEpoch, days, s.profile?.currentWeightGoalKg, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(18.dp).height(2.dp).clip(RoundedCornerShape(50)).background(Green700))
-                Spacer(Modifier.width(5.dp))
-                Text("7 日均值", color = Muted, fontSize = 12.sp)
-                if (showRawPoints) {
-                    Spacer(Modifier.width(14.dp))
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(ApricotStrong))
-                    Spacer(Modifier.width(5.dp))
-                    Text("称重记录", color = Muted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.width(14.dp).height(8.dp)) {
+                    val y = size.height / 2
+                    drawLine(Green700, Offset(0f, y), Offset(size.width, y), 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(ApricotStrong, 3.dp.toPx(), Offset(size.width / 2, y))
+                }
+                Spacer(Modifier.width(4.dp))
+                Text("称重记录", color = Muted, fontSize = 11.sp, maxLines = 1)
+                val goal = s.profile?.currentWeightGoalKg
+                if (goal != null && goal.isFinite()) {
+                    Spacer(Modifier.width(8.dp))
+                    Canvas(Modifier.width(14.dp).height(8.dp)) {
+                        val y = size.height / 2
+                        drawLine(
+                            ApricotStrong, Offset(0f, y), Offset(size.width, y), 1.6.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text("目标体重 ${"%.1f".format(Locale.US, goal)} kg", color = Muted, fontSize = 11.sp, maxLines = 1)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("单位：kg", color = Muted, fontSize = 12.sp)
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (showRawPoints) "隐藏单次称重点，只看 7 日均值" else "显示单次称重点，查看原始记录",
-                    color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f).clickable(role = Role.Button) { showRawPoints = !showRawPoints }.padding(vertical = 12.dp),
-                )
+                Text("单位：kg", color = Muted, fontSize = 11.sp, maxLines = 1)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -1454,7 +1446,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
 }
 
 @Composable
-private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rangeDays: Int, showRawPoints: Boolean, targetWeightKg: Double?, modifier: Modifier) {
+private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rangeDays: Int, targetWeightKg: Double?, modifier: Modifier) {
     if (weights.isEmpty()) {
         Box(modifier.height(182.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceSoft.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1468,16 +1460,10 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
         return
     }
     val sorted = weights.sortedBy { it.epochDay }
-    val avgSeries = sorted.mapIndexed { i, w ->
-        val inWindow = sorted.subList(0, i + 1).filter { it.epochDay in (w.epochDay - 6)..w.epochDay }
-        w.epochDay to inWindow.map { it.weightKg }.average()
-    }
     val rawMin = sorted.minOf { it.weightKg }
     val rawMax = sorted.maxOf { it.weightKg }
-    val avgMin = avgSeries.minOf { it.second }
-    val avgMax = avgSeries.maxOf { it.second }
-    val lo0 = minOf(rawMin, avgMin, targetWeightKg ?: Double.MAX_VALUE)
-    val hi0 = maxOf(rawMax, avgMax, targetWeightKg ?: -Double.MAX_VALUE)
+    val lo0 = minOf(rawMin, targetWeightKg ?: Double.MAX_VALUE)
+    val hi0 = maxOf(rawMax, targetWeightKg ?: -Double.MAX_VALUE)
     val pad = max(0.35, (hi0 - lo0) * 0.22)
     val lo = lo0 - pad; val hi = hi0 + pad
     val startEpoch = todayEpoch - rangeDays + 1
@@ -1485,7 +1471,6 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
     val yOf = { v: Double -> ((hi - v) / (hi - lo)).toFloat() }
     val chartDescription = "体重趋势图，近 $rangeDays 天共 ${sorted.size} 次称重。" +
         "原始读数最低 ${"%.1f".format(Locale.US, rawMin)} 千克，最高 ${"%.1f".format(Locale.US, rawMax)} 千克。" +
-        "7 日均线最新为 ${"%.2f".format(Locale.US, avgSeries.last().second)} 千克。" +
         (targetWeightKg?.let { "目标体重 ${"%.1f".format(Locale.US, it)} 千克，图中虚线为参考线。" } ?: "")
     Column(modifier) {
         Row(Modifier.fillMaxWidth()) {
@@ -1513,26 +1498,23 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
                     )
                 }
-                if (avgSeries.size >= 2) {
-                    val pts = avgSeries.map { xy(it.first, it.second) }
+                val pts = sorted.map { xy(it.epochDay, it.weightKg) }
+                if (pts.size >= 2) {
                     val path = smoothPath(pts)
                     val area = Path().apply {
                         addPath(path); lineTo(pts.last().x, h - bottomPad); lineTo(pts.first().x, h - bottomPad); close()
                     }
-                    drawPath(area, Brush.verticalGradient(listOf(Green600.copy(alpha = .20f), Color.Transparent), startY = topPad, endY = h - bottomPad), style = Fill)
+                    drawPath(area, Brush.verticalGradient(listOf(Green600.copy(alpha = .14f), Color.Transparent), startY = topPad, endY = h - bottomPad), style = Fill)
                     drawPath(path, Green700, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
-                if (showRawPoints) {
-                    sorted.forEach { item ->
-                        val p = xy(item.epochDay, item.weightKg)
-                        drawCircle(Paper, 5.dp.toPx(), p)
-                        drawCircle(ApricotStrong, 3.1.dp.toPx(), p)
-                    }
+                pts.forEach { p ->
+                    drawCircle(Paper, 5.dp.toPx(), p)
+                    drawCircle(ApricotStrong, 3.1.dp.toPx(), p)
                 }
-                avgSeries.lastOrNull()?.let { last ->
-                    val p = xy(last.first, last.second)
+                sorted.lastOrNull()?.let { last ->
+                    val p = xy(last.epochDay, last.weightKg)
                     drawCircle(Paper, 7.dp.toPx(), p)
-                    drawCircle(Green700, 4.7.dp.toPx(), p)
+                    drawCircle(ApricotStrong, 4.7.dp.toPx(), p)
                     drawCircle(LimeStrong, 1.6.dp.toPx(), p)
                 }
             }
@@ -1543,14 +1525,6 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
             val midDate = LocalDate.ofEpochDay((startEpoch + endEpoch) / 2)
             listOf("${startDate.monthValue}/${startDate.dayOfMonth}", "${midDate.monthValue}/${midDate.dayOfMonth}", "今天").forEach {
                 Text(it, color = Faint, fontSize = 12.sp)
-            }
-        }
-        if (targetWeightKg != null && targetWeightKg.isFinite()) {
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(14.dp).height(2.dp).background(ApricotStrong))
-                Spacer(Modifier.width(6.dp))
-                Text("目标体重 ${"%.1f".format(Locale.US, targetWeightKg)} kg", color = Muted, fontSize = 11.sp)
             }
         }
     }
@@ -1590,15 +1564,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             onRedoScreening = onRedoScreening,
         )
         Spacer(Modifier.height(20.dp))
-        SectionLabel("更多")
-        Spacer(Modifier.height(8.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            InfoLinkRow("数据", AppGlyph.EXPORT, "备份、恢复与明细导出") { onSub(MeSub.DATA) }
-            HairlineDivider()
-            InfoLinkRow("隐私提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.PRIVACY) }
-            Spacer(Modifier.height(4.dp))
-        }
-        Spacer(Modifier.height(20.dp))
         SectionLabel("日常目标")
         Spacer(Modifier.height(8.dp))
         var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
@@ -1610,6 +1575,15 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             }
             Spacer(Modifier.height(10.dp))
             SecondaryButton("保存目标", onClick = { vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal) }, leadingGlyph = AppGlyph.CHECK)
+        }
+        Spacer(Modifier.height(20.dp))
+        SectionLabel("数据与提醒")
+        Spacer(Modifier.height(8.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            InfoLinkRow("数据", AppGlyph.EXPORT, "备份、恢复与明细导出") { onSub(MeSub.DATA) }
+            HairlineDivider()
+            InfoLinkRow("隐私提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.PRIVACY) }
+            Spacer(Modifier.height(4.dp))
         }
         Spacer(Modifier.height(20.dp))
         SectionLabel("关于与隐私")
