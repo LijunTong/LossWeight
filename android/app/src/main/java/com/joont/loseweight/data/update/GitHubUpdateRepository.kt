@@ -13,10 +13,10 @@ import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 换成自己的 GitHub 仓库后只需改这里；tag 使用 vX.Y.Z 形式。 */
+/** 检查更新使用的公开仓库；tag 使用 vX.Y.Z 形式。 */
 object GitHubRepo {
-    const val OWNER = "joont"
-    const val NAME = "LoseWeight"
+    const val OWNER = "LijunTong"
+    const val NAME = "LossWeight"
 }
 
 @Serializable
