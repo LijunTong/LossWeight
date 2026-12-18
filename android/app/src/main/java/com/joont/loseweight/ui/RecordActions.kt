@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,12 @@ import androidx.compose.ui.unit.sp
 import com.joont.loseweight.ui.theme.*
 
 private enum class RevealPosition { Closed, Revealed }
+
+data class SwipeRevealAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val danger: Boolean = true,
+)
 
 @Composable
 fun ManageToggle(
@@ -81,7 +88,7 @@ fun DangerCompactButton(
 }
 
 /**
- * 常态只展示记录本身；左滑才露出低频的删除操作。管理态提供等效的显式按钮。
+ * 常态只展示记录本身；左滑露出低频操作。管理态强制露出同一组操作面板。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -92,9 +99,12 @@ fun SwipeRevealDeleteRow(
     containerColor: Color = Paper,
     elevated: Boolean = false,
     enabled: Boolean = true,
+    forceRevealed: Boolean = false,
+    revealActions: List<SwipeRevealAction>? = null,
     content: @Composable () -> Unit,
 ) {
-    val actionWidth = 84.dp
+    val actions = revealActions ?: listOf(SwipeRevealAction("删除", onDelete))
+    val actionWidth = 64.dp * actions.size + 8.dp
     val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
     val state = remember(actionWidthPx) { AnchoredDraggableState(RevealPosition.Closed) }
     val anchors = remember(actionWidthPx) {
@@ -107,29 +117,37 @@ fun SwipeRevealDeleteRow(
         state.updateAnchors(anchors, RevealPosition.Closed)
     }
     val offset = state.offset.takeIf { it.isFinite() } ?: 0f
-    val revealed = enabled && offset <= -actionWidthPx * 0.35f
+    val revealed = forceRevealed || (enabled && offset <= -actionWidthPx * 0.35f)
     val base = if (elevated) modifier.softShadow(shape, 10.dp) else modifier
     Box(
         base.clip(shape).background(containerColor)
             .then(if (elevated) Modifier.border(1.dp, Color.White.copy(alpha = .72f), shape) else Modifier),
     ) {
-        if (revealed && enabled) {
+        if (revealed) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-                DangerCompactButton("删除", onClick = onDelete, modifier = Modifier.padding(end = 8.dp))
+                Row(
+                    Modifier.padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    actions.forEach { action ->
+                        if (action.danger) DangerCompactButton(action.label, action.onClick)
+                        else CompactButton(action.label, action.onClick)
+                    }
+                }
             }
         }
         Box(
             Modifier.fillMaxWidth()
-                .graphicsLayer { translationX = if (enabled) offset else 0f }
+                .graphicsLayer { translationX = if (enabled || forceRevealed) offset else 0f }
                 .background(containerColor, shape)
                 .anchoredDraggable(state = state, orientation = Orientation.Horizontal, enabled = enabled),
         ) {
             content()
         }
     }
-    LaunchedEffect(enabled) {
-        if (!enabled) {
-            state.animateTo(RevealPosition.Closed)
-        }
+    LaunchedEffect(enabled, forceRevealed) {
+        if (forceRevealed) state.animateTo(RevealPosition.Revealed)
+        else state.animateTo(RevealPosition.Closed)
     }
 }

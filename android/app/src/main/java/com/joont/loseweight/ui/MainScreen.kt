@@ -123,7 +123,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
     var showRecordMenu by rememberSaveable { mutableStateOf(false) }
     var showFood by remember { mutableStateOf(false) }
-    var showWeight by remember { mutableStateOf(false) }
+    var weightDialogDay by remember { mutableStateOf<LocalDate?>(null) }
     var showExercise by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
@@ -296,9 +296,9 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         label = "mainTab",
                     ) { currentTab ->
                         when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { weightDialogDay = s.today }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                            MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
+                            MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                             MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
                         }
                     }
@@ -309,7 +309,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                 onDismiss = { showRecordMenu = false },
                 onFood = { showRecordMenu = false; showFood = true },
                 onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
-                onWeight = { showRecordMenu = false; showWeight = true },
+                onWeight = { showRecordMenu = false; weightDialogDay = s.today },
                 onExercise = { showRecordMenu = false; showExercise = true },
             )
             QingheBottomBar(
@@ -323,7 +323,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     }
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
     editingFood?.let { entry -> EditFoodLogDialog(s, entry, vm) { editingFood = null } }
-    if (showWeight) WeightDialog(s, vm, s.today) { showWeight = false }
+    weightDialogDay?.let { day -> WeightDialog(s, vm, day) { weightDialogDay = null } }
     if (showExercise) ExerciseDialog(s, vm, s.today) { showExercise = false }
     if (showSteps) StepsDialog(s, s.today, onDismiss = { showSteps = false }) { vm.saveSteps(s.today, it) }
     editingExercise?.let { entry -> ExerciseDialog(s, vm, s.today, existing = entry) { editingExercise = null } }
@@ -1232,7 +1232,13 @@ private fun RecordScreen(
 }
 
 @Composable
-private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (String) -> Unit, onDeleteWaist: (String) -> Unit) {
+private fun TrendScreen(
+    s: AppUiState,
+    onWeight: () -> Unit,
+    onEditBodyDate: (LocalDate) -> Unit,
+    onDeleteWeight: (String) -> Unit,
+    onDeleteWaist: (String) -> Unit,
+) {
     var rangeDays by rememberSaveable { mutableIntStateOf(30) }
     var managingRecords by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(s.weights.isEmpty() && s.waist.isEmpty()) { if (s.weights.isEmpty() && s.waist.isEmpty()) managingRecords = false }
@@ -1403,6 +1409,11 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                 key(day) {
                     val w = weightByDay[day]
                     val waist = waistByDay[day]
+                    val actions = buildList {
+                        add(SwipeRevealAction("编辑", { onEditBodyDate(LocalDate.ofEpochDay(day)) }, danger = false))
+                        if (w != null) add(SwipeRevealAction("删体重", { onDeleteWeight(w.id) }))
+                        if (waist != null) add(SwipeRevealAction("删腰围", { onDeleteWaist(waist.id) }))
+                    }
                     SwipeRevealDeleteRow(
                         onDelete = {
                             if (w != null) onDeleteWeight(w.id) else if (waist != null) onDeleteWaist(waist.id)
@@ -1412,9 +1423,11 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                         containerColor = Paper.copy(alpha = .88f),
                         elevated = true,
                         enabled = !managingRecords,
+                        forceRevealed = managingRecords,
+                        revealActions = actions,
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 14.dp, end = if (managingRecords) 2.dp else 8.dp, top = 10.dp, bottom = 10.dp),
+                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
@@ -1428,13 +1441,6 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                             Column(horizontalAlignment = Alignment.End) {
                                 if (w != null) Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 if (waist != null) Text("腰围 ${"%.1f".format(Locale.US, waist.waistCm)} cm", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            }
-                            if (managingRecords) {
-                                Spacer(Modifier.width(4.dp))
-                                Column {
-                                    if (w != null) DangerCompactButton("删体重", onClick = { onDeleteWeight(w.id) })
-                                    if (waist != null) DangerCompactButton("删腰围", onClick = { onDeleteWaist(waist.id) })
-                                }
                             }
                         }
                     }
