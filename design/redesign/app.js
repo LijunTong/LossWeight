@@ -105,6 +105,7 @@
       seedDate: today,
       profile: {
         nickname: '小林',
+        startDate: addDays(today, -41),
         startKg: 72.2,
         currentKg: 69.8,
         goalKg: 62,
@@ -727,15 +728,120 @@
       </section>`;
   }
 
+  // ---------------------------------------------------------------- 我的
+  function journeySummary() {
+    const weights = (state.weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const startDate = state.profile.startDate || weights[0]?.date || TODAY;
+    const dayCount = Math.round((parseDate(TODAY) - parseDate(startDate)) / 86400000) + 1;
+    const lowest = weights.length ? Math.min(...weights.map((point) => point.kg)) : state.profile.currentKg;
+    const change = round1(state.profile.currentKg - state.profile.startKg);
+    return `第 ${dayCount} 天 · 最低 ${lowest.toFixed(1)} · 累计 ${change > 0 ? '+' : ''}${change.toFixed(1)} kg`;
+  }
+
+  function settingRow({ label, value, action, setting, chevron = false }) {
+    return `<button class="setting-row" type="button" data-setting="${setting}">
+        <span class="setting-label">${label}</span>
+        <span class="setting-value">${value}</span>
+        ${action ? `<span class="setting-action">${action}</span>` : ''}
+        ${chevron ? icon('chevron', 'setting-chevron') : ''}
+      </button>`;
+  }
+
+  function renderProfile() {
+    const nickname = (state.profile.nickname || '').trim();
+    return `<section class="page profile-page">
+        <h1 class="page-title">我的</h1>
+
+        <div class="profile-greet">
+          <p class="greet-line">${nickname ? `你好，${nickname}` : '你好'}</p>
+          <button class="text-btn" type="button" data-setting="nickname">编辑</button>
+        </div>
+        <p class="journey-line">${journeySummary()}</p>
+
+        <div class="settings-list">
+          ${settingRow({ label: '目标', value: `${state.profile.currentKg.toFixed(1)} → ${state.profile.goalKg.toFixed(1)} kg`, action: '编辑', setting: 'goal' })}
+          ${settingRow({ label: '计划', value: `每日 ${state.profile.budgetKcal} 千卡`, action: '调整', setting: 'plan' })}
+          ${settingRow({ label: '筛查', value: '未命中', action: '查看', setting: 'screening' })}
+          ${settingRow({ label: '数据', value: '导出 · 备份 · 导入', setting: 'data', chevron: true })}
+          ${settingRow({ label: '提醒', value: state.reminderOn ? '每日提醒 开' : '每日提醒 关', setting: 'reminder' })}
+          ${settingRow({ label: '关于', value: '隐私 · 版本', setting: 'about', chevron: true })}
+        </div>
+      </section>`;
+  }
+
+  function openNicknameEditor() {
+    openSheet(`
+        <h2 class="sheet-title">改个称呼</h2>
+        <input class="sheet-input" id="nickname-input" type="text" maxlength="12" autocomplete="nickname" placeholder="怎么称呼你？">
+        <div class="sheet-actions">
+          <button class="btn-ghost" type="button" data-close-sheet>取消</button>
+          <button class="btn-primary" type="button" id="nickname-save">保存</button>
+        </div>`);
+    const input = document.getElementById('nickname-input');
+    input.value = state.profile.nickname || '';
+    document.getElementById('nickname-save').addEventListener('click', () => {
+      state.profile.nickname = input.value.trim().slice(0, 12);
+      saveState();
+      closeSheet();
+      renderApp();
+    });
+  }
+
+  function openGoalEditor() {
+    openSheet(`
+        <h2 class="sheet-title">目标体重</h2>
+        <input class="sheet-input" id="goal-input" type="number" inputmode="decimal" step="0.1" placeholder="kg">
+        <div class="sheet-actions">
+          <button class="btn-ghost" type="button" data-close-sheet>取消</button>
+          <button class="btn-primary" type="button" id="goal-save">保存</button>
+        </div>`);
+    const input = document.getElementById('goal-input');
+    input.value = state.profile.goalKg.toFixed(1);
+    document.getElementById('goal-save').addEventListener('click', () => {
+      const value = Number(input.value);
+      if (!Number.isFinite(value) || value < 30 || value > 200) {
+        toast('请输入 30–200 kg 之间的目标');
+        return;
+      }
+      state.profile.goalKg = Math.round(value * 10) / 10;
+      saveState();
+      closeSheet();
+      renderApp();
+    });
+  }
+
+  function bindProfileSettings() {
+    $$('[data-setting]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const setting = button.dataset.setting;
+        if (setting === 'nickname') {
+          openNicknameEditor();
+        } else if (setting === 'goal') {
+          openGoalEditor();
+        } else if (setting === 'plan') {
+          toast(`每日 ${state.profile.budgetKcal} 千卡 · 蛋白质 ${state.profile.proteinGoalG}g`);
+        } else if (setting === 'screening') {
+          toast('未命中筛查红旗');
+        } else if (setting === 'data') {
+          toast('导出 / 备份 / 导入：原型未接');
+        } else if (setting === 'reminder') {
+          state.reminderOn = !state.reminderOn;
+          saveState();
+          renderApp();
+          toast(state.reminderOn ? '每日提醒已打开' : '每日提醒已关闭');
+        } else if (setting === 'about') {
+          toast('减肥 v0.1 原型 · 本地优先，数据不出设备');
+        }
+      });
+    });
+  }
+
   function renderPage(screen) {
     if (screen === 'today') return renderToday();
     if (screen === 'record') return renderRecord();
     if (screen === 'trends') return renderTrends();
-    const titles = { profile: '我的' };
-    return `<section class="page">
-      <header class="page-head"><h1 class="page-title">${titles[screen] || ''}</h1></header>
-      <p class="placeholder">这一页正在搭建。</p>
-    </section>`;
+    if (screen === 'profile') return renderProfile();
+    return '';
   }
 
   function bindShell() {
@@ -758,6 +864,7 @@
         renderApp();
       });
     });
+    bindProfileSettings();
   }
 
   function renderApp() {
