@@ -265,7 +265,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         label = "mainTab",
                     ) { currentTab ->
                         when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onDaySelected = { epoch -> selectedEpochDay = epoch; tab = MainTab.RECORD })
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onDaySelected = { epoch -> selectedEpochDay = epoch; tab = MainTab.RECORD }, onCreatePlan = { redoScreening = true })
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                             MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                             MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it })
@@ -536,6 +536,7 @@ private fun TodayScreen(
     onWater: () -> Unit,
     onRecord: () -> Unit,
     onDaySelected: (Long) -> Unit,
+    onCreatePlan: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
@@ -549,10 +550,8 @@ private fun TodayScreen(
                     Spacer(Modifier.width(9.dp))
                     Text("仅记录模式", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text(s.today.cnMonthDay(), color = Muted, fontSize = 12.sp)
+                    Text("创建计划", color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onCreatePlan))
                 }
-                Spacer(Modifier.height(12.dp))
-                Text("不计算缺口，\n只把吃过的、身体的感受记下来。", color = Ink, style = MaterialTheme.typography.titleLarge, lineHeight = 29.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("今天已记录 $consumed kcal · ${entries.size} 条", color = Muted, fontSize = 13.sp)
             }
