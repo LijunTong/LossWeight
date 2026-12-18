@@ -362,7 +362,7 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     AppIcon(AppGlyph.LOCK, Muted, Modifier.size(13.dp), 1.4.dp)
                     Spacer(Modifier.width(5.dp))
-                    Text("数据只保存在这台手机 · 不联网", color = Muted, fontSize = 12.sp)
+                    Text("数据只保存在这台手机 · 不上传", color = Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .58f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
