@@ -2213,8 +2213,8 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
-            AppIcon(glyph, Green700, Modifier.size(15.dp), 1.8.dp)
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(Green50), contentAlignment = Alignment.Center) {
+            AppIcon(glyph, Green700, Modifier.size(16.dp), 1.8.dp)
         }
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
@@ -2273,7 +2273,7 @@ private fun MeRecordCard(
     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Green100, Lime.copy(alpha = .7f)))),
+                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Green100, Lime.copy(alpha = .7f)))),
                 contentAlignment = Alignment.Center,
             ) {
                 val initial = s.prefs.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
@@ -2319,8 +2319,9 @@ private fun MeRecordCard(
                 when {
                     goalProgress == null -> "目标 ${profile?.currentWeightGoalKg?.toTrimmed() ?: "未设置"} kg"
                     goalProgress.isReached -> "已达成"
-                    else -> "还需 ${"%.1f".format(Locale.US, goalProgress.remainingKg)} kg"
+                    else -> "已减 ${"%.1f".format(Locale.US, goalProgress.lostKg)} · 还需 ${"%.1f".format(Locale.US, goalProgress.remainingKg)}"
                 },
+                showBar = false,
             )
             HairlineDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2328,10 +2329,10 @@ private fun MeRecordCard(
                 Text("记录 $weekTrackedDays 天", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text("运动 $weekExerciseCount 次", color = Muted, fontSize = 9.5.sp)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true)
-                CompactButton("本周回顾", onReview, Modifier.weight(1f))
+                CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true, fillWidth = true)
+                CompactButton("本周回顾", onReview, Modifier.weight(1f), fillWidth = true)
             }
         } else {
             SoftCard(
@@ -2365,17 +2366,12 @@ private fun MeRecordCard(
 }
 
 @Composable
-private fun MePlanProgressRow(label: String, value: String, fraction: Float, trailing: String) {
+private fun MePlanProgressRow(label: String, value: String, fraction: Float, trailing: String, showBar: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Muted, fontSize = 9.5.sp, modifier = Modifier.width(30.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                Text(trailing, color = Muted, fontSize = 9.sp)
-            }
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
+        Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        if (showBar) {
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
                 if (fraction > 0f) {
                     Box(
                         Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
@@ -2383,7 +2379,10 @@ private fun MePlanProgressRow(label: String, value: String, fraction: Float, tra
                     )
                 }
             }
+        } else {
+            Spacer(Modifier.weight(1f))
         }
+        Text(trailing, color = Muted, fontSize = 9.sp, maxLines = 1)
     }
 }
 

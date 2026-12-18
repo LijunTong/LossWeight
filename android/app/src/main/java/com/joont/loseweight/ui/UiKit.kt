@@ -424,6 +424,7 @@ fun CompactButton(
     leadingGlyph: AppGlyph? = null,
     filled: Boolean = false,
     enabled: Boolean = true,
+    fillWidth: Boolean = false,
 ) {
     val shape = AppShapes.Compact
     val background = if (!enabled) SurfaceSink else if (filled) Green800 else Paper
@@ -434,7 +435,7 @@ fun CompactButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(Dimens.CompactHeight).clip(shape).background(background)
+            Modifier.height(Dimens.CompactHeight).then(if (fillWidth) Modifier.fillMaxWidth() else Modifier).clip(shape).background(background)
                 .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
