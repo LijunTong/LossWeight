@@ -2271,7 +2271,12 @@ private fun MeRecordCard(
     }.size
     val weekExerciseCount = s.exercises.count { it.loggedEpochDay in weekStart..todayEpoch }
     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onEditName)
+                .semantics { contentDescription = "修改称呼" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Green100, Lime.copy(alpha = .7f)))),
                 contentAlignment = Alignment.Center,
@@ -2284,20 +2289,16 @@ private fun MeRecordCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         s.prefs.displayName.ifBlank { "我的记录" },
-                        color = Ink, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
+                        color = Ink, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
-                    Box(
-                        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button, onClick = onEditName)
-                            .semantics { contentDescription = "修改称呼" },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("改名", color = Green700, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold) }
+                    Spacer(Modifier.width(4.dp))
+                    Text("改名", color = Green700, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
                     if (profile == null) "只记录，不生成减脂计划"
                     else "${profile.ageYears} 岁 · ${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
-                    color = Muted, fontSize = 10.sp, lineHeight = 14.sp,
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp,
                 )
             }
             if (planWeek != null) {
@@ -2305,13 +2306,11 @@ private fun MeRecordCard(
                 TinyTag("第 $planWeek 周", Green50, Green800)
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         if (plan != null && planDay != null) {
-            HairlineDivider()
             MePlanProgressRow(
                 "时间", "$planDay / 84 天", planDay / 84f, "还剩 ${84 - planDay} 天",
             )
-            HairlineDivider()
             MePlanProgressRow(
                 "体重",
                 latest?.let { "${"%.1f".format(Locale.US, it.weightKg)} kg" } ?: "还没有称重",
@@ -2323,16 +2322,20 @@ private fun MeRecordCard(
                 },
                 showBar = false,
             )
-            HairlineDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("本周", color = Muted, fontSize = 9.5.sp, modifier = Modifier.width(30.dp))
-                Text("记录 $weekTrackedDays 天", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("运动 $weekExerciseCount 次", color = Muted, fontSize = 9.5.sp)
+                Text("本周", color = Muted, fontSize = 11.sp, modifier = Modifier.width(34.dp))
+                Text("记录 $weekTrackedDays 天", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("运动 $weekExerciseCount 次", color = Muted, fontSize = 10.5.sp)
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true, fillWidth = true)
                 CompactButton("本周回顾", onReview, Modifier.weight(1f), fillWidth = true)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
+                CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
             }
         } else {
             SoftCard(
@@ -2349,17 +2352,11 @@ private fun MeRecordCard(
             Spacer(Modifier.height(10.dp))
             PrimaryButton(if (profile == null) "重新筛查" else "开始本周回顾", if (profile == null) onRedoScreening else onReview)
         }
-        if (profile != null) {
-            Spacer(Modifier.height(4.dp))
-            Row {
-                Box(
-                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onEditProfile),
-                    contentAlignment = Alignment.Center,
-                ) { Text("调整档案", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
-                Box(
-                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onRedoScreening),
-                    contentAlignment = Alignment.Center,
-                ) { Text("重新筛查", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+        if (profile != null && plan == null) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
+                CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
             }
         }
     }
@@ -2367,11 +2364,11 @@ private fun MeRecordCard(
 
 @Composable
 private fun MePlanProgressRow(label: String, value: String, fraction: Float, trailing: String, showBar: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, fontSize = 9.5.sp, modifier = Modifier.width(30.dp))
-        Text(value, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.width(34.dp))
+        Text(value, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         if (showBar) {
-            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
                 if (fraction > 0f) {
                     Box(
                         Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
@@ -2382,7 +2379,7 @@ private fun MePlanProgressRow(label: String, value: String, fraction: Float, tra
         } else {
             Spacer(Modifier.weight(1f))
         }
-        Text(trailing, color = Muted, fontSize = 9.sp, maxLines = 1)
+        Text(trailing, color = Muted, fontSize = 10.5.sp, maxLines = 1)
     }
 }
 
