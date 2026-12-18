@@ -13,5 +13,5 @@ class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.build(context)
     val settings: SettingsStore = SettingsStore(context)
     val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings)
-    val updateRepository: UpdateRepository = GitHubUpdateRepository(BuildConfig.VERSION_NAME)
+    val updateRepository: UpdateRepository = GitHubUpdateRepository(BuildConfig.VERSION_NAME, context.applicationContext.cacheDir)
 }

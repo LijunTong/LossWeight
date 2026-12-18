@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.local.ExerciseEntryEntity
@@ -76,6 +77,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -1564,7 +1566,31 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
         )
     }
-    val updateRelease = s.updateCheck.release
+    val updateState = s.updateCheck
+    val installPath = updateState.pendingInstallPath
+    if (installPath != null) {
+        LaunchedEffect(installPath) {
+            vm.clearPendingInstall()
+            if (!context.packageManager.canRequestPackageInstalls()) {
+                vm.notifyUser("请先允许本应用安装未知应用，然后重新点「下载并安装」。")
+                runCatching {
+                    context.startActivity(
+                        Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${BuildConfig.APPLICATION_ID}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            } else {
+                val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", File(installPath))
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(intent) }.onFailure { vm.notifyUser("无法打开安装界面，请到发布页手动下载。") }
+            }
+            vm.dismissUpdate()
+        }
+    }
+    val updateRelease = updateState.release
     if (updateRelease != null) AlertDialog(
         onDismissRequest = { vm.dismissUpdate() }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { Text("发现新版本", style = MaterialTheme.typography.headlineMedium, color = Ink) },
@@ -1574,18 +1600,40 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 if (updateRelease.notes.isNotBlank()) {
                     Text(updateRelease.notes, color = InkSoft, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
-                Text("将打开 GitHub 发布页，由你选择安装包；应用不会自动下载或安装。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                if (updateRelease.apkUrl != null) {
+                    Text("会下载项目发布的安装包，并在你确认后安装；不会上传任何健康数据。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                } else {
+                    Text("这次发布没有匹配的安装包，将打开 GitHub 发布页由你选择。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                vm.dismissUpdate()
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateRelease.downloadUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }.onFailure { vm.notifyUser("无法打开浏览器，请手动访问项目的 GitHub 发布页。") }
-            }) { Text("前往下载", color = Green700, fontWeight = FontWeight.SemiBold) }
+            if (updateRelease.apkUrl != null) {
+                TextButton(onClick = { vm.downloadUpdate() }, enabled = !updateState.downloading) {
+                    Text(if (updateState.downloading) "正在下载…" else "下载并安装", color = Green700, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TextButton(onClick = {
+                    vm.dismissUpdate()
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateRelease.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure { vm.notifyUser("无法打开浏览器，请手动访问项目的 GitHub 发布页。") }
+                }) { Text("前往下载", color = Green700, fontWeight = FontWeight.SemiBold) }
+            }
         },
-        dismissButton = { TextButton(onClick = { vm.dismissUpdate() }) { Text("稍后再说", color = Muted) } },
+        dismissButton = {
+            Row {
+                if (updateRelease.apkUrl != null) {
+                    TextButton(onClick = {
+                        vm.dismissUpdate()
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateRelease.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure { vm.notifyUser("无法打开浏览器，请手动访问项目的 GitHub 发布页。") }
+                    }) { Text("浏览器下载", color = Muted) }
+                }
+                TextButton(onClick = { vm.dismissUpdate() }) { Text("稍后再说", color = Muted) }
+            }
+        },
     )
 }
 

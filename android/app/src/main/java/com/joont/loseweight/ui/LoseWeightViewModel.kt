@@ -43,6 +43,7 @@ import com.joont.loseweight.domain.rules.WeightReading
 import kotlinx.coroutines.CancellationException
 import com.joont.loseweight.domain.update.LatestRelease
 import com.joont.loseweight.domain.update.UpdateCheckResult
+import com.joont.loseweight.domain.update.UpdateDownloadResult
 import com.joont.loseweight.domain.update.UpdateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +64,9 @@ data class ReviewSession(
 
 data class UpdateUiState(
     val checking: Boolean = false,
+    val downloading: Boolean = false,
     val release: LatestRelease? = null,
+    val pendingInstallPath: String? = null,
 )
 
 data class AppUiState(
@@ -193,6 +196,28 @@ class LoseWeightViewModel(private val repo: HealthRepository, private val update
         }
     }
     fun dismissUpdate() = _state.update { it.copy(updateCheck = UpdateUiState()) }
+    fun clearPendingInstall() = _state.update { it.copy(updateCheck = it.updateCheck.copy(pendingInstallPath = null)) }
+    fun downloadUpdate() {
+        val release = _state.value.updateCheck.release ?: return
+        val url = release.apkUrl ?: return
+        if (_state.value.updateCheck.downloading) return
+        _state.update { it.copy(updateCheck = it.updateCheck.copy(downloading = true)) }
+        io.launch {
+            val result = try {
+                updateRepo.downloadApk(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                UpdateDownloadResult.Failed
+            }
+            _state.update { state ->
+                when (result) {
+                    is UpdateDownloadResult.Ready -> state.copy(updateCheck = state.updateCheck.copy(downloading = false, pendingInstallPath = result.localPath))
+                    UpdateDownloadResult.Failed -> state.copy(updateCheck = state.updateCheck.copy(downloading = false), message = "下载失败，请重试或前往浏览器下载。", canUndoWater = false)
+                }
+            }
+        }
+    }
     fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
         val prefs = repo.settings.current()
         if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
