@@ -809,10 +809,10 @@ private fun QuickCard(title: String, sub: String, glyph: AppGlyph, background: C
 }
 
 private val RecordMetricSegmentColors = listOf(ApricotStrong, Green700, MistStrong, ButterInk)
-private val RecordMetricRingSize = 68.dp
-private val RecordMetricRingStroke = 8.dp
+private val RecordMetricRingSize = 112.dp
+private val RecordMetricRingStroke = 9.dp
 private val RecordMetricRingInset = 6.dp
-private val RecordMetricCardHeight = 156.dp
+private val RecordMetricCardHeight = 176.dp
 
 /** 记录页顶部四指标：比例型用圆环，构成型用分段条，体重只显示所选日期当天记录；图形始终与数字并列。 */
 @Composable
@@ -831,21 +831,22 @@ private fun RecordMetricsGrid(
     val recordedWeight = s.weights.firstOrNull { it.epochDay == selectedEpochDay }?.weightKg
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RecordMetricCard("摄入卡路里", AppGlyph.MEAL, Green700, Green50, Modifier.weight(1f)) {
-                val target = plan?.targetKcal
+            val target = plan?.targetKcal
+            RecordMetricCard(
+                "卡路里", AppGlyph.MEAL, Green700, Green50, Modifier.weight(1f),
+                headerTrailing = if (target != null) "目标 $target kcal" else "仅记录模式",
+            ) {
                 MiniProgressRing(
                     fraction = if (target != null && target > 0) consumed.toFloat() / target else 0f,
                     track = Green100,
                     progress = Green700,
-                    modifier = Modifier.size(RecordMetricRingSize),
+                    modifier = Modifier.size(RecordMetricRingSize).align(Alignment.CenterHorizontally),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$consumed", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text("kcal", color = Muted, fontSize = 11.sp)
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(if (target != null) "目标 $target kcal" else "仅记录模式", color = Muted, fontSize = 11.sp, maxLines = 1)
             }
             RecordMetricCard("运动", AppGlyph.EXERCISE, ApricotInk, ApricotSoft, Modifier.weight(1f)) {
                 if (exercises.isEmpty()) {
@@ -853,46 +854,48 @@ private fun RecordMetricsGrid(
                         Text("暂无记录", color = Muted, fontSize = 12.sp)
                     }
                 } else {
-                    Column(Modifier.fillMaxWidth().height(RecordMetricRingSize), verticalArrangement = Arrangement.Center) {
-                        Text("$exerciseMinutes 分钟 · $exerciseKcal kcal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Spacer(Modifier.height(6.dp))
-                        ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(10.dp))
-                        Spacer(Modifier.height(4.dp))
+                    Column(
+                        Modifier.fillMaxWidth().height(RecordMetricRingSize),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("$exerciseMinutes 分钟 · $exerciseKcal kcal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Spacer(Modifier.height(8.dp))
+                            ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(10.dp))
+                        }
                         Text("按每项时长分段 · 消耗仅估算", color = Muted, fontSize = 10.sp, maxLines = 1)
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RecordMetricCard("饮水", AppGlyph.DROP, MistInk, Mist, Modifier.weight(1f)) {
+            RecordMetricCard(
+                "饮水", AppGlyph.DROP, MistInk, Mist, Modifier.weight(1f),
+                headerTrailing = "目标 ${s.prefs.waterGoalMl} ml",
+            ) {
                 MiniProgressRing(
                     fraction = if (s.prefs.waterGoalMl > 0) water.toFloat() / s.prefs.waterGoalMl else 0f,
                     track = Mist,
                     progress = Color(0xFF6FA9B5),
-                    modifier = Modifier.size(RecordMetricRingSize),
+                    modifier = Modifier.size(RecordMetricRingSize).align(Alignment.CenterHorizontally),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$water", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text("ml", color = Muted, fontSize = 11.sp)
                     }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text("目标 ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 11.sp, maxLines = 1)
             }
-            RecordMetricCard("体重", AppGlyph.SCALE, ApricotInk, ApricotSoft, Modifier.weight(1f)) {
+            RecordMetricCard(
+                "体重", AppGlyph.SCALE, ApricotInk, ApricotSoft, Modifier.weight(1f),
+                headerTrailing = if (isToday) "今日记录" else "当日记录",
+            ) {
                 if (recordedWeight == null) {
                     Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
                         Text("暂无记录", color = Muted, fontSize = 12.sp)
                     }
                 } else {
-                    Column(
-                        Modifier.fillMaxWidth().height(RecordMetricRingSize),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("%.1f kg".format(Locale.US, recordedWeight), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Spacer(Modifier.height(4.dp))
-                        Text(if (isToday) "今日记录" else "当日记录", color = Muted, fontSize = 11.sp, maxLines = 1)
+                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
+                        Text("%.1f kg".format(Locale.US, recordedWeight), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -907,6 +910,7 @@ private fun RecordMetricCard(
     tint: Color,
     background: Color,
     modifier: Modifier = Modifier,
+    headerTrailing: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(11.dp)) {
@@ -915,7 +919,11 @@ private fun RecordMetricCard(
                 AppIcon(glyph, tint, Modifier.size(14.dp), 1.8.dp)
             }
             Spacer(Modifier.width(6.dp))
-            Text(label, color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
+            if (headerTrailing != null) {
+                Spacer(Modifier.width(4.dp))
+                Text(headerTrailing, color = Muted, fontSize = 10.sp, maxLines = 1)
+            }
         }
         Spacer(Modifier.height(7.dp))
         content()
