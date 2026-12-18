@@ -23,13 +23,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +82,8 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -115,6 +120,9 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val pullState = rememberPullToRefreshState()
+    val refreshScope = rememberCoroutineScope()
     LaunchedEffect(s.message, s.canUndoWater) {
         val message = s.message ?: return@LaunchedEffect
         val result = snackbar.showSnackbar(message = message, actionLabel = if (s.canUndoWater) "撤回" else null)
@@ -179,33 +187,61 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
             onConfirm = { vm.deleteWaist(id) },
         )
     }
+    fun refreshContent() {
+        if (isRefreshing) return
+        isRefreshing = true
+        vm.refreshToday()
+        vm.refreshReviewDue()
+        refreshScope.launch {
+            delay(320)
+            vm.notifyUser("已更新到最新")
+            isRefreshing = false
+        }
+    }
     Scaffold(
         containerColor = Bg,
+        contentWindowInsets = WindowInsets.statusBars,
         snackbarHost = {
-            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = Dimens.FloatingNavClearance)) { data ->
+            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = Dimens.FloatingNavClearance).navigationBarsPadding()) { data ->
                 Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp))
             }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            Box(Modifier.fillMaxSize().then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)) {
-                AnimatedContent(
-                    targetState = tab,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val forward = targetState.ordinal > initialState.ordinal
-                        (slideInHorizontally(tween(280)) { width -> if (forward) width / 7 else -width / 7 } + fadeIn(tween(230)))
-                            .togetherWith(
-                                slideOutHorizontally(tween(210)) { width -> if (forward) -width / 11 else width / 11 } + fadeOut(tween(150)),
-                            )
-                    },
-                    label = "mainTab",
-                ) { currentTab ->
-                    when (currentTab) {
-                        MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD })
-                        MainTab.RECORD -> RecordScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                        MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
-                        MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it })
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = ::refreshContent,
+                state = pullState,
+                modifier = Modifier.fillMaxSize(),
+                indicator = {
+                    if (isRefreshing || pullState.distanceFraction > 0f) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.TopCenter).size(28.dp),
+                            color = Green700,
+                            trackColor = Green100,
+                        )
+                    }
+                },
+            ) {
+                Box(Modifier.fillMaxSize().then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val forward = targetState.ordinal > initialState.ordinal
+                            (slideInHorizontally(tween(280)) { width -> if (forward) width / 7 else -width / 7 } + fadeIn(tween(230)))
+                                .togetherWith(
+                                    slideOutHorizontally(tween(210)) { width -> if (forward) -width / 11 else width / 11 } + fadeOut(tween(150)),
+                                )
+                        },
+                        label = "mainTab",
+                    ) { currentTab ->
+                        when (currentTab) {
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD })
+                            MainTab.RECORD -> RecordScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
+                            MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
+                            MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it })
+                        }
                     }
                 }
             }
@@ -298,17 +334,24 @@ private fun QingheBottomBar(
 }
 
 @Composable
-private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val tone = navTone(item)
-    val tint by animateColorAsState(if (selected) tone.icon else InkSoft, tween(220), label = "tabTint")
+    val tint by animateColorAsState(if (isSelected) tone.icon else InkSoft, tween(220), label = "tabTint")
     Column(
-        modifier.fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        modifier.fillMaxHeight()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .semantics { selected = isSelected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (selected) 2.15f else 1.9f)
+        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 2.15f else 1.9f)
         Spacer(Modifier.height(2.dp))
-        Text(item.label, fontSize = 12.sp, lineHeight = 13.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Text(item.label, fontSize = 12.sp, lineHeight = 13.sp, color = tint, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
     }
 }
 

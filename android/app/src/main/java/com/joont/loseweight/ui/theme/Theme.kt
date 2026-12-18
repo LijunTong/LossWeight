@@ -79,11 +79,11 @@ object Dimens {
     val ActionIcon = 20.dp
     val IconButton = 48.dp
     val FloatingNavHeight = 56.dp
-    val FloatingNavBottomGap = 14.dp
+    val FloatingNavBottomGap = 8.dp
     val FloatingNavSideInset = 36.dp
     val FloatingNavPlusOverhang = 8.dp
     val FloatingNavPlusSize = 48.dp
-    val FloatingNavQuickMenuGap = 10.dp
+    val FloatingNavQuickMenuGap = 24.dp
     val FloatingNavQuickMenuBottom = FloatingNavHeight + FloatingNavBottomGap + FloatingNavPlusOverhang + FloatingNavQuickMenuGap
     val FloatingNavClearance = FloatingNavHeight + FloatingNavBottomGap + FloatingNavPlusOverhang + 32.dp
 }

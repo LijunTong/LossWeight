@@ -3,6 +3,7 @@ package com.joont.loseweight
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import com.joont.loseweight.ui.theme.LoseWeightTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val app = application as LoseWeightApp
         val vm = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController))[LoseWeightViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
