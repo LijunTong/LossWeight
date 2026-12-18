@@ -223,11 +223,10 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
         val shape = RoundedCornerShape(18.dp)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(60.dp).softShadow(shape, 22.dp).clip(shape).background(Paper),
+            Modifier.fillMaxWidth().height(50.dp).softShadow(shape, 22.dp).clip(shape).background(Paper),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            val sidePadding = 6.dp
-            val slotWidth = (maxWidth - sidePadding * 2) / 5
+            val slotWidth = maxWidth / 5
             val selectedSlot = slots.indexOf(tab)
             val indicatorX by animateDpAsState(
                 targetValue = slotWidth * selectedSlot,
@@ -236,11 +235,11 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
             )
             val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
             Box(
-                Modifier.align(Alignment.CenterStart).offset { IntOffset((sidePadding + indicatorX + 4.dp).roundToPx(), 0) }
-                    .width(slotWidth - 8.dp).height(44.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.align(Alignment.CenterStart).offset { IntOffset(indicatorX.roundToPx(), 0) }
+                    .width(slotWidth).height(50.dp).clip(shape)
                     .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
             )
-            Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 slots.forEach { item ->
                     if (item == null) Spacer(Modifier.weight(1f))
                     else BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
