@@ -908,7 +908,7 @@ private fun RecordMetricsGrid(
                 MiniProgressRing(
                     fraction = if (target != null && target > 0) consumed.toFloat() / target else 0f,
                     track = Green100,
-                    progress = Green700,
+                    progress = Green600,
                     modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -917,6 +917,25 @@ private fun RecordMetricsGrid(
                     }
                 }
             }
+            RecordMetricCard(
+                "饮水", Modifier.weight(1f),
+                headerTrailing = "目标 ${formatKcal(waterGoal)}",
+                footer = waterFooter,
+            ) {
+                MiniProgressRing(
+                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else 0f,
+                    track = Mist,
+                    progress = MistStrong,
+                    modifier = Modifier.size(RecordMetricRingSize),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(formatKcal(water), color = Ink, fontFamily = DisplayFont, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text("ml", color = Muted, fontSize = 8.sp)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             RecordMetricCard(
                 "运动", Modifier.weight(1f),
                 headerTrailing = if (isToday) "今天" else "当日",
@@ -932,25 +951,6 @@ private fun RecordMetricsGrid(
                         }
                         Spacer(Modifier.height(6.dp))
                         ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(5.dp))
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            RecordMetricCard(
-                "饮水", Modifier.weight(1f),
-                headerTrailing = "目标 ${formatKcal(waterGoal)}",
-                footer = waterFooter,
-            ) {
-                MiniProgressRing(
-                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else 0f,
-                    track = Mist,
-                    progress = Color(0xFF6FA9B5),
-                    modifier = Modifier.size(RecordMetricRingSize),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(formatKcal(water), color = Ink, fontFamily = DisplayFont, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("ml", color = Muted, fontSize = 8.sp)
                     }
                 }
             }
