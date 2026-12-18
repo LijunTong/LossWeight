@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.jianfei.app.data.AppPreferences
+import com.jianfei.app.data.FoodBatchItem
 import com.jianfei.app.data.HealthRepository
 import com.jianfei.app.data.SettingsStore
 import com.jianfei.app.data.backup.BackupCodec
 import com.jianfei.app.data.backup.BackupEnvelope
 import com.jianfei.app.data.backup.BackupParseResult
 import com.jianfei.app.data.local.ExerciseCatalogEntity
+import com.jianfei.app.data.local.DailyStepsEntity
 import com.jianfei.app.data.local.ExerciseEntryEntity
 import com.jianfei.app.data.local.FoodEntryEntity
 import com.jianfei.app.data.local.FoodWithPortions
@@ -71,6 +73,7 @@ data class AppUiState(
     val weights: List<WeightEntryEntity> = emptyList(),
     val waist: List<WaistEntryEntity> = emptyList(),
     val water: List<WaterEntryEntity> = emptyList(),
+    val steps: List<DailyStepsEntity> = emptyList(),
     val prefs: AppPreferences = AppPreferences(),
     val today: LocalDate = LocalDate.now(),
     val message: String? = null,
@@ -91,7 +94,7 @@ data class AppUiState(
     val needsOnboarding: Boolean get() = consent == null || screening == null || (profile == null && !manualOnly)
     val manualOnly: Boolean get() = screeningResultOrNull?.status == com.jianfei.app.domain.rules.ScreeningStatus.MANUAL_ONLY
     fun planFor(day: LocalDate = today): PlanEntity? =
-        plans.filter { it.effectiveFromEpochDay <= day.toEpochDay() }.maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.createdAtMillis })
+        plans.filter { it.status != "SUPERSEDED" && it.effectiveFromEpochDay <= day.toEpochDay() }.maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.createdAtMillis })
 }
 
 class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
@@ -116,6 +119,7 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
             launch { repo.weightsFlow.collect { v -> _state.update { it.copy(weights = v) } } }
             launch { repo.waistFlow.collect { v -> _state.update { it.copy(waist = v) } } }
             launch { repo.waterFlow.collect { v -> _state.update { it.copy(water = v) } } }
+            launch { repo.stepsFlow.collect { v -> _state.update { it.copy(steps = v) } } }
             launch { repo.settings.preferences.collect { v -> _state.update { it.copy(prefs = v) } } }
         }
     }
@@ -139,6 +143,8 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
 
     fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
         act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
+    fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate) =
+        act("已将 ${items.size} 种食物加入餐盘") { repo.addFoodEntries(items, meal, day.toEpochDay(), now()) }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
     fun updateFood(id: String, grams: Double, meal: String) =
         act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now()) }
@@ -147,12 +153,15 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
-    fun saveWeight(day: LocalDate, kg: Double) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now()) }
+    fun saveWeight(day: LocalDate, kg: Double, note: String? = null) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now(), note) }
     fun deleteWeight(id: String) = act("已删除这条体重记录") { repo.deleteWeight(id); null }
     fun saveWaist(day: LocalDate, cm: Double) = act("腰围已记录") { repo.saveWaist(day.toEpochDay(), cm, now()) }
-    fun addExercise(typeId: String, minutes: Int, intensity: ExerciseIntensity, day: LocalDate) =
-        act("运动已记录") { repo.addExercise(typeId, minutes, intensity, day.toEpochDay(), now()) }
+    fun deleteWaist(id: String) = act("已删除这条腰围记录") { repo.deleteWaist(id); null }
+    fun addExercise(typeId: String, minutes: Int, intensity: ExerciseIntensity, day: LocalDate, manualKcal: Int? = null, note: String? = null, strengthCompleted: Boolean = false) =
+        act("运动已记录") { repo.addExercise(typeId, minutes, intensity, day.toEpochDay(), now(), manualKcal, note, strengthCompleted) }
     fun deleteExercise(id: String) = act("已删除这条运动记录") { repo.deleteExercise(id); null }
+    fun updateExercise(id: String, typeId: String, minutes: Int, intensity: ExerciseIntensity, manualKcal: Int? = null, note: String? = null, strengthCompleted: Boolean = false) =
+        act("已更新这条运动记录") { repo.updateExercise(id, typeId, minutes, intensity, manualKcal, note, strengthCompleted, now()) }
 
     fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
     fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false) }

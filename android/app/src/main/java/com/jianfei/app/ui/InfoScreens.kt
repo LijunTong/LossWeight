@@ -1,0 +1,92 @@
+package com.jianfei.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jianfei.app.BuildConfig
+import com.jianfei.app.ui.theme.Bg
+import com.jianfei.app.ui.theme.Green700
+import com.jianfei.app.ui.theme.Ink
+import com.jianfei.app.ui.theme.InkSoft
+import com.jianfei.app.ui.theme.Muted
+import com.jianfei.app.ui.theme.Paper
+
+enum class InfoDoc(val title: String) {
+    PRIVACY("隐私政策"),
+    NOTICE("用户须知"),
+    ABOUT("版本与许可"),
+}
+
+/** 本地静态说明页，不联网拉取内容，也不包含任何个人健康记录。 */
+@Composable
+fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
+    val sections: List<Pair<String, String>> = when (doc) {
+        InfoDoc.PRIVACY -> listOf(
+            "适用范围" to "本政策适用于 Android 应用「减肥」当前版本（${BuildConfig.VERSION_NAME}）。生效日期：2026 年 12 月 18 日。",
+            "我们处理什么" to "只保存你主动在本机输入或选择的称呼、年龄、性别、身高、体重、腰围、目标、活动与饮食习惯、筛查命中结果、计划、饮食饮水、步数、运动、周回顾及提醒偏好。不读取通讯录、位置、相册、麦克风、系统健康数据，也不做广告画像或埋点。",
+            "数据存在哪里" to "数据存放在这台设备的应用私有数据库与偏好设置中。当前版本不申请网络权限，没有账号、云同步、广告或崩溃上报；系统云备份与 adb 备份关闭。应用私有目录仍受设备锁屏和你授予的系统权限保护，无法承诺绝对安全。",
+            "保存多久" to "保存到你主动删除某条记录、使用「清空全部本地数据」、清除应用数据或卸载应用为止。清空会停止提醒并移除本地通知；已导出到你选择的文件或分享位置的数据，需由你自行删除。",
+            "导出与删除" to "你可以在「我的」导出完整备份或未加密的明细 CSV 包，并从完整备份恢复。备份包含健康与设置信息，请像健康记录一样保管；CSV 仅供自行查看，不能导回。你可以逐条删除记录，或在「我的」清空全部本地数据。",
+            "健康筛查" to "筛查只保存状态、规则命中码、规则版本与时间，不保存逐题回答。命中风险时不生成减脂计划，仅可按提示咨询专业人士或进入仅记录模式。重新筛查会替换原状态并停用不再适用的计划。",
+            "未成年人" to "本应用不是面向未成年人的减重工具，不提供针对未成年人的减重方案。若年龄不符合适用范围，筛查会停止生成计划。",
+            "你的选择与联系" to "提醒默认关闭并可随时撤回；你可以拒绝通知权限，仍可手动记录。对隐私或数据有疑问，请通过提供此安装包的项目维护者反馈。若未来版本改变数据处理方式，会先更新本政策和应用内说明，再征得你的同意。",
+        )
+        InfoDoc.NOTICE -> listOf(
+            "这不是医疗服务" to "「减肥」提供本地记录、估算与自我管理参考，不诊断疾病，也不替代医生、注册营养师或其他专业人士的意见。",
+            "先看安全筛查" to "开始计划前请如实完成筛查。命中风险、存在饮食障碍困扰、处于孕期或哺乳期、或有医学营养治疗需要时，不生成减脂计划；请先咨询专业人士。",
+            "数字是估算" to "基础代谢、每日预算、运动消耗、食物营养和趋势摘要均基于公式、演示数据或你的记录估算，存在误差。食物库为原型演示数据，营养值尚未经过正式来源核验，不能代替权威成分表。",
+            "不要追求过快" to "不适、头晕、乏力、情绪困扰或饮食失控持续出现时，请停止减重计划并寻求专业帮助。不要用极端节食或过量运动弥补某一天的超额。",
+            "需要立即帮助" to "如果你或他人正处于危急状况，或存在自伤、催吐、极端节食等风险，请立即联系当地急救或心理危机支持服务，不要只依赖本应用。",
+            "你的数据由你掌控" to "应用不联网、无账号。卸载或清空后记录不可找回；请自行决定是否导出并妥善保管备份文件。",
+        )
+        InfoDoc.ABOUT -> listOf(
+            "应用版本" to "${BuildConfig.APPLICATION_ID} · ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）",
+            "本地数据" to "食物库版本：demo-2026.12.1（37 条原型演示数据，营养值未核验），仅作开发与体验；运动 MET 值为演示估算。正式发布前需完成食物营养数据授权与临床/营养复核，这些依赖不因本地功能补齐而自动满足。",
+            "开源组件" to "应用使用 Kotlin、Kotlinx Coroutines/Serialization、AndroidX（含 Compose、Room、DataStore、WorkManager、Navigation）等开源组件，其许可与版权归各自项目所有；分发时应随安装包保留对应许可声明。本应用不包含广告、统计或云端 SDK。",
+            "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒；网络权限已从合并清单移除，系统云备份与调试备份已关闭。",
+        )
+    }
+    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) { AppIcon(AppGlyph.ARROW_BACK, Green700, Modifier.size(19.dp), 1.9.dp, contentDescription = "返回") }
+            Spacer(Modifier.width(6.dp))
+            Text(doc.title, color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+        sections.forEach { (heading, body) ->
+            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+                Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.height(5.dp))
+                Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp)
+            }
+        }
+        Text("说明版本：2026-12-18 · ${doc.title}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 24.dp))
+    }
+}

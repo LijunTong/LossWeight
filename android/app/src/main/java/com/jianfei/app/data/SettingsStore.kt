@@ -26,6 +26,8 @@ data class AppPreferences(
     val dinnerMinutes: Int = 18 * 60 + 30,
     val weightEnabled: Boolean = false,
     val weightMinutes: Int = 9 * 60,
+    val waistEnabled: Boolean = false,
+    val waistMinutes: Int = 9 * 60,
     val waterEnabled: Boolean = false,
     val waterMinutes: Int = 10 * 60,
     val weeklyReviewEnabled: Boolean = false,
@@ -38,6 +40,7 @@ data class AppPreferences(
         "LUNCH" -> lunchEnabled
         "DINNER" -> dinnerEnabled
         "WEIGHT" -> weightEnabled
+        "WAIST" -> waistEnabled
         "WATER" -> waterEnabled
         "WEEKLY" -> weeklyReviewEnabled
         else -> false
@@ -48,12 +51,13 @@ data class AppPreferences(
         "LUNCH" -> lunchMinutes
         "DINNER" -> dinnerMinutes
         "WEIGHT" -> weightMinutes
+        "WAIST" -> waistMinutes
         "WATER" -> waterMinutes
         "WEEKLY" -> 10 * 60
         else -> 0
     }
 
-    fun enabledReminderCount(): Int = listOf(breakfastEnabled, lunchEnabled, dinnerEnabled, weightEnabled, waterEnabled, weeklyReviewEnabled).count { it }
+    fun enabledReminderCount(): Int = listOf(breakfastEnabled, lunchEnabled, dinnerEnabled, weightEnabled, waistEnabled, waterEnabled, weeklyReviewEnabled).count { it }
 }
 
 /** 设置只存偏好，不存健康记录；提醒时间以当天 0 点起的分钟数保存。 */
@@ -68,6 +72,8 @@ class SettingsStore(private val context: Context) {
         val dinnerMinutes = intPreferencesKey("dinner_minutes")
         val weightEnabled = booleanPreferencesKey("weight_enabled")
         val weightMinutes = intPreferencesKey("weight_minutes")
+        val waistEnabled = booleanPreferencesKey("waist_enabled")
+        val waistMinutes = intPreferencesKey("waist_minutes")
         val waterEnabled = booleanPreferencesKey("water_enabled")
         val waterMinutes = intPreferencesKey("water_minutes")
         val weeklyReviewEnabled = booleanPreferencesKey("weekly_review_enabled")
@@ -89,6 +95,8 @@ class SettingsStore(private val context: Context) {
                 dinnerMinutes = p[Keys.dinnerMinutes] ?: defaults.dinnerMinutes,
                 weightEnabled = p[Keys.weightEnabled] ?: defaults.weightEnabled,
                 weightMinutes = p[Keys.weightMinutes] ?: defaults.weightMinutes,
+                waistEnabled = p[Keys.waistEnabled] ?: defaults.waistEnabled,
+                waistMinutes = p[Keys.waistMinutes] ?: defaults.waistMinutes,
                 waterEnabled = p[Keys.waterEnabled] ?: defaults.waterEnabled,
                 waterMinutes = p[Keys.waterMinutes] ?: defaults.waterMinutes,
                 weeklyReviewEnabled = p[Keys.weeklyReviewEnabled] ?: defaults.weeklyReviewEnabled,
@@ -106,6 +114,7 @@ class SettingsStore(private val context: Context) {
             "LUNCH" -> { it[Keys.lunchEnabled] = enabled; it[Keys.lunchMinutes] = clamped }
             "DINNER" -> { it[Keys.dinnerEnabled] = enabled; it[Keys.dinnerMinutes] = clamped }
             "WEIGHT" -> { it[Keys.weightEnabled] = enabled; it[Keys.weightMinutes] = clamped }
+            "WAIST" -> { it[Keys.waistEnabled] = enabled; it[Keys.waistMinutes] = clamped }
             "WATER" -> { it[Keys.waterEnabled] = enabled; it[Keys.waterMinutes] = clamped }
         }
     }
@@ -125,6 +134,8 @@ class SettingsStore(private val context: Context) {
         it[Keys.dinnerMinutes] = value.dinnerMinutes.coerceIn(0, 1439)
         it[Keys.weightEnabled] = value.weightEnabled
         it[Keys.weightMinutes] = value.weightMinutes.coerceIn(0, 1439)
+        it[Keys.waistEnabled] = value.waistEnabled
+        it[Keys.waistMinutes] = value.waistMinutes.coerceIn(0, 1439)
         it[Keys.waterEnabled] = value.waterEnabled
         it[Keys.waterMinutes] = value.waterMinutes.coerceIn(0, 1439)
         it[Keys.weeklyReviewEnabled] = value.weeklyReviewEnabled

@@ -164,6 +164,9 @@ interface FoodEntryDao {
     @Upsert
     suspend fun upsert(entry: FoodEntryEntity)
 
+    @Upsert
+    suspend fun upsertAll(entries: List<FoodEntryEntity>)
+
     @Query("SELECT * FROM food_entry WHERE id = :id")
     suspend fun getById(id: String): FoodEntryEntity?
 
@@ -210,6 +213,9 @@ interface ExerciseDao {
     @Upsert
     suspend fun upsert(entry: ExerciseEntryEntity)
 
+    @Query("SELECT * FROM exercise_entry WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ExerciseEntryEntity?
+
     @Query("DELETE FROM exercise_entry WHERE id = :id")
     suspend fun deleteById(id: String)
 }
@@ -242,6 +248,12 @@ interface WeightDao {
 interface BodyMetricDao {
     @Query("SELECT * FROM waist_entry ORDER BY epoch_day ASC")
     fun observeWaist(): Flow<List<WaistEntryEntity>>
+
+    @Query("SELECT * FROM waist_entry WHERE epoch_day = :day LIMIT 1")
+    suspend fun getWaistByDay(day: Long): WaistEntryEntity?
+
+    @Query("DELETE FROM waist_entry WHERE id = :id")
+    suspend fun deleteWaistById(id: String)
 
     @Query("SELECT * FROM water_entry ORDER BY logged_at_millis")
     fun observeAllWater(): Flow<List<WaterEntryEntity>>

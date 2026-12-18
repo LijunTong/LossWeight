@@ -59,6 +59,26 @@ class ReminderScheduler(context: Context) {
         } else {
             manager.cancelUniqueWork(weeklyName)
         }
+        val waistName = "reminder_WAIST"
+        if (prefs.waistEnabled && ReminderSchedule.isAllowed(prefs.waistMinutes)) {
+            val delay = ReminderSchedule.delayMillisUntilNextWeekly(System.currentTimeMillis(), ZoneId.systemDefault(), prefs.waistMinutes)
+            val request = PeriodicWorkRequestBuilder<ReminderWorker>(7, TimeUnit.DAYS)
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(ReminderWorker.KEY_KIND to "WAIST"))
+                .addTag(TAG_REMINDER)
+                .build()
+            manager.enqueueUniquePeriodicWork(waistName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, request)
+        } else {
+            manager.cancelUniqueWork(waistName)
+        }
+    }
+
+    fun cancelAll() {
+        val manager = WorkManager.getInstance(appContext)
+        manager.cancelAllWorkByTag(TAG_REMINDER)
+        for (kind in listOf("BREAKFAST", "LUNCH", "DINNER", "WEIGHT", "WAIST", "WATER", "WEEKLY")) manager.cancelUniqueWork("reminder_$kind")
+        manager.cancelUniqueWork("weekly_review")
+        NotificationManagerCompat.from(appContext).cancelAll()
     }
 
     companion object {
@@ -82,6 +102,7 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
             "LUNCH" -> "午餐时间到了。慢慢吃，按自己的节奏来。"
             "DINNER" -> "晚餐时间到了。如果今天还没记，花 20 秒记一下就好。"
             "WEIGHT" -> "如果愿意，可以记一次体重。一天的数字说明不了什么。"
+            "WAIST" -> "周末了，如果方便，可以量一次腰围。数字只是一条线索。"
             "WATER" -> "记得喝点水。按自己舒服的节奏来。"
             "WEEKLY" -> "两周了，花几分钟看看这段时间的变化吧。"
             else -> return Result.success()

@@ -20,6 +20,7 @@ import com.jianfei.app.domain.model.ActivityLevel
 import com.jianfei.app.domain.model.DailyTargets
 import com.jianfei.app.domain.model.EnergySex
 import com.jianfei.app.domain.model.ExerciseIntensity
+import com.jianfei.app.domain.model.MealType
 import com.jianfei.app.domain.model.PlanInput
 import com.jianfei.app.domain.model.PlanOutcome
 import com.jianfei.app.domain.review.PlanAdjustmentPolicy
@@ -50,6 +51,7 @@ import java.util.UUID
 const val PRIVACY_VERSION = "privacy-2026.12-local-1"
 const val USER_NOTICE_VERSION = "notice-2026.12-1"
 data class ReviewSaveResult(val id: String, val status: String)
+data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel: String? = null)
 
 @Serializable private data class SeedPortion(val id: String, val label: String, val grams: Double, val sortOrder: Int = 0, val isDefault: Boolean = false)
 @Serializable private data class SeedFood(
@@ -133,28 +135,35 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
     }
 
     private suspend fun seedExerciseCatalogIfNeeded() {
-        if (metaDao.get("exercise_catalog_version") == "demo-met-1") return
+        if (metaDao.get("exercise_catalog_version") == "demo-met-2") return
         // 演示 MET 值，仅用于运动消耗估算；正式版须换成可追溯来源。
         val types = listOf(
             Triple("walk", "步行", 3.5), Triple("brisk_walk", "快走", 4.3), Triple("jog", "慢跑", 7.0),
             Triple("cycle", "骑行", 6.8), Triple("rope", "跳绳", 11.0), Triple("swim", "游泳", 6.0),
             Triple("strength", "力量训练", 5.0), Triple("yoga", "瑜伽", 2.5),
+            Triple("other", "其他", 0.0),
         )
         db.exerciseDao().upsertCatalog(types.mapIndexed { index, (id, name, met) ->
-            ExerciseCatalogEntity(id, name, met, if (index < 5) "有氧" else if (index < 7) "力量" else "舒缓", true, "demo-met-1")
+            ExerciseCatalogEntity(
+                id, name, met,
+                when { index < 5 -> "有氧"; index < 7 -> "力量"; index == 7 -> "舒缓"; else -> "其他" },
+                true, if (id == "other") "manual-entry-v1" else "demo-met-2",
+            )
         })
-        metaDao.put(MetaEntity("exercise_catalog_version", "demo-met-1"))
+        metaDao.put(MetaEntity("exercise_catalog_version", "demo-met-2"))
     }
 
     suspend fun acceptConsent(nowMillis: Long) = db.consentDao().save(
         com.jianfei.app.data.local.ConsentStateEntity(privacyPolicyVersion = PRIVACY_VERSION, userNoticeVersion = USER_NOTICE_VERSION, acceptedAtMillis = nowMillis),
     )
-    suspend fun saveScreening(result: ScreeningResult, nowMillis: Long) = db.screeningDao().save(
-        ScreeningStateEntity(
+    suspend fun saveScreening(result: ScreeningResult, nowMillis: Long) = db.withTransaction {
+        db.screeningDao().save(ScreeningStateEntity(
             status = result.status.name, reasonCodes = result.reasons.joinToString(",") { it.code },
             rulesVersion = result.rulesVersion, completedAtMillis = nowMillis,
-        ),
-    )
+        ))
+        // 重做筛查命中风险时立即停用现有计划；历史行保留，不可再用于生成预算。
+        if (result.status != ScreeningStatus.PASSED) db.planDao().getActive()?.let { db.planDao().updateStatus(it.id, "SUPERSEDED", nowMillis) }
+    }
     suspend fun enterManualOnly(nowMillis: Long): Boolean {
         val saved = db.screeningDao().get() ?: return false
         val current = com.jianfei.app.domain.rules.SavedScreening(
@@ -243,6 +252,27 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         ))
         return null
     }
+
+    /** 多项食物一次写入；先全部校验，再在同一事务内保存，避免只加入一部分。 */
+    suspend fun addFoodEntries(items: List<FoodBatchItem>, meal: String, day: Long, nowMillis: Long): String? {
+        if (items.isEmpty()) return "请至少选择一种食物。"
+        if (MealType.entries.none { it.name == meal }) return "请选择要放进哪一餐。"
+        val entities = ArrayList<FoodEntryEntity>(items.size)
+        for ((index, draft) in items.withIndex()) {
+            if (!draft.grams.isFinite() || draft.grams !in 1.0..2000.0) return "第 ${index + 1} 项份量需在 1–2000 克之间。"
+            val item = db.foodDao().getItem(draft.foodId) ?: return "有食物不存在或已下架，请重新选择。"
+            if (item.isArchived) return "“${item.name}”已归档，不能再添加。"
+            val kcal = com.jianfei.app.domain.rules.NutritionCalculator.forEntry(
+                item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g, draft.grams,
+            )
+            entities += FoodEntryEntity(
+                UUID.randomUUID().toString(), day, meal, item.id, item.name, draft.grams, kcal.kcal,
+                kcal.proteinG, kcal.fatG, kcal.carbsG, draft.portionLabel, null, nowMillis, nowMillis, nowMillis,
+            )
+        }
+        db.withTransaction { db.foodEntryDao().upsertAll(entities) }
+        return null
+    }
     suspend fun addCustomFood(draft: CustomFoodDraft, nowMillis: Long): String? {
         val values = when (val validation = CustomFoodRules.validate(draft)) {
             is CustomFoodValidation.Invalid -> return validation.message
@@ -306,12 +336,12 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
     }
 
     /** 每天一条体重记录；同一天再次记录会更新，并保留原 id。 */
-    suspend fun saveWeight(day: Long, kg: Double, nowMillis: Long): String? {
+    suspend fun saveWeight(day: Long, kg: Double, nowMillis: Long, note: String? = null): String? {
         if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
         val rounded = com.jianfei.app.domain.rules.NutritionCalculator.round1(kg)
         val existing = db.weightDao().getByDay(day)
         db.weightDao().upsert(com.jianfei.app.data.local.WeightEntryEntity(
-            existing?.id ?: UUID.randomUUID().toString(), day, rounded, nowMillis, null,
+            existing?.id ?: UUID.randomUUID().toString(), day, rounded, nowMillis, cleanNote(note),
             existing?.createdAtMillis ?: nowMillis, nowMillis,
         ))
         return null
@@ -319,24 +349,69 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
     suspend fun deleteWeight(id: String) = db.weightDao().deleteById(id)
     suspend fun saveWaist(day: Long, cm: Double, nowMillis: Long): String? {
         if (!cm.isFinite() || cm !in 30.0..250.0) return "腰围需在 30–250 cm 之间。"
+        val existing = db.bodyMetricDao().getWaistByDay(day)
         db.bodyMetricDao().upsertWaist(com.jianfei.app.data.local.WaistEntryEntity(
-            UUID.randomUUID().toString(), day, com.jianfei.app.domain.rules.NutritionCalculator.round1(cm), nowMillis, nowMillis,
+            existing?.id ?: UUID.randomUUID().toString(), day, com.jianfei.app.domain.rules.NutritionCalculator.round1(cm),
+            existing?.createdAtMillis ?: nowMillis, nowMillis,
         ))
         return null
     }
+    suspend fun deleteWaist(id: String) = db.bodyMetricDao().deleteWaistById(id)
 
-    suspend fun addExercise(typeId: String, durationMin: Int, intensity: ExerciseIntensity, day: Long, nowMillis: Long): String? {
+    suspend fun addExercise(
+        typeId: String,
+        durationMin: Int,
+        intensity: ExerciseIntensity,
+        day: Long,
+        nowMillis: Long,
+        manualKcal: Int? = null,
+        note: String? = null,
+        strengthCompleted: Boolean = false,
+    ): String? {
         if (durationMin !in 1..1440) return "运动时长需在 1–1440 分钟之间。"
         val type = db.exerciseDao().getType(typeId) ?: return "运动类型不存在。"
-        val weight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg ?: return "请先记录一次体重，才能估算运动消耗。"
-        val kcal = ExerciseCalculator.estimateKcal(type.met, weight, durationMin)
+        val weight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
+        if (manualKcal == null && weight == null) return "请先记录一次体重，或手动填写运动消耗。"
+        if (manualKcal != null && manualKcal !in 1..3000) return "手动消耗需在 1–3000 kcal 之间。"
+        val usesManual = manualKcal != null || type.met <= 0.0
+        val measuredWeight = weight ?: if (manualKcal != null) null else return "请先记录一次体重，才能估算运动消耗。"
+        val kcal = manualKcal ?: ExerciseCalculator.estimateKcal(type.met, measuredWeight ?: return "请先记录一次体重，才能估算运动消耗。", durationMin)
         db.exerciseDao().upsert(ExerciseEntryEntity(
-            UUID.randomUUID().toString(), day, type.id, type.name, durationMin, intensity.name, type.met, weight, kcal,
-            type.id == "strength", null, nowMillis, nowMillis, nowMillis,
+            UUID.randomUUID().toString(), day, type.id, type.name, durationMin, intensity.name,
+            if (usesManual) 0.0 else type.met, if (usesManual) 0.0 else (measuredWeight ?: 0.0), kcal,
+            type.id == "strength" && strengthCompleted, cleanNote(note), nowMillis, nowMillis, nowMillis,
         ))
         return null
     }
     suspend fun deleteExercise(id: String) = db.exerciseDao().deleteById(id)
+
+    suspend fun updateExercise(
+        id: String,
+        typeId: String,
+        durationMin: Int,
+        intensity: ExerciseIntensity,
+        manualKcal: Int? = null,
+        note: String? = null,
+        strengthCompleted: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): String? {
+        val old = db.exerciseDao().getById(id) ?: return "没有找到这条运动记录。"
+        if (durationMin !in 1..1440) return "运动时长需在 1–1440 分钟之间。"
+        val type = db.exerciseDao().getType(typeId) ?: return "运动类型不存在。"
+        val weight = if (old.met != 0.0) old.weightSnapshotKg else db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
+        if (manualKcal == null && (weight == null || weight <= 0.0)) return "请先记录一次体重，或手动填写运动消耗。"
+        if (manualKcal != null && manualKcal !in 1..3000) return "手动消耗需在 1–3000 kcal 之间。"
+        val usesManual = manualKcal != null || type.met <= 0.0
+        if (usesManual && manualKcal == null) return "这类运动请手动填写消耗。"
+        val kcal = if (usesManual) manualKcal ?: return "请填写运动消耗。" else ExerciseCalculator.estimateKcal(type.met, weight ?: return "请先记录一次体重。", durationMin)
+        db.exerciseDao().upsert(old.copy(
+            exerciseTypeId = type.id, nameSnapshot = type.name, durationMin = durationMin, intensity = intensity.name,
+            met = if (usesManual) 0.0 else type.met, weightSnapshotKg = if (usesManual) 0.0 else (weight ?: 0.0),
+            kcalEstimated = kcal, isStrength = type.id == "strength" && strengthCompleted,
+            note = cleanNote(note), updatedAtMillis = nowMillis,
+        ))
+        return null
+    }
 
     /**
      * 每次到期评估只留一条台账；观察/建议冻结后不因同一天的再次打开被覆盖。
@@ -428,7 +503,9 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
     }
 
     suspend fun saveDisplayName(name: String) = settings.saveDisplayName(name)
+    private fun cleanNote(note: String?): String? = note?.trim()?.take(200)?.ifBlank { null }
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
+        reminderScheduler.cancelAll()
         db.clearAllTables()
         settings.replaceAll(AppPreferences())
         initialize()

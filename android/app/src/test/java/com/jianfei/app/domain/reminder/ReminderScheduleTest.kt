@@ -43,4 +43,13 @@ class ReminderScheduleTest {
         assertThrows(IllegalArgumentException::class.java) { ReminderSchedule.delayMillisUntilNext(at(8, 0), zone, 22 * 60) }
         assertThrows(IllegalArgumentException::class.java) { ReminderSchedule.delayMillisUntilNext(at(8, 0), zone, 7 * 60 + 59) }
     }
+
+    @Test fun waistReminderWaitsForSundayAndSkipsToNextWeekAtTheSameMoment() {
+        // 2026-12-18 是周五，09:00 提醒在两天后的周日。
+        assertEquals(47 * 60 * 60 * 1000L, ReminderSchedule.delayMillisUntilNextWeekly(at(10, 0, 18), zone, 9 * 60))
+        // 正好在周日设置时刻触发过，则下一次是七天后，而不是当天重复。
+        assertEquals(7 * 24 * 60 * 60 * 1000L, ReminderSchedule.delayMillisUntilNextWeekly(at(9, 0, 20), zone, 9 * 60))
+        assertFalse(ReminderSchedule.isAllowed(22 * 60))
+        assertThrows(IllegalArgumentException::class.java) { ReminderSchedule.delayMillisUntilNextWeekly(at(10, 0), zone, 22 * 60) }
+    }
 }

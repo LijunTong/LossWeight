@@ -163,7 +163,7 @@ fun OnboardingRoot(vm: JianfeiViewModel) {
 
 private enum class OnboardingStage { WELCOME, IDENTITY, BODY, LIFESTYLE, SCREENING, RESULT }
 
-private data class ScreeningDraft(
+internal data class ScreeningDraft(
     val pregnancyOrLactation: Boolean = false,
     val medicalNutritionTherapy: Boolean = false,
     val eatingDisorderHistoryOrCurrent: Boolean = false,
@@ -296,6 +296,13 @@ private fun OnboardingFooter(
 @Composable
 private fun ConsentPage(vm: JianfeiViewModel) {
     val s by vm.state.collectAsState()
+    var readAgreed by rememberSaveable { mutableStateOf(false) }
+    var noticeUnderstood by rememberSaveable { mutableStateOf(false) }
+    var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
+    infoDoc?.let { doc ->
+        InfoScreen(doc) { infoDoc = null }
+        return
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.pickBackup(uri)
     }
@@ -318,7 +325,28 @@ private fun ConsentPage(vm: JianfeiViewModel) {
                     color = InkSoft, fontSize = 14.sp, lineHeight = 24.sp,
                 )
                 Spacer(Modifier.height(22.dp))
-                PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() })
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { readAgreed = !readAgreed }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ScreeningCheck(readAgreed)
+                    Spacer(Modifier.width(10.dp))
+                    Text("我已阅读并同意《隐私政策》与《用户须知》", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { noticeUnderstood = !noticeUnderstood }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ScreeningCheck(noticeUnderstood)
+                    Spacer(Modifier.width(10.dp))
+                    Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { infoDoc = InfoDoc.PRIVACY }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看隐私政策", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                    TextButton(onClick = { infoDoc = InfoDoc.NOTICE }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看用户须知", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                }
+                Spacer(Modifier.height(6.dp))
+                PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
                 Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
@@ -339,7 +367,7 @@ private fun ConsentPage(vm: JianfeiViewModel) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .58f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Text(
-                        "继续即表示你已了解：本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。",
+                        "本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。数据只保存在这台手机，你可以随时在「我的」查看说明或清空本地数据。",
                         color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
@@ -658,7 +686,7 @@ private fun ScreeningCheck(checked: Boolean) {
 }
 
 @Composable
-private fun ScreeningPage(
+internal fun ScreeningPage(
     age: Int,
     sex: EnergySex,
     draft: ScreeningDraft,
@@ -668,6 +696,7 @@ private fun ScreeningPage(
     onBack: () -> Unit,
     onPassed: () -> Unit,
     onSave: (ScreeningResult) -> Unit,
+    onManualDone: () -> Unit = {},
 ) {
     val vm = LocalVm.current
     if (blocked != null) {
@@ -676,7 +705,7 @@ private fun ScreeningPage(
             "这不是诊断，但值得先听听医生或营养师的意见。",
             step = 4,
             footer = {
-                PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly() }, trailingArrow = false)
+                PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly(); onManualDone() }, trailingArrow = false)
                 Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { onBlocked(null) },
@@ -791,6 +820,30 @@ private fun ScreeningPage(
         Spacer(Modifier.height(2.dp))
         Text("都没有就不用勾选，直接完成筛查。", color = Muted, fontSize = 12.sp)
     }
+}
+
+/** 设置页重做筛查：复用首轮页面，只保存结果与规则命中码，不保存逐题回答。 */
+@Composable
+fun RescreenScreen(s: AppUiState, vm: JianfeiViewModel, onDone: () -> Unit) {
+    val profile = s.profile
+    val sex = runCatching { EnergySex.valueOf(profile?.sexForEnergy ?: "") }.getOrDefault(EnergySex.FEMALE)
+    var draft by remember { mutableStateOf(ScreeningDraft()) }
+    var blocked by remember { mutableStateOf<ScreeningResult?>(null) }
+    ScreeningPage(
+        age = profile?.ageYears ?: 0,
+        sex = sex,
+        draft = draft,
+        onDraft = { draft = it },
+        blocked = blocked,
+        onBlocked = { blocked = it },
+        onBack = onDone,
+        onPassed = onDone,
+        onSave = { result ->
+            vm.saveScreening(result)
+            if (result.status == ScreeningStatus.PASSED) onDone() else blocked = result
+        },
+        onManualDone = onDone,
+    )
 }
 
 private enum class ScreeningItem { PREGNANCY, MEDICAL_NUTRITION, EATING_DISORDER, DIET_TREATMENT, WEIGHT_MEDICATION, MEDICAL_WARNING }

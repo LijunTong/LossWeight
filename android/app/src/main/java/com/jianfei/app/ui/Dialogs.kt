@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jianfei.app.data.FoodBatchItem
 import com.jianfei.app.data.local.ExerciseCatalogEntity
+import com.jianfei.app.data.local.ExerciseEntryEntity
 import com.jianfei.app.data.local.FoodEntryEntity
 import com.jianfei.app.data.local.FoodWithPortions
 import com.jianfei.app.domain.model.ActivityLevel
@@ -45,6 +47,9 @@ import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
 import com.jianfei.app.domain.rules.FoodEntryEditRules
 import com.jianfei.app.domain.rules.FoodEntryEditValidation
+import com.jianfei.app.domain.rules.FoodFilter
+import com.jianfei.app.domain.rules.FoodSearchCandidate
+import com.jianfei.app.domain.rules.FoodSearchRules
 import com.jianfei.app.ui.theme.*
 import java.time.LocalDate
 import java.util.Locale
@@ -240,15 +245,39 @@ private fun toneForFood(name: String): FoodTone = when {
 @Composable
 internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
-    var favOnly by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(FoodFilter.ALL) }
+    var category by remember { mutableStateOf<String?>(null) }
+    var multiSelect by remember { mutableStateOf(false) }
+    var selectedForBatch by remember { mutableStateOf(setOf<String>()) }
     var creatingCustom by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
     var meal by remember { mutableStateOf(if (s.entries.none { it.loggedEpochDay == day.toEpochDay() }) "BREAKFAST" else "LUNCH") }
     var label by remember { mutableStateOf<String?>(null) }
-    val filtered = s.foods.filter { item ->
-        (query.isBlank() || item.food.name.contains(query.trim(), true) || item.food.aliases.split("|").any { alias -> alias.contains(query.trim(), true) }) &&
-            (!favOnly || item.food.id in s.favorites)
+    val usage = s.entries.mapNotNull { it.foodId }.groupingBy { it }.eachCount()
+    val lastUsed = s.entries.mapNotNull { entry -> entry.foodId?.let { it to entry.loggedAtMillis } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    val ordered = FoodSearchRules.filterAndSort(
+        candidates = s.foods.map { item ->
+            FoodSearchCandidate(
+                id = item.food.id,
+                name = item.food.name,
+                aliases = item.food.aliases.split("|").filter { it.isNotBlank() },
+                category = item.food.category,
+                isFavorite = item.food.id in s.favorites,
+                usageCount = usage[item.food.id] ?: 0,
+                lastUsedMillis = lastUsed[item.food.id] ?: 0L,
+            )
+        },
+        query = query,
+        filter = filter,
+        category = category,
+    )
+    val byId = s.foods.associateBy { it.food.id }
+    val filtered = ordered.mapNotNull { byId[it] }
+    val batchFoods = s.foods.filter { it.food.id in selectedForBatch }
+    val defaultPortion: (FoodWithPortions) -> com.jianfei.app.data.local.FoodPortionEntity? = { item ->
+        item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -257,15 +286,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val hasBack = creatingCustom || selected != null
+                        val hasBack = creatingCustom || selected != null || multiSelect
                         IconCircleButton(if (hasBack) AppGlyph.ARROW_BACK else AppGlyph.CLOSE, if (hasBack) "返回" else "关闭", onClick = {
-                            if (creatingCustom) creatingCustom = false else if (selected != null) selected = null else onDismiss()
+                            if (creatingCustom) creatingCustom = false
+                            else if (selected != null) selected = null
+                            else if (multiSelect) { multiSelect = false; selectedForBatch = emptySet() }
+                            else onDismiss()
                         }, background = Paper, tint = Green800, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected == null -> "今天的餐盘"; else -> "选择份量" })
+                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的餐盘" })
                             Spacer(Modifier.height(3.dp))
-                            Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; multiSelect -> "多选食物"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", Green50, Green700)
                     }
@@ -273,29 +305,44 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                     if (creatingCustom) {
                         CustomFoodForm(
                             vm = vm, initialName = query.trim(), foods = s.foods,
-                            onSaved = { savedName -> query = savedName; favOnly = false; creatingCustom = false },
+                            onSaved = { savedName -> query = savedName; filter = FoodFilter.ALL; category = null; creatingCustom = false },
                         )
                     } else {
                     val chosen = selected
                     if (chosen == null) {
                         QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
                         Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SelectPill("全部类别", category == null, { category = null })
+                            FoodSearchRules.categoryLabels.forEach { (key, text) ->
+                                SelectPill(text, category == key, { category = if (category == key) null else key })
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT })
                             SelectPill(
-                                "只看收藏", favOnly, { favOnly = !favOnly },
-                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = favOnly, role = Role.Checkbox,
+                                "收藏", filter == FoodFilter.FAVORITE, { filter = if (filter == FoodFilter.FAVORITE) FoodFilter.ALL else FoodFilter.FAVORITE },
+                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = filter == FoodFilter.FAVORITE, role = Role.Checkbox,
                             )
-                            Spacer(Modifier.weight(1f))
-                            CompactButton("自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
+                            CompactButton(if (multiSelect) "完成" else "多选", { multiSelect = !multiSelect; selectedForBatch = emptySet() })
+                            CompactButton("自定义食物", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
                         }
                         Spacer(Modifier.height(8.dp))
                         if (filtered.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Green700, Modifier.size(26.dp), 1.8.dp) }
                                 Spacer(Modifier.height(12.dp))
-                                Text(if (favOnly) "还没有收藏这类食物" else "没有找到这个食物", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                Text(
+                                    when {
+                                        filter == FoodFilter.FAVORITE -> "还没有收藏这类食物"
+                                        filter == FoodFilter.FREQUENT -> "常吃里还没有这类食物"
+                                        else -> "没有找到这个食物"
+                                    },
+                                    color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                                )
                                 Spacer(Modifier.height(4.dp))
-                                Text(if (favOnly) "取消“只看收藏”，或换一个关键词试试。" else "演示库目前只有 37 种常见食物，试试更短的关键词。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                                Text(if (filter != FoodFilter.ALL) "切换类别或筛选试试，也可以记一个自定义食物。" else "试试更短的词，或记一个自定义食物。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(14.dp))
                                 CompactButton("记一个自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, filled = true)
                             }
@@ -303,13 +350,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                                 items(filtered, key = { it.food.id }) { item ->
                                     val tone = toneForFood(item.food.name)
+                                    val isChecked = item.food.id in selectedForBatch
                                     SoftCard(
-                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper,
+                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = if (isChecked) Green50 else Paper,
                                         onClick = {
-                                            val defaultPortion = item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
-                                            selected = item
-                                            grams = defaultPortion?.grams?.toDisplayText() ?: "100"
-                                            label = defaultPortion?.label
+                                            if (multiSelect) {
+                                                selectedForBatch = if (isChecked) selectedForBatch - item.food.id else selectedForBatch + item.food.id
+                                            } else {
+                                                val portion = defaultPortion(item)
+                                                selected = item
+                                                grams = portion?.grams?.toDisplayText() ?: "100"
+                                                label = portion?.label
+                                            }
                                         },
                                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
                                     ) {
@@ -323,8 +375,8 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                                 Spacer(Modifier.height(2.dp))
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Box(Modifier.size(40.dp).clip(CircleShape).background(Green50), contentAlignment = Alignment.Center) {
-                                                AppIcon(AppGlyph.PLUS, Green700, Modifier.size(18.dp), 2.dp)
+                                            Box(Modifier.size(40.dp).clip(CircleShape).background(if (isChecked) Green700 else Green50), contentAlignment = Alignment.Center) {
+                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Green700, Modifier.size(18.dp), 2.dp)
                                             }
                                         }
                                     }
@@ -397,6 +449,32 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                                 val g = grams.toDoubleOrNull()
                                 if (g != null && g in 1.0..2000.0) { vm.addFood(chosen.food.id, g, meal, label, day); onDismiss() }
                             }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true, trailingArrow = false,
+                        )
+                    }
+                    if (multiSelect) {
+                        Spacer(Modifier.height(8.dp))
+                        if (batchFoods.isNotEmpty()) {
+                            Text("已选 ${batchFoods.size} 种 · 每项先按默认份量，放进哪一餐：", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MealType.entries.forEach { m -> SelectPill(m.label, meal == m.name, onClick = { meal = m.name }) }
+                            }
+                        } else {
+                            Text("勾选几种常一起吃的食物，再统一选餐次；每一种都会按默认份量记录。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        PrimaryButton(
+                            if (batchFoods.isEmpty()) "先勾选食物" else "加入餐盘 · 已选 ${batchFoods.size} 种",
+                            onClick = {
+                                val items = batchFoods.map { item ->
+                                    val portion = defaultPortion(item)
+                                    FoodBatchItem(item.food.id, portion?.grams ?: 100.0, portion?.label)
+                                }
+                                vm.addFoods(items, meal, day)
+                                onDismiss()
+                            },
+                            enabled = batchFoods.isNotEmpty(),
+                            trailingArrow = false,
                         )
                     }
                     }
@@ -591,36 +669,65 @@ private fun SectionTitle(text: String) {
 
 @Composable
 internal fun WeightDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, onDismiss: () -> Unit) {
-    val existing = s.weights.lastOrNull { it.epochDay == day.toEpochDay() }
+    var recordDay by remember { mutableStateOf(day) }
+    val existing = s.weights.lastOrNull { it.epochDay == recordDay.toEpochDay() }
+    val existingWaist = s.waist.lastOrNull { it.epochDay == recordDay.toEpochDay() }
     var kg by remember { mutableStateOf((existing?.weightKg ?: s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg ?: 60.0).toDisplayText()) }
+    var note by remember { mutableStateOf(existing?.note ?: "") }
     var confirmAnomaly by remember { mutableStateOf(false) }
-    var waist by remember { mutableStateOf("") }
+    var waist by remember { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
     val value = kg.toDoubleOrNull()
     val valid = value != null && value in 20.0..300.0
     val latest = s.weights.lastOrNull()
-    val anomaly = valid && latest != null && latest.epochDay != day.toEpochDay() && abs(value!! - latest.weightKg) > 3.0
+    val anomaly = valid && latest != null && latest.id != existing?.id && abs(value!! - latest.weightKg) > 3.0
+    fun chooseDay(candidate: LocalDate) {
+        recordDay = candidate
+        val weight = s.weights.lastOrNull { it.epochDay == candidate.toEpochDay() }
+        kg = (weight?.weightKg ?: s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg ?: 60.0).toDisplayText()
+        note = weight?.note ?: ""
+        waist = s.waist.lastOrNull { it.epochDay == candidate.toEpochDay() }?.waistCm?.toDisplayText() ?: ""
+        confirmAnomaly = false
+    }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
-        title = { DialogTitle("身体的变化", "记录体重") },
+        title = { DialogTitle("身体的变化", "记录体重和腰围") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("${day.cnMonthDay()} · 建议晨起、空腹、相近着装时称重。单日波动是正常的。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("建议晨起、空腹、相近着装时称重。单日波动是正常的，不必每天称。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(10.dp))
+                SectionTitle("记录日期（可补记过去 30 天）")
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (offset in 0..29) {
+                        val candidate = s.today.minusDays(offset.toLong())
+                        SelectPill(
+                            when (offset) { 0 -> "今天"; 1 -> "昨天"; else -> candidate.cnMonthDay() },
+                            recordDay == candidate,
+                            { chooseDay(candidate) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(if (recordDay == s.today) "今天" else recordDay.cnMonthDay(), color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 NumberField("体重 kg（20–300）", kg, { kg = it; confirmAnomaly = false }, Modifier.fillMaxWidth())
-                if (existing != null) { Spacer(Modifier.height(5.dp)); Text("今天已有一条记录，保存会更新它。", color = Green700, fontSize = 12.sp) }
+                if (existing != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有一条记录，保存会更新它。", color = Green700, fontSize = 12.sp) }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
+                Spacer(Modifier.height(10.dp))
+                QingheField(note, { note = it.take(200) }, "备注（可选）", Modifier.fillMaxWidth(), placeholder = "例如：运动后、经期前")
                 Spacer(Modifier.height(14.dp))
-                SectionTitle("腰围（可选，cm）")
+                SectionTitle("腰围（可选，cm，0.1 精度）")
                 Spacer(Modifier.height(6.dp))
                 NumberField("腰围 cm", waist, { waist = it }, Modifier.fillMaxWidth())
+                if (existingWaist != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有腰围记录，保存会更新它。", color = Green700, fontSize = 12.sp) }
             }
         },
         confirmButton = {
             ConfirmButton("保存", enabled = valid && (!anomaly || confirmAnomaly)) {
                 if (valid) {
-                    vm.saveWeight(day, value!!)
-                    waist.toDoubleOrNull()?.let { if (it in 30.0..250.0) vm.saveWaist(day, it) }
+                    vm.saveWeight(recordDay, value!!, note)
+                    waist.toDoubleOrNull()?.let { if (it in 30.0..250.0) vm.saveWaist(recordDay, it) }
                     onDismiss()
                 }
             }
@@ -633,14 +740,27 @@ internal fun WeightDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, o
 }
 
 @Composable
-internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, onDismiss: () -> Unit) {
-    var selected by remember { mutableStateOf<ExerciseCatalogEntity?>(null) }
-    var minutes by remember { mutableStateOf("30") }
-    var intensity by remember { mutableStateOf(ExerciseIntensity.MODERATE) }
+internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, existing: ExerciseEntryEntity? = null, onDismiss: () -> Unit) {
+    var selected by remember(existing?.id) { mutableStateOf(s.catalog.firstOrNull { it.id == existing?.exerciseTypeId }) }
+    var minutes by remember(existing?.id) { mutableStateOf(existing?.durationMin?.toString() ?: "30") }
+    var intensity by remember(existing?.id) { mutableStateOf(runCatching { ExerciseIntensity.valueOf(existing?.intensity ?: "") }.getOrDefault(ExerciseIntensity.MODERATE)) }
+    var note by remember(existing?.id) { mutableStateOf(existing?.note.orEmpty()) }
+    var strengthCompleted by remember(existing?.id) { mutableStateOf(existing?.isStrength == true) }
+    var manualEntry by remember(existing?.id) { mutableStateOf(existing != null && existing.met == 0.0 && existing.exerciseTypeId != "other") }
+    var manualKcal by remember(existing?.id) { mutableStateOf(if (existing != null && existing.met == 0.0) existing.kcalEstimated.toString() else "") }
+    var selectionReady by remember(existing?.id) { mutableStateOf(false) }
     val mins = minutes.toIntOrNull()
-    val weight = s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg
+    val weight = if (existing != null && existing.exerciseTypeId == selected?.id && !existing.wasManual()) existing.weightSnapshotKg
+    else s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg
+    val needsManual = manualEntry || selected?.id == "other"
+    val manualValue = manualKcal.toIntOrNull()
+    val valid = selected != null && mins != null && mins in 1..1440 &&
+        if (needsManual) manualValue != null && manualValue in 1..3000 else weight != null
     val exerciseScroll = rememberScrollState()
     LaunchedEffect(selected?.id) {
+        if (!selectionReady) { selectionReady = true; return@LaunchedEffect }
+        manualEntry = selected?.id == "other"
+        manualKcal = ""
         if (selected != null) {
             withFrameNanos { }
             exerciseScroll.animateScrollTo(exerciseScroll.maxValue)
@@ -648,7 +768,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
     }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
-        title = { DialogTitle("今天动一动", "记录运动") },
+        title = { DialogTitle("今天动一动", if (existing == null) "记录运动" else "编辑运动") },
         text = {
             Column(Modifier.verticalScroll(exerciseScroll)) {
                 SectionTitle("选择今天的运动")
@@ -664,7 +784,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
                         AppIcon(AppGlyph.EXERCISE, if (active) Green700 else Muted, Modifier.size(18.dp), 1.8.dp)
                         Spacer(Modifier.width(9.dp))
                         Text(item.name, modifier = Modifier.weight(1f), color = if (active) Green900 else InkSoft, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                        Text("MET ${item.met}", color = if (active) Green700 else Muted, fontSize = 12.sp)
+                        Text(if (item.met > 0) "MET ${item.met}" else "手动填写", color = if (active) Green700 else Muted, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -677,21 +797,71 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
                         SelectPill("${option.label}强度", intensity == option, { intensity = option }, Modifier.weight(1f))
                     }
                 }
+                if (selected?.id == "strength") {
+                    Spacer(Modifier.height(8.dp))
+                    SelectPill("这次力量训练已完成", strengthCompleted, { strengthCompleted = !strengthCompleted }, leadingGlyph = AppGlyph.CHECK, role = Role.Checkbox)
+                }
                 Spacer(Modifier.height(11.dp))
+                if (selected != null) {
+                    if (selected?.id != "other") {
+                        SelectPill("改为手动填写消耗", manualEntry, { manualEntry = !manualEntry; manualKcal = "" }, role = Role.Checkbox)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (needsManual) {
+                        NumberField("本次消耗 kcal（手动填写，1–3000）", manualKcal, { manualKcal = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(7.dp))
+                        Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日餐盘预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
                 val m = mins
-                if (selected != null && m != null && m in 1..1440 && weight != null) {
+                if (selected != null && m != null && m in 1..1440 && !needsManual && weight != null) {
                     val estimate = ExerciseCalculator.estimateKcal(selected!!.met, weight, m)
                     NoteBox("估算消耗约 $estimate kcal", "按体重 ${"%.1f".format(Locale.US, weight)} kg、目录 MET ${selected!!.met} 与时长估算。强度仅作记录，结果只是粗略值，不增加今日预算。")
-                } else {
+                } else if (!needsManual) {
                     Text(if (weight == null) "请先记录体重或建立身体档案，再估算运动消耗。" else "选好运动与时长，就会看到本次的粗略消耗估算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
+                Spacer(Modifier.height(8.dp))
+                QingheField(note, { note = it.take(200) }, "备注（可选）", Modifier.fillMaxWidth(), placeholder = "例如：晚饭后散步、略感吃力")
+                Spacer(Modifier.height(8.dp))
+                Text("如有不适请停止运动，并咨询专业人士。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }
         },
         confirmButton = {
-            ConfirmButton("保存记录", enabled = selected != null && mins != null && mins in 1..1440) {
-                selected?.let { vm.addExercise(it.id, mins!!, intensity, day); onDismiss() }
+            ConfirmButton("保存记录", enabled = valid) {
+                selected?.let {
+                    if (existing == null) vm.addExercise(
+                        it.id, mins!!, intensity, day, manualKcal = if (needsManual) manualValue else null,
+                        note = note, strengthCompleted = it.id == "strength" && strengthCompleted,
+                    ) else vm.updateExercise(
+                        existing.id, it.id, mins!!, intensity, manualKcal = if (needsManual) manualValue else null,
+                        note = note, strengthCompleted = it.id == "strength" && strengthCompleted,
+                    )
+                    onDismiss()
+                }
             }
         },
+        dismissButton = { CancelButton("取消", onClick = onDismiss) },
+    )
+}
+
+private fun ExerciseEntryEntity.wasManual(): Boolean = met == 0.0
+
+@Composable
+internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var text by remember(day) { mutableStateOf(s.steps.firstOrNull { it.epochDay == day.toEpochDay() }?.steps?.toString().orEmpty()) }
+    val value = text.toIntOrNull()
+    val valid = value != null && value in 0..200000
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        title = { DialogTitle("日常活动", "记录今日步数") },
+        text = {
+            Column {
+                NumberField("步数（0–200000）", text, { text = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(9.dp))
+                NoteBox("手动记录步数", "当前版本由你手动填写步数，不读取系统健康数据，也不会把步数或运动消耗加回餐盘预算。")
+            }
+        },
+        confirmButton = { ConfirmButton("保存步数", enabled = valid) { value?.let(onSave); onDismiss() } },
         dismissButton = { CancelButton("取消", onClick = onDismiss) },
     )
 }
