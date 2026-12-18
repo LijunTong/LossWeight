@@ -348,11 +348,17 @@
       </article>`;
   }
 
-  function entryRow(entry) {
-    return `<div class="entry-row">
-        <span class="entry-name">${esc(entry.name)}${entry.isBackfill ? '<em class="tag">补记</em>' : ''}</span>
-        <span class="entry-time">${entry.time || ''}</span>
-        <span class="entry-kcal">${entry.kcal}</span>
+  function entryRow(entry, meal) {
+    return `<div class="swipe-row" data-entry="${entry.id}" data-meal="${meal}">
+        <div class="swipe-actions" aria-hidden="true">
+          <button class="swipe-action" type="button" data-action="edit" tabindex="-1">编辑</button>
+          <button class="swipe-action is-danger" type="button" data-action="delete" tabindex="-1">删除</button>
+        </div>
+        <button class="swipe-content entry-row" type="button" aria-label="${esc(entry.name)}，${entry.kcal} 千卡">
+          <span class="entry-name">${esc(entry.name)}${entry.isBackfill ? '<em class="tag">补记</em>' : ''}</span>
+          <span class="entry-time">${entry.time || ''}</span>
+          <span class="entry-kcal">${entry.kcal}</span>
+        </button>
       </div>`;
   }
 
@@ -366,7 +372,7 @@
           <span class="group-total">${entries.length ? `${total} 千卡` : emptyText}</span>
           <button class="group-add" type="button" data-add="${meal}" aria-label="添加${MEAL_LABEL[meal]}">${icon('plus')}</button>
         </div>
-        ${entries.map(entryRow).join('')}
+        ${entries.map((entry) => entryRow(entry, meal)).join('')}
       </section>`;
   }
 
@@ -418,6 +424,156 @@
       </section>`;
   }
 
+  // ---------------------------------------------------------------- 编辑、删除与撤销
+  const SWIPE_WIDTH = 112;
+  let lastDeleted = null;
+  let deleteToken = 0;
+
+  function setSwipe(row, open) {
+    row.classList.toggle('is-open', open);
+    const content = $('.swipe-content', row);
+    if (content) content.style.transform = open ? `translateX(-${SWIPE_WIDTH}px)` : '';
+    const actions = $('.swipe-actions', row);
+    if (!actions) return;
+    actions.setAttribute('aria-hidden', String(!open));
+    actions.querySelectorAll('button').forEach((button) => { button.tabIndex = open ? 0 : -1; });
+  }
+
+  function closeSwipes(except) {
+    $$('.swipe-row.is-open').forEach((row) => { if (row !== except) setSwipe(row, false); });
+  }
+
+  function bindSwipeRow(row) {
+    const content = $('.swipe-content', row);
+    if (!content) return;
+    let startX = null;
+    let delta = 0;
+    let moved = false;
+
+    content.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      startX = event.clientX;
+      delta = 0;
+      moved = false;
+      try { content.setPointerCapture(event.pointerId); } catch (err) { /* 合成事件没有真实指针 */ }
+    });
+
+    content.addEventListener('pointermove', (event) => {
+      if (startX == null) return;
+      delta = event.clientX - startX;
+      if (Math.abs(delta) > 6) moved = true;
+      const base = row.classList.contains('is-open') ? -SWIPE_WIDTH : 0;
+      content.style.transform = `translateX(${clamp(base + delta, -SWIPE_WIDTH, 0)}px)`;
+    });
+
+    const finish = () => {
+      if (startX == null) return;
+      const base = row.classList.contains('is-open') ? -SWIPE_WIDTH : 0;
+      setSwipe(row, base + delta < -SWIPE_WIDTH / 2);
+      content.style.transform = '';
+      startX = null;
+    };
+    content.addEventListener('pointerup', finish);
+    content.addEventListener('pointercancel', finish);
+
+    content.addEventListener('click', (event) => {
+      if (moved) {
+        event.preventDefault();
+        moved = false;
+        return;
+      }
+      if (row.classList.contains('is-open')) {
+        setSwipe(row, false);
+        return;
+      }
+      openEntryEditor(row.dataset.meal, row.dataset.entry);
+    });
+
+    $$('.swipe-action', row).forEach((button) => {
+      button.addEventListener('click', () => {
+        if (button.dataset.action === 'edit') openEntryEditor(row.dataset.meal, row.dataset.entry);
+        else deleteEntry(row.dataset.meal, row.dataset.entry);
+      });
+    });
+
+    setSwipe(row, false);
+  }
+
+  function openEntryEditor(meal, entryId) {
+    closeSwipes();
+    const entry = dayOf(selectedDate).meals[meal].find((item) => item.id === entryId);
+    if (!entry) return;
+    const density = entry.grams > 0 ? entry.kcal / entry.grams : 0;
+
+    openSheet(`<div class="sheet-head">
+        <h2 class="sheet-title">${esc(entry.name)}</h2>
+        <button class="icon-btn" type="button" data-close-sheet aria-label="关闭">${icon('close')}</button>
+      </div>
+      <div class="editor-row">
+        <span>份量</span>
+        <div class="stepper">
+          <button type="button" data-step="-10" aria-label="减少 10 克">−</button>
+          <input class="grams-input" type="number" inputmode="numeric" min="10" max="2000" step="10" value="${entry.grams}" aria-label="克数">
+          <span class="stepper-unit">g</span>
+          <button type="button" data-step="10" aria-label="增加 10 克">+</button>
+        </div>
+      </div>
+      <div class="editor-row"><span>热量</span><span class="editor-kcal">${entry.kcal}<small>千卡</small></span></div>
+      <div class="sheet-actions">
+        <button class="btn-ghost" type="button" data-close-sheet>取消</button>
+        <button class="btn-primary" type="button" data-save>保存</button>
+      </div>
+      <button class="sheet-danger" type="button" data-delete>删除这条</button>`, { label: '编辑食物' });
+
+    const input = $('.grams-input');
+    const kcalOut = $('.editor-kcal');
+    const sync = () => {
+      const grams = clamp(Number(input.value) || 0, 10, 2000);
+      kcalOut.innerHTML = `${Math.round(density * grams)}<small>千卡</small>`;
+    };
+    input.addEventListener('input', sync);
+    $$('[data-step]').forEach((button) => {
+      button.addEventListener('click', () => {
+        input.value = String(clamp((Number(input.value) || 0) + Number(button.dataset.step), 10, 2000));
+        sync();
+      });
+    });
+    $('[data-save]').addEventListener('click', () => {
+      entry.grams = clamp(Number(input.value) || 0, 10, 2000);
+      entry.kcal = Math.round(density * entry.grams);
+      saveState();
+      closeSheet();
+      renderApp();
+    });
+    $('[data-delete]').addEventListener('click', () => {
+      closeSheet();
+      deleteEntry(meal, entryId);
+    });
+  }
+
+  function deleteEntry(meal, entryId) {
+    const list = dayOf(selectedDate).meals[meal];
+    const index = list.findIndex((item) => item.id === entryId);
+    if (index < 0) return;
+    const entry = list.splice(index, 1)[0];
+    lastDeleted = { date: selectedDate, meal, index, entry };
+    const token = ++deleteToken;
+    setTimeout(() => { if (token === deleteToken) lastDeleted = null; }, 5000);
+    saveState();
+    renderApp();
+    toast(`已删除 ${entry.name}`, '撤销', undoLastDelete);
+  }
+
+  function undoLastDelete() {
+    if (!lastDeleted) return;
+    const { date, meal, index, entry } = lastDeleted;
+    const list = dayOf(date).meals[meal];
+    list.splice(Math.min(index, list.length), 0, entry);
+    lastDeleted = null;
+    saveState();
+    renderApp();
+  }
+
   function renderPage(screen) {
     if (screen === 'today') return renderToday();
     if (screen === 'record') return renderRecord();
@@ -440,6 +596,7 @@
     $$('.group-add').forEach((button) => {
       button.addEventListener('click', () => openQuickAdd(button.dataset.add));
     });
+    $$('.swipe-row').forEach(bindSwipeRow);
   }
 
   function renderApp() {

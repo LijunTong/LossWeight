@@ -553,6 +553,115 @@ body.entry {
 .mini-bar { width: 36px; height: 3px; overflow: hidden; border-radius: 999px; background: var(--surface-sink); }
 .mini-bar i { display: block; height: 100%; background: var(--green-700); }
 
+/* ---------------------------------------------------------------- 左滑与编辑 */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.swipe-actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+}
+
+.swipe-action {
+  width: 56px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.swipe-action.is-danger { color: var(--danger); }
+
+.swipe-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  background: var(--bg);
+  text-align: left;
+  touch-action: pan-y;
+  transition: transform 0.22s var(--ease);
+}
+
+.swipe-row.is-open .swipe-content { transform: translateX(-112px); }
+
+.editor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.stepper button {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  font-size: 1.125rem;
+}
+
+.stepper button:active { background: var(--surface-sink); }
+
+.grams-input {
+  width: 64px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: 1rem;
+  -moz-appearance: textfield;
+}
+
+.grams-input::-webkit-outer-spin-button,
+.grams-input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+
+.stepper-unit { color: var(--muted); font-size: 0.75rem; }
+
+.editor-kcal { font-family: var(--font-num); font-size: 1.25rem; }
+.editor-kcal small { margin-left: 4px; color: var(--muted); font-family: var(--font-ui); font-size: 0.6875rem; }
+
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.btn-ghost, .btn-primary {
+  min-height: 48px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.btn-ghost { background: var(--surface-soft); color: var(--ink-soft); }
+.btn-primary { background: var(--green-900); color: var(--surface); }
+
+.sheet-danger {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--danger);
+  font-size: 0.8125rem;
+}
+
 /* ---------------------------------------------------------------- 窄屏与动效偏好 */
 @media (max-width: 380px) {
   #app { padding-left: 16px; padding-right: 16px; }
