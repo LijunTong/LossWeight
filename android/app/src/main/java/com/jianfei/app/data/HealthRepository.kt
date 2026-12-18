@@ -30,6 +30,8 @@ import com.jianfei.app.domain.rules.CustomFoodRules
 import com.jianfei.app.domain.rules.CustomFoodValidation
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
+import com.jianfei.app.domain.rules.FoodEntryEditRules
+import com.jianfei.app.domain.rules.FoodEntryEditValidation
 import com.jianfei.app.domain.rules.SCREENING_RULES_VERSION
 import com.jianfei.app.domain.rules.ScreeningResult
 import com.jianfei.app.domain.rules.ScreeningRules
@@ -268,6 +270,25 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         return error
     }
     suspend fun deleteFoodEntry(id: String) = db.foodEntryDao().deleteById(id)
+    suspend fun updateFoodEntry(id: String, grams: Double, meal: String, nowMillis: Long): String? {
+        val existing = db.foodEntryDao().getById(id) ?: return "这条记录已不存在，可能已被删除。"
+        val item = existing.foodId?.let { db.foodDao().getItem(it) }
+            ?: return "原始食物资料已不可用，无法重算；可以删除后重新记录。"
+        val edit = when (val result = FoodEntryEditRules.evaluate(
+            meal, grams, existing.grams, existing.portionLabel,
+            item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g,
+        )) {
+            is FoodEntryEditValidation.Invalid -> return result.message
+            is FoodEntryEditValidation.Valid -> result
+        }
+        if (edit.mealType.name == existing.mealType && grams == existing.grams) return null
+        val changed = db.foodEntryDao().updateServing(
+            id = id, mealType = edit.mealType.name, grams = grams, kcal = edit.snapshot.kcal,
+            proteinG = edit.snapshot.proteinG, fatG = edit.snapshot.fatG, carbsG = edit.snapshot.carbsG,
+            portionLabel = edit.portionLabel, updatedAtMillis = nowMillis,
+        )
+        return if (changed == 0) "这条记录已不存在，可能已被删除。" else null
+    }
     suspend fun toggleFavorite(foodId: String, nowMillis: Long) {
         if (foodId in db.foodDao().favoriteIds()) db.foodDao().removeFavorite(foodId)
         else db.foodDao().addFavorite(com.jianfei.app.data.local.FavoriteFoodEntity(foodId, nowMillis))

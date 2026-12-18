@@ -164,6 +164,22 @@ interface FoodEntryDao {
     @Upsert
     suspend fun upsert(entry: FoodEntryEntity)
 
+    @Query("SELECT * FROM food_entry WHERE id = :id")
+    suspend fun getById(id: String): FoodEntryEntity?
+
+    @Query("UPDATE food_entry SET meal_type = :mealType, grams = :grams, kcal = :kcal, protein_g = :proteinG, fat_g = :fatG, carbs_g = :carbsG, portion_label = :portionLabel, updated_at_millis = :updatedAtMillis WHERE id = :id")
+    suspend fun updateServing(
+        id: String,
+        mealType: String,
+        grams: Double,
+        kcal: Int,
+        proteinG: Double,
+        fatG: Double,
+        carbsG: Double,
+        portionLabel: String?,
+        updatedAtMillis: Long,
+    ): Int
+
     @Query("DELETE FROM food_entry WHERE id = :id")
     suspend fun deleteById(id: String)
 

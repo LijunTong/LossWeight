@@ -139,6 +139,8 @@ class JianfeiViewModel(private val repo: HealthRepository) : ViewModel() {
     fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
         act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
+    fun updateFood(id: String, grams: Double, meal: String) =
+        act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now()) }
     fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
     fun addCustomFood(draft: CustomFoodDraft) = act("自定义食物已保存在本机") { repo.addCustomFood(draft, now()) }
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }

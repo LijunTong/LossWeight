@@ -28,10 +28,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jianfei.app.data.local.ExerciseCatalogEntity
+import com.jianfei.app.data.local.FoodEntryEntity
 import com.jianfei.app.data.local.FoodWithPortions
 import com.jianfei.app.domain.model.ActivityLevel
 import com.jianfei.app.domain.model.EnergySex
 import com.jianfei.app.domain.model.ExerciseIntensity
+import com.jianfei.app.domain.model.MealType
 import com.jianfei.app.domain.model.PlanInput
 import com.jianfei.app.domain.model.PlanOutcome
 import com.jianfei.app.domain.review.RuleCode
@@ -41,6 +43,8 @@ import com.jianfei.app.domain.rules.CustomFoodRules
 import com.jianfei.app.domain.rules.CustomFoodValidation
 import com.jianfei.app.domain.rules.EnergyPlanCalculator
 import com.jianfei.app.domain.rules.ExerciseCalculator
+import com.jianfei.app.domain.rules.FoodEntryEditRules
+import com.jianfei.app.domain.rules.FoodEntryEditValidation
 import com.jianfei.app.ui.theme.*
 import java.time.LocalDate
 import java.util.Locale
@@ -395,6 +399,111 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true, trailingArrow = false,
                         )
                     }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: JianfeiViewModel, onDismiss: () -> Unit) {
+    val source = s.foods.firstOrNull { it.food.id == entry.foodId }?.food
+    val initialMeal = remember(entry.id) { MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK }
+    var meal by remember(entry.id) { mutableStateOf(initialMeal) }
+    var grams by remember(entry.id) { mutableStateOf(entry.grams.toDisplayText()) }
+    val parsedGrams = grams.toDoubleOrNull()
+    val validation = if (source != null && parsedGrams != null) {
+        FoodEntryEditRules.evaluate(
+            meal = meal.name, grams = parsedGrams, originalGrams = entry.grams,
+            originalPortionLabel = entry.portionLabel, kcalPer100g = source.kcalPer100g,
+            proteinPer100g = source.proteinPer100g, fatPer100g = source.fatPer100g, carbsPer100g = source.carbsPer100g,
+        )
+    } else null
+    val valid = validation is FoodEntryEditValidation.Valid
+    val changed = meal != initialMeal || parsedGrams != entry.grams
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(.84f),
+                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp,
+            ) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
+                    Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconCircleButton(AppGlyph.CLOSE, "关闭", onClick = onDismiss, background = Paper, tint = Green800, size = 48.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            LabelText("编辑饮食记录")
+                            Spacer(Modifier.height(3.dp))
+                            Text(entry.nameSnapshot, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (source == null) {
+                        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
+                            NoteBox("这条记录暂时不能修改", "原始食物资料已不可用，无法可靠地重算营养。可以先删除这条记录，再重新记一次。")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        PrimaryButton("关闭", onDismiss, trailingArrow = false)
+                    } else {
+                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val tone = toneForFood(source.name)
+                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                        AppIcon(tone.glyph, tone.foreground, Modifier.size(24.dp), 1.8.dp)
+                                    }
+                                    Spacer(Modifier.width(11.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        Spacer(Modifier.height(2.dp))
+                                        Text("${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g · 碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            SectionTitle("放进哪一餐")
+                            Spacer(Modifier.height(6.dp))
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MealType.entries.forEach { option -> SelectPill(option.label, meal == option, onClick = { meal = option }) }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            SectionTitle("这次吃了多少")
+                            Spacer(Modifier.height(6.dp))
+                            NumberField("克数（1–2000 g）", grams, { grams = it }, Modifier.fillMaxWidth())
+                            (validation as? FoodEntryEditValidation.Invalid)?.let { invalid ->
+                                Spacer(Modifier.height(6.dp))
+                                Text(invalid.message, color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            if (validation is FoodEntryEditValidation.Valid) {
+                                val n = validation.snapshot
+                                NoteBox(
+                                    "调整后约 ${n.kcal} kcal",
+                                    "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g。保存后会按新份量重算并写入营养快照。",
+                                )
+                                if (entry.portionLabel != null && parsedGrams != entry.grams) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("克数改变后，原份量标记「${entry.portionLabel}」会被清除，避免把新份量误标成原份量。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                            }
+                            if (!changed && valid) {
+                                Spacer(Modifier.height(10.dp))
+                                Text("调整餐次或克数后即可保存。", color = Muted, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        PrimaryButton(
+                            if (changed) "保存修改" else "还没有改动",
+                            onClick = {
+                                val current = validation as? FoodEntryEditValidation.Valid ?: return@PrimaryButton
+                                parsedGrams?.let { vm.updateFood(entry.id, it, current.mealType.name); onDismiss() }
+                            },
+                            enabled = valid && changed, trailingArrow = false,
+                        )
                     }
                 }
             }

@@ -88,6 +88,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     var showExercise by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
+    var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(s.message, s.canUndoWater) {
         val message = s.message ?: return@LaunchedEffect
@@ -115,6 +116,9 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
             message = "将删除「${entry.nameSnapshot}」这条记录，今日摄入与营养汇总会随之更新。删除后无法恢复。",
             onConfirm = { vm.deleteFood(id) },
         )
+    }
+    fun requestFoodEdit(id: String) {
+        editingFood = s.entries.firstOrNull { it.id == id }
     }
     fun requestExerciseDelete(id: String) {
         val entry = s.exercises.firstOrNull { it.id == id } ?: return
@@ -161,7 +165,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
                 ) { currentTab ->
                     when (currentTab) {
                         MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD })
-                        MainTab.RECORD -> RecordScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete)
+                        MainTab.RECORD -> RecordScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete)
                         MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onReview = openReview, onDeleteWeight = ::requestWeightDelete)
                         MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview)
                     }
@@ -178,6 +182,7 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
         }
     }
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
+    editingFood?.let { entry -> EditFoodLogDialog(s, entry, vm) { editingFood = null } }
     if (showWeight) WeightDialog(s, vm, s.today) { showWeight = false }
     if (showExercise) ExerciseDialog(s, vm, s.today) { showExercise = false }
     pendingDelete?.let { request ->
@@ -595,6 +600,7 @@ private fun MealList(
     onDelete: ((String) -> Unit)?,
     showEmptyMeals: Boolean,
     managing: Boolean = false,
+    onEdit: ((String) -> Unit)? = null,
 ) {
     val grouped = entries.groupBy { it.mealType }
     val groups: List<Pair<String, List<FoodEntryEntity>>> = if (showEmptyMeals) {
@@ -656,7 +662,11 @@ private fun MealList(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !managing,
                         ) {
-                            MealEntryRow(e, compact = true, onManageDelete = if (managing) ({ onDelete(e.id) }) else null)
+                            MealEntryRow(
+                                e, compact = true,
+                                onManageEdit = if (managing && onEdit != null) ({ onEdit(e.id) }) else null,
+                                onManageDelete = if (managing) ({ onDelete(e.id) }) else null,
+                            )
                         }
                     }
                 }
@@ -666,20 +676,29 @@ private fun MealList(
 }
 
 @Composable
-private fun MealEntryRow(e: FoodEntryEntity, compact: Boolean, onManageDelete: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-            Spacer(Modifier.height(1.dp))
-            Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp)
+private fun MealEntryRow(
+    e: FoodEntryEntity,
+    compact: Boolean,
+    onManageDelete: (() -> Unit)?,
+    onManageEdit: (() -> Unit)? = null,
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 3.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                Spacer(Modifier.height(1.dp))
+                Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, fontSize = 12.sp)
+            }
+            Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
-        Text("${e.kcal} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        if (onManageDelete != null) {
-            Spacer(Modifier.width(2.dp))
-            DangerCompactButton("删除", onClick = onManageDelete)
+        if (onManageEdit != null || onManageDelete != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (onManageEdit != null) CompactButton("编辑", onClick = onManageEdit)
+                if (onManageDelete != null) {
+                    if (onManageEdit != null) Spacer(Modifier.width(2.dp))
+                    DangerCompactButton("删除", onClick = onManageDelete)
+                }
+            }
         }
     }
 }
@@ -702,6 +721,7 @@ private fun RecordScreen(
     onExercise: () -> Unit,
     onWater: () -> Unit,
     onUndoWater: () -> Unit,
+    onEditFood: (String) -> Unit,
     onDeleteFood: (String) -> Unit,
     onDeleteExercise: (String) -> Unit,
 ) {
@@ -754,7 +774,7 @@ private fun RecordScreen(
             if (entries.isNotEmpty()) ManageToggle(managingFood, onClick = { managingFood = !managingFood })
         }
         Spacer(Modifier.height(4.dp))
-        MealList(entries, onAdd = onFood, onDelete = onDeleteFood, showEmptyMeals = true, managing = managingFood)
+        MealList(entries, onAdd = onFood, onDelete = onDeleteFood, showEmptyMeals = true, managing = managingFood, onEdit = onEditFood)
         Spacer(Modifier.height(10.dp))
         Text("喝水与运动", style = MaterialTheme.typography.titleLarge, color = Ink)
         Spacer(Modifier.height(10.dp))
