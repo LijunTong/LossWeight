@@ -241,11 +241,14 @@ private fun QingheBottomBar(
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = Dimens.FloatingNavBottomGap)) {
+    Box(
+        modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(start = Dimens.FloatingNavSideInset, end = Dimens.FloatingNavSideInset, bottom = Dimens.FloatingNavBottomGap),
+    ) {
         val shape = AppShapes.FloatingNav
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
-                .softShadow(shape, 18.dp)
+                .softShadow(shape, 14.dp)
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .99f), Paper.copy(alpha = .975f))))
                 .border(1.dp, Color.White.copy(alpha = .92f), shape),
@@ -262,7 +265,7 @@ private fun QingheBottomBar(
             Box(
                 Modifier.align(Alignment.CenterStart)
                     .offset { IntOffset(6.dp.roundToPx() + indicatorX.roundToPx(), 0) }
-                    .padding(vertical = 6.dp).width(slotWidth).fillMaxHeight().clip(AppShapes.FloatingNavIndicator)
+                    .padding(vertical = 4.dp).width(slotWidth).fillMaxHeight().clip(AppShapes.FloatingNavIndicator)
                     .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -275,14 +278,14 @@ private fun QingheBottomBar(
         val circle = CircleShape
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(54.dp).softShadow(circle, 14.dp)
+            Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(Dimens.FloatingNavPlusSize).softShadow(circle, 12.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
-            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(25.dp).rotate(rotation), 2.2.dp)
+            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
@@ -296,9 +299,9 @@ private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, mo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        NavGlyphIcon(item, tint, Modifier.size(Dimens.Icon), if (selected) 2.15f else 1.9f)
-        Spacer(Modifier.height(3.dp))
-        Text(item.label, fontSize = 12.sp, lineHeight = 14.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (selected) 2.15f else 1.9f)
+        Spacer(Modifier.height(2.dp))
+        Text(item.label, fontSize = 12.sp, lineHeight = 13.sp, color = tint, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
