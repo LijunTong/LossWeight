@@ -11,4 +11,7 @@
     <string name="meal_snack">加餐</string>
     <string name="meal_frequent_title">这一餐常吃</string>
     <string name="meal_select_hint">先选这一餐是哪一个</string>
+    <string name="splash_jian">减</string>
+    <string name="splash_fei">肥</string>
+    <string name="splash_caption">慢慢来，会变轻的。</string>
 </resources>
