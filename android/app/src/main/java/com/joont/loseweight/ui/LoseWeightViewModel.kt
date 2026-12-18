@@ -110,8 +110,10 @@ data class AppUiState(
         }
     val needsOnboarding: Boolean get() = consent == null || screening == null || (profile == null && !manualOnly)
     val manualOnly: Boolean get() = screeningResultOrNull?.status == com.joont.loseweight.domain.rules.ScreeningStatus.MANUAL_ONLY
+    /** 当日计划始终取最新 ACTIVE：新计划一旦生成即供今天使用，旧计划不再造成当日空窗。 */
     fun planFor(day: LocalDate = today): PlanEntity? =
-        plans.filter { it.status != "SUPERSEDED" && it.effectiveFromEpochDay <= day.toEpochDay() }.maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.createdAtMillis })
+        plans.filter { it.status == "ACTIVE" }
+            .maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.updatedAtMillis }.thenBy { it.createdAtMillis })
 }
 
 class LoseWeightViewModel(

@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -285,7 +286,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         label = "mainTab",
                     ) { currentTab ->
                         when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onDaySelected = { epoch -> selectedEpochDay = epoch; tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { showFood = true }, onWeight = { showWeight = true }, onExercise = { showExercise = true }, onSteps = { showSteps = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                             MainTab.TREND -> TrendScreen(s, onWeight = { showWeight = true }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                             MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it })
@@ -490,8 +491,6 @@ private fun GreetingHeader(name: String, today: LocalDate) {
             "$prefix · ${today.monthValue}月${today.dayOfMonth}日 周$weekday",
             color = Muted, fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
         )
-        Spacer(Modifier.height(5.dp))
-        Text("今天，也好好照顾自己。", style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 33.sp, lineHeight = 43.sp)
     }
 }
 
@@ -555,14 +554,12 @@ private fun TodayScreen(
     onSteps: () -> Unit,
     onWater: () -> Unit,
     onRecord: () -> Unit,
-    onDaySelected: (Long) -> Unit,
     onCreatePlan: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         GreetingHeader(name, s.today)
-        WeekStrip(s, s.today.toEpochDay(), onDaySelected)
         if (plan == null) {
             SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -677,7 +674,7 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                 Spacer(Modifier.width(6.dp))
                 Text("今日摄入卡路里", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .3.sp)
                 Spacer(Modifier.weight(1f))
-                TinyTag(if (plan.effectiveFromEpochDay > s.today.toEpochDay()) "新预算明天生效" else stageLabel, Color.White.copy(alpha = .10f), Lime)
+                TinyTag(stageLabel, Color.White.copy(alpha = .10f), Lime)
             }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1127,7 +1124,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
                 label = "trendRangeChart",
             ) { days ->
                 val visibleWeights = s.weights.filter { it.epochDay in (todayEpoch - days + 1)..todayEpoch }
-                WeightChart(visibleWeights, todayEpoch, days, showRawPoints, Modifier.fillMaxWidth())
+                WeightChart(visibleWeights, todayEpoch, days, showRawPoints, s.profile?.currentWeightGoalKg, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1298,7 +1295,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onDeleteWeight: (St
 }
 
 @Composable
-private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rangeDays: Int, showRawPoints: Boolean, modifier: Modifier) {
+private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rangeDays: Int, showRawPoints: Boolean, targetWeightKg: Double?, modifier: Modifier) {
     if (weights.isEmpty()) {
         Box(modifier.height(182.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceSoft.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1320,7 +1317,8 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
     val rawMax = sorted.maxOf { it.weightKg }
     val avgMin = avgSeries.minOf { it.second }
     val avgMax = avgSeries.maxOf { it.second }
-    val lo0 = minOf(rawMin, avgMin); val hi0 = maxOf(rawMax, avgMax)
+    val lo0 = minOf(rawMin, avgMin, targetWeightKg ?: Double.MAX_VALUE)
+    val hi0 = maxOf(rawMax, avgMax, targetWeightKg ?: -Double.MAX_VALUE)
     val pad = max(0.35, (hi0 - lo0) * 0.22)
     val lo = lo0 - pad; val hi = hi0 + pad
     val startEpoch = todayEpoch - rangeDays + 1
@@ -1328,7 +1326,8 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
     val yOf = { v: Double -> ((hi - v) / (hi - lo)).toFloat() }
     val chartDescription = "体重趋势图，近 $rangeDays 天共 ${sorted.size} 次称重。" +
         "原始读数最低 ${"%.1f".format(Locale.US, rawMin)} 千克，最高 ${"%.1f".format(Locale.US, rawMax)} 千克。" +
-        "7 日均线最新为 ${"%.2f".format(Locale.US, avgSeries.last().second)} 千克。"
+        "7 日均线最新为 ${"%.2f".format(Locale.US, avgSeries.last().second)} 千克。" +
+        (targetWeightKg?.let { "目标体重 ${"%.1f".format(Locale.US, it)} 千克，图中虚线为参考线。" } ?: "")
     Column(modifier) {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(37.dp).height(166.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -1347,6 +1346,13 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                 for (i in 0..2) {
                     val y = topPad + drawH * i / 2f
                     drawLine(Line.copy(alpha = .8f), Offset(0f, y), Offset(w, y), 1.dp.toPx())
+                }
+                if (targetWeightKg != null && targetWeightKg.isFinite()) {
+                    val y = topPad + yOf(targetWeightKg) * drawH
+                    drawLine(
+                        ApricotStrong.copy(alpha = .85f), Offset(0f, y), Offset(w, y), 1.6.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
+                    )
                 }
                 if (avgSeries.size >= 2) {
                     val pts = avgSeries.map { xy(it.first, it.second) }
@@ -1378,6 +1384,14 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
             val midDate = LocalDate.ofEpochDay((startEpoch + endEpoch) / 2)
             listOf("${startDate.monthValue}/${startDate.dayOfMonth}", "${midDate.monthValue}/${midDate.dayOfMonth}", "今天").forEach {
                 Text(it, color = Faint, fontSize = 12.sp)
+            }
+        }
+        if (targetWeightKg != null && targetWeightKg.isFinite()) {
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(14.dp).height(2.dp).background(ApricotStrong))
+                Spacer(Modifier.width(6.dp))
+                Text("目标体重 ${"%.1f".format(Locale.US, targetWeightKg)} kg", color = Muted, fontSize = 11.sp)
             }
         }
     }
@@ -1444,26 +1458,8 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             onReview = onReview,
             onEditName = { editName = true },
             onEditProfile = { editProfile = true },
+            onRedoScreening = onRedoScreening,
         )
-        Spacer(Modifier.height(20.dp))
-        SectionLabel("筛查状态")
-        Spacer(Modifier.height(8.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
-            val statusText = when (s.screeningResultOrNull?.status) {
-                com.joont.loseweight.domain.rules.ScreeningStatus.PASSED -> "筛查已通过，可按保守估算计划执行。"
-                com.joont.loseweight.domain.rules.ScreeningStatus.BLOCKED -> "筛查命中需要注意的情况，当前不生成减脂计划。请先咨询专业人士。"
-                com.joont.loseweight.domain.rules.ScreeningStatus.MANUAL_ONLY -> "你选择了仅记录模式，当前不生成减脂计划。"
-                com.joont.loseweight.domain.rules.ScreeningStatus.NOT_STARTED -> "尚未完成筛查，当前不生成减脂计划。"
-                null -> "尚未取得筛查结果。"
-            }
-            Text("筛查状态", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(statusText, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("这里只显示结果，不保存你的逐题回答。", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-            Spacer(Modifier.height(9.dp))
-            SecondaryButton("重新筛查", onClick = onRedoScreening, modifier = Modifier.fillMaxWidth(), leadingGlyph = AppGlyph.SHIELD)
-        }
         Spacer(Modifier.height(20.dp))
         SectionLabel("日常目标")
         Spacer(Modifier.height(8.dp))
@@ -1689,7 +1685,7 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
 }
 
 @Composable
-private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit, onEditName: () -> Unit, onEditProfile: () -> Unit) {
+private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit, onEditName: () -> Unit, onEditProfile: () -> Unit, onRedoScreening: () -> Unit) {
     val profile = s.profile
     val shape = RoundedCornerShape(20.dp)
     Box(
@@ -1790,7 +1786,10 @@ private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit,
                     }
                 }
                 Spacer(Modifier.height(13.dp))
-                DarkCardAction("调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DarkCardAction("调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.weight(1.6f))
+                    DarkCardAction("重新筛查", AppGlyph.SHIELD, onRedoScreening, Modifier.weight(1f))
+                }
             } else {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .065f))
@@ -1811,7 +1810,10 @@ private fun MeRecordCard(s: AppUiState, plan: PlanEntity?, onReview: () -> Unit,
                     }
                 }
                 Spacer(Modifier.height(13.dp))
-                DarkCardAction(if (profile == null) "填写身体档案" else "调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DarkCardAction(if (profile == null) "填写身体档案" else "调整身体档案与目标", AppGlyph.SCALE, onEditProfile, Modifier.weight(1.6f))
+                    DarkCardAction("重新筛查", AppGlyph.SHIELD, onRedoScreening, Modifier.weight(1f))
+                }
             }
         }
     }
