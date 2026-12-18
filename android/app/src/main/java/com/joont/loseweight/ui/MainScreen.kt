@@ -2229,7 +2229,7 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
             Text(trailingText, color = Green800, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(3.dp))
         }
-        AppIcon(AppGlyph.ARROW_RIGHT, Muted, Modifier.size(12.dp), 1.8.dp)
+        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
     }
 }
 
@@ -2296,8 +2296,6 @@ private fun MeRecordCard(
                         color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text("改名", color = Green700, style = AppText.Body, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
                     if (profile == null) "只记录，不生成减脂计划"
@@ -2336,10 +2334,16 @@ private fun MeRecordCard(
                 CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true, fillWidth = true)
                 CompactButton("本周回顾", onReview, Modifier.weight(1f), fillWidth = true)
             }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
-                CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
+            var showMore by remember { mutableStateOf(false) }
+            TextButton(onClick = { showMore = !showMore }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showMore) "收起" else "更多设置", color = Muted, style = AppText.Label, fontWeight = FontWeight.Medium)
+            }
+            if (showMore) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
+                    CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
+                }
+                Spacer(Modifier.height(8.dp))
             }
         } else {
             SoftCard(
@@ -2370,7 +2374,7 @@ private fun MeRecordCard(
 private fun MePlanProgressRow(label: String, value: String, fraction: Float, trailing: String, showBar: Boolean = true) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Muted, style = AppText.Body, modifier = Modifier.width(34.dp))
-        Text(value, color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold)
+        Text(value, color = Ink, style = AppText.Title, fontWeight = FontWeight.Medium, fontFamily = DisplayFont)
         if (showBar) {
             Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
                 if (fraction > 0f) {

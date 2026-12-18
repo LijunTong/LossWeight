@@ -319,20 +319,14 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
     }
     Box(Modifier.fillMaxSize().background(Bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 22.dp)) {
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BrandMark()
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-            HeroPlate(Modifier.fillMaxWidth().height(252.dp))
+            Spacer(Modifier.statusBarsPadding().height(44.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { BrandWordmark(size = 76.dp) }
+            Spacer(Modifier.height(30.dp))
             Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-                Spacer(Modifier.height(9.dp))
-                Text("把健康，\n吃成一件小事。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 43.sp, lineHeight = 53.sp)
+                Text("把减肥，\n变成一件小事。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 43.sp, lineHeight = 53.sp)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "不催你瘦得快，陪你好好吃饭。",
+                    "不催你瘦得快，陪你一天天变轻。",
                     color = InkSoft, fontSize = 14.sp, lineHeight = 24.sp,
                 )
                 Spacer(Modifier.height(22.dp))
@@ -375,14 +369,7 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                     Spacer(Modifier.width(5.dp))
                     Text("数据只保存在这台手机 · 不上传", color = Muted, fontSize = 12.sp)
                 }
-                Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .58f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(
-                        "本工具不是医生，不替代诊断或治疗；孕期、进食障碍、慢性病或近期体检异常，请先咨询专业人士。数据只保存在这台手机，你可以随时在「我的」查看说明或清空本地数据。",
-                        color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
-                    )
-                }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
             }
         }
     }
@@ -404,141 +391,6 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
             confirmButton = { TextButton(onClick = { vm.confirmRestore() }, enabled = !s.backupBusy) { Text("覆盖并恢复", color = Green700, fontWeight = FontWeight.SemiBold) } },
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
         )
-    }
-}
-
-@Composable
-private fun HeroPlate(modifier: Modifier = Modifier) {
-    Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // 暖橙晨光
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Apricot.copy(alpha = .68f), ApricotSoft.copy(alpha = .58f), Color.Transparent),
-                    center = Offset(w * .67f, h * .37f), radius = w * .40f,
-                ),
-                radius = w * .40f, center = Offset(w * .67f, h * .37f),
-            )
-            // 远山与草地
-            val hillBack = Path().apply {
-                moveTo(0f, h * .83f)
-                cubicTo(w * .2f, h * .72f, w * .46f, h * .73f, w * .66f, h * .82f)
-                cubicTo(w * .8f, h * .88f, w * .92f, h * .84f, w, h * .78f)
-                lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(hillBack, Brush.verticalGradient(listOf(Green100.copy(alpha = .78f), Green100.copy(alpha = .2f)), startY = h * .7f, endY = h))
-            val hillFront = Path().apply {
-                moveTo(0f, h * .9f)
-                cubicTo(w * .26f, h * .78f, w * .5f, h * .84f, w * .78f, h * .9f)
-                cubicTo(w * .88f, h * .92f, w * .95f, h * .9f, w, h * .86f)
-                lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(hillFront, Green100.copy(alpha = .55f))
-
-            // 晨光小星点
-            drawCircle(ApricotStrong.copy(alpha = .65f), w * .012f, Offset(w * .18f, h * .52f))
-            drawCircle(Sun, w * .012f, Offset(w * .82f, h * .31f))
-            drawCircle(Sun.copy(alpha = .9f), w * .009f, Offset(w * .84f, h * .59f))
-            drawLine(Sun.copy(alpha = .8f), Offset(w * .12f, h * .38f), Offset(w * .12f, h * .41f), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(Sun.copy(alpha = .8f), Offset(w * .105f, h * .395f), Offset(w * .135f, h * .395f), 2.dp.toPx(), StrokeCap.Round)
-
-            // 右上方飘动的鼠尾草叶
-            fun leaf(color: Color, cx: Float, cy: Float, length: Float, angle: Float) {
-                val p = Path().apply {
-                    moveTo(cx - length * .5f, cy)
-                    quadraticTo(cx, cy - length * .34f, cx + length * .5f, cy)
-                    quadraticTo(cx, cy + length * .34f, cx - length * .5f, cy)
-                    close()
-                }
-                rotate(angle, Offset(cx, cy)) { drawPath(p, color) }
-            }
-            val leafX = w * .86f; val leafY = h * .26f
-            drawLine(Green700.copy(alpha = .75f), Offset(leafX - w * .09f, leafY + h * .12f), Offset(leafX + w * .02f, leafY - h * .07f), 2.dp.toPx(), StrokeCap.Round)
-            leaf(Green700, leafX, leafY, w * .085f, -24f)
-            leaf(Green600, leafX - w * .045f, leafY + h * .055f, w * .075f, -62f)
-            leaf(Green800, leafX + w * .042f, leafY + h * .06f, w * .06f, 22f)
-
-            // 碗与食物
-            val cx = w * .43f
-            val cy = h * .58f
-            val bw = w * .62f
-            val bh = w * .19f
-            drawOval(Green900.copy(alpha = .10f), Offset(cx - bw * .47f, cy + bh * .8f), Size(bw * .94f, h * .13f))
-            val bowl = Path().apply {
-                moveTo(cx - bw * .5f, cy + bh * .05f)
-                cubicTo(cx - bw * .46f, cy + bh * 1.15f, cx - bw * .25f, cy + bh * 1.45f, cx, cy + bh * 1.5f)
-                cubicTo(cx + bw * .25f, cy + bh * 1.45f, cx + bw * .46f, cy + bh * 1.15f, cx + bw * .5f, cy + bh * .05f)
-                close()
-            }
-            drawPath(bowl, Brush.verticalGradient(listOf(Color(0xFFFFFEF8), Color(0xFFECE9DD)), startY = cy, endY = cy + bh * 1.5f))
-            drawPath(bowl, Color.White.copy(alpha = .7f), style = Stroke(width = 1.4.dp.toPx()))
-            // 碗足
-            drawRoundRect(
-                Color(0xFFE6E3D6), Offset(cx - bw * .19f, cy + bh * 1.43f), Size(bw * .38f, bh * .25f),
-                androidx.compose.ui.geometry.CornerRadius(bh * .12f),
-            )
-            // 碗沿
-            drawOval(Color(0xFFFDFBF4), Offset(cx - bw * .5f, cy - bh * .45f), Size(bw, bh))
-            drawOval(Color(0xFFFFF6E1), Offset(cx - bw * .43f, cy - bh * .32f), Size(bw * .86f, bh * .72f))
-            drawOval(Color(0xFFF5DDC0), Offset(cx - bw * .40f, cy - bh * .26f), Size(bw * .80f, bh * .57f))
-
-            // 燕麦与谷物底
-            drawOval(Color(0xFFF0D7B2), Offset(cx - bw * .28f, cy - bh * .12f), Size(bw * .56f, bh * .36f))
-            val seeds = listOf(
-                Triple(-.24f, -.03f, Sun), Triple(-.19f, .065f, Color(0xFFD9B78A)), Triple(-.08f, .08f, Sun),
-                Triple(.02f, .03f, Color(0xFFD9B78A)), Triple(.11f, .085f, Sun), Triple(.22f, .03f, Color(0xFFD9B78A)),
-                Triple(-.12f, -.02f, Color(0xFFD9B78A)), Triple(.18f, -.02f, Sun), Triple(-.26f, .07f, Color.White.copy(.7f)),
-                Triple(.26f, .075f, Sun), Triple(-.02f, .12f, Color(0xFFD9B78A)),
-            )
-            seeds.forEach { (dx, dy, color) ->
-                drawCircle(color, w * .0075f, Offset(cx + bw * dx, cy + bh * dy))
-            }
-            // 牛油果/黄瓜片
-            fun cucumber(x: Float, y: Float, r: Float) {
-                drawCircle(Green700, r, Offset(x, y))
-                drawCircle(Color(0xFFD5E5A5), r * .78f, Offset(x, y))
-                drawCircle(Color(0xFF8AB36F), r * .55f, Offset(x, y), style = Stroke(width = 1.2.dp.toPx()))
-                for (i in 0 until 6) {
-                    val a = Math.PI.toFloat() * i / 3f
-                    drawCircle(Green700.copy(alpha = .75f), r * .07f, Offset(x + cos(a) * r * .32f, y + sin(a) * r * .32f))
-                }
-            }
-            cucumber(cx + bw * .18f, cy + bh * .06f, w * .041f)
-            cucumber(cx + bw * .255f, cy + bh * .13f, w * .028f)
-            // 溏心蛋
-            val eggX = cx - bw * .105f; val eggY = cy + bh * .06f
-            rotate(-18f, Offset(eggX, eggY)) {
-                drawOval(Color(0xFFFFFEF8), Offset(eggX - w * .055f, eggY - w * .039f), Size(w * .11f, w * .078f))
-                drawCircle(Color(0xFFF4C760), w * .023f, Offset(eggX + w * .006f, eggY))
-                drawCircle(Color.White.copy(alpha = .5f), w * .006f, Offset(eggX - w * .002f, eggY - w * .008f))
-            }
-            // 毛豆与番茄
-            listOf(
-                Triple(-.30f, .09f, Green600), Triple(-.20f, .125f, Green600), Triple(.08f, .12f, Green700),
-                Triple(.31f, .09f, Green600), Triple(-.06f, .07f, Color(0xFFCB8B55)), Triple(.03f, .055f, Color(0xFFD7A36D)),
-            ).forEach { (dx, dy, color) ->
-                drawOval(color, Offset(cx + bw * dx - w * .013f, cy + bh * dy - w * .009f), Size(w * .026f, w * .019f))
-            }
-            drawCircle(Color(0xFFE47755), w * .015f, Offset(cx - bw * .025f, cy + bh * .112f))
-            drawCircle(Color(0xFFFFC58A), w * .004f, Offset(cx - bw * .025f - w * .004f, cy + bh * .112f - w * .004f))
-            // 碗边香草叶
-            leaf(Green700, cx - bw * .36f, cy - bh * .04f, w * .065f, 50f)
-            leaf(Green600, cx - bw * .33f, cy - bh * .16f, w * .05f, -25f)
-            // 碗身高光
-            drawArc(Color.White.copy(alpha = .85f), 56f, 54f, false, Offset(cx - bw * .34f, cy + bh * .42f), Size(bw * .68f, bh * 1.55f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-        }
-        Surface(
-            color = Paper.copy(alpha = .94f), shape = RoundedCornerShape(50), shadowElevation = 6.dp,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 44.dp),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Green600))
-                Spacer(Modifier.width(6.dp))
-                Text("12 周温和计划", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 }
 

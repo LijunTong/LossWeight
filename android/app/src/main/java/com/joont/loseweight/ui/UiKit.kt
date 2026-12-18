@@ -58,7 +58,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class AppGlyph {
-    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
+    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO,
 }
@@ -132,6 +132,9 @@ fun AppIcon(
             AppGlyph.ARROW_BACK -> {
                 line(.84f, .5f, .16f, .5f)
                 path { moveTo(w * .42f, h * .24f); lineTo(w * .16f, h * .5f); lineTo(w * .42f, h * .76f) }
+            }
+            AppGlyph.CHEVRON_RIGHT -> {
+                path { moveTo(w * .38f, h * .22f); lineTo(w * .64f, h * .5f); lineTo(w * .38f, h * .78f) }
             }
             AppGlyph.SEARCH -> {
                 drawCircle(tint, w * .25f, at(.43f, .43f), style = stroke)
