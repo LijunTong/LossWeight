@@ -1,68 +1,68 @@
 ﻿id,name,category,provenance_type,dataset,fdc_id,data_type,fdc_description,kcal/100g,protein/100g,fat/100g,carbs/100g,recipe_ingredients,cooked_grams,note
-cn_grain_rice_white_raw,大米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168877,sr_legacy_food,"Rice, white, long-grain, regular, raw, enriched",365,7.1,0.7,80.0,,,
+cn_grain_rice_white_raw,大米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168877,sr_legacy_food,"Rice, white, long-grain, regular, raw, enriched",365,7.1,0.7,80.0,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_rice_white_cooked,白米饭（熟）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708408,survey_fndds_food,"Rice, white, cooked, no added fat",129,2.7,0.3,28.0,,,
-cn_grain_brown_rice_raw,糙米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169703,sr_legacy_food,"Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",367,7.5,3.2,76.3,,,
+cn_grain_brown_rice_raw,糙米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169703,sr_legacy_food,"Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",367,7.5,3.2,76.3,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_brown_rice_cooked,糙米饭（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169704,sr_legacy_food,"Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",123,2.7,1.0,25.6,,,
-cn_grain_glutinous_rice_raw,糯米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168883,sr_legacy_food,"Rice, white, glutinous, unenriched, uncooked",370,6.8,0.6,81.7,,,
+cn_grain_glutinous_rice_raw,糯米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168883,sr_legacy_food,"Rice, white, glutinous, unenriched, uncooked",370,6.8,0.6,81.7,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_glutinous_rice_cooked,糯米饭（熟）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708422,survey_fndds_food,"Rice, white, cooked, glutinous",96,2.0,0.2,21.0,,,
 cn_grain_white_congee,白粥,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708418,survey_fndds_food,Congee,39,0.8,0.1,8.4,,,
 cn_grain_congee_egg,鸡蛋粥,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708984,survey_fndds_food,"Congee, with egg",60,3.1,2.1,6.9,,,FNDDS 混合粥。
 cn_grain_congee_vegetables,蔬菜粥,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708983,survey_fndds_food,"Congee, with vegetables",38,1.1,0.1,7.9,,,
 cn_grain_instant_oats_plain_raw,即食燕麦片（干，无调味强化）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),171661,sr_legacy_food,"Cereals, oats, instant, fortified, plain, dry",362,11.9,6.9,69.5,,,
-cn_grain_oats_rolled_raw,燕麦片（快熟/大片，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),173904,sr_legacy_food,"Cereals, oats, regular and quick, not fortified, dry",379,13.2,6.5,67.7,,,
+cn_grain_oats_rolled_raw,燕麦片（快熟/大片，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),173904,sr_legacy_food,"Cereals, oats, regular and quick, not fortified, dry",379,13.2,6.5,67.7,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_oatmeal_cooked,燕麦粥（水煮）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),173905,sr_legacy_food,"Cereals, oats, regular and quick, unenriched, cooked with water (includes boiling and microwaving), without salt",71,2.5,1.5,12.0,,,
 cn_grain_oatmeal_cinnamon_instant,即食燕麦粥（肉桂香料，干粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),173906,sr_legacy_food,"Cereals, oats, instant, fortified, with cinnamon and spice, prepared with water",96,2.4,1.2,19.0,,,
-cn_grain_millet_raw,小米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169702,sr_legacy_food,"Millet, raw",378,11.0,4.2,72.9,,,
+cn_grain_millet_raw,小米（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169702,sr_legacy_food,"Millet, raw",378,11.0,4.2,72.9,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_millet_cooked,小米（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168871,sr_legacy_food,"Millet, cooked",119,3.5,1.0,23.7,,,
-cn_grain_flour_all_purpose,中筋面粉（通用小麦粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168894,sr_legacy_food,"Wheat flour, white, all-purpose, enriched, bleached",364,10.3,1.0,76.3,,,
-cn_grain_flour_bread,高筋面粉（面包粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168896,sr_legacy_food,"Wheat flour, white, bread, enriched",361,12.0,1.7,72.5,,,
-cn_grain_flour_cake,低筋面粉（蛋糕粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169723,sr_legacy_food,"Wheat flour, white, cake, enriched",362,8.2,0.9,78.0,,,
-cn_grain_flour_whole_wheat,全麦面粉,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168944,sr_legacy_food,"Wheat flour, whole-grain, soft wheat",332,9.6,2.0,74.5,,,
-cn_grain_cornmeal_degermed,玉米面（精制，黄色）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168929,sr_legacy_food,"Cornmeal, degermed, unenriched, yellow",370,7.1,1.8,79.5,,,
-cn_grain_cornmeal_whole_grain,玉米面（全谷物，黄色）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169697,sr_legacy_food,"Cornmeal, whole-grain, yellow",362,8.1,3.6,76.9,,,
-cn_grain_cornstarch,玉米淀粉,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169698,sr_legacy_food,Cornstarch,381,0.3,0.1,91.3,,,
-cn_grain_sorghum,高粱米,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169716,sr_legacy_food,Sorghum grain,329,10.6,3.5,72.1,,,
-cn_grain_barley_pearled_raw,大麦仁（珍珠麦，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170284,sr_legacy_food,"Barley, pearled, raw",352,9.9,1.2,77.7,,,
+cn_grain_flour_all_purpose,中筋面粉（通用小麦粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168894,sr_legacy_food,"Wheat flour, white, all-purpose, enriched, bleached",364,10.3,1.0,76.3,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_flour_bread,高筋面粉（面包粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168896,sr_legacy_food,"Wheat flour, white, bread, enriched",361,12.0,1.7,72.5,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_flour_cake,低筋面粉（蛋糕粉）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169723,sr_legacy_food,"Wheat flour, white, cake, enriched",362,8.2,0.9,78.0,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_flour_whole_wheat,全麦面粉,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168944,sr_legacy_food,"Wheat flour, whole-grain, soft wheat",332,9.6,2.0,74.5,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_cornmeal_degermed,玉米面（精制，黄色）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168929,sr_legacy_food,"Cornmeal, degermed, unenriched, yellow",370,7.1,1.8,79.5,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_cornmeal_whole_grain,玉米面（全谷物，黄色）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169697,sr_legacy_food,"Cornmeal, whole-grain, yellow",362,8.1,3.6,76.9,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_cornstarch,玉米淀粉,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169698,sr_legacy_food,Cornstarch,381,0.3,0.1,91.3,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_sorghum,高粱米,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169716,sr_legacy_food,Sorghum grain,329,10.6,3.5,72.1,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_barley_pearled_raw,大麦仁（珍珠麦，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170284,sr_legacy_food,"Barley, pearled, raw",352,9.9,1.2,77.7,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_barley_pearled_cooked,大麦仁（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170285,sr_legacy_food,"Barley, pearled, cooked",123,2.3,0.4,28.2,,,
-cn_grain_buckwheat_groats_raw,荞麦仁（烤制，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170685,sr_legacy_food,"Buckwheat groats, roasted, dry",346,11.7,2.7,75.0,,,
+cn_grain_buckwheat_groats_raw,荞麦仁（烤制，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170685,sr_legacy_food,"Buckwheat groats, roasted, dry",346,11.7,2.7,75.0,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_buckwheat_groats_cooked,荞麦仁（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170686,sr_legacy_food,"Buckwheat groats, roasted, cooked",92,3.4,0.6,19.9,,,
-cn_grain_quinoa_raw,藜麦（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168874,sr_legacy_food,"Quinoa, uncooked",368,14.1,6.1,64.2,,,
+cn_grain_quinoa_raw,藜麦（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168874,sr_legacy_food,"Quinoa, uncooked",368,14.1,6.1,64.2,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_quinoa_cooked,藜麦（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168917,sr_legacy_food,"Quinoa, cooked",120,4.4,1.9,21.3,,,
-cn_grain_rye,黑麦粒,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168884,sr_legacy_food,Rye grain,338,10.3,1.6,75.9,,,
-cn_grain_bulgur_raw,布格麦（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170688,sr_legacy_food,"Bulgur, dry",342,12.3,1.3,75.9,,,
+cn_grain_rye,黑麦粒,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168884,sr_legacy_food,Rye grain,338,10.3,1.6,75.9,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_bulgur_raw,布格麦（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170688,sr_legacy_food,"Bulgur, dry",342,12.3,1.3,75.9,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_bulgur_cooked,布格麦（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170287,sr_legacy_food,"Bulgur, cooked",83,3.1,0.2,18.6,,,
-cn_grain_couscous_raw,蒸粗麦粉（库斯库斯，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169699,sr_legacy_food,"Couscous, dry",376,12.8,0.6,77.4,,,
+cn_grain_couscous_raw,蒸粗麦粉（库斯库斯，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169699,sr_legacy_food,"Couscous, dry",376,12.8,0.6,77.4,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_couscous_cooked,蒸粗麦粉（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169700,sr_legacy_food,"Couscous, cooked",112,3.8,0.2,23.2,,,
-cn_grain_amaranth_raw,苋菜籽（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170682,sr_legacy_food,"Amaranth grain, uncooked",371,13.6,7.0,65.3,,,
+cn_grain_amaranth_raw,苋菜籽（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170682,sr_legacy_food,"Amaranth grain, uncooked",371,13.6,7.0,65.3,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_amaranth_cooked,苋菜籽（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170683,sr_legacy_food,"Amaranth grain, cooked",102,3.8,1.6,18.7,,,
 cn_grain_spelt_cooked,斯佩尔特小麦（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169746,sr_legacy_food,"Spelt, cooked",127,5.5,0.9,26.4,,,
 cn_grain_wheat_germ,小麦胚芽,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168892,sr_legacy_food,"Wheat germ, crude",360,23.2,9.7,51.8,,,
 cn_grain_oat_bran,燕麦麸,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168872,sr_legacy_food,"Oat bran, raw",246,17.3,7.0,66.2,,,
-cn_grain_tapioca_pearls,西米（木薯珍珠，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169717,sr_legacy_food,"Tapioca, pearl, dry",358,0.2,0.0,88.7,,,
-cn_grain_cassava_raw,木薯（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169985,sr_legacy_food,"Cassava, raw",160,1.4,0.3,38.1,,,
-cn_grain_potato_raw,马铃薯（土豆，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170026,sr_legacy_food,"Potatoes, flesh and skin, raw",77,2.1,0.1,17.5,,,
+cn_grain_tapioca_pearls,西米（木薯珍珠，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169717,sr_legacy_food,"Tapioca, pearl, dry",358,0.2,0.0,88.7,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_cassava_raw,木薯（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169985,sr_legacy_food,"Cassava, raw",160,1.4,0.3,38.1,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_potato_raw,马铃薯（土豆，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170026,sr_legacy_food,"Potatoes, flesh and skin, raw",77,2.1,0.1,17.5,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_potato_baked,烤马铃薯（带皮）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170093,sr_legacy_food,"Potatoes, baked, flesh and skin, without salt",93,2.5,0.1,21.2,,,
-cn_grain_sweet_potato_raw,红薯（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168482,sr_legacy_food,"Sweet potato, raw, unprepared (Includes foods for USDA's Food Distribution Program)",86,1.6,0.1,20.1,,,
+cn_grain_sweet_potato_raw,红薯（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168482,sr_legacy_food,"Sweet potato, raw, unprepared (Includes foods for USDA's Food Distribution Program)",86,1.6,0.1,20.1,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_sweet_potato_baked,烤红薯（带皮）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168483,sr_legacy_food,"Sweet potato, cooked, baked in skin, flesh, without salt",90,2.0,0.2,20.7,,,
 cn_grain_sweet_potato_boiled,水煮红薯（去皮）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168484,sr_legacy_food,"Sweet potato, cooked, boiled, without skin",76,1.4,0.1,17.7,,,
-cn_grain_taro_raw,芋头（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169308,sr_legacy_food,"Taro, raw",112,1.5,0.2,26.5,,,
+cn_grain_taro_raw,芋头（生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169308,sr_legacy_food,"Taro, raw",112,1.5,0.2,26.5,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_taro_cooked,芋头（熟，不加盐）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168486,sr_legacy_food,"Taro, cooked, without salt",142,0.5,0.1,34.6,,,
-cn_grain_yam_raw,山药（大薯，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170071,sr_legacy_food,"Yam, raw",118,1.5,0.2,27.9,,,"对应 FDC 'Yam, raw'（薯蓣属大薯）；与国产细长山药品种可能不同，数值为近似参考。"
+cn_grain_yam_raw,山药（大薯，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170071,sr_legacy_food,"Yam, raw",118,1.5,0.2,27.9,,,"对应 FDC 'Yam, raw'（薯蓣属大薯）；与国产细长山药品种可能不同，数值为近似参考。；已从记餐库移除，仅作配方追溯原料"
 cn_grain_yam_cooked,山药（大薯，熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),170072,sr_legacy_food,"Yam, cooked, boiled, drained, or baked, without salt",116,1.5,0.1,27.5,,,"对应 FDC 'Yam, cooked, boiled, drained, or baked, without salt'。"
-cn_grain_egg_noodles_dry,鸡蛋面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169731,sr_legacy_food,"Noodles, egg, dry, enriched",384,14.2,4.4,71.3,,,
+cn_grain_egg_noodles_dry,鸡蛋面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169731,sr_legacy_food,"Noodles, egg, dry, enriched",384,14.2,4.4,71.3,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_egg_noodles_cooked,鸡蛋面（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169732,sr_legacy_food,"Noodles, egg, enriched, cooked",138,4.5,2.1,25.2,,,
-cn_grain_soba_dry,荞麦面（日式，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168906,sr_legacy_food,"Noodles, japanese, soba, dry",336,14.4,0.7,74.6,,,
+cn_grain_soba_dry,荞麦面（日式，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168906,sr_legacy_food,"Noodles, japanese, soba, dry",336,14.4,0.7,74.6,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_soba_cooked,荞麦面（日式，熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168907,sr_legacy_food,"Noodles, japanese, soba, cooked",99,5.1,0.1,21.4,,,
-cn_grain_somen_dry,日式素面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168908,sr_legacy_food,"Noodles, japanese, somen, dry",356,11.4,0.8,74.1,,,
+cn_grain_somen_dry,日式素面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168908,sr_legacy_food,"Noodles, japanese, somen, dry",356,11.4,0.8,74.1,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_somen_cooked,日式素面（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168909,sr_legacy_food,"Noodles, japanese, somen, cooked",131,4.0,0.2,27.5,,,
-cn_grain_rice_noodles_dry,米粉/米线（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169742,sr_legacy_food,"Rice noodles, dry",364,6.0,0.6,80.2,,,
+cn_grain_rice_noodles_dry,米粉/米线（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169742,sr_legacy_food,"Rice noodles, dry",364,6.0,0.6,80.2,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_rice_noodles_cooked,米粉/米线（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168914,sr_legacy_food,"Rice noodles, cooked",108,1.8,0.2,24.0,,,
-cn_grain_mung_bean_vermicelli_dry,粉丝（绿豆，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),174258,sr_legacy_food,"Noodles, chinese, cellophane or long rice (mung beans), dehydrated",351,0.2,0.1,86.1,,,
+cn_grain_mung_bean_vermicelli_dry,粉丝（绿豆，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),174258,sr_legacy_food,"Noodles, chinese, cellophane or long rice (mung beans), dehydrated",351,0.2,0.1,86.1,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_mung_bean_vermicelli_cooked,粉丝（绿豆，熟）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708355,survey_fndds_food,"Long rice noodles, made from mung beans, cooked",84,0.0,0.0,20.7,,,
-cn_grain_pasta_dry,意大利面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169736,sr_legacy_food,"Pasta, dry, enriched",371,13.0,1.5,74.7,,,
+cn_grain_pasta_dry,意大利面（干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169736,sr_legacy_food,"Pasta, dry, enriched",371,13.0,1.5,74.7,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_pasta_cooked,意大利面（熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169737,sr_legacy_food,"Pasta, cooked, enriched, without added salt",158,5.8,0.9,30.9,,,
-cn_grain_corn_sweet_yellow_raw,甜玉米（黄，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169998,sr_legacy_food,"Corn, sweet, yellow, raw",86,3.3,1.4,18.7,,,
-cn_grain_corn_sweet_white_raw,甜玉米（白，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168538,sr_legacy_food,"Corn, sweet, white, raw",86,3.2,1.2,19.0,,,
+cn_grain_corn_sweet_yellow_raw,甜玉米（黄，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169998,sr_legacy_food,"Corn, sweet, yellow, raw",86,3.3,1.4,18.7,,,已从记餐库移除，仅作配方追溯原料
+cn_grain_corn_sweet_white_raw,甜玉米（白，生）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168538,sr_legacy_food,"Corn, sweet, white, raw",86,3.2,1.2,19.0,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_corn_yellow_canned,甜玉米粒（罐头，沥干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),169216,sr_legacy_food,"Corn, sweet, yellow, canned, vacuum pack, regular pack",79,2.4,0.5,19.4,,,
 cn_grain_bread_white,白面包（方包）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2707598,survey_fndds_food,"Bread, white",267,9.4,3.6,49.2,,,"FNDDS 'Bread, white'。"
 cn_grain_bread_whole_wheat,全麦面包,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2707709,survey_fndds_food,"Bread, whole wheat",254,12.3,3.6,43.1,,,
@@ -82,7 +82,7 @@ cn_grain_tortilla_whole_wheat,全麦薄饼（卷饼皮）,GRAIN,fdc,USDA FoodDat
 cn_grain_pancake_plain,美式松饼（原味煎饼）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708304,survey_fndds_food,"Pancakes, plain",282,7.4,12.1,35.3,,,
 cn_grain_pancake_whole_grain,全谷物松饼,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2708309,survey_fndds_food,"Pancakes, whole grain",273,7.9,12.3,32.9,,,
 cn_grain_cornbread_homemade,玉米面包（家常配方）,GRAIN,fdc,USDA FoodData Central FNDDS 2021-2023 (survey_food CSV 2024-10-31),2707811,survey_fndds_food,"Cornbread, made from home recipe",287,6.6,9.8,42.9,,,
-cn_grain_brown_rice_parboiled_dry,糙米（蒸谷米，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168876,sr_legacy_food,"Rice, brown, parboiled, dry, UNCLE BEN'S",370,7.6,2.8,78.7,,,
+cn_grain_brown_rice_parboiled_dry,糙米（蒸谷米，干）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),168876,sr_legacy_food,"Rice, brown, parboiled, dry, UNCLE BEN'S",370,7.6,2.8,78.7,,,已从记餐库移除，仅作配方追溯原料
 cn_grain_brown_rice_parboiled_cooked,糙米（蒸谷米，熟）,GRAIN,fdc,USDA FoodData Central SR Legacy (April 2018),173263,sr_legacy_food,"Rice, brown, parboiled, cooked, UNCLE BENS",147,3.1,0.9,31.3,,,
 cn_protein_pork_tenderloin_raw,猪里脊（瘦，生）,PROTEIN,fdc,USDA FoodData Central SR Legacy (April 2018),168249,sr_legacy_food,"Pork, fresh, loin, tenderloin, separable lean only, raw",109,21.0,2.2,0.0,,,
 cn_protein_pork_leg_lean_raw,猪后腿肉（瘦，生）,PROTEIN,fdc,USDA FoodData Central SR Legacy (April 2018),168224,sr_legacy_food,"Pork, fresh, leg (ham), whole, separable lean only, raw",136,20.5,5.4,0.0,,,
