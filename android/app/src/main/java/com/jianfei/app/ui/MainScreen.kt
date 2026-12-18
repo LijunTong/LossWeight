@@ -1525,7 +1525,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
                 contentAlignment = Alignment.Center,
             ) { Text("清空全部本地数据", color = Danger, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(10.dp))
-            Text("示例食物库为原型演示数据，营养值未经正式来源核验，不能代替权威食物成分表。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("食物营养值来自可追溯的公开数据，部分菜品为配方估算值，尚未经营养专业人员复核，不能代替权威食物成分表。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
         Spacer(Modifier.height(20.dp))
         SectionLabel("关于与隐私")

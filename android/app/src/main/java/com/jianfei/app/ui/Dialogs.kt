@@ -385,7 +385,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text("示例食物营养值仅用于演示，正式版会替换为可追溯食物库。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                                Text("营养值来自可追溯的 USDA FoodData Central 公开数据，部分菜品为配方估算值，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                             }
                         }
                     } else {
@@ -632,7 +632,7 @@ private fun ColumnScope.CustomFoodForm(
                 NumberField("这份多少 g", portionGrams, { portionGrams = it; error = null }, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            NoteBox("只在你的手机里", "不联网也能搜到并记录它；之后更新演示食物库，不会删掉你的自定义食物。")
+            NoteBox("只在你的手机里", "不联网也能搜到并记录它；之后更新食物库，不会删掉你的自定义食物。")
             Spacer(Modifier.height(6.dp))
         }
         error?.let {

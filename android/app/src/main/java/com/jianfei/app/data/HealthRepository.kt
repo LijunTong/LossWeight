@@ -100,11 +100,11 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         val foods = json.decodeFromString<SeedFoodsFile>(foodsText)
         val hash = MessageDigest.getInstance("SHA-256").digest(foodsText.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
-        require(hash.equals(manifest.sha256, ignoreCase = true)) { "食物演示数据校验失败" }
-        require(foods.items.size == manifest.count && foods.version == manifest.version) { "食物演示数据版本不一致" }
+        require(hash.equals(manifest.sha256, ignoreCase = true)) { "食物种子数据校验失败" }
+        require(foods.items.size == manifest.count && foods.version == manifest.version) { "食物种子数据版本不一致" }
         require(foods.items.all { it.id.isNotBlank() && it.name.isNotBlank() && it.kcalPer100g >= 0 && it.kcalPer100g < 2000 &&
-            it.proteinPer100g >= 0 && it.fatPer100g >= 0 && it.carbsPer100g >= 0 && it.portions.all { p -> p.grams > 0 } }) { "食物演示数据字段无效" }
-        require(foods.items.map { it.id }.distinct().size == foods.items.size) { "食物演示数据 id 重复" }
+            it.proteinPer100g >= 0 && it.fatPer100g >= 0 && it.carbsPer100g >= 0 && it.portions.all { p -> p.grams > 0 } }) { "食物种子数据字段无效" }
+        require(foods.items.map { it.id }.distinct().size == foods.items.size) { "食物种子数据 id 重复" }
         if (metaDao.get(SEED_VERSION_KEY) == manifest.version) return
         val now = System.currentTimeMillis()
         db.withTransaction {

@@ -1,0 +1,4 @@
+# Seed food files carry a SHA-256 that must match their exact bytes.
+# Disable line-ending conversion so checkout never corrupts the digest.
+android/app/src/main/assets/food/foods_v1.json -text
+android/app/src/main/assets/food/manifest.json -text

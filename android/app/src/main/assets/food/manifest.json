@@ -1,7 +1,7 @@
 {
-  "version": "demo-2026.12.1",
-  "count": 37,
-  "sha256": "323b9bf16b0b347431312b681a26a10535358f583a8eb5e092e70be67c9f312c",
-  "source": "M0 prototype sample only; nutrition values unverified",
-  "license": "Demo only — not a citable nutrition source"
+  "version": "usda-fdc-2026.12.18",
+  "count": 554,
+  "sha256": "1525cf0540d330f4204320c9acd943b9ec9e2a0fcaf2e320c2ad7904b1db9ec1",
+  "source": "USDA FoodData Central: SR Legacy (2018-04) + FNDDS 2021-2023; public-domain U.S. Government data. Details: docs/data/food-library/README.md",
+  "license": "USDA FDC data: public domain (U.S. Government work, 17 U.S.C. 105). Recipe calculations & provenance: docs/data/food-library/"
 }
