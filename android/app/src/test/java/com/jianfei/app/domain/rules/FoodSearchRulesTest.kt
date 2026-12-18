@@ -1,5 +1,8 @@
 package com.jianfei.app.domain.rules
 
+import com.jianfei.app.domain.model.MealType.BREAKFAST
+import com.jianfei.app.domain.model.MealType.LUNCH
+import com.jianfei.app.domain.model.MealType.SNACK
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -42,5 +45,54 @@ class FoodSearchRulesTest {
     fun `中文类别有可读名称`() {
         assertEquals("主食", FoodSearchRules.labelForCategory("GRAIN"))
         assertEquals("其他", FoodSearchRules.labelForCategory("UNKNOWN"))
+    }
+
+    @Test
+    fun `无餐次时排序行为保持不变`() {
+        assertEquals(
+            listOf("favorite", "frequent", "alias", "plain", "prefix"),
+            FoodSearchRules.filterAndSort(candidates, "", FoodFilter.ALL, null, null),
+        )
+    }
+
+    @Test
+    fun `餐次加权让该餐常见类别排前且无关餐次恢复默认顺序`() {
+        val three = listOf(
+            FoodSearchCandidate("rice", "米饭", emptyList(), "GRAIN", false, 0, 0),
+            FoodSearchCandidate("water", "白开水", emptyList(), "BEVERAGE", false, 0, 0),
+            FoodSearchCandidate("misc", "杂项", emptyList(), "OTHER", false, 0, 0),
+        )
+        assertEquals(
+            listOf("rice", "misc", "water"),
+            FoodSearchRules.filterAndSort(three, "", FoodFilter.ALL, null, LUNCH),
+        )
+        assertEquals(
+            listOf("misc", "water", "rice"),
+            FoodSearchRules.filterAndSort(three, "", FoodFilter.ALL, null, SNACK),
+        )
+    }
+
+    @Test
+    fun `餐次分不压制收藏与常吃档位`() {
+        val two = listOf(
+            FoodSearchCandidate("fav", "收藏燕麦", emptyList(), "GRAIN", true, 1, 10),
+            FoodSearchCandidate("rice", "米饭", emptyList(), "GRAIN", false, 0, 0),
+        )
+        assertEquals(
+            listOf("fav", "rice"),
+            FoodSearchRules.filterAndSort(two, "", FoodFilter.ALL, null, LUNCH),
+        )
+    }
+
+    @Test
+    fun `同无历史无收藏时关键词命中决定餐次内顺序`() {
+        val two = listOf(
+            FoodSearchCandidate("rice", "米饭", emptyList(), "GRAIN", false, 0, 0),
+            FoodSearchCandidate("bread", "面包", emptyList(), "GRAIN", false, 0, 0),
+        )
+        assertEquals(
+            listOf("bread", "rice"),
+            FoodSearchRules.filterAndSort(two, "", FoodFilter.ALL, null, BREAKFAST),
+        )
     }
 }

@@ -5,4 +5,10 @@
     <string name="channel_reminders_description">你主动开启的餐次、称重与喝水提醒</string>
     <string name="channel_weekly_review">每周回顾</string>
     <string name="channel_weekly_review_description">每隔两周邀请你查看一次趋势与回顾</string>
+    <string name="meal_breakfast">早餐</string>
+    <string name="meal_lunch">午餐</string>
+    <string name="meal_dinner">晚餐</string>
+    <string name="meal_snack">加餐</string>
+    <string name="meal_frequent_title">这一餐常吃</string>
+    <string name="meal_select_hint">先选这一餐是哪一个</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jianfei.app.R
 import com.jianfei.app.data.FoodBatchItem
 import com.jianfei.app.data.local.ExerciseCatalogEntity
 import com.jianfei.app.data.local.ExerciseEntryEntity
@@ -50,8 +52,11 @@ import com.jianfei.app.domain.rules.FoodEntryEditValidation
 import com.jianfei.app.domain.rules.FoodFilter
 import com.jianfei.app.domain.rules.FoodSearchCandidate
 import com.jianfei.app.domain.rules.FoodSearchRules
+import com.jianfei.app.domain.rules.MealFoodUsage
+import com.jianfei.app.domain.rules.MealSuggestionRules
 import com.jianfei.app.ui.theme.*
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.abs
 
@@ -252,11 +257,21 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
     var creatingCustom by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
-    var meal by remember { mutableStateOf(if (s.entries.none { it.loggedEpochDay == day.toEpochDay() }) "BREAKFAST" else "LUNCH") }
+    var meal by remember(day) {
+        mutableStateOf(
+            s.entries
+                .filter { it.loggedEpochDay == day.toEpochDay() }
+                .maxByOrNull { it.loggedAtMillis }
+                ?.mealType
+                ?.takeIf { name -> MealType.entries.any { it.name == name } }
+                ?: MealSuggestionRules.mealForHour(LocalTime.now().hour).name
+        )
+    }
     var label by remember { mutableStateOf<String?>(null) }
     val usage = s.entries.mapNotNull { it.foodId }.groupingBy { it }.eachCount()
     val lastUsed = s.entries.mapNotNull { entry -> entry.foodId?.let { it to entry.loggedAtMillis } }
         .groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    val mealType = runCatching { MealType.valueOf(meal) }.getOrNull()
     val ordered = FoodSearchRules.filterAndSort(
         candidates = s.foods.map { item ->
             FoodSearchCandidate(
@@ -272,6 +287,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
         query = query,
         filter = filter,
         category = category,
+        meal = mealType,
     )
     val byId = s.foods.associateBy { it.food.id }
     val filtered = ordered.mapNotNull { byId[it] }
@@ -302,6 +318,25 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                         if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", Green50, Green700)
                     }
                     Spacer(Modifier.height(12.dp))
+                    if (!creatingCustom) {
+                        SectionTitle(stringResource(R.string.meal_select_hint))
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MealType.entries.forEach { m ->
+                                SelectPill(
+                                    when (m) {
+                                        MealType.BREAKFAST -> stringResource(R.string.meal_breakfast)
+                                        MealType.LUNCH -> stringResource(R.string.meal_lunch)
+                                        MealType.DINNER -> stringResource(R.string.meal_dinner)
+                                        MealType.SNACK -> stringResource(R.string.meal_snack)
+                                    },
+                                    meal == m.name,
+                                    onClick = { meal = m.name },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
                     if (creatingCustom) {
                         CustomFoodForm(
                             vm = vm, initialName = query.trim(), foods = s.foods,
@@ -312,6 +347,28 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                     if (chosen == null) {
                         QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
                         Spacer(Modifier.height(8.dp))
+                        if (!multiSelect && mealType != null) {
+                            val frequentIds = MealSuggestionRules.frequentForMeal(
+                                s.entries.mapNotNull { e -> e.foodId?.let { MealFoodUsage(it, e.mealType, e.loggedAtMillis) } },
+                                mealType,
+                            )
+                            val frequentItems = frequentIds.mapNotNull { id -> s.foods.firstOrNull { it.food.id == id } }
+                            if (frequentItems.isNotEmpty()) {
+                                SectionTitle(stringResource(R.string.meal_frequent_title))
+                                Spacer(Modifier.height(8.dp))
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    frequentItems.forEach { item ->
+                                        SelectPill(item.food.name, false, onClick = {
+                                            val portion = defaultPortion(item)
+                                            selected = item
+                                            grams = portion?.grams?.toDisplayText() ?: "100"
+                                            label = portion?.label
+                                        })
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SelectPill("全部类别", category == null, { category = null })
                             FoodSearchRules.categoryLabels.forEach { (key, text) ->
@@ -427,12 +484,6 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                             }
                             Spacer(Modifier.height(12.dp))
                             NumberField("或自定义克数（1–2000 g）", grams, { grams = it; label = null }, Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(15.dp))
-                            SectionTitle("放进哪一餐")
-                            Spacer(Modifier.height(8.dp))
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                com.jianfei.app.domain.model.MealType.entries.forEach { m -> SelectPill(m.label, meal == m.name, onClick = { meal = m.name }) }
-                            }
                             Spacer(Modifier.height(14.dp))
                             val g = grams.toDoubleOrNull()
                             if (g != null && g in 1.0..2000.0) {
@@ -454,11 +505,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                     if (multiSelect) {
                         Spacer(Modifier.height(8.dp))
                         if (batchFoods.isNotEmpty()) {
-                            Text("已选 ${batchFoods.size} 种 · 每项先按默认份量，放进哪一餐：", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(6.dp))
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MealType.entries.forEach { m -> SelectPill(m.label, meal == m.name, onClick = { meal = m.name }) }
-                            }
+                            Text("已选 ${batchFoods.size} 种 · 每项先按默认份量，加入${MealType.entries.firstOrNull { it.name == meal }?.label ?: "这一餐"}", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         } else {
                             Text("勾选几种常一起吃的食物，再统一选餐次；每一种都会按默认份量记录。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                         }

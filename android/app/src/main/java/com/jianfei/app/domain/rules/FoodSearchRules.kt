@@ -1,5 +1,7 @@
 package com.jianfei.app.domain.rules
 
+import com.jianfei.app.domain.model.MealType
+
 enum class FoodFilter { ALL, FREQUENT, FAVORITE }
 
 data class FoodSearchCandidate(
@@ -33,6 +35,7 @@ object FoodSearchRules {
         query: String,
         filter: FoodFilter,
         category: String?,
+        meal: MealType? = null,
     ): List<String> {
         val needle = query.trim().lowercase()
         return candidates.asSequence()
@@ -51,6 +54,7 @@ object FoodSearchRules {
                 compareByDescending<FoodSearchCandidate> { if (it.isFavorite) 2 else if (it.usageCount > 0) 1 else 0 }
                     .thenByDescending { it.usageCount }
                     .thenByDescending { it.lastUsedMillis }
+                    .thenByDescending { if (meal == null) 0 else MealSuggestionRules.suggestionScore(meal, it.name, it.aliases, it.category) }
                     .thenByDescending { if (needle.isEmpty()) 0 else matchRank(it, needle) }
                     .thenBy { it.name.lowercase() }
                     .thenBy { it.id },
