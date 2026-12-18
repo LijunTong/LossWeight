@@ -662,6 +662,114 @@ body.entry {
   font-size: 0.8125rem;
 }
 
+/* ---------------------------------------------------------------- 趋势 */
+.trends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.range-switch { display: flex; }
+
+.range-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--muted);
+  font-family: var(--font-num);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.range-switch button.is-active { color: var(--ink); font-weight: 600; }
+
+.chart-block { margin-top: 26px; }
+
+.chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-title { font-size: 0.875rem; font-weight: 600; }
+.chart-title span { margin-left: 3px; color: var(--faint); font-size: 0.6875rem; font-weight: 400; }
+.chart-range { color: var(--faint); font-size: 0.6875rem; }
+.chart-body { margin-top: 10px; animation: chart-in 0.2s var(--ease); }
+.chart-svg { width: 100%; height: auto; overflow: visible; }
+.chart-svg text { fill: var(--faint); font-family: var(--font-num); font-size: 9px; }
+.chart-svg .goal-label { fill: var(--apricot-ink); font-family: var(--font-ui); font-size: 9px; }
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 0.625rem;
+}
+
+.chart-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.chart-legend .dot { width: 5px; height: 5px; border: 1px solid var(--green-700); border-radius: 50%; }
+.chart-legend .line { width: 12px; height: 1px; background: var(--green-900); }
+.chart-legend .dash { width: 12px; height: 0; border-top: 1px dashed var(--apricot); }
+.chart-legend .swatch { width: 8px; height: 8px; border-radius: 2px; }
+.chart-legend .is-gap { background: var(--green-600); }
+.chart-legend .is-over { background: var(--apricot); }
+
+.chart-summary { margin-top: 6px; color: var(--muted); font-size: 0.6875rem; }
+
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chart-empty a {
+  margin-left: 8px;
+  color: var(--green-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes chart-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.chart-fold {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.chart-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.chart-fold summary::-webkit-details-marker { display: none; }
+.chart-fold summary .chart-range { margin-left: auto; }
+
+.fold-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--faint);
+  transition: transform 0.2s var(--ease);
+}
+
+.chart-fold[open] .fold-icon { transform: rotate(90deg); }
+
 /* ---------------------------------------------------------------- 窄屏与动效偏好 */
 @media (max-width: 380px) {
   #app { padding-left: 16px; padding-right: 16px; }

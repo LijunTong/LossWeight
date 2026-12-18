@@ -118,7 +118,14 @@
       },
       days,
       weights,
-      energy
+      energy,
+      waist: [
+        { date: addDays(today, -28), cm: 78.0 },
+        { date: addDays(today, -18), cm: 77.4 },
+        { date: addDays(today, -8), cm: 76.9 },
+        { date: addDays(today, -1), cm: 76.5 }
+      ],
+      range: 30
     };
   }
 
@@ -574,10 +581,157 @@
     renderApp();
   }
 
+  // ---------------------------------------------------------------- 趋势
+  function mean(values) {
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+  }
+
+  function rangeSwitch(current) {
+    return `<div class="range-switch" role="group" aria-label="趋势区间">${[7, 30, 90].map((n) => `<button type="button" data-range="${n}" class="${n === current ? 'is-active' : ''}" aria-pressed="${n === current}">${n}</button>`).join('')}</div>`;
+  }
+
+  function weightChart(points, goalKg, rangeDays) {
+    const data = points.slice(-rangeDays);
+    if (!data.length) return `<div class="chart-empty">还没有称重记录<a href="record.html">去记录</a></div>`;
+    const width = 320;
+    const height = 168;
+    const pad = { l: 34, r: 10, t: 12, b: 24 };
+    const plotW = width - pad.l - pad.r;
+    const plotH = height - pad.t - pad.b;
+    const values = data.map((point) => point.kg).concat(goalKg);
+    let min = Math.min(...values) - 0.6;
+    let max = Math.max(...values) + 0.6;
+    if (max - min < 2) { const mid = (max + min) / 2; min = mid - 1; max = mid + 1; }
+    const x = (i) => pad.l + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW);
+    const y = (value) => pad.t + ((max - value) / (max - min)) * plotH;
+    const averageFor = (date) => mean(points.filter((point) => point.date >= addDays(date, -6) && point.date <= date).map((point) => point.kg));
+    const grid = [0, 0.5, 1].map((t) => {
+      const value = max - t * (max - min);
+      const yy = pad.t + t * plotH;
+      return `<line x1="${pad.l}" y1="${yy.toFixed(1)}" x2="${width - pad.r}" y2="${yy.toFixed(1)}" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        <text x="${pad.l - 8}" y="${(yy + 3).toFixed(1)}" text-anchor="end">${value.toFixed(1)}</text>`;
+    }).join('');
+    const goalY = y(goalKg);
+    const goal = `<line x1="${pad.l}" y1="${goalY.toFixed(1)}" x2="${width - pad.r}" y2="${goalY.toFixed(1)}" stroke="var(--apricot)" stroke-width="1.2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+      <text x="${width - pad.r}" y="${(goalY - 5).toFixed(1)}" text-anchor="end" class="goal-label">目标 ${goalKg}</text>`;
+    const averageLine = data.map((point, i) => `${x(i).toFixed(1)},${y(averageFor(point.date)).toFixed(1)}`).join(' ');
+    const dotRadius = data.length > 14 ? 1.8 : 2.6;
+    const dots = data.map((point, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(point.kg).toFixed(1)}" r="${dotRadius}" fill="var(--surface)" stroke="var(--green-700)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`).join('');
+    const xLabels = `<text x="${pad.l}" y="${height - 6}" text-anchor="start">${shortDate(data[0].date)}</text>
+      <text x="${width - pad.r}" y="${height - 6}" text-anchor="end">${shortDate(data[data.length - 1].date)}</text>`;
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="体重趋势图">
+        ${grid}${goal}
+        <polyline points="${averageLine}" fill="none" stroke="var(--green-900)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        ${dots}${xLabels}
+      </svg>`;
+  }
+
+  function weightSummary(points, rangeDays) {
+    const data = points.slice(-rangeDays);
+    if (!data.length) return '还没有称重记录。';
+    if (data.length === 1) return '只有一条记录，再记一次就能看趋势。';
+    const delta = round1(data[data.length - 1].kg - data[0].kg);
+    const span = Math.round((parseDate(data[data.length - 1].date) - parseDate(data[0].date)) / 86400000) + 1;
+    return `${span} 天 ${delta > 0 ? '+' : ''}${delta.toFixed(1)} kg`;
+  }
+
+  function energyChart(entries) {
+    if (!entries.length) return `<div class="chart-empty">还没有能量记录</div>`;
+    const width = 320;
+    const height = 96;
+    const pad = { l: 10, r: 10, t: 8, b: 20 };
+    const plotW = width - pad.l - pad.r;
+    const plotH = height - pad.t - pad.b;
+    const gaps = entries.map((entry) => entry.intakeKcal - entry.burnKcal);
+    const maxAbs = Math.max(...gaps.map((gap) => Math.abs(gap)), 1);
+    const slot = plotW / entries.length;
+    const barW = Math.min(18, slot * 0.5);
+    const base = pad.t + plotH / 2;
+    const bars = entries.map((entry, i) => {
+      const gap = gaps[i];
+      const h = Math.max((Math.abs(gap) / maxAbs) * (plotH / 2 - 4), 2);
+      const cx = pad.l + slot * i + slot / 2;
+      const yy = gap > 0 ? base - h : base;
+      return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${yy.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${gap > 0 ? 'var(--apricot)' : 'var(--green-600)'}"/>
+        <text x="${cx.toFixed(1)}" y="${height - 6}" text-anchor="middle">${WEEK_SHORT[parseDate(entry.date).getDay()]}</text>`;
+    }).join('');
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="能量缺口柱状图">
+        <line x1="${pad.l}" y1="${base.toFixed(1)}" x2="${width - pad.r}" y2="${base.toFixed(1)}" stroke="var(--line-strong)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+        ${bars}
+      </svg>`;
+  }
+
+  function energySummary(entries) {
+    if (!entries.length) return '还没有能量记录。';
+    const average = mean(entries.map((entry) => entry.intakeKcal - entry.burnKcal));
+    if (Math.abs(average) < 1) return '近 7 天收支基本持平';
+    return average < 0 ? `近 7 天平均缺口 ${Math.round(-average)} 千卡` : `近 7 天平均超出 ${Math.round(average)} 千卡`;
+  }
+
+  function simpleLine(values, width = 320, height = 88) {
+    if (values.length < 2) return `<div class="chart-empty">至少两次记录才能画线</div>`;
+    const pad = { l: 10, r: 10, t: 10, b: 10 };
+    const plotW = width - pad.l - pad.r;
+    const plotH = height - pad.t - pad.b;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || 1;
+    const points = values.map((value, i) => `${(pad.l + (i / (values.length - 1)) * plotW).toFixed(1)},${(pad.t + ((max - value) / span) * plotH).toFixed(1)}`).join(' ');
+    return `<svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="腰围趋势图">
+        <polyline points="${points}" fill="none" stroke="var(--green-700)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg>`;
+  }
+
+  function waistSection(points) {
+    const data = (points || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (!data.length) {
+      return `<details class="chart-fold">
+          <summary><span class="chart-title">腰围 <span>cm</span></span><span class="chart-range">还没有记录</span>${icon('chevron', 'fold-icon')}</summary>
+          <p class="chart-summary">在「记录」里记一次腰围，这里就会出图。</p>
+        </details>`;
+    }
+    const last = data[data.length - 1];
+    const delta = round1(last.cm - data[0].cm);
+    return `<details class="chart-fold">
+        <summary><span class="chart-title">腰围 <span>cm</span></span><span class="chart-range">最近 ${last.cm.toFixed(1)}</span>${icon('chevron', 'fold-icon')}</summary>
+        <div class="chart-body">${simpleLine(data.map((point) => point.cm))}</div>
+        <p class="chart-summary">${data.length > 1 ? `${data.length} 次记录 · ${delta > 0 ? '+' : ''}${delta.toFixed(1)} cm` : '只有一条记录。'}</p>
+      </details>`;
+  }
+
+  function renderTrends() {
+    const rangeDays = state.range || 30;
+    const weights = (state.weights || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const energy = state.energy || [];
+    return `<section class="page trends-page">
+        <header class="trends-head">
+          <h1 class="page-title">趋势</h1>
+          ${rangeSwitch(rangeDays)}
+        </header>
+
+        <section class="chart-block">
+          <div class="chart-head"><h2 class="chart-title">体重 <span>kg</span></h2><span class="chart-range">近 ${rangeDays} 天</span></div>
+          <div class="chart-body">${weightChart(weights, state.profile.goalKg, rangeDays)}</div>
+          <div class="chart-legend"><span><i class="dot"></i>称重</span><span><i class="line"></i>7 日均线</span><span><i class="dash"></i>目标</span></div>
+          <p class="chart-summary">${weightSummary(weights, rangeDays)}</p>
+        </section>
+
+        <section class="chart-block">
+          <div class="chart-head"><h2 class="chart-title">能量对照 <span>千卡</span></h2><span class="chart-range">近 7 天</span></div>
+          <div class="chart-body">${energyChart(energy)}</div>
+          <div class="chart-legend"><span><i class="swatch is-gap"></i>缺口</span><span><i class="swatch is-over"></i>超出</span></div>
+          <p class="chart-summary">${energySummary(energy)}</p>
+        </section>
+
+        ${waistSection(state.waist)}
+      </section>`;
+  }
+
   function renderPage(screen) {
     if (screen === 'today') return renderToday();
     if (screen === 'record') return renderRecord();
-    const titles = { record: '记录', trends: '趋势', profile: '我的' };
+    if (screen === 'trends') return renderTrends();
+    const titles = { profile: '我的' };
     return `<section class="page">
       <header class="page-head"><h1 class="page-title">${titles[screen] || ''}</h1></header>
       <p class="placeholder">这一页正在搭建。</p>
@@ -597,6 +751,13 @@
       button.addEventListener('click', () => openQuickAdd(button.dataset.add));
     });
     $$('.swipe-row').forEach(bindSwipeRow);
+    $$('[data-range]').forEach((button) => {
+      button.addEventListener('click', () => {
+        state.range = Number(button.dataset.range);
+        saveState();
+        renderApp();
+      });
+    });
   }
 
   function renderApp() {
