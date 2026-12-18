@@ -1522,9 +1522,12 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             HairlineDivider()
             InfoLinkRow("用户须知", AppGlyph.SHIELD) { onInfo(InfoDoc.NOTICE) }
             HairlineDivider()
-            InfoLinkRow(if (s.updateCheck.checking) "正在检查更新…" else "检查更新", AppGlyph.IMPORT) {
-                if (!s.updateCheck.checking) vm.checkForUpdate()
-            }
+            InfoLinkRow(
+                title = if (s.updateCheck.checking) "正在检查更新…" else "检查更新",
+                glyph = AppGlyph.IMPORT,
+                onClick = { if (!s.updateCheck.checking) vm.checkForUpdate() },
+                subtitle = "当前版本 ${BuildConfig.VERSION_NAME}",
+            )
             HairlineDivider()
             InfoLinkRow("版本与许可", AppGlyph.INFO) { onInfo(InfoDoc.ABOUT) }
             Spacer(Modifier.height(4.dp))
@@ -1587,7 +1590,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
 }
 
 @Composable
-private fun InfoLinkRow(title: String, glyph: AppGlyph, onClick: () -> Unit) {
+private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -1596,7 +1599,10 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, onClick: () -> Unit) {
             AppIcon(glyph, Green700, Modifier.size(17.dp), 1.8.dp)
         }
         Spacer(Modifier.width(10.dp))
-        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            if (subtitle != null) Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        }
         AppIcon(AppGlyph.ARROW_RIGHT, Muted, Modifier.size(15.dp), 1.9.dp)
     }
 }
