@@ -197,9 +197,9 @@ class LoseWeightViewModel(
         act("档案已更新") { val p = _state.value.profile; val plan = _state.value.planFor() ?: return@act "当前没有可更新的计划。"; if (plan.formulaVersion != targets.formulaVersion) null else repo.revisePlan(input, targets, _state.value.today, now()) }
 
     fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
-        act("已加入餐盘") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
+        act("已记入摄入") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
     fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate) =
-        act("已将 ${items.size} 种食物加入餐盘") { repo.addFoodEntries(items, meal, day.toEpochDay(), now()) }
+        act("已将 ${items.size} 种食物记入摄入") { repo.addFoodEntries(items, meal, day.toEpochDay(), now()) }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
     fun updateFood(id: String, grams: Double, meal: String) =
         act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now()) }

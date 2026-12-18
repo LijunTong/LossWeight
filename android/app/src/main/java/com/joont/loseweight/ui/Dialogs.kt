@@ -311,7 +311,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                         }, background = Paper, tint = Green800, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的餐盘" })
+                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的摄入" })
                             Spacer(Modifier.height(3.dp))
                             Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; multiSelect -> "多选食物"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -496,7 +496,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                         }
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton(
-                            "加入餐盘", onClick = {
+                            "记入摄入", onClick = {
                                 val g = grams.toDoubleOrNull()
                                 if (g != null && g in 1.0..2000.0) { vm.addFood(chosen.food.id, g, meal, label, day); onDismiss() }
                             }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true, trailingArrow = false,
@@ -511,7 +511,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                         }
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton(
-                            if (batchFoods.isEmpty()) "先勾选食物" else "加入餐盘 · 已选 ${batchFoods.size} 种",
+                            if (batchFoods.isEmpty()) "先勾选食物" else "记入摄入 · 已选 ${batchFoods.size} 种",
                             onClick = {
                                 val items = batchFoods.map { item ->
                                     val portion = defaultPortion(item)
@@ -857,7 +857,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                     if (needsManual) {
                         NumberField("本次消耗 kcal（手动填写，1–3000）", manualKcal, { manualKcal = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(7.dp))
-                        Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日餐盘预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日摄入预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
                 val m = mins
@@ -908,9 +908,9 @@ internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, o
                 NoteBox(
                     if (s.stepAuto) "自动读取中，可手动覆盖" else "手动记录步数",
                     if (s.stepAuto) {
-                        "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回餐盘预算。"
+                        "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回摄入预算。"
                     } else {
-                        "当前设备不支持自动计步或未获得权限，可手动填写；步数不会加回餐盘预算。"
+                        "当前设备不支持自动计步或未获得权限，可手动填写；步数不会加回摄入预算。"
                     },
                 )
             }

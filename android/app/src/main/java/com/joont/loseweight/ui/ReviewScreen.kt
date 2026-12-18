@@ -49,7 +49,7 @@ private fun heroCopy(session: ReviewSession, advance: ReviewAdvice, selectedPast
             RuleCode.PLATEAU_CONFIRMED -> ReviewHeroCopy("平台期已确认 · 可选调整", "平台期，", "不是失败。", "连续两次周变化在 0.2% 内。先看看数据，再决定是否调整。")
             RuleCode.PLATEAU_WATCH -> ReviewHeroCopy("本期先观察", "先观察，", "暂时不改。", "周变化落在平台区间，继续记录两周看看。")
             RuleCode.PROTEIN_FIRST -> ReviewHeroCopy("平台期 · 先补蛋白质", "先把蛋白质，", "吃够。", "达标天数还偏少，先补足再考虑调整热量。")
-            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限", "先多一点活动，", "不减餐盘。", "预算到下限了，这期不减热量，只给日常活动一点温和的推动。")
+            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限", "先多一点活动，", "不减摄入。", "预算到下限了，这期不减热量，只给日常活动一点温和的推动。")
             RuleCode.ON_TRACK -> ReviewHeroCopy("温和下降 · 本期不调整", "稳稳地，", "就很好。", "周变化在 0.2%–1% 的温和区间，保持现在的节奏。")
             RuleCode.INSUFFICIENT_DATA -> ReviewHeroCopy("记录还不完整", "数据不足，", "本期不判断。", "先按原来的节奏记录，不改目标。")
             RuleCode.NEEDS_PROFESSIONAL -> ReviewHeroCopy("不自行再减 · 建议咨询", "别一个人硬扛，", "找专业人士聊聊。", "连续两周持平且预算已到下限，建议带着记录咨询医生或注册营养师。")
@@ -201,7 +201,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                     else -> "${e.proteinTargetDays} / ${e.effectiveDietDays} 天 · 还需要多注意"
                                 },
                             )
-                            EvidenceLine("近 14 天活动", "${e.exerciseMinutes} 分钟 · 不计入餐盘")
+                            EvidenceLine("近 14 天活动", "${e.exerciseMinutes} 分钟 · 不计入摄入预算")
                         } else {
                             val w = summary
                             EvidenceLine("这一周平均体重", w?.averageWeightKg?.let { "${String.format(Locale.US, "%.2f", it)} kg" } ?: "记录不足")
@@ -209,7 +209,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                             EvidenceLine("有饮食记录的天数", "已记录 ${w?.trackedDays ?: 0} 天 · 有效 ${w?.effectiveDietDays ?: 0} 天")
                             EvidenceLine("平均每日摄入", w?.averageKcal?.let { "$it 千卡" } ?: "记录不足")
                             EvidenceLine("蛋白质达标", if ((w?.effectiveDietDays ?: 0) == 0) "暂无有效饮食日" else "${w?.proteinTargetDays ?: 0} 天")
-                            EvidenceLine("活动", "${w?.exerciseSessions ?: 0} 次 · ${w?.exerciseMinutes ?: 0} 分钟 · 不计入餐盘")
+                            EvidenceLine("活动", "${w?.exerciseSessions ?: 0} 次 · ${w?.exerciseMinutes ?: 0} 分钟 · 不计入摄入预算")
                         }
                     }
 
@@ -287,17 +287,6 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.padding(horizontal = 22.dp), verticalAlignment = Alignment.Top) {
-                        AppIcon(AppGlyph.SHIELD, Muted, Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "以上为基于自报记录的规则化建议，\n不是医疗诊断；如有不适，请咨询专业人士。\n每 14 天最多调整一次，单次最多 100 千卡；\n运动消耗不计入摄入预算。",
-                            color = Muted,
-                            fontSize = 11.5.sp,
-                            lineHeight = 18.sp,
-                        )
-                    }
                     if (selectedOffset == 0 && (session.status != "PROPOSED" || advice.proposal == null || session.recordId == null)) {
                         Spacer(Modifier.height(16.dp))
                         PrimaryButton(if (session.status == "ACCEPTED" || session.status == "SKIPPED" || session.status == "MANUAL") "完成，回到今日" else "知道了", { onClose() }, modifier = Modifier.padding(horizontal = 20.dp))

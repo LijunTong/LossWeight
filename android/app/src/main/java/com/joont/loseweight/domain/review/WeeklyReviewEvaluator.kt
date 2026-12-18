@@ -104,7 +104,7 @@ object WeeklyReviewEvaluator {
                 return ReviewAdvice(
                     RuleCode.INCREASE_ACTIVITY,
                     "保持现有预算，增加日常活动",
-                    "预算已到安全下限，不再往下减。每周可安排总计约 150 分钟快走或等效的中等强度活动；运动消耗不会加回餐盘。",
+                    "预算已到安全下限，不再往下减。每周可安排总计约 150 分钟快走或等效的中等强度活动；运动消耗不会加回摄入预算。",
                     evidence,
                     AdjustmentProposal(
                         newTargetKcal = input.currentTargetKcal,
