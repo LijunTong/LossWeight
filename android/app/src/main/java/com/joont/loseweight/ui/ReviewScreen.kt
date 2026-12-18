@@ -105,7 +105,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         }
                     } else {
                         Column(Modifier.padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            LeafBadge(size = 44.dp)
+                            BrandWordmark(size = 44.dp)
                             Spacer(Modifier.height(12.dp))
                             Text(s.reviewMessage ?: "这次回顾暂时没有可显示的数据。", color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(16.dp))
@@ -263,7 +263,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                 proposal?.alternativeActivity?.let {
                                     Spacer(Modifier.height(11.dp))
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .8f)).padding(12.dp), verticalAlignment = Alignment.Top) {
-                                        AppIcon(AppGlyph.LEAF, Green700, Modifier.size(18.dp))
+                                        AppIcon(AppGlyph.EXERCISE, Green700, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(it, color = InkSoft, fontSize = 12.5.sp, lineHeight = 20.sp)
                                     }

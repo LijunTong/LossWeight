@@ -189,7 +189,7 @@ fun LoseWeightRoot(vm: LoseWeightViewModel) {
             when {
                 s.loading -> Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        LeafBadge(size = 48.dp)
+                        BrandWordmark(size = 48.dp)
                         Spacer(Modifier.height(14.dp))
                         CircularProgressIndicator(color = Green700, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     }
@@ -204,10 +204,7 @@ fun LoseWeightRoot(vm: LoseWeightViewModel) {
 
 @Composable
 private fun BrandMark() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        LeafBadge(size = 38.dp)
-        Text("减肥", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-    }
+    BrandWordmark(size = 48.dp)
 }
 
 @Composable
@@ -548,7 +545,7 @@ fun InfoCard(title: String, body: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.size(30.dp).clip(CircleShape).background(Green100), contentAlignment = Alignment.Center) {
-            AppIcon(AppGlyph.LEAF, Green700, Modifier.size(17.dp), 1.7.dp)
+            AppIcon(AppGlyph.INFO, Green700, Modifier.size(17.dp), 1.7.dp)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -893,7 +890,7 @@ private fun PlanReadyPage(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            LeafBadge(size = 24.dp, pale = true)
+                            BrandWordmark(size = 24.dp, pale = true)
                             Spacer(Modifier.width(8.dp))
                             Text("${if (name.isBlank()) "你" else name}的每日预算", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
                             Spacer(Modifier.weight(1f))

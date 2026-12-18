@@ -104,7 +104,7 @@ private fun RecordQuickPanel(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("想记点什么？", style = MaterialTheme.typography.titleLarge, color = Ink, modifier = Modifier.weight(1f))
-            LeafBadge(size = 30.dp, pale = true)
+            BrandWordmark(size = 30.dp, pale = true)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

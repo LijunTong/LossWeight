@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.joont.loseweight.R
 import com.joont.loseweight.ui.theme.*
 import kotlin.math.cos
 import kotlin.math.sin
@@ -270,12 +273,33 @@ fun AppIcon(
     }
 }
 
+/**
+ * 「减肥」字标徽章：沿用启动字标的青柠「减」+ 暖白「肥」两色与字重关系，
+ * 与原叶子徽章同尺寸同底色，用作各处的品牌标识。
+ */
 @Composable
-fun LeafBadge(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
-    val shape = CircleShape
+fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
     val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Green600, Green900))
-    Box(modifier.size(size).clip(shape).background(bg), contentAlignment = Alignment.Center) {
-        AppIcon(AppGlyph.LEAF, if (pale) Green900 else Color.White, Modifier.size(size * .56f), strokeWidth = if (size >= 32.dp) 1.8.dp else 1.4.dp)
+    Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                stringResource(R.string.splash_jian),
+                fontFamily = DisplayFont,
+                fontSize = (size.value * .4f).sp,
+                lineHeight = (size.value * .88f).sp,
+                fontWeight = FontWeight(350),
+                color = if (pale) Green900 else Lime,
+            )
+            Text(
+                stringResource(R.string.splash_fei),
+                fontFamily = DisplayFont,
+                fontSize = (size.value * .5f).sp,
+                lineHeight = (size.value * .88f).sp,
+                fontWeight = FontWeight(850),
+                color = if (pale) Green900 else Paper,
+                modifier = Modifier.graphicsLayer(scaleX = .86f),
+            )
+        }
     }
 }
 
