@@ -6,6 +6,7 @@
   // ---------------------------------------------------------------- 基础工具
   const STORAGE_KEY = 'loseweight_redesign_v1';
   const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const pad2 = (n) => String(n).padStart(2, '0');
   const dateStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -76,7 +77,7 @@
         meals: {
           breakfast: [{ id: 'yb1', name: '全麦面包', kcal: 180, grams: 70, time: '07:50' }],
           lunch: [{ id: 'yl1', name: '牛肉面', kcal: 620, grams: 450, time: '12:30' }],
-          dinner: [{ id: 'yd1', name: '清蒸鱼', kcal: 320, grams: 200, time: '18:40' }],
+          dinner: [{ id: 'yd1', name: '清蒸鱼', kcal: 320, grams: 200, time: '18:40', isBackfill: true }],
           snack: []
         },
         waterMl: 1500,
@@ -295,8 +296,131 @@
       </section>`;
   }
 
+  // ---------------------------------------------------------------- 记录
+  let selectedDate = TODAY;
+
+  function ring(ratio, size = 40, color = 'var(--green-600)') {
+    const r = (size - 5) / 2;
+    const c = 2 * Math.PI * r;
+    const value = clamp(ratio, 0, 1);
+    return `<svg class="metric-ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--surface-sink)" stroke-width="4"/>
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - value)).toFixed(2)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+      </svg>`;
+  }
+
+  function sparkline(values, width = 56, height = 20) {
+    if (values.length < 2) return '';
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || 1;
+    const points = values.map((value, i) => {
+      const x = (i / (values.length - 1)) * width;
+      const y = height - 2 - ((value - min) / span) * (height - 4);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    return `<svg class="sparkline" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true"><polyline points="${points}" fill="none" stroke="var(--green-600)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+
+  function segments(value, total, count = 6) {
+    const on = Math.round(clamp(value / total, 0, 1) * count);
+    return `<span class="segments" aria-hidden="true">${Array.from({ length: count }, (_, i) => `<i class="${i < on ? 'is-on' : ''}"></i>`).join('')}</span>`;
+  }
+
+  function weekStrip(selected) {
+    const monday = addDays(selected, -((parseDate(selected).getDay() + 6) % 7));
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(monday, i);
+      const future = date > TODAY;
+      days.push(`<button class="week-day${date === selected ? ' is-selected' : ''}${date === TODAY ? ' is-today' : ''}" type="button" data-date="${date}"${future ? ' disabled' : ''} aria-pressed="${date === selected}">
+          <span>${WEEK_SHORT[parseDate(date).getDay()]}</span><b>${parseDate(date).getDate()}</b>
+        </button>`);
+    }
+    return `<div class="week-strip" role="group" aria-label="选择日期">${days.join('')}</div>`;
+  }
+
+  function metricCard({ title, main, unit, note, micro }) {
+    return `<article class="metric-card">
+        <p class="metric-title">${title}</p>
+        <p class="metric-main">${main}<span>${unit}</span></p>
+        <div class="metric-bottom"><span class="metric-note">${note}</span>${micro}</div>
+      </article>`;
+  }
+
+  function entryRow(entry) {
+    return `<div class="entry-row">
+        <span class="entry-name">${esc(entry.name)}${entry.isBackfill ? '<em class="tag">补记</em>' : ''}</span>
+        <span class="entry-time">${entry.time || ''}</span>
+        <span class="entry-kcal">${entry.kcal}</span>
+      </div>`;
+  }
+
+  function mealGroup(meal, date) {
+    const entries = dayOf(date).meals[meal];
+    const total = entries.reduce((sum, entry) => sum + entry.kcal, 0);
+    const emptyText = meal === 'dinner' ? '待记' : '无';
+    return `<section class="group" data-group="${meal}">
+        <div class="group-head">
+          <span class="group-name">${MEAL_LABEL[meal]}</span>
+          <span class="group-total">${entries.length ? `${total} 千卡` : emptyText}</span>
+          <button class="group-add" type="button" data-add="${meal}" aria-label="添加${MEAL_LABEL[meal]}">${icon('plus')}</button>
+        </div>
+        ${entries.map(entryRow).join('')}
+      </section>`;
+  }
+
+  function otherGroup({ key, label, value, ratio = 0, done = false }) {
+    return `<section class="group" data-group="${key}">
+        <div class="group-head">
+          <span class="group-name">${label}</span>
+          <span class="group-total">${done ? value : `<span class="mini-bar" aria-hidden="true"><i style="width:${Math.round(clamp(ratio, 0, 1) * 100)}%"></i></span>${value}`}</span>
+          <button class="group-add" type="button" data-add="${key}" aria-label="添加${label}">${icon('plus')}</button>
+        </div>
+      </section>`;
+  }
+
+  function previousWeight(date) {
+    const earlier = state.weights.filter((point) => point.date < date).sort((a, b) => a.date.localeCompare(b.date));
+    return earlier.length ? earlier[earlier.length - 1].kg : null;
+  }
+
+  function renderRecord() {
+    const date = selectedDate;
+    const totals = totalsFor(date);
+    const profile = state.profile;
+    const weight = totals.weightKg;
+    const prev = previousWeight(date);
+    const delta = weight != null && prev != null ? round1(weight - prev) : null;
+    const deltaText = delta == null ? '还没有前一次' : delta === 0 ? '持平' : `${delta < 0 ? '↓' : '↑'}${Math.abs(delta).toFixed(1)}`;
+    const recentWeights = state.weights.filter((point) => point.date <= date).slice(-7).map((point) => point.kg);
+    const toL = (ml) => (ml / 1000).toFixed(1);
+
+    return `<section class="page record-page">
+        <header class="record-head">
+          <h1 class="page-title">${monthDay(date)} · ${weekdayShort(date)}</h1>
+          <span class="record-mode">${date === TODAY ? '今天' : '补记'}</span>
+        </header>
+
+        ${weekStrip(date)}
+
+        <div class="metric-grid">
+          ${metricCard({ title: '摄入', main: totals.kcal, unit: '千卡', note: `目标 ${profile.budgetKcal}`, micro: ring(totals.kcal / profile.budgetKcal) })}
+          ${metricCard({ title: '饮水', main: toL(totals.waterMl), unit: 'L', note: `目标 ${toL(profile.waterGoalMl)} L`, micro: ring(totals.waterMl / profile.waterGoalMl, 40, 'var(--mist-strong)') })}
+          ${metricCard({ title: '运动', main: totals.exerciseMin, unit: '分钟', note: `目标 ${profile.exerciseGoalMin}`, micro: segments(totals.exerciseMin, profile.exerciseGoalMin) })}
+          ${metricCard({ title: '体重', main: weight != null ? weight.toFixed(1) : '—', unit: 'kg', note: deltaText, micro: sparkline(recentWeights) })}
+        </div>
+
+        ${MEALS.map((meal) => mealGroup(meal, date)).join('')}
+        ${otherGroup({ key: 'water', label: '饮水', value: `${toL(totals.waterMl)} / ${toL(profile.waterGoalMl)} L`, ratio: totals.waterMl / profile.waterGoalMl })}
+        ${otherGroup({ key: 'exercise', label: '运动', value: `${totals.exerciseMin} 分钟`, ratio: totals.exerciseMin / profile.exerciseGoalMin })}
+        ${otherGroup({ key: 'weight', label: '体重', value: weight != null ? `${weight.toFixed(1)} kg · 已记` : '待记', done: weight != null })}
+      </section>`;
+  }
+
   function renderPage(screen) {
     if (screen === 'today') return renderToday();
+    if (screen === 'record') return renderRecord();
     const titles = { record: '记录', trends: '趋势', profile: '我的' };
     return `<section class="page">
       <header class="page-head"><h1 class="page-title">${titles[screen] || ''}</h1></header>
@@ -306,7 +430,16 @@
 
   function bindShell() {
     const add = $('.tab-add');
-    if (add) add.addEventListener('click', openQuickAdd);
+    if (add) add.addEventListener('click', () => openQuickAdd());
+    $$('.week-day[data-date]').forEach((button) => {
+      button.addEventListener('click', () => {
+        selectedDate = button.dataset.date;
+        renderApp();
+      });
+    });
+    $$('.group-add').forEach((button) => {
+      button.addEventListener('click', () => openQuickAdd(button.dataset.add));
+    });
   }
 
   function renderApp() {
@@ -373,12 +506,13 @@
     }
   }
 
-  function openQuickAdd() {
+  function openQuickAdd(target) {
+    const targetLabel = target ? (MEAL_LABEL[target] || { water: '喝水', exercise: '运动', weight: '体重' }[target] || '') : '';
     openSheet(`<div class="sheet-head">
         <h2 class="sheet-title">快捷记录</h2>
         <button class="icon-btn" type="button" data-close-sheet aria-label="关闭">${icon('close')}</button>
       </div>
-      <p class="sheet-note">饮食 / 喝水 / 体重 / 运动，下一步接上。</p>`, { label: '快捷记录' });
+      <p class="sheet-note">${targetLabel ? `从「${targetLabel}」进入 · ` : ''}饮食 / 喝水 / 体重 / 运动，下一步接上。</p>`, { label: '快捷记录' });
   }
 
   // ---------------------------------------------------------------- 启动
