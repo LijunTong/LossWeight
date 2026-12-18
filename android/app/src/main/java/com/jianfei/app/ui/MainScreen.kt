@@ -7,10 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -162,14 +159,10 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
     }
     Scaffold(
         containerColor = Bg,
-        snackbarHost = { SnackbarHost(snackbar) { data -> Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp)) } },
-        bottomBar = {
-            QingheBottomBar(
-                tab = tab,
-                isAddExpanded = showRecordMenu,
-                onTab = { tab = it; showRecordMenu = false },
-                onAdd = { showRecordMenu = !showRecordMenu },
-            )
+        snackbarHost = {
+            SnackbarHost(snackbar, modifier = Modifier.padding(bottom = Dimens.FloatingNavClearance)) { data ->
+                Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp))
+            }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
@@ -202,6 +195,13 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
                 onWeight = { showRecordMenu = false; showWeight = true },
                 onExercise = { showRecordMenu = false; showExercise = true },
             )
+            QingheBottomBar(
+                tab = tab,
+                isAddExpanded = showRecordMenu,
+                onTab = { tab = it; showRecordMenu = false },
+                onAdd = { showRecordMenu = !showRecordMenu },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
     if (showFood) AddFoodDialog(s, vm, s.today) { showFood = false }
@@ -219,27 +219,24 @@ fun MainScreen(s: AppUiState, vm: JianfeiViewModel) {
 }
 
 @Composable
-private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTab) -> Unit, onAdd: () -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
-        val shape = RoundedCornerShape(18.dp)
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(50.dp),
+private fun QingheBottomBar(
+    tab: MainTab,
+    isAddExpanded: Boolean,
+    onTab: (MainTab) -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = Dimens.FloatingNavBottomGap)) {
+        val shape = RoundedCornerShape(50)
+        Box(
+            Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
+                .softShadow(shape, 18.dp)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .99f), Paper.copy(alpha = .975f))))
+                .border(1.dp, Color.White.copy(alpha = .92f), shape),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            val slotWidth = maxWidth / 5
-            val selectedSlot = slots.indexOf(tab)
-            val indicatorX by animateDpAsState(
-                targetValue = slotWidth * selectedSlot,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 340f),
-                label = "tabIndicatorX",
-            )
-            val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
-            Box(
-                Modifier.align(Alignment.CenterStart).offset { IntOffset(indicatorX.roundToPx(), 0) }
-                    .width(slotWidth).height(50.dp).clip(shape)
-                    .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
-            )
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 slots.forEach { item ->
                     if (item == null) Spacer(Modifier.weight(1f))
                     else BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
@@ -249,7 +246,7 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
         val circle = CircleShape
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(54.dp).softShadow(circle, 16.dp)
+            Modifier.align(Alignment.TopCenter).offset(y = (-10).dp).size(54.dp).softShadow(circle, 14.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
@@ -264,7 +261,7 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
 @Composable
 private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val tone = navTone(item)
-    val tint by animateColorAsState(if (selected) tone.icon else Muted, tween(220), label = "tabTint")
+    val tint by animateColorAsState(if (selected) tone.icon else InkSoft, tween(220), label = "tabTint")
     Column(
         modifier.fillMaxHeight().selectable(selected = selected, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,13 +273,13 @@ private fun BottomItem(item: MainTab, selected: Boolean, onClick: () -> Unit, mo
     }
 }
 
-private data class NavTone(val icon: Color, val indicator: Color)
+private data class NavTone(val icon: Color)
 
 private fun navTone(tab: MainTab): NavTone = when (tab) {
-    MainTab.TODAY -> NavTone(Green800, Green100)
-    MainTab.RECORD -> NavTone(ApricotInk, ApricotSoft)
-    MainTab.TREND -> NavTone(MistInk, Mist)
-    MainTab.ME -> NavTone(ButterInk, Butter)
+    MainTab.TODAY -> NavTone(Green800)
+    MainTab.RECORD -> NavTone(ApricotInk)
+    MainTab.TREND -> NavTone(MistInk)
+    MainTab.ME -> NavTone(ButterInk)
 }
 
 @Composable
@@ -407,7 +404,7 @@ private fun TodayScreen(
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         GreetingHeader(name, s.today)
         WeekStrip(s)
         if (plan == null) {
@@ -807,7 +804,7 @@ private fun RecordScreen(
     LaunchedEffect(entries.isEmpty()) { if (entries.isEmpty()) managingFood = false }
     LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
     val consumed = entries.sumOf { it.kcal }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         PageHeader("", "今日记录")
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -990,7 +987,7 @@ private fun TrendScreen(s: AppUiState, onWeight: () -> Unit, onReview: () -> Uni
     val latest = s.weights.lastOrNull()
     val recent = s.weights.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }.map { it.weightKg }
     val prior = s.weights.filter { it.epochDay in (todayEpoch - 13)..(todayEpoch - 7) }.map { it.weightKg }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         PageHeader("", "体重趋势", action = { IconCircleButton(AppGlyph.PLUS, "记录体重", onWeight) })
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1379,7 +1376,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: JianfeiViewModel, onR
         }
     }
     val profile = s.profile
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         PageHeader("", "个人中心")
         MeRecordCard(
             s = s,

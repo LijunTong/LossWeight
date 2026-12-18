@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.jianfei.app.ui.theme.ApricotInk
 import com.jianfei.app.ui.theme.ApricotSoft
 import com.jianfei.app.ui.theme.Butter
+import com.jianfei.app.ui.theme.Dimens
 import com.jianfei.app.ui.theme.Green50
 import com.jianfei.app.ui.theme.Green700
 import com.jianfei.app.ui.theme.Green800
@@ -75,7 +76,7 @@ internal fun RecordQuickMenu(
         }
         AnimatedVisibility(
             visible = visible,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = 20.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).padding(bottom = Dimens.FloatingNavClearance),
             enter = slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(170)) { it / 3 } + fadeOut(tween(120)),
         ) {
