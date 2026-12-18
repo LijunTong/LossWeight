@@ -223,7 +223,7 @@ private fun QingheBottomBar(tab: MainTab, isAddExpanded: Boolean, onTab: (MainTa
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 14.dp)) {
         val shape = RoundedCornerShape(18.dp)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(50.dp).softShadow(shape, 22.dp).clip(shape).background(Paper),
+            Modifier.fillMaxWidth().height(50.dp),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
             val slotWidth = maxWidth / 5
