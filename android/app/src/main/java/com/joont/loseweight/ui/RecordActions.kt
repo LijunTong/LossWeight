@@ -58,7 +58,7 @@ fun ManageToggle(
         Text(
             if (managing) "完成" else "管理",
             color = if (managing) Green800 else Muted,
-            fontSize = 13.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }

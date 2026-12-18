@@ -524,8 +524,8 @@ fun LabelText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun TinyTag(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Text(text, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp)
+    Box(modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Text(text, color = foreground, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 13.sp)
     }
 }
 
