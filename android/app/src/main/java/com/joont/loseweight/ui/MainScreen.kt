@@ -1413,44 +1413,51 @@ private fun TrendScreen(
         if (recordDays.isEmpty()) {
             InfoCard("还没有身体记录", "点右上角 + 可一起记下体重和腰围。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
         } else {
-            recordDays.forEach { day ->
-                key(day) {
-                    val w = weightByDay[day]
-                    val waist = waistByDay[day]
-                    val actions = buildList {
-                        add(SwipeRevealAction("编辑", { onEditBodyDate(LocalDate.ofEpochDay(day)) }, danger = false))
-                        if (w != null) add(SwipeRevealAction("删体重", { onDeleteWeight(w.id) }))
-                        if (waist != null) add(SwipeRevealAction("删腰围", { onDeleteWaist(waist.id) }))
-                    }
-                    SwipeRevealDeleteRow(
-                        onDelete = {
-                            if (w != null) onDeleteWeight(w.id) else if (waist != null) onDeleteWaist(waist.id)
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        containerColor = Paper.copy(alpha = .88f),
-                        elevated = true,
-                        enabled = !managingRecords,
-                        forceRevealed = managingRecords,
-                        revealActions = actions,
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            SoftCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                recordDays.forEachIndexed { index, day ->
+                    key(day) {
+                        val w = weightByDay[day]
+                        val waist = waistByDay[day]
+                        val actions = buildList {
+                            add(SwipeRevealAction("编辑", { onEditBodyDate(LocalDate.ofEpochDay(day)) }, danger = false))
+                            if (w != null) add(SwipeRevealAction("删体重", { onDeleteWeight(w.id) }))
+                            if (waist != null) add(SwipeRevealAction("删腰围", { onDeleteWaist(waist.id) }))
+                        }
+                        SwipeRevealDeleteRow(
+                            onDelete = {
+                                if (w != null) onDeleteWeight(w.id) else if (waist != null) onDeleteWaist(waist.id)
+                            },
+                            shape = RoundedCornerShape(0.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            containerColor = Color.Transparent,
+                            elevated = false,
+                            enabled = !managingRecords,
+                            forceRevealed = managingRecords,
+                            revealActions = actions,
                         ) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
-                                AppIcon(AppGlyph.SCALE, Muted, Modifier.size(18.dp), 1.7.dp)
-                            }
-                            Spacer(Modifier.width(11.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(LocalDate.ofEpochDay(day).cnMonthDay(), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                                Text(if (day == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                if (w != null) Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                if (waist != null) Text("腰围 ${"%.1f".format(Locale.US, waist.waistCm)} cm", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(36.dp).clip(CircleShape).background(SurfaceSoft), contentAlignment = Alignment.Center) {
+                                    AppIcon(AppGlyph.SCALE, Muted, Modifier.size(18.dp), 1.7.dp)
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(LocalDate.ofEpochDay(day).cnMonthDay(), color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                                    Text(if (day == todayEpoch) "今天" else "手动记录", color = Muted, fontSize = 12.sp)
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    if (w != null) Text("${"%.1f".format(Locale.US, w.weightKg)} kg", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    if (waist != null) Text("腰围 ${"%.1f".format(Locale.US, waist.waistCm)} cm", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                }
                             }
                         }
+                        if (index < recordDays.lastIndex) HairlineDivider()
                     }
                 }
             }
