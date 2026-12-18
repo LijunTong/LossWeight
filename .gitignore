@@ -16,3 +16,4 @@ android/local.properties
 android/.idea/
 android/*.iml
 *.apk
+android/app/release/
