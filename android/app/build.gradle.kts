@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -7,6 +9,18 @@ plugins {
 
 val appVersionName = "0.1.0"
 val appTargetSdk = 36
+
+val releaseSigningProps = Properties().apply {
+    val propsFile = rootProject.file("local.properties")
+    if (propsFile.exists()) {
+        propsFile.inputStream().use { load(it) }
+    }
+}
+val releaseStoreFile = releaseSigningProps.getProperty("releaseStoreFile").orEmpty()
+val releaseStorePassword = releaseSigningProps.getProperty("releaseStorePassword").orEmpty()
+val releaseKeyAlias = releaseSigningProps.getProperty("releaseKeyAlias").orEmpty()
+val releaseKeyPassword = releaseSigningProps.getProperty("releaseKeyPassword").orEmpty()
+val hasReleaseSigning = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it.isNotBlank() }
 
 android {
     namespace = "com.joont.loseweight"
@@ -22,10 +36,24 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

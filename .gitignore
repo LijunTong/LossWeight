@@ -7,6 +7,7 @@ build/
 *.pem
 credentials*
 *.log
+*.keystore
 .DS_Store
 Thumbs.db
 android/.gradle/
