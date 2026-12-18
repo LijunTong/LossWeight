@@ -920,8 +920,8 @@ private fun RecordMetricsGrid(
                     modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(formatKcal(consumed), color = Ink, fontFamily = DisplayFont, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("kcal", color = Muted, fontSize = 8.sp)
+                        Text(formatKcal(consumed), color = Ink, fontFamily = DisplayFont, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text("kcal", color = Muted, fontSize = 7.5.sp, lineHeight = 9.sp)
                     }
                 }
             }
@@ -937,8 +937,8 @@ private fun RecordMetricsGrid(
                     modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(formatKcal(water), color = Ink, fontFamily = DisplayFont, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("ml", color = Muted, fontSize = 8.sp)
+                        Text(formatKcal(water), color = Ink, fontFamily = DisplayFont, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text("ml", color = Muted, fontSize = 7.5.sp, lineHeight = 9.sp)
                     }
                 }
             }
@@ -1028,7 +1028,9 @@ private fun MiniProgressRing(
                 drawArc(progress, -90f, 360f * fraction.coerceIn(0f, 1f), false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
             }
         }
-        content()
+        Box(Modifier.matchParentSize().padding(horizontal = 9.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            content()
+        }
     }
 }
 
