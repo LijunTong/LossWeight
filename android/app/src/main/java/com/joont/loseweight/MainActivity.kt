@@ -2,8 +2,10 @@ package com.joont.loseweight
 
 import android.graphics.Color as AndroidColor
 import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.ComponentActivity
@@ -19,6 +21,7 @@ import com.joont.loseweight.ui.LoseWeightRoot
 import com.joont.loseweight.ui.LoseWeightViewModel
 import com.joont.loseweight.ui.SplashScreen
 import com.joont.loseweight.ui.theme.Green900
+import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 
 class MainActivity : ComponentActivity() {
@@ -30,6 +33,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         val app = application as LoseWeightApp
         viewModel = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController, app.container.stepSensorSource))[LoseWeightViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
@@ -61,6 +69,10 @@ class MainActivity : ComponentActivity() {
 
     private fun setSplashSystemUi(splash: Boolean) {
         window.statusBarColor = if (splash) Green900.toArgb() else AndroidColor.TRANSPARENT
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !splash
+        window.navigationBarColor = if (splash) Green900.toArgb() else Bg.toArgb()
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !splash
+            isAppearanceLightNavigationBars = !splash
+        }
     }
 }

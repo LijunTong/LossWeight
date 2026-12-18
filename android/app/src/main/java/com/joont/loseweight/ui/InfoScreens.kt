@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +72,7 @@ fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
             "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒和后台更新下载；经你授权后申请活动识别权限，仅在本机读取设备计步传感器估算当天步数，不上传；拒绝后仍可手动填写步数。检查更新需要网络权限，仅用于读取并在你确认后下载 GitHub 公开发布的安装包，下载完成后由你点按通知或按钮安装，不会上传健康数据。系统云备份与调试备份已关闭。",
         )
     }
-    Column(Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
