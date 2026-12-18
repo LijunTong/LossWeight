@@ -809,8 +809,12 @@ private fun QuickCard(title: String, sub: String, glyph: AppGlyph, background: C
 }
 
 private val RecordMetricSegmentColors = listOf(ApricotStrong, Green700, MistStrong, ButterInk)
+private val RecordMetricRingSize = 68.dp
+private val RecordMetricRingStroke = 8.dp
+private val RecordMetricRingInset = 6.dp
+private val RecordMetricCardHeight = 156.dp
 
-/** 记录页顶部四指标：比例型用圆环，构成型用分段条，趋势型用折线；图形始终与数字并列。 */
+/** 记录页顶部四指标：比例型用圆环，构成型用分段条，体重只显示所选日期当天记录；图形始终与数字并列。 */
 @Composable
 private fun RecordMetricsGrid(
     s: AppUiState,
@@ -818,14 +822,13 @@ private fun RecordMetricsGrid(
     entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
+    isToday: Boolean,
     selectedEpochDay: Long,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val exerciseMinutes = exercises.sumOf { it.durationMin }
     val exerciseKcal = exercises.sumOf { it.kcalEstimated }
-    val weightHistory = s.weights.filter { it.epochDay <= selectedEpochDay }.sortedBy { it.epochDay }.takeLast(7)
-    val latestWeight = weightHistory.lastOrNull()?.weightKg
-    val previousWeight = weightHistory.getOrNull(weightHistory.size - 2)?.weightKg
+    val recordedWeight = s.weights.firstOrNull { it.epochDay == selectedEpochDay }?.weightKg
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RecordMetricCard("摄入卡路里", AppGlyph.MEAL, Green700, Green50, Modifier.weight(1f)) {
@@ -834,27 +837,29 @@ private fun RecordMetricsGrid(
                     fraction = if (target != null && target > 0) consumed.toFloat() / target else 0f,
                     track = Green100,
                     progress = Green700,
-                    modifier = Modifier.size(46.dp),
+                    modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$consumed", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("kcal", color = Muted, fontSize = 10.sp)
+                        Text("$consumed", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("kcal", color = Muted, fontSize = 11.sp)
                     }
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(if (target != null) "目标 $target kcal" else "仅记录模式", color = Muted, fontSize = 11.sp, maxLines = 1)
             }
             RecordMetricCard("运动", AppGlyph.EXERCISE, ApricotInk, ApricotSoft, Modifier.weight(1f)) {
                 if (exercises.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
                         Text("暂无记录", color = Muted, fontSize = 12.sp)
                     }
                 } else {
-                    Text("$exerciseMinutes 分钟 · $exerciseKcal kcal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.height(6.dp))
-                    ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(10.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text("按每项时长分段 · 消耗仅估算", color = Muted, fontSize = 10.sp, maxLines = 1)
+                    Column(Modifier.fillMaxWidth().height(RecordMetricRingSize), verticalArrangement = Arrangement.Center) {
+                        Text("$exerciseMinutes 分钟 · $exerciseKcal kcal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.height(6.dp))
+                        ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(10.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text("按每项时长分段 · 消耗仅估算", color = Muted, fontSize = 10.sp, maxLines = 1)
+                    }
                 }
             }
         }
@@ -864,30 +869,31 @@ private fun RecordMetricsGrid(
                     fraction = if (s.prefs.waterGoalMl > 0) water.toFloat() / s.prefs.waterGoalMl else 0f,
                     track = Mist,
                     progress = Color(0xFF6FA9B5),
-                    modifier = Modifier.size(46.dp),
+                    modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$water", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("ml", color = Muted, fontSize = 10.sp)
+                        Text("$water", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("ml", color = Muted, fontSize = 11.sp)
                     }
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text("目标 ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 11.sp, maxLines = 1)
             }
             RecordMetricCard("体重", AppGlyph.SCALE, ApricotInk, ApricotSoft, Modifier.weight(1f)) {
-                if (latestWeight == null) {
-                    Box(Modifier.fillMaxWidth().height(46.dp), contentAlignment = Alignment.Center) {
+                if (recordedWeight == null) {
+                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
                         Text("暂无记录", color = Muted, fontSize = 12.sp)
                     }
                 } else {
-                    Text("%.1f kg".format(Locale.US, latestWeight), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.height(2.dp))
-                    val changeText = if (previousWeight != null) {
-                        val diff = latestWeight - previousWeight
-                        "较前次 ${if (diff >= 0) "+" else ""}${"%.1f".format(Locale.US, diff)} kg"
-                    } else "近 ${weightHistory.size} 次记录"
-                    Text(changeText, color = Muted, fontSize = 10.sp, maxLines = 1)
-                    WeightMiniLine(weightHistory.map { it.weightKg.toFloat() }, Green600, Modifier.fillMaxWidth().height(24.dp))
+                    Column(
+                        Modifier.fillMaxWidth().height(RecordMetricRingSize),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("%.1f kg".format(Locale.US, recordedWeight), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.height(4.dp))
+                        Text(if (isToday) "今日记录" else "当日记录", color = Muted, fontSize = 11.sp, maxLines = 1)
+                    }
                 }
             }
         }
@@ -903,7 +909,7 @@ private fun RecordMetricCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    SoftCard(modifier = modifier.height(130.dp), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(11.dp)) {
+    SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(background), contentAlignment = Alignment.Center) {
                 AppIcon(glyph, tint, Modifier.size(14.dp), 1.8.dp)
@@ -926,8 +932,8 @@ private fun MiniProgressRing(
 ) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
-            val inset = 5.dp.toPx()
+            val stroke = Stroke(width = RecordMetricRingStroke.toPx(), cap = StrokeCap.Round)
+            val inset = RecordMetricRingInset.toPx()
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             drawArc(track, -90f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = stroke)
             if (fraction > 0f) {
@@ -954,32 +960,6 @@ private fun ExerciseSegmentBar(durations: List<Int>, modifier: Modifier = Modifi
             )
             x += width
         }
-    }
-}
-
-@Composable
-private fun WeightMiniLine(values: List<Float>, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val low = values.minOrNull() ?: return@Canvas
-        val high = values.maxOrNull() ?: return@Canvas
-        val span = (high - low).coerceAtLeast(0.2f)
-        val left = 4.dp.toPx()
-        val right = size.width - 4.dp.toPx()
-        val top = 4.dp.toPx()
-        val bottom = size.height - 4.dp.toPx()
-        fun pointAt(index: Int): Offset {
-            val x = if (values.size == 1) (left + right) / 2 else left + (right - left) * index.toFloat() / (values.size - 1)
-            val y = bottom - (values[index] - low) / span * (bottom - top)
-            return Offset(x, y)
-        }
-        val path = Path().apply {
-            values.indices.forEach { index ->
-                val point = pointAt(index)
-                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
-            }
-        }
-        drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        values.indices.forEach { index -> drawCircle(color, 2.5.dp.toPx(), pointAt(index)) }
     }
 }
 
@@ -1153,7 +1133,7 @@ private fun RecordScreen(
         PageHeader("", if (isToday) "今日记录" else "饮食记录")
         WeekStrip(s, selectedEpochDay, onDateSelected)
         Spacer(Modifier.height(4.dp))
-        RecordMetricsGrid(s, plan, entries, water, exercises, selectedEpochDay)
+        RecordMetricsGrid(s, plan, entries, water, exercises, isToday, selectedEpochDay)
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
