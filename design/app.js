@@ -234,7 +234,7 @@
   }
 
   // ---------------------------------------------------------------- 状态与种子
-  const STORE_KEY = 'jianfei_proto_v1';
+  const STORE_KEY = 'loseweight_proto_v1';
   let memoryFallback = null;
   function loadRaw() {
     try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return memoryFallback; }
@@ -451,7 +451,7 @@
       <div class="sun-glow"></div>
       <header class="brand-row">
         <div class="brand-lockup">${brandMarkMarkup()}<span class="brand-name">减肥</span></div>
-        <span class="brand-edition">JIANFEI · DAILY</span>
+        <span class="brand-edition">LOSEWEIGHT · DAILY</span>
       </header>
       ${heroArt()}
       <section class="welcome-copy">
@@ -603,7 +603,7 @@
       </div>`, html: `
       ${topbar({ back: 'profile', kicker: '第 3 步 · 共 3 步', title: '你的 12 周节奏' })}
       <section class="plan-hero rise">
-        <div class="ph-kicker">${icon('leaf')} JIANFEI · 12-WEEK RHYTHM</div>
+        <div class="ph-kicker">${icon('leaf')} LOSEWEIGHT · 12-WEEK RHYTHM</div>
         <h2>不赶路，<br><span>也在往前走。</span></h2>
         <p class="ph-sub">按现在的信息估算，12 周约减 ${(weekly * 12).toFixed(1)} kg。实际速度会随身体适应变慢，第 14 天起每两周复盘，再决定要不要微调。</p>
         <div class="ph-stats">
@@ -1137,7 +1137,7 @@
       </div>
       <div class="settings-footer">
         <div class="privacy-pill">${icon('lock')} 本地存储 · 无网络权限 · 无账号系统</div>
-        <br><br><b>减肥 JIANFEI</b>v1.0 交互原型 · 示例数据仅用于演示<br>好好吃饭，就是照顾自己。
+        <br><br><b>减肥 LOSEWEIGHT</b>v1.0 交互原型 · 示例数据仅用于演示<br>好好吃饭，就是照顾自己。
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>`
     };
@@ -1384,7 +1384,7 @@
   function backupPayload() {
     const data = {};
     BACKUP_KEYS.forEach((k) => { data[k] = state[k] === undefined ? blankState()[k] : state[k]; });
-    return { schema: 'jianfei-backup', version: 1, app: '减肥 JIANFEI', exportedAt: new Date().toISOString(), data };
+    return { schema: 'loseweight-backup', version: 1, app: '减肥 LOSEWEIGHT', exportedAt: new Date().toISOString(), data };
   }
   function triggerDownload(filename, content, mime) {
     const blob = new Blob([content], { type: mime });
@@ -1398,7 +1398,7 @@
       const payload = backupPayload();
       const checksum = await sha256Hex(stableStringify(payload));
       const envelope = { ...payload, integrity: { algorithm: 'SHA-256', checksum } };
-      triggerDownload(`jianfei-backup-${TODAY}.json`, JSON.stringify(envelope, null, 2), 'application/json;charset=utf-8');
+      triggerDownload(`loseweight-backup-${TODAY}.json`, JSON.stringify(envelope, null, 2), 'application/json;charset=utf-8');
       showToast('JSON 备份已导出 · 含 SHA-256 校验');
     } catch (err) { showToast('导出失败：' + (err && err.message ? err.message : '未知错误')); }
   }
@@ -1410,7 +1410,7 @@
     const header = ['日期', '餐次', '食物名称', '份量_克', '份量描述', '热量_千卡', '蛋白质_g', '碳水_g', '脂肪_g', '记录时间'];
     const rows = state.logs.slice().sort((a, b) => a.day === b.day ? (a.at || 0) - (b.at || 0) : a.day.localeCompare(b.day)).map((e) => [e.day, MEAL_LABEL[e.meal] || e.meal, e.name, e.grams, e.portionLabel || '', e.kcal, e.p, e.c, e.f, e.at ? new Date(e.at).toLocaleString('zh-CN', { hour12: false }) : '']);
     const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
-      triggerDownload(`jianfei-meals-${TODAY}.csv`, csv, 'text/csv;charset=utf-8');
+      triggerDownload(`loseweight-meals-${TODAY}.csv`, csv, 'text/csv;charset=utf-8');
     showToast(`饮食 CSV 已导出 · ${rows.length} 条记录`);
   }
   async function importJsonFile(file) {
@@ -1420,7 +1420,7 @@
       const text = await file.text();
       let obj;
       try { obj = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (_) { throw new Error('这不是有效的 JSON 文件'); }
-      if (!obj || obj.schema !== 'jianfei-backup' || obj.version !== 1) throw new Error('不是受支持的减肥备份（需为 v1）');
+      if (!obj || obj.schema !== 'loseweight-backup' || obj.version !== 1) throw new Error('不是受支持的减肥备份（需为 v1）');
       if (!obj.data || typeof obj.data !== 'object' || !Array.isArray(obj.data.logs) || !Array.isArray(obj.data.weights)) throw new Error('备份缺少饮食或体重数据');
       if (!obj.integrity || obj.integrity.algorithm !== 'SHA-256' || !/^[a-f0-9]{64}$/i.test(obj.integrity.checksum || '')) throw new Error('备份缺少有效的 SHA-256 校验值，无法确认完整性');
       const { integrity, ...payload } = obj;

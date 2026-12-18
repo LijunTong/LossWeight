@@ -17,7 +17,7 @@
 - 用户可见字符串进 `res/values/strings.xml`；不在规则对象里放中文文案（规则只返回枚举）。
 - 复用现有主题色与 `spring` 参数；触控目标 ≥48dp；正文卡片实色。
 - **提交约定（项目级 AGENTS.md §6）**：本会话收尾只留一个 `wip(MM-DD HH:mm): …` 提交；各 Task 照常跑测试，统一在最后 Task 提交，且只 add 本轮文件。
-- **他人在途改动**：`android/app/src/main/java/com/jianfei/app/ui/MainScreen.kt`、`ui/RecordMenu.kt`、`ui/theme/Theme.kt` 有未提交改动，本轮**禁止修改与暂存**这三文件。
+- **他人在途改动**：`android/app/src/main/java/com/joont/loseweight/ui/MainScreen.kt`、`ui/RecordMenu.kt`、`ui/theme/Theme.kt` 有未提交改动，本轮**禁止修改与暂存**这三文件。
 - 验证命令统一：`./gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --console=plain`（Windows 用 `.bat`）。
 
 ## 对设计文档的两处实现层收敛（供审阅，可否决）
@@ -38,11 +38,11 @@
 ### Task 1: `MealSuggestionRules`（餐次权重、关键词、时间、常吃统计）
 
 **Files:**
-- Create: `android/app/src/main/java/com/jianfei/app/domain/rules/MealSuggestionRules.kt`
-- Test: `android/app/src/test/java/com/jianfei/app/domain/rules/MealSuggestionRulesTest.kt`
+- Create: `android/app/src/main/java/com/joont/loseweight/domain/rules/MealSuggestionRules.kt`
+- Test: `android/app/src/test/java/com/joont/loseweight/domain/rules/MealSuggestionRulesTest.kt`
 
 **Interfaces:**
-- Consumes: `com.jianfei.app.domain.model.MealType`（`domain/model/PlanModels.kt:8-13`，四枚举值 BREAKFAST/LUNCH/DINNER/SNACK）。
+- Consumes: `com.joont.loseweight.domain.model.MealType`（`domain/model/PlanModels.kt:8-13`，四枚举值 BREAKFAST/LUNCH/DINNER/SNACK）。
 - Produces:
   - `data class MealFoodUsage(val foodId: String, val mealType: String, val loggedAtMillis: Long)`
   - `object MealSuggestionRules`:
@@ -66,7 +66,7 @@
 
 - [ ] **Step 2: 跑测试确认失败**
 
-Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.jianfei.app.domain.rules.MealSuggestionRulesTest" --offline --console=plain`
+Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.joont.loseweight.domain.rules.MealSuggestionRulesTest" --offline --console=plain`
 Expected: 编译失败，`MealSuggestionRules` 未定义。
 
 - [ ] **Step 3: 实现 `MealSuggestionRules.kt`**
@@ -82,8 +82,8 @@ Run: 同 Step 2。Expected: 全部 PASS。
 ### Task 2: `FoodSearchRules` 增加可选餐次加权
 
 **Files:**
-- Modify: `android/app/src/main/java/com/jianfei/app/domain/rules/FoodSearchRules.kt:31-60`
-- Test: `android/app/src/test/java/com/jianfei/app/domain/rules/FoodSearchRulesTest.kt`
+- Modify: `android/app/src/main/java/com/joont/loseweight/domain/rules/FoodSearchRules.kt:31-60`
+- Test: `android/app/src/test/java/com/joont/loseweight/domain/rules/FoodSearchRulesTest.kt`
 
 **Interfaces:**
 - Consumes: Task 1 的 `MealSuggestionRules.suggestionScore(meal, name, aliases, category)`；现有 `FoodSearchCandidate`（`FoodSearchRules.kt:5-13`，已含 aliases）。
@@ -99,7 +99,7 @@ Run: 同 Step 2。Expected: 全部 PASS。
 
 - [ ] **Step 2: 跑测试确认新测试失败、老测试仍过**
 
-Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.jianfei.app.domain.rules.FoodSearchRulesTest" --offline --console=plain`
+Run: `./gradlew.bat :app:testDebugUnitTest --tests "com.joont.loseweight.domain.rules.FoodSearchRulesTest" --offline --console=plain`
 Expected: 新增 4 个测试编译失败（`meal` 参数不存在）；原有 5 个测试 PASS。
 
 - [ ] **Step 3: 修改 `filterAndSort`**
@@ -117,7 +117,7 @@ Run: 同 Step 2。Expected: 5 个老测试 + 4 个新测试全部 PASS。
 ### Task 3: `AddFoodDialog` 餐次置顶与「这一餐常吃」
 
 **Files:**
-- Modify: `android/app/src/main/java/com/jianfei/app/ui/Dialogs.kt:246-485`（`AddFoodDialog` 主体）
+- Modify: `android/app/src/main/java/com/joont/loseweight/ui/Dialogs.kt:246-485`（`AddFoodDialog` 主体）
 - Modify: `android/app/src/main/res/values/strings.xml`
 
 **Interfaces:**

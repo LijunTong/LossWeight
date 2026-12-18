@@ -1,0 +1,76 @@
+package com.joont.loseweight.domain.rules
+
+import com.joont.loseweight.domain.model.MealType
+
+enum class FoodFilter { ALL, FREQUENT, FAVORITE }
+
+data class FoodSearchCandidate(
+    val id: String,
+    val name: String,
+    val aliases: List<String>,
+    val category: String,
+    val isFavorite: Boolean,
+    val usageCount: Int,
+    val lastUsedMillis: Long,
+)
+
+/** 食物库筛选与排序，纯 Kotlin 实现，供选择弹窗统一使用。 */
+object FoodSearchRules {
+    val categoryLabels: List<Pair<String, String>> = listOf(
+        "GRAIN" to "主食",
+        "PROTEIN" to "蛋白质",
+        "VEGETABLE" to "蔬菜",
+        "FRUIT" to "水果",
+        "DAIRY" to "奶类",
+        "BEVERAGE" to "饮品",
+        "DISH" to "菜肴",
+        "SNACK" to "点心",
+        "OTHER" to "其他",
+    )
+
+    fun labelForCategory(category: String): String = categoryLabels.firstOrNull { it.first == category }?.second ?: "其他"
+
+    fun filterAndSort(
+        candidates: List<FoodSearchCandidate>,
+        query: String,
+        filter: FoodFilter,
+        category: String?,
+        meal: MealType? = null,
+    ): List<String> {
+        val needle = query.trim().lowercase()
+        return candidates.asSequence()
+            .filter { candidate ->
+                when (filter) {
+                    FoodFilter.ALL -> true
+                    FoodFilter.FREQUENT -> candidate.usageCount > 0
+                    FoodFilter.FAVORITE -> candidate.isFavorite
+                }
+            }
+            .filter { candidate -> category == null || candidate.category == category }
+            .filter { candidate ->
+                needle.isEmpty() || matchRank(candidate, needle) > 0
+            }
+            .sortedWith(
+                compareByDescending<FoodSearchCandidate> { if (it.isFavorite) 2 else if (it.usageCount > 0) 1 else 0 }
+                    .thenByDescending { it.usageCount }
+                    .thenByDescending { it.lastUsedMillis }
+                    .thenByDescending { if (meal == null) 0 else MealSuggestionRules.suggestionScore(meal, it.name, it.aliases, it.category) }
+                    .thenByDescending { if (needle.isEmpty()) 0 else matchRank(it, needle) }
+                    .thenBy { it.name.lowercase() }
+                    .thenBy { it.id },
+            )
+            .map { it.id }
+            .toList()
+    }
+
+    /** 2 = 名称/别名前缀命中，1 = 包含命中，0 = 不匹配。 */
+    internal fun matchRank(candidate: FoodSearchCandidate, needle: String): Int {
+        val name = candidate.name.lowercase()
+        val aliases = candidate.aliases.map { it.trim().lowercase() }
+        return when {
+            name.startsWith(needle) || aliases.any { it.startsWith(needle) } -> 2
+            name.contains(needle) || aliases.any { it.contains(needle) } -> 1
+            else -> 0
+        }
+    }
+}

@@ -1,0 +1,533 @@
+package com.joont.loseweight.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.joont.loseweight.ui.theme.*
+import kotlin.math.cos
+import kotlin.math.sin
+
+enum class AppGlyph {
+    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
+    CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
+    CLOSE, TRASH, INFO,
+}
+
+@Composable
+fun AppIcon(
+    glyph: AppGlyph,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    strokeWidth: Dp = 1.8.dp,
+    contentDescription: String? = null,
+    isFilled: Boolean = false,
+) {
+    val described = if (contentDescription == null) modifier else modifier.semantics { this.contentDescription = contentDescription }
+    Canvas(described.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val s = strokeWidth.toPx()
+        fun at(x: Float, y: Float) = Offset(w * x, h * y)
+        val stroke = Stroke(width = s, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(tint, at(x1, y1), at(x2, y2), s, StrokeCap.Round)
+        fun path(block: Path.() -> Unit) = drawPath(Path().apply(block), tint, style = stroke)
+        when (glyph) {
+            AppGlyph.HOME -> {
+                path { moveTo(w * .12f, h * .48f); lineTo(w * .5f, h * .16f); lineTo(w * .88f, h * .48f) }
+                path { moveTo(w * .24f, h * .43f); lineTo(w * .24f, h * .84f); lineTo(w * .76f, h * .84f); lineTo(w * .76f, h * .43f) }
+                path { moveTo(w * .43f, h * .84f); lineTo(w * .43f, h * .64f); lineTo(w * .57f, h * .64f); lineTo(w * .57f, h * .84f) }
+            }
+            AppGlyph.JOURNAL -> {
+                drawRoundRect(tint, at(.19f, .1f), Size(w * .62f, h * .8f), CornerRadius(w * .12f), style = stroke)
+                line(.34f, .36f, .66f, .36f)
+                line(.34f, .52f, .66f, .52f)
+                line(.34f, .68f, .54f, .68f)
+            }
+            AppGlyph.TREND -> {
+                path { moveTo(w * .12f, h * .7f); lineTo(w * .34f, h * .48f); lineTo(w * .53f, h * .63f); lineTo(w * .86f, h * .26f) }
+                path { moveTo(w * .64f, h * .26f); lineTo(w * .86f, h * .26f); lineTo(w * .86f, h * .48f) }
+            }
+            AppGlyph.PERSON -> {
+                drawCircle(tint, w * .14f, at(.5f, .33f), style = stroke)
+                drawArc(tint, 200f, 140f, false, at(.16f, .48f), Size(w * .68f, h * .52f), style = stroke)
+            }
+            AppGlyph.LEAF -> {
+                path {
+                    moveTo(w * .15f, h * .8f)
+                    cubicTo(w * .2f, h * .42f, w * .48f, h * .16f, w * .86f, h * .17f)
+                    cubicTo(w * .84f, h * .55f, w * .58f, h * .83f, w * .15f, h * .8f)
+                    close()
+                }
+                line(.17f, .83f, .65f, .34f)
+            }
+            AppGlyph.PLUS -> { line(.5f, .18f, .5f, .82f); line(.18f, .5f, .82f, .5f) }
+            AppGlyph.ARROW_RIGHT -> {
+                line(.16f, .5f, .84f, .5f)
+                path { moveTo(w * .58f, h * .24f); lineTo(w * .84f, h * .5f); lineTo(w * .58f, h * .76f) }
+            }
+            AppGlyph.ARROW_BACK -> {
+                line(.84f, .5f, .16f, .5f)
+                path { moveTo(w * .42f, h * .24f); lineTo(w * .16f, h * .5f); lineTo(w * .42f, h * .76f) }
+            }
+            AppGlyph.SEARCH -> {
+                drawCircle(tint, w * .25f, at(.43f, .43f), style = stroke)
+                line(.61f, .61f, .84f, .84f)
+            }
+            AppGlyph.DROP -> {
+                path {
+                    moveTo(w * .5f, h * .1f)
+                    cubicTo(w * .38f, h * .3f, w * .18f, h * .47f, w * .2f, h * .64f)
+                    cubicTo(w * .21f, h * .86f, w * .36f, h * .92f, w * .5f, h * .92f)
+                    cubicTo(w * .64f, h * .92f, w * .79f, h * .86f, w * .8f, h * .64f)
+                    cubicTo(w * .82f, h * .47f, w * .62f, h * .3f, w * .5f, h * .1f)
+                    close()
+                }
+            }
+            AppGlyph.SCALE -> {
+                drawRoundRect(tint, at(.12f, .13f), Size(w * .76f, h * .74f), CornerRadius(w * .18f), style = stroke)
+                drawRoundRect(tint, at(.3f, .25f), Size(w * .4f, h * .17f), CornerRadius(w * .04f), style = stroke)
+                line(.32f, .67f, .68f, .67f)
+                line(.32f, .78f, .68f, .78f)
+            }
+            AppGlyph.MEAL -> {
+                path {
+                    moveTo(w * .29f, h * .1f); lineTo(w * .29f, h * .33f)
+                    cubicTo(w * .29f, h * .46f, w * .5f, h * .46f, w * .5f, h * .33f)
+                    lineTo(w * .5f, h * .1f)
+                }
+                line(.395f, .1f, .395f, .9f)
+                path {
+                    moveTo(w * .86f, h * .1f)
+                    cubicTo(w * .73f, h * .2f, w * .68f, h * .4f, w * .7f, h * .61f)
+                    lineTo(w * .86f, h * .61f)
+                    close()
+                }
+                line(.86f, .61f, .86f, .9f)
+            }
+            AppGlyph.CALENDAR -> {
+                drawRoundRect(tint, at(.14f, .2f), Size(w * .72f, h * .68f), CornerRadius(w * .12f), style = stroke)
+                line(.14f, .41f, .86f, .41f)
+                line(.34f, .1f, .34f, .27f)
+                line(.66f, .1f, .66f, .27f)
+                path { moveTo(w * .35f, h * .62f); lineTo(w * .46f, h * .73f); lineTo(w * .66f, h * .52f) }
+            }
+            AppGlyph.EXERCISE -> {
+                line(.32f, .5f, .68f, .5f)
+                drawRoundRect(tint, at(.225f, .35f), Size(w * .12f, h * .3f), CornerRadius(w * .04f), style = stroke)
+                drawRoundRect(tint, at(.655f, .35f), Size(w * .12f, h * .3f), CornerRadius(w * .04f), style = stroke)
+                drawRoundRect(tint, at(.09f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
+                drawRoundRect(tint, at(.79f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
+            }
+            AppGlyph.APPLE -> {
+                path {
+                    moveTo(w * .5f, h * .3f)
+                    cubicTo(w * .37f, h * .21f, w * .17f, h * .28f, w * .18f, h * .5f)
+                    cubicTo(w * .18f, h * .73f, w * .33f, h * .9f, w * .5f, h * .87f)
+                    cubicTo(w * .67f, h * .9f, w * .82f, h * .73f, w * .82f, h * .5f)
+                    cubicTo(w * .83f, h * .28f, w * .63f, h * .21f, w * .5f, h * .3f)
+                    close()
+                }
+                path { moveTo(w * .5f, h * .3f); cubicTo(w * .49f, h * .2f, w * .52f, h * .12f, w * .55f, h * .09f) }
+                path { moveTo(w * .56f, h * .2f); quadraticTo(w * .72f, h * .08f, w * .82f, h * .15f); quadraticTo(w * .74f, h * .29f, w * .56f, h * .24f); close() }
+            }
+            AppGlyph.STAR -> {
+                val star = Path().apply {
+                    for (i in 0 until 10) {
+                        val angle = -Math.PI / 2 + i * Math.PI / 5
+                        val radius = if (i % 2 == 0) w * .41f else w * .19f
+                        val x = w * .5f + cos(angle).toFloat() * radius
+                        val y = h * .5f + sin(angle).toFloat() * radius
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }
+                if (isFilled) drawPath(star, tint) else drawPath(star, tint, style = stroke)
+            }
+            AppGlyph.BELL -> {
+                path {
+                    moveTo(w * .2f, h * .7f)
+                    cubicTo(w * .32f, h * .58f, w * .28f, h * .4f, w * .33f, h * .29f)
+                    cubicTo(w * .41f, h * .13f, w * .59f, h * .13f, w * .67f, h * .29f)
+                    cubicTo(w * .72f, h * .4f, w * .68f, h * .58f, w * .8f, h * .7f)
+                    close()
+                }
+                path { moveTo(w * .41f, h * .82f); quadraticTo(w * .5f, h * .93f, w * .59f, h * .82f) }
+                line(.5f, .08f, .5f, .14f)
+            }
+            AppGlyph.SHIELD -> {
+                path {
+                    moveTo(w * .5f, h * .09f); lineTo(w * .82f, h * .22f); lineTo(w * .82f, h * .5f)
+                    cubicTo(w * .82f, h * .7f, w * .66f, h * .82f, w * .5f, h * .9f)
+                    cubicTo(w * .34f, h * .82f, w * .18f, h * .7f, w * .18f, h * .5f)
+                    lineTo(w * .18f, h * .22f); close()
+                }
+                path { moveTo(w * .35f, h * .5f); lineTo(w * .46f, h * .61f); lineTo(w * .67f, h * .38f) }
+            }
+            AppGlyph.LOCK -> {
+                drawRoundRect(tint, at(.2f, .45f), Size(w * .6f, h * .4f), CornerRadius(w * .1f), style = stroke)
+                drawArc(tint, 180f, 180f, false, at(.31f, .17f), Size(w * .38f, h * .55f), style = stroke)
+                drawCircle(tint, w * .045f, at(.5f, .63f))
+            }
+            AppGlyph.EDIT -> {
+                path { moveTo(w * .18f, h * .82f); lineTo(w * .23f, h * .6f); lineTo(w * .66f, h * .17f); lineTo(w * .83f, h * .34f); lineTo(w * .4f, h * .77f); close() }
+                line(.58f, .25f, .75f, .42f)
+            }
+            AppGlyph.EXPORT -> {
+                line(.5f, .12f, .5f, .62f)
+                path { moveTo(w * .24f, h * .43f); lineTo(w * .5f, h * .69f); lineTo(w * .76f, h * .43f) }
+                path { moveTo(w * .16f, h * .7f); lineTo(w * .16f, h * .88f); lineTo(w * .84f, h * .88f); lineTo(w * .84f, h * .7f) }
+            }
+            AppGlyph.IMPORT -> {
+                line(.5f, .66f, .5f, .14f)
+                path { moveTo(w * .24f, h * .38f); lineTo(w * .5f, h * .12f); lineTo(w * .76f, h * .38f) }
+                path { moveTo(w * .16f, h * .7f); lineTo(w * .16f, h * .88f); lineTo(w * .84f, h * .88f); lineTo(w * .84f, h * .7f) }
+            }
+            AppGlyph.CLOCK -> {
+                drawCircle(tint, w * .37f, at(.5f, .5f), style = stroke)
+                path { moveTo(w * .5f, h * .27f); lineTo(w * .5f, h * .51f); lineTo(w * .66f, h * .6f) }
+            }
+            AppGlyph.CHECK -> path { moveTo(w * .16f, h * .52f); lineTo(w * .4f, h * .76f); lineTo(w * .85f, h * .24f) }
+            AppGlyph.SUN -> {
+                drawCircle(tint, w * .18f, at(.5f, .5f), style = stroke)
+                for (i in 0 until 8) {
+                    val a = Math.PI.toFloat() * i / 4f
+                    line(.5f + cos(a) * .31f, .5f + sin(a) * .31f, .5f + cos(a) * .43f, .5f + sin(a) * .43f)
+                }
+            }
+            AppGlyph.CLOSE -> { line(.2f, .2f, .8f, .8f); line(.8f, .2f, .2f, .8f) }
+            AppGlyph.TRASH -> {
+                path {
+                    moveTo(w * .37f, h * .12f)
+                    lineTo(w * .63f, h * .12f)
+                    cubicTo(w * .68f, h * .12f, w * .71f, h * .15f, w * .72f, h * .21f)
+                    lineTo(w * .28f, h * .21f)
+                    cubicTo(w * .29f, h * .15f, w * .32f, h * .12f, w * .37f, h * .12f)
+                    close()
+                }
+                drawRoundRect(tint, at(.11f, .25f), Size(w * .78f, h * .13f), CornerRadius(w * .065f))
+                path {
+                    moveTo(w * .22f, h * .43f)
+                    lineTo(w * .78f, h * .43f)
+                    lineTo(w * .72f, h * .82f)
+                    cubicTo(w * .705f, h * .88f, w * .68f, h * .9f, w * .62f, h * .9f)
+                    lineTo(w * .38f, h * .9f)
+                    cubicTo(w * .32f, h * .9f, w * .295f, h * .88f, w * .28f, h * .82f)
+                    close()
+                }
+            }
+            AppGlyph.INFO -> {
+                drawCircle(tint, w * .37f, at(.5f, .5f), style = stroke)
+                line(.5f, .46f, .5f, .68f)
+                drawCircle(tint, w * .04f, at(.5f, .32f))
+            }
+        }
+    }
+}
+
+@Composable
+fun LeafBadge(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
+    val shape = CircleShape
+    val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Green600, Green900))
+    Box(modifier.size(size).clip(shape).background(bg), contentAlignment = Alignment.Center) {
+        AppIcon(AppGlyph.LEAF, if (pale) Green900 else Color.White, Modifier.size(size * .56f), strokeWidth = if (size >= 32.dp) 1.8.dp else 1.4.dp)
+    }
+}
+
+fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifier =
+    this.shadow(elevation = elevation, shape = shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
+
+@Composable
+fun SoftCard(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    color: Color = Paper,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Color.White.copy(alpha = .72f), shape)
+    if (onClick != null) base = base.clickable(role = Role.Button, onClick = onClick)
+    Column(Modifier.then(base).padding(contentPadding), content = content)
+}
+
+@Composable
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    trailingArrow: Boolean = true,
+    leadingGlyph: AppGlyph? = null,
+) {
+    val shape = AppShapes.Control
+    val base = if (enabled) Brush.horizontalGradient(listOf(Green900, Green700)) else SolidColor(Color(0xFFD9E1D6))
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(Dimens.ButtonHeight)
+            .then(if (enabled) Modifier.softShadow(shape, 7.dp) else Modifier)
+            .clip(shape)
+            .background(base)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, if (enabled) Color.White else Muted, Modifier.size(19.dp), 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(text, color = if (enabled) Color.White else Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) Color.White else Muted, Modifier.size(18.dp)) }
+        }
+    }
+}
+
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingGlyph: AppGlyph? = null,
+) {
+    val shape = AppShapes.Control
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(Dimens.ButtonHeight)
+            .clip(shape)
+            .background(Paper)
+            .border(1.dp, Line, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) Green700 else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
+        Text(text, color = if (enabled) Green800 else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun SelectPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingGlyph: AppGlyph? = null,
+    leadingTint: Color = Green700,
+    leadingFilled: Boolean = false,
+    role: Role = Role.RadioButton,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val contentColor = if (selected) Color.White else InkSoft
+    Box(
+        modifier
+            .defaultMinSize(minHeight = Dimens.TouchMin)
+            .clip(shape)
+            .background(if (selected) Green700 else Paper)
+            .then(if (selected) Modifier else Modifier.border(1.dp, Line, shape))
+            .selectable(selected = selected, role = role, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, if (selected) Color.White else leadingTint, Modifier.size(18.dp), isFilled = leadingFilled)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                label,
+                color = contentColor,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
+@Composable
+fun CompactButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingGlyph: AppGlyph? = null,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val shape = AppShapes.Compact
+    val background = if (!enabled) SurfaceSink else if (filled) Green800 else Paper
+    val contentColor = if (!enabled) Muted else if (filled) Color.White else Green800
+    Box(
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.height(Dimens.CompactHeight).clip(shape).background(background)
+                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, contentColor, Modifier.size(16.dp), 2.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+fun IconActionButton(
+    glyph: AppGlyph,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Muted,
+    enabled: Boolean = true,
+    isFilled: Boolean = false,
+) {
+    Box(
+        modifier.size(Dimens.IconButton).clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(glyph, if (enabled) tint else Faint, Modifier.size(Dimens.ActionIcon), 1.9.dp, isFilled = isFilled)
+    }
+}
+
+@Composable
+fun QingheField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    isError: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 12.sp) },
+        placeholder = placeholder?.let { { Text(it, color = Faint, fontSize = 13.sp) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        singleLine = singleLine,
+        isError = isError,
+        leadingIcon = leading,
+        shape = shape,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+        modifier = modifier,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Ink,
+            unfocusedTextColor = Ink,
+            focusedContainerColor = Paper,
+            unfocusedContainerColor = Paper,
+            focusedBorderColor = Green600,
+            unfocusedBorderColor = Line,
+            focusedLabelColor = Green700,
+            unfocusedLabelColor = Muted,
+            cursorColor = Green700,
+            errorBorderColor = Danger,
+            errorContainerColor = Paper,
+            errorLabelColor = Danger,
+        ),
+    )
+}
+
+@Composable
+fun LabelText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = Muted,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.sp,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun TinyTag(text: String, background: Color, foreground: Color, modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(50)).background(background).padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Text(text, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp)
+    }
+}
+
+@Composable
+fun IconCircleButton(
+    glyph: AppGlyph,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    background: Color = Green800,
+    tint: Color = Color.White,
+    size: Dp = Dimens.IconButton,
+) {
+    val shape = CircleShape
+    val target = if (size < Dimens.TouchMin) Dimens.TouchMin else size
+    Box(
+        modifier.size(target).softShadow(shape, 8.dp).clip(shape).background(background)
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { AppIcon(glyph, tint, Modifier.size(Dimens.Icon), strokeWidth = 2.dp) }
+}
+
+@Composable
+fun RowScope.StatColumn(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        Text(value, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}

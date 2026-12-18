@@ -15,13 +15,13 @@
 
 ## 现状（代码事实）
 
-- 餐次已有领域模型 `MealType { BREAKFAST, LUNCH, DINNER, SNACK }`（`android/app/src/main/java/com/jianfei/app/domain/model/PlanModels.kt:8`）。
-- `AddFoodDialog` 当前是「搜食物 → 选份量 → 最后选餐次」，餐次默认 `BREAKFAST`/`LUNCH` 仅看当天有无记录（`android/app/src/main/java/com/jianfei/app/ui/Dialogs.kt:246,255,431`）。
-- 搜索排序是纯 Kotlin `FoodSearchRules.filterAndSort(candidates, query, filter, category)`（`android/app/src/main/java/com/jianfei/app/domain/rules/FoodSearchRules.kt:31`）；9 个类别标签在同文件 17-27 行。
-- 自定义食物固定归类 `OTHER`（`android/app/src/main/java/com/jianfei/app/data/HealthRepository.kt:289`）。
+- 餐次已有领域模型 `MealType { BREAKFAST, LUNCH, DINNER, SNACK }`（`android/app/src/main/java/com/joont/loseweight/domain/model/PlanModels.kt:8`）。
+- `AddFoodDialog` 当前是「搜食物 → 选份量 → 最后选餐次」，餐次默认 `BREAKFAST`/`LUNCH` 仅看当天有无记录（`android/app/src/main/java/com/joont/loseweight/ui/Dialogs.kt:246,255,431`）。
+- 搜索排序是纯 Kotlin `FoodSearchRules.filterAndSort(candidates, query, filter, category)`（`android/app/src/main/java/com/joont/loseweight/domain/rules/FoodSearchRules.kt:31`）；9 个类别标签在同文件 17-27 行。
+- 自定义食物固定归类 `OTHER`（`android/app/src/main/java/com/joont/loseweight/data/HealthRepository.kt:289`）。
 - 每个食物的历史使用次数与最近使用时间已在对话框内计算（`Dialogs.kt:257-259`）。
-- 分段选择器的弹性动画已有复用模式 `SlidingTabSpring`（`android/app/src/main/java/com/jianfei/app/ui/MainScreen.kt:79,262,1098`）。
-- 现有单测 `android/app/src/test/java/com/jianfei/app/domain/rules/FoodSearchRulesTest.kt` 覆盖排序、别名、类别、筛选。
+- 分段选择器的弹性动画已有复用模式 `SlidingTabSpring`（`android/app/src/main/java/com/joont/loseweight/ui/MainScreen.kt:79,262,1098`）。
+- 现有单测 `android/app/src/test/java/com/joont/loseweight/domain/rules/FoodSearchRulesTest.kt` 覆盖排序、别名、类别、筛选。
 
 ## 约束
 

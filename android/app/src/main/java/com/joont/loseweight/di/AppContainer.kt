@@ -1,0 +1,17 @@
+package com.joont.loseweight.di
+
+import android.content.Context
+import com.joont.loseweight.BuildConfig
+import com.joont.loseweight.data.HealthRepository
+import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.local.AppDatabase
+import com.joont.loseweight.data.update.GitHubUpdateRepository
+import com.joont.loseweight.domain.update.UpdateRepository
+
+/** MVP 手动依赖注入：单 Activity、单 app 模块，不引入 DI 框架。 */
+class AppContainer(context: Context) {
+    val database: AppDatabase = AppDatabase.build(context)
+    val settings: SettingsStore = SettingsStore(context)
+    val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings)
+    val updateRepository: UpdateRepository = GitHubUpdateRepository(BuildConfig.VERSION_NAME)
+}

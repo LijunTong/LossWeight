@@ -5,16 +5,19 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val appVersionName = "0.1.0"
+val appTargetSdk = 36
+
 android {
-    namespace = "com.jianfei.app"
+    namespace = "com.joont.loseweight"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.jianfei.app"
+        applicationId = "com.joont.loseweight"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = appTargetSdk
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -42,6 +45,14 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("LoseWeight-v${appVersionName}-android${appTargetSdk}.apk")
+        }
     }
 }
 

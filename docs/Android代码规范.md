@@ -34,7 +34,7 @@
 
 ## 3. 目录、分层与可见性
 
-- 包名基线 `com.jianfei.app`，源码位于 `android/app/src/main/java/com/jianfei/app/`；目录按 TDD §3.1：`core/`、`domain/`、`data/`、`ui/`，UI 下按功能分 `today/`、`diary/`、`search/`、`weight/` 等。
+- 包名基线 `com.joont.loseweight`，源码位于 `android/app/src/main/java/com/joont/loseweight/`；目录按 TDD §3.1：`core/`、`domain/`、`data/`、`ui/`，UI 下按功能分 `today/`、`diary/`、`search/`、`weight/` 等。
 - 依赖只朝内：`ui → domain`，`data → domain` 实现接口；`domain` 不 import Android、Room、Compose 或 `data` 包。`core` 只放确实跨层的基础能力，不能变成杂物间。
 - 每个功能先按 TDD 放 `Screen.kt`（无状态 UI）、`ViewModel.kt`、`UiState.kt`；类多时再按职责拆文件，不要提前做大量空目录。
 - 避免 `Utils.kt`、`Common.kt`、`Manager.kt` 这类按“什么都往里塞”命名的文件；工具放 `core/` 下具体职责文件，如 `core/time/TimeProvider.kt`。
@@ -45,7 +45,7 @@
 
 | 对象 | 规则 | 好例子 | 避免 |
 | --- | --- | --- | --- |
-| 包 | 全小写、语义分段、不用下划线 | `com.jianfei.app.ui.today`、`com.jianfei.app.domain.rules` | `TodayPage`、`com.jianfei.myapp2` |
+| 包 | 全小写、语义分段、不用下划线 | `com.joont.loseweight.ui.today`、`com.joont.loseweight.domain.rules` | `TodayPage`、`com.loseweight.myapp2` |
 | 类 / 接口 / 对象 / 枚举 | 大驼峰，名词或职责 | `EnergyPlanCalculator`、`FoodLogRepository`、`PlanRejectReason` | `Manager2`、`Helper`、无意义前缀 |
 | Kotlin 函数 / 属性 / 参数 | 小驼峰，动词开头或名词 | `calculateDailyBudget`、`proteinG`、`loggedDate` | `doIt`、`a`、`temp`、`flag` |
 | 布尔值 | 以 `is/has/can/should` 开头 | `isEligible`、`hasMedicalHistory`、`canApplyAdjustment` | `ok`、`status`、`enable` |
@@ -155,7 +155,7 @@
 
 - 一个 Composable 只负责一块可命名界面；超过约 80～100 行先看能否按标题、卡片、行、图表拆小。拆组件为了可读和复用，不为“每个 Box 都建一个文件”。
 - 所有可组合 UI 函数返回 `Unit`，不返回 View/数据；必填参数在前，`modifier: Modifier = Modifier` 放在首个可选参数位置，调用方传入的 `modifier` 应用到该组件根节点，不要丢弃。
-- 不在组件内部写死颜色、字号、圆角、阴影和页面 padding，统一从 `JianfeiTheme` 与 [前端视觉规范](前端视觉规范.md) 的语义令牌获取；不在业务组件直接使用 Material 默认紫色。
+- 不在组件内部写死颜色、字号、圆角、阴影和页面 padding，统一从 `LoseWeightTheme` 与 [前端视觉规范](前端视觉规范.md) 的语义令牌获取；不在业务组件直接使用 Material 默认紫色。
 - 状态型组件（自己拿 ViewModel）与展示型组件分离，优先无状态版本以便测试。事件命名表达用户意图，如 `onMealClick`，不暴露 `onClick1`。
 - 只有确实需要测量尺寸/绘制时用 `BoxWithConstraints`、`SubcomposeLayout`、`Canvas`；普通布局先走标准 `Row/Column/Box/LazyColumn`。图表可访问性按 TDD §7.3 合并摘要。
 - 需要可变集合的稳定 UI 输入时使用不可变副本或 `ImmutableList` 等已选方案；不要为了让 Compose “看起来不重组”乱加 `@Immutable`，正确性优先于所谓性能技巧。
@@ -191,7 +191,7 @@
 
 - 通过系统文件选择器/SAF 的 URI 与 `ContentResolver` 流读写，不申请广泛外部存储权限，不假定路径是本地 `File`；用完及时关闭流。
 - 导出文件由用户主动选择保存位置；临时文件只放应用缓存并在成功后清理，不长期明文留在共享目录。导入先解析/校验完整性，再在事务中恢复；失败保留原数据不变。
-- 不记录体重、饮食、筛查答案、备份正文；崩溃/错误信息也不带个人健康原文。调试日志统一短 tag `Jianfei`，发布包不输出正文级调试信息。
+- 不记录体重、饮食、筛查答案、备份正文；崩溃/错误信息也不带个人健康原文。调试日志统一短 tag `LoseWeight`，发布包不输出正文级调试信息。
 - release Manifest 不申请 `INTERNET`，`allowBackup=false`；不自行添加相册/相机/定位/通讯录等权限。新增 `uses-permission` 必须回到 PRD/TDD 与验收清单评审。
 - 不在代码、资源、日志、测试夹具写真实密钥或真实用户数据；截图/问题复现用合成数据。
 
@@ -238,7 +238,7 @@
 | `catch (e: Exception) { }` | 处理可恢复错误并向上传播取消，其他在边界映射 | 吞错误会让用户以为保存成功 |
 | `runCatching { repo.save() }` | 明确业务结果，取消必须重新抛出 | `runCatching` 也会捕获协程取消 |
 | 在 UI 写 `String.format("%.1f", weight)` 当作领域舍入 | 用 TDD 的统一舍入/格式化工具，原始值另存 | 双份规则会漂移，格式化值不可反算 |
-| 在 Composable 里写 `Color(0xFF...)`、`16.dp` 到处飞 | 从 `JianfeiTheme`/令牌取语义值 | 保证一致性、可维护与后续主题化 |
+| 在 Composable 里写 `Color(0xFF...)`、`16.dp` 到处飞 | 从 `LoseWeightTheme`/令牌取语义值 | 保证一致性、可维护与后续主题化 |
 | 到处 `System.currentTimeMillis()` 或 `LocalDate.now()` | 注入时间提供者，测试固定时钟 | 规则可复现，跨时区/边界可测 |
 | ViewModel 接收 `Context` / `Activity` | 只接收仓库/用例/纯依赖；资源映射在 UI | 防泄漏与生命周期错误 |
 | 直接在界面 `Room.databaseBuilder(...)` 或 DAO 到处 new | `AppContainer` 单例组装并注入 | 多实例、迁移和事务管理会失控 |
