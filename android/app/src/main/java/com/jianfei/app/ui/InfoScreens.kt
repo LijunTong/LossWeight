@@ -81,7 +81,7 @@ fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         sections.forEach { (heading, body) ->
-            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Spacer(Modifier.height(5.dp))
                 Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp)

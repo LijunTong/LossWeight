@@ -381,7 +381,7 @@ private fun ConsentPage(vm: JianfeiViewModel) {
         AlertDialog(
             onDismissRequest = { vm.cancelRestore() },
             containerColor = Paper,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(20.dp),
             title = { Text("恢复这份备份？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -713,7 +713,7 @@ internal fun ScreeningPage(
                 ) { Text("我想重新核对回答", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             },
         ) {
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = ApricotSoft) {
+            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ApricotSoft) {
                 Row(verticalAlignment = Alignment.Top) {
                     Box(Modifier.size(38.dp).clip(CircleShape).background(Paper.copy(alpha = .75f)), contentAlignment = Alignment.Center) {
                         AppIcon(AppGlyph.SHIELD, ApricotInk, Modifier.size(21.dp), 1.8.dp)
@@ -879,7 +879,7 @@ private fun PlanReadyPage(
             is PlanOutcome.Eligible -> {
                 val t = outcome.targets
                 Box(
-                    Modifier.fillMaxWidth().softShadow(RoundedCornerShape(26.dp), 10.dp).clip(RoundedCornerShape(26.dp))
+                    Modifier.fillMaxWidth().softShadow(RoundedCornerShape(20.dp), 10.dp).clip(RoundedCornerShape(20.dp))
                         .background(Brush.linearGradient(listOf(Green950, Green800, Color(0xFF236654)))),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {

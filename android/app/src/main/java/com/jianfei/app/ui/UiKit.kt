@@ -285,7 +285,7 @@ fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifi
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
     color: Color = Paper,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
@@ -365,7 +365,7 @@ fun SelectPill(
     leadingFilled: Boolean = false,
     role: Role = Role.RadioButton,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(12.dp)
     val contentColor = if (selected) Color.White else InkSoft
     Box(
         modifier
@@ -456,7 +456,7 @@ fun QingheField(
     isError: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

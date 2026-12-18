@@ -37,23 +37,23 @@ import kotlin.math.ceil
 private data class ReviewHeroCopy(val kicker: String, val first: String, val accent: String, val detail: String)
 
 private fun heroCopy(session: ReviewSession, advance: ReviewAdvice, selectedPast: Boolean): ReviewHeroCopy {
-    if (selectedPast) return ReviewHeroCopy("行为回顾 · 只读不改", "那一周，", "你认真记录过。", "只看当时的饮食、体重与活动，不会改动现在的计划，也不生成新的调整。")
+    if (selectedPast) return ReviewHeroCopy("历史行为 · 只读", "那一周，", "只作回顾。", "不会改动现在的计划，也不会生成新的建议。")
     return when {
-        session.status == "MANUAL" -> ReviewHeroCopy("记录本身就有意义", "记录本身，", "就很有意义。", "记录模式不设置热量目标，也不给出增减建议。你只是在看见自己的节奏。")
-        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 明天生效", "新的节奏，", "明天开始。", "调整已经准备好。今天仍按原来的目标，不需要在晚上补做任何事。")
-        session.status == "SKIPPED" -> ReviewHeroCopy("已选择暂不调整", "按自己的节奏，", "慢慢来。", "已尊重你的选择。未来 14 天内不会再重复提醒这条建议；想回顾时，仍可回来看看这期的记录。")
+        session.status == "MANUAL" -> ReviewHeroCopy("记录模式", "不设热量目标，", "只看自己的节奏。", "这里只回顾行为，不给出增减预算的建议。")
+        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 明天生效", "新的节奏，", "明天开始。", "今天仍按原目标，不用在晚上补做。")
+        session.status == "SKIPPED" -> ReviewHeroCopy("本期不调整", "按自己的节奏，", "慢慢来。", "14 天内不会重复提醒，想回看时随时可以回来。")
         else -> when (advance.code) {
             RuleCode.TOO_FAST -> if (advance.proposal != null)
-                ReviewHeroCopy("连续两次偏快 · 可采纳，也可不采纳", "慢一点，", "反而更稳。", "连续评估显示下降偏快。建议把每日预算加回 100 千卡，给身体多一点余量。")
-            else ReviewHeroCopy("单次偏快 · 先观察", "先确认，", "别继续少吃。", "这一周下降超过 1%，单次称重可能有波动。先确认记录是否完整，下一次评估仍偏快再调整。")
-            RuleCode.PLATEAU_CONFIRMED -> ReviewHeroCopy("平台期已确认 · 可采纳，也可不采纳", "平台期，", "不是失败。", "连续两次评估，体重变化都在 0.2% 以内。身体在适应，不是你在偷懒。先看看数据，再决定要不要调整。")
-            RuleCode.PLATEAU_WATCH -> ReviewHeroCopy("先观察 · 不急着改", "先观察，", "不急着改。", "这一次的周变化落在平台区间。按规则，先继续记录两周，不急着动热量。")
-            RuleCode.PROTEIN_FIRST -> ReviewHeroCopy("平台期已确认 · 先补蛋白质", "先把蛋白质", "吃够。", "平台期已确认，但蛋白质达标天数还偏少。先把每餐的蛋白质补足，再考虑调整热量。")
-            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限 · 不减餐盘", "先加一点活动，", "不减餐盘。", "平台期已确认，而每日预算已到安全下限。这一期不减热量，只给日常活动加一点温和的推动。")
-            RuleCode.ON_TRACK -> ReviewHeroCopy("温和下降 · 不需要调整", "稳稳地下降，", "就很好。", "本周 7 日均值处于 0.2%–1% 的温和区间。不需要再加码，保持现在的节奏。")
-            RuleCode.INSUFFICIENT_DATA -> ReviewHeroCopy("记录还不够 · 本期不判断", "先好好记录，", "不急着调整。", "目前的称重或饮食记录还不够完整，这一期先不下结论，也不改目标。")
-            RuleCode.NEEDS_PROFESSIONAL -> ReviewHeroCopy("不自行再减 · 留一份记录", "别一个人硬扛，", "和专业人士聊聊。", "连续两周持平，预算已到安全下限且活动量不低。建议带着最近的饮食和体重记录咨询医生或注册营养师。")
-            RuleCode.TOO_EARLY -> ReviewHeroCopy("给变化一点时间 · 随时可看行为", "先不急着下结论，", "先好好记录。", "你随时可以回来看这一周吃了什么、体重和活动如何。等计划完成 14 天后，再一起看趋势。")
+                ReviewHeroCopy("连续两次偏快 · 可选调整", "慢一点，", "反而更稳。", "建议把每日预算加回 100 千卡；要不要采纳，由你决定。")
+            else ReviewHeroCopy("单次偏快 · 本期先观察", "先确认，", "别急着少吃。", "单次下降超过 1%，可能只是称重波动。下一次仍偏快再调整。")
+            RuleCode.PLATEAU_CONFIRMED -> ReviewHeroCopy("平台期已确认 · 可选调整", "平台期，", "不是失败。", "连续两次周变化在 0.2% 内。先看看数据，再决定是否调整。")
+            RuleCode.PLATEAU_WATCH -> ReviewHeroCopy("本期先观察", "先观察，", "暂时不改。", "周变化落在平台区间，继续记录两周看看。")
+            RuleCode.PROTEIN_FIRST -> ReviewHeroCopy("平台期 · 先补蛋白质", "先把蛋白质，", "吃够。", "达标天数还偏少，先补足再考虑调整热量。")
+            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限", "先多一点活动，", "不减餐盘。", "预算到下限了，这期不减热量，只给日常活动一点温和的推动。")
+            RuleCode.ON_TRACK -> ReviewHeroCopy("温和下降 · 本期不调整", "稳稳地，", "就很好。", "周变化在 0.2%–1% 的温和区间，保持现在的节奏。")
+            RuleCode.INSUFFICIENT_DATA -> ReviewHeroCopy("记录还不完整", "数据不足，", "本期不判断。", "先按原来的节奏记录，不改目标。")
+            RuleCode.NEEDS_PROFESSIONAL -> ReviewHeroCopy("不自行再减 · 建议咨询", "别一个人硬扛，", "找专业人士聊聊。", "连续两周持平且预算已到下限，建议带着记录咨询医生或注册营养师。")
+            RuleCode.TOO_EARLY -> ReviewHeroCopy("计划刚开始", "给变化一点时间，", "先照常记录。", "计划满 14 天后评估；现在也可以回看这一周的行为。")
         }
     }
 }
@@ -117,7 +117,7 @@ fun ReviewScreen(s: AppUiState, vm: JianfeiViewModel, onClose: () -> Unit) {
                 val copy = heroCopy(session, advice, selectedOffset > 0)
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                     Box(
-                        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp))
+                        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
                             .background(Brush.linearGradient(listOf(Green700, Green900, Green950))),
                     ) {
                         Box(Modifier.align(Alignment.TopEnd).offset(42.dp, (-58).dp).size(176.dp).clip(CircleShape).background(Color.White.copy(alpha = .035f)))
@@ -179,7 +179,7 @@ fun ReviewScreen(s: AppUiState, vm: JianfeiViewModel, onClose: () -> Unit) {
 
                     SoftCard(
                         Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 8.dp),
+                        shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 8.dp),
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (selectedOffset == 0) "这期我们看了什么" else "那一周的行为", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -217,7 +217,7 @@ fun ReviewScreen(s: AppUiState, vm: JianfeiViewModel, onClose: () -> Unit) {
                         val canAct = session.status == "PROPOSED" && session.recordId != null && advice.proposal != null &&
                             (advice.code == RuleCode.TOO_FAST || advice.code == RuleCode.PLATEAU_CONFIRMED)
                         val proposal = advice.proposal
-                        val cardShape = RoundedCornerShape(26.dp)
+                        val cardShape = RoundedCornerShape(20.dp)
                         Column(
                             Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(cardShape)
                                 .background(Brush.linearGradient(listOf(Color(0xFFF9FCF5), Color(0xFFEDF4E9))))

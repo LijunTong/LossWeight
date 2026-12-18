@@ -93,7 +93,7 @@ internal fun DeleteConfirmDialog(title: String, message: String, onDismiss: () -
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Paper,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(20.dp),
         title = {
             Column {
                 LabelText("请再确认一下")
@@ -129,7 +129,7 @@ private fun NoteBox(title: String, body: String, tint: Color = Sage.copy(alpha =
 internal fun NameDialog(current: String, onDone: (String) -> Unit) {
     var value by remember { mutableStateOf(current) }
     AlertDialog(
-        onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("怎么称呼你", "改个称呼") },
         text = {
             QingheField(value, { value = it.take(20) }, "称呼", Modifier.fillMaxWidth(), placeholder = "例如：小禾")
@@ -150,7 +150,7 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
         else -> "24 小时制，例如 07:30"
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("轻提醒", "提醒时间") },
         text = {
             Column {
@@ -176,7 +176,7 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
     val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
     val outcome = if (a != null && h != null && w != null && g != null) EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, sex, activity), true) else null
     AlertDialog(
-        onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("身体档案", "调整身体档案") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -390,7 +390,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, 
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val tone = toneForFood(chosen.food.name)
                                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
@@ -527,7 +527,7 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: Jianfe
                         PrimaryButton("关闭", onDismiss, trailingArrow = false)
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val tone = toneForFood(source.name)
                                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
@@ -689,7 +689,7 @@ internal fun WeightDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate, o
         confirmAnomaly = false
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("身体的变化", "记录体重和腰围") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -767,7 +767,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: JianfeiViewModel, day: LocalDate,
         }
     }
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("今天动一动", if (existing == null) "记录运动" else "编辑运动") },
         text = {
             Column(Modifier.verticalScroll(exerciseScroll)) {
@@ -852,7 +852,7 @@ internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, o
     val value = text.toIntOrNull()
     val valid = value != null && value in 0..200000
     AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(28.dp),
+        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("日常活动", "记录今日步数") },
         text = {
             Column {

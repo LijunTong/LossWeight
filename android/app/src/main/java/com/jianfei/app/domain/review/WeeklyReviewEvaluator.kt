@@ -29,8 +29,8 @@ object WeeklyReviewEvaluator {
         if (planDaysCompleted(input.planStartDate, input.evaluationDate) < WINDOW_DAYS) {
             return ReviewAdvice(
                 RuleCode.TOO_EARLY,
-                "先不急着下结论",
-                "给身体和记录习惯一点时间，完成至少 14 天后再一起看趋势。",
+                "计划满 14 天后再评估",
+                "先按现在的节奏记录，不用急着调整。",
                 evidence,
             )
         }
@@ -41,8 +41,8 @@ object WeeklyReviewEvaluator {
         ) {
             return ReviewAdvice(
                 RuleCode.INSUFFICIENT_DATA,
-                "再给数据一点时间",
-                "有效饮食记录和体重称重还不够完整，这一期先不下结论。继续按自己的节奏记录就好。",
+                "记录还不完整",
+                "有效饮食日或称重次数不足，本期先不下结论、不改目标。",
                 evidence,
             )
         }
@@ -51,16 +51,16 @@ object WeeklyReviewEvaluator {
             if (!input.previousTooFast) {
                 return ReviewAdvice(
                     RuleCode.TOO_FAST,
-                    "下降有点快，先稳住看看",
-                    "本周降幅超过周体重的 1%。先确认是否漏记了饮食、身体是否不舒服；下一次回顾仍偏快时，再考虑温和调高预算。",
+                    "下降偏快，先稳住",
+                    "本周降幅超过周体重的 1%。先确认是否漏记饮食或身体不适；下一次仍偏快，再考虑温和调高预算。",
                     evidence,
                 )
             }
             val newTarget = input.currentTargetKcal + STEP_KCAL
             return ReviewAdvice(
                 RuleCode.TOO_FAST,
-                "把预算温和调高 100 千卡",
-                "连续两次下降偏快。把每日预算调到 $newTarget 千卡，观察身体感受；运动消耗仍不会加回摄入预算。",
+                "每日预算可加回 100 千卡",
+                "连续两次下降偏快，可把每日预算调到 $newTarget 千卡；是否采纳由你决定，运动消耗仍不加回摄入。",
                 evidence,
                 AdjustmentProposal(
                     newTargetKcal = newTarget,
@@ -73,16 +73,16 @@ object WeeklyReviewEvaluator {
             if (!input.plateauWatchActive) {
                 return ReviewAdvice(
                     RuleCode.PLATEAU_WATCH,
-                    "先观察一周，不急着改",
-                    "这一周体重变化不大。单周持平很常见；多走一点、睡好一点，下一期我们再确认。",
+                    "先观察一周",
+                    "单周持平很常见；多走一点、睡好一点，下一期再确认。",
                     evidence,
                 )
             }
             if (evidence.proteinTargetDays < evidence.requiredProteinTargetDays) {
                 return ReviewAdvice(
                     RuleCode.PROTEIN_FIRST,
-                    "先照顾蛋白质，不急着减预算",
-                    "连续两周没有明显变化，且蛋白质达标天数偏少。先在三餐里安排足够的蛋、奶、豆制品、鱼禽肉，再回来看。",
+                    "先补足蛋白质",
+                    "连续两周变化不大，蛋白质达标天数也偏少。三餐先安排足够的蛋、奶、豆制品、鱼禽肉。",
                     evidence,
                 )
             }
@@ -90,8 +90,8 @@ object WeeklyReviewEvaluator {
             if (lowered >= input.floorKcal) {
                 return ReviewAdvice(
                     RuleCode.PLATEAU_CONFIRMED,
-                    "小幅下调 100 千卡，仍在安全范围内",
-                    "连续两周持平、记录完整且蛋白质达标。可以把每日预算从 ${input.currentTargetKcal} 调到 $lowered 千卡，仍不低于你的安全下限；是否采用由你决定。",
+                    "每日预算可下调 100 千卡",
+                    "连续两周持平、记录完整且蛋白质达标。新预算为 $lowered 千卡，仍不低于安全下限；是否采纳由你决定。",
                     evidence,
                     AdjustmentProposal(
                         newTargetKcal = lowered,
@@ -103,8 +103,8 @@ object WeeklyReviewEvaluator {
             if (evidence.exerciseMinutes < ACTIVITY_ALTERNATIVE_MINUTES) {
                 return ReviewAdvice(
                     RuleCode.INCREASE_ACTIVITY,
-                    "已经到安全下限，换成更活跃的日常",
-                    "你的预算已经到下限，不再往下减。可以每周安排总计约 150 分钟快走或等效的中等强度活动；运动消耗不会加回餐盘。",
+                    "保持现有预算，增加日常活动",
+                    "预算已到安全下限，不再往下减。每周可安排总计约 150 分钟快走或等效的中等强度活动；运动消耗不会加回餐盘。",
                     evidence,
                     AdjustmentProposal(
                         newTargetKcal = input.currentTargetKcal,
@@ -116,15 +116,15 @@ object WeeklyReviewEvaluator {
             }
             return ReviewAdvice(
                 RuleCode.NEEDS_PROFESSIONAL,
-                "留一份记录，和专业人士聊聊",
-                "连续两周持平，预算已到安全下限且活动量不低。建议带着最近的饮食和体重记录咨询医生或注册营养师，不自行再减。",
+                "让专业人士一起看看",
+                "连续两周持平，预算已到下限且活动量不低。建议带最近的饮食和体重记录咨询医生或注册营养师，不自行再减。",
                 evidence,
             )
         }
         return ReviewAdvice(
             RuleCode.ON_TRACK,
-            "节奏刚刚好，照着走就行",
-            "体重在温和变化的范围内，不需要调整预算。继续按自己的节奏吃饭、记录和休息。",
+            "节奏正好，不需要调整",
+            "体重变化在温和范围内，继续按现在的节奏吃饭、记录和休息。",
             evidence,
         )
     }

@@ -91,7 +91,7 @@ private fun RecordQuickPanel(
     onWeight: () -> Unit,
     onExercise: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         Modifier.fillMaxWidth()
             .softShadow(shape, 18.dp)
