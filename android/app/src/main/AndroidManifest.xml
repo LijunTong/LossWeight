@@ -25,6 +25,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".UpdateInstallActivity"
+            android:exported="false"
+            android:theme="@style/Theme.LoseWeight" />
         <!-- 仅用于把下载到应用私有缓存的更新包交给系统安装器。 -->
         <provider
             android:name="androidx.core.content.FileProvider"

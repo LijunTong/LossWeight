@@ -85,7 +85,7 @@ class GitHubUpdateRepository(
         }
     }
 
-    override suspend fun downloadApk(url: String): UpdateDownloadResult = withContext(Dispatchers.IO) {
+    override suspend fun downloadApk(url: String, onProgress: (Int) -> Unit): UpdateDownloadResult = withContext(Dispatchers.IO) {
         if (!url.startsWith("https://github.com/")) return@withContext UpdateDownloadResult.Failed
         val target = File(cacheDir, "update.apk")
         var connection: HttpURLConnection? = null
@@ -98,6 +98,7 @@ class GitHubUpdateRepository(
                 setRequestProperty("User-Agent", "LoseWeight-Android")
             }
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext UpdateDownloadResult.Failed
+            val expectedBytes = connection.contentLength
             var total = 0L
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
@@ -108,11 +109,13 @@ class GitHubUpdateRepository(
                         total += read
                         if (total > MAX_APK_BYTES) throw IllegalStateException("APK exceeds size limit")
                         output.write(buffer, 0, read)
+                        if (expectedBytes > 0) onProgress(((total * 100) / expectedBytes).coerceIn(0, 100).toInt())
                     }
                     output.flush()
                 }
             }
             if (target.length() <= 0L) return@withContext UpdateDownloadResult.Failed
+            onProgress(100)
             UpdateDownloadResult.Ready(target.absolutePath)
         } catch (e: CancellationException) {
             target.delete()

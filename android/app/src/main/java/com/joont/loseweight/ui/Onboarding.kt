@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -175,6 +176,14 @@ internal data class ScreeningDraft(
 @Composable
 fun LoseWeightRoot(vm: LoseWeightViewModel) {
     val s by vm.state.collectAsState()
+    val context = LocalContext.current
+    val installEvent = s.updateInstallEvent
+    if (installEvent != null) {
+        LaunchedEffect(installEvent) {
+            launchUpdateInstall(context, installEvent, vm)
+            vm.consumeInstallEvent()
+        }
+    }
     ProvideVm(vm) {
         Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
             when {

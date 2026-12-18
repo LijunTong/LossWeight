@@ -11,6 +11,8 @@ import com.joont.loseweight.data.SettingsStore
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.backup.BackupEnvelope
 import com.joont.loseweight.data.backup.BackupParseResult
+import com.joont.loseweight.data.update.UpdateWorkController
+import com.joont.loseweight.data.update.UpdateWorkState
 import com.joont.loseweight.data.local.ExerciseCatalogEntity
 import com.joont.loseweight.data.local.DailyStepsEntity
 import com.joont.loseweight.data.local.ExerciseEntryEntity
@@ -43,7 +45,6 @@ import com.joont.loseweight.domain.rules.WeightReading
 import kotlinx.coroutines.CancellationException
 import com.joont.loseweight.domain.update.LatestRelease
 import com.joont.loseweight.domain.update.UpdateCheckResult
-import com.joont.loseweight.domain.update.UpdateDownloadResult
 import com.joont.loseweight.domain.update.UpdateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,9 +65,7 @@ data class ReviewSession(
 
 data class UpdateUiState(
     val checking: Boolean = false,
-    val downloading: Boolean = false,
     val release: LatestRelease? = null,
-    val pendingInstallPath: String? = null,
 )
 
 data class AppUiState(
@@ -96,6 +95,8 @@ data class AppUiState(
     val backupBusy: Boolean = false,
     val pendingRestore: BackupEnvelope? = null,
     val updateCheck: UpdateUiState = UpdateUiState(),
+    val updateWork: UpdateWorkState = UpdateWorkState(),
+    val updateInstallEvent: String? = null,
 ) {
     val screeningResultOrNull: ScreeningResult?
         get() {
@@ -109,7 +110,11 @@ data class AppUiState(
         plans.filter { it.status != "SUPERSEDED" && it.effectiveFromEpochDay <= day.toEpochDay() }.maxWithOrNull(compareBy<PlanEntity> { it.effectiveFromEpochDay }.thenBy { it.createdAtMillis })
 }
 
-class LoseWeightViewModel(private val repo: HealthRepository, private val updateRepo: UpdateRepository) : ViewModel() {
+class LoseWeightViewModel(
+    private val repo: HealthRepository,
+    private val updateRepo: UpdateRepository,
+    private val updateWorkController: UpdateWorkController,
+) : ViewModel() {
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state
     private val io = viewModelScope
@@ -133,6 +138,17 @@ class LoseWeightViewModel(private val repo: HealthRepository, private val update
             launch { repo.waterFlow.collect { v -> _state.update { it.copy(water = v) } } }
             launch { repo.stepsFlow.collect { v -> _state.update { it.copy(steps = v) } } }
             launch { repo.settings.preferences.collect { v -> _state.update { it.copy(prefs = v) } } }
+            launch {
+                updateWorkController.state.collect { work ->
+                    _state.update { s ->
+                        val firstSuccess = work.localPath != null && s.updateWork.localPath == null
+                        s.copy(
+                            updateWork = work,
+                            updateInstallEvent = if (firstSuccess) work.localPath else s.updateInstallEvent,
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -196,27 +212,16 @@ class LoseWeightViewModel(private val repo: HealthRepository, private val update
         }
     }
     fun dismissUpdate() = _state.update { it.copy(updateCheck = UpdateUiState()) }
-    fun clearPendingInstall() = _state.update { it.copy(updateCheck = it.updateCheck.copy(pendingInstallPath = null)) }
-    fun downloadUpdate() {
+    fun enqueueUpdateDownload() {
         val release = _state.value.updateCheck.release ?: return
         val url = release.apkUrl ?: return
-        if (_state.value.updateCheck.downloading) return
-        _state.update { it.copy(updateCheck = it.updateCheck.copy(downloading = true)) }
-        io.launch {
-            val result = try {
-                updateRepo.downloadApk(url)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                UpdateDownloadResult.Failed
-            }
-            _state.update { state ->
-                when (result) {
-                    is UpdateDownloadResult.Ready -> state.copy(updateCheck = state.updateCheck.copy(downloading = false, pendingInstallPath = result.localPath))
-                    UpdateDownloadResult.Failed -> state.copy(updateCheck = state.updateCheck.copy(downloading = false), message = "下载失败，请重试或前往浏览器下载。", canUndoWater = false)
-                }
-            }
-        }
+        updateWorkController.enqueue(url, release.version)
+        _state.update { it.copy(updateCheck = UpdateUiState(), message = "已在后台下载，完成后会通知你。", canUndoWater = false) }
+    }
+    fun consumeInstallEvent() = _state.update { it.copy(updateInstallEvent = null) }
+    fun clearUpdateWork() {
+        updateWorkController.cancel()
+        _state.update { it.copy(updateWork = UpdateWorkState()) }
     }
     fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
         val prefs = repo.settings.current()
@@ -438,9 +443,13 @@ class LoseWeightViewModel(private val repo: HealthRepository, private val update
     fun acceptReview() = decideReview(true)
     fun skipReview() = decideReview(false)
 
-    class Factory(private val repo: HealthRepository, private val updateRepo: UpdateRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repo: HealthRepository,
+        private val updateRepo: UpdateRepository,
+        private val updateWorkController: UpdateWorkController,
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoseWeightViewModel(repo, updateRepo) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoseWeightViewModel(repo, updateRepo, updateWorkController) as T
     }
 }
 

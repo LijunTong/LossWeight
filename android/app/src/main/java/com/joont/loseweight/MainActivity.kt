@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as LoseWeightApp
-        val vm = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository))[LoseWeightViewModel::class.java]
+        val vm = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController))[LoseWeightViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
             contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,

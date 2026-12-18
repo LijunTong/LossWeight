@@ -16,7 +16,7 @@ sealed interface UpdateCheckResult {
 
 interface UpdateRepository {
     suspend fun checkForUpdate(): UpdateCheckResult
-    suspend fun downloadApk(url: String): UpdateDownloadResult
+    suspend fun downloadApk(url: String, onProgress: (Int) -> Unit = {}): UpdateDownloadResult
 }
 
 sealed interface UpdateDownloadResult {

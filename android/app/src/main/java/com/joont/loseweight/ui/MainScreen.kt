@@ -1,6 +1,7 @@
 package com.joont.loseweight.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
@@ -1534,6 +1535,38 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             InfoLinkRow("版本与许可", AppGlyph.INFO) { onInfo(InfoDoc.ABOUT) }
             Spacer(Modifier.height(4.dp))
         }
+        val work = s.updateWork
+        if (work.enqueued) {
+            Spacer(Modifier.height(10.dp))
+            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
+                Text(
+                    if (work.localPath != null) "更新已下载" else if (work.failed) "下载失败" else if (work.running) "正在后台下载更新…" else "更新正在排队…",
+                    color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { (if (work.localPath != null) 100 else work.progress) / 100f },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = Green700,
+                    trackColor = ApricotSoft,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (work.localPath != null) "点按安装，或等待完成通知。" else if (work.failed) "可稍后重新检查更新。" else "已下载 ${work.progress}% · 可以离开此页，下载会继续。",
+                    color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                )
+                if (work.localPath != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { launchUpdateInstall(context, work.localPath, vm) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("安装更新")
+                    }
+                }
+                if (work.failed) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { vm.clearUpdateWork() }) { Text("知道了", color = Muted) }
+                }
+            }
+        }
         Spacer(Modifier.height(26.dp))
     }
     if (editName) NameDialog(s.prefs.displayName) { editName = false; vm.saveName(it) }
@@ -1566,31 +1599,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
         )
     }
-    val updateState = s.updateCheck
-    val installPath = updateState.pendingInstallPath
-    if (installPath != null) {
-        LaunchedEffect(installPath) {
-            vm.clearPendingInstall()
-            if (!context.packageManager.canRequestPackageInstalls()) {
-                vm.notifyUser("请先允许本应用安装未知应用，然后重新点「下载并安装」。")
-                runCatching {
-                    context.startActivity(
-                        Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${BuildConfig.APPLICATION_ID}"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                }
-            } else {
-                val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", File(installPath))
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { context.startActivity(intent) }.onFailure { vm.notifyUser("无法打开安装界面，请到发布页手动下载。") }
-            }
-            vm.dismissUpdate()
-        }
-    }
-    val updateRelease = updateState.release
+    val updateRelease = s.updateCheck.release
     if (updateRelease != null) AlertDialog(
         onDismissRequest = { vm.dismissUpdate() }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { Text("发现新版本", style = MaterialTheme.typography.headlineMedium, color = Ink) },
@@ -1601,7 +1610,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     Text(updateRelease.notes, color = InkSoft, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
                 if (updateRelease.apkUrl != null) {
-                    Text("会下载项目发布的安装包，并在你确认后安装；不会上传任何健康数据。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("会在后台下载安装包；完成后点通知即可安装，不会上传任何健康数据。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 } else {
                     Text("这次发布没有匹配的安装包，将打开 GitHub 发布页由你选择。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                 }
@@ -1609,9 +1618,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         },
         confirmButton = {
             if (updateRelease.apkUrl != null) {
-                TextButton(onClick = { vm.downloadUpdate() }, enabled = !updateState.downloading) {
-                    Text(if (updateState.downloading) "正在下载…" else "下载并安装", color = Green700, fontWeight = FontWeight.SemiBold)
-                }
+                TextButton(onClick = { vm.enqueueUpdateDownload() }) { Text("后台下载", color = Green700, fontWeight = FontWeight.SemiBold) }
             } else {
                 TextButton(onClick = {
                     vm.dismissUpdate()
@@ -1635,6 +1642,25 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             }
         },
     )
+}
+
+internal fun launchUpdateInstall(context: Context, path: String, vm: LoseWeightViewModel) {
+    if (!context.packageManager.canRequestPackageInstalls()) {
+        vm.notifyUser("请先允许本应用安装未知应用。")
+        runCatching {
+            context.startActivity(
+                Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${BuildConfig.APPLICATION_ID}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        return
+    }
+    val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", File(path))
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure { vm.notifyUser("无法打开安装界面，请到发布页手动下载。") }
 }
 
 @Composable
