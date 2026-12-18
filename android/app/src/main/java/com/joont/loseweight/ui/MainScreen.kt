@@ -728,7 +728,8 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
         phaseLabel != null -> "第 $week 周 · $phaseLabel"
         else -> "第 $week 周"
     }
-    val remaining = (plan.targetKcal - consumed).coerceAtLeast(0)
+    val remaining = plan.targetKcal - consumed
+    val usedFraction = consumed.toFloat() / plan.targetKcal.coerceAtLeast(1)
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier.fillMaxWidth().softShadow(shape, 14.dp).clip(shape)
@@ -739,46 +740,31 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
             drawCircle(Color.White.copy(alpha = .028f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
             drawCircle(Color.White.copy(alpha = .022f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppGlyph.MEAL, Lime, Modifier.size(16.dp), 1.8.dp)
-                Spacer(Modifier.width(6.dp))
-                Text("今日摄入卡路里", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .3.sp)
+                Text("今日预算", color = Color.White.copy(alpha = .9f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .3.sp)
                 Spacer(Modifier.weight(1f))
                 TinyTag(stageLabel, Color.White.copy(alpha = .10f), Lime)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CalorieRing(remaining = remaining, consumed = consumed, target = plan.targetKcal)
-                Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("已摄入", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 16.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(formatKcal(consumed), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp)
+                        Text(formatKcal(if (remaining >= 0) remaining else -remaining), color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
                         Spacer(Modifier.width(4.dp))
-                        Text("千卡", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        Text("kcal", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("每日目标", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 16.sp)
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(formatKcal(plan.targetKcal), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(4.dp))
-                        Text("千卡", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 2.dp))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
-                    val budgetNote = when {
-                        consumed > plan.targetKcal -> "今天先到这里，下一餐慢慢来。明天继续就好。"
-                        remaining > 0 -> null
-                        else -> "刚刚好到达今日预算，\n不用再勉强自己吃。"
-                    }
-                    if (budgetNote != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(budgetNote, color = Lime.copy(alpha = .9f), fontSize = 12.sp, lineHeight = 18.sp)
-                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (remaining >= 0) "还能吃 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}"
+                        else "已超出 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
+                        color = Color.White.copy(alpha = .62f), fontSize = 11.5.sp, lineHeight = 16.sp,
+                    )
                 }
+                Spacer(Modifier.width(12.dp))
+                BudgetRing(usedFraction)
             }
-            Spacer(Modifier.height(15.dp))
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
                 MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
@@ -796,40 +782,41 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
         targetProteinG = plan.proteinG,
         consumedProteinG = entries.sumOf { it.proteinG },
     )
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = SurfaceSoft.copy(alpha = .92f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp)) {
+    val meta = listOfNotNull(
+        suggestion.estimatedKcal?.let { "约 ${it.first}–${it.last} kcal" },
+        suggestion.estimatedProteinG?.let { "蛋白 ${it.first}–${it.last} g" },
+    ).joinToString(" · ")
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = SurfaceSoft.copy(alpha = .92f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(ApricotSoft), contentAlignment = Alignment.Center) {
+                AppIcon(AppGlyph.MEAL, ApricotInk, Modifier.size(18.dp), 1.8.dp)
+            }
+            Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text("下一顿怎么吃", color = Green700, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(suggestion.title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("下一顿", color = Green700, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
+                Spacer(Modifier.height(2.dp))
+                Text(suggestion.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(meta, color = Muted, fontSize = 11.sp, maxLines = 1)
+                }
             }
-            if (suggestion.estimatedKcal != null) {
-                TinyTag("约 ${suggestion.estimatedKcal.first}–${suggestion.estimatedKcal.last} kcal", Green50, Green700)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(suggestion.detail, color = Muted, fontSize = 12.sp, lineHeight = 19.sp)
-        if (suggestion.estimatedProteinG != null && suggestion.estimatedKcal != null) {
-            Spacer(Modifier.height(4.dp))
-            Text("蛋白质估算 ${suggestion.estimatedProteinG.first}–${suggestion.estimatedProteinG.last} g · 只是方向参考，按饥饱调整", color = InkSoft, fontSize = 11.sp, lineHeight = 17.sp)
         }
     }
 }
 
 @Composable
-private fun CalorieRing(remaining: Int, consumed: Int, target: Int) {
-    val fraction = (consumed.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+private fun BudgetRing(fraction: Float) {
+    val percent = ((fraction.coerceAtLeast(0f) * 100f) + .5f).toInt()
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(Color.White.copy(alpha = .12f), -90f, 360f, false, style = stroke)
-            if (fraction > 0f) drawArc(LimeStrong, -90f, 360f * fraction, false, style = stroke)
+            val stroke = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(Color.White.copy(alpha = .14f), -90f, 360f, false, style = stroke)
+            if (fraction > 0f) drawArc(LimeStrong, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("还可摄入", color = Color.White.copy(alpha = .62f), fontSize = 12.sp, lineHeight = 15.sp)
-            Spacer(Modifier.height(1.dp))
-            Text(formatKcal(remaining), color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.8).sp)
-            Text("千卡", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("$percent%", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.2).sp)
+            Text("已用", color = Color.White.copy(alpha = .6f), fontSize = 9.sp)
         }
     }
 }
@@ -839,13 +826,11 @@ private fun MacroMeter(label: String, value: Double, target: Double, color: Colo
     val fraction = (value / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(color))
-            Spacer(Modifier.width(4.dp))
-            Text(label, color = Color.White.copy(alpha = .68f), fontSize = 12.sp, maxLines = 1)
+            Text(label, color = Color.White.copy(alpha = .68f), fontSize = 10.5.sp, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Text("${"%.0f".format(Locale.US, value)} / ${target.toInt()}", color = Color.White.copy(alpha = .92f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
-        Spacer(Modifier.height(3.dp))
-        Text("${"%.1f".format(Locale.US, value)} / ${target.toInt()} g", color = Color.White.copy(alpha = .92f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .13f))) {
             if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
         }
@@ -853,10 +838,10 @@ private fun MacroMeter(label: String, value: Double, target: Double, color: Colo
 }
 
 private val RecordMetricSegmentColors = listOf(ApricotStrong, Green700, MistStrong, ButterInk)
-private val RecordMetricRingSize = 112.dp
-private val RecordMetricRingStroke = 9.dp
-private val RecordMetricRingInset = 6.dp
-private val RecordMetricCardHeight = 176.dp
+private val RecordMetricRingSize = 72.dp
+private val RecordMetricRingStroke = 6.dp
+private val RecordMetricRingInset = 4.dp
+private val RecordMetricCardHeight = 142.dp
 
 /** 记录页顶部四指标：比例型用圆环，构成型用分段条，体重只显示所选日期当天记录；图形始终与数字并列。 */
 @Composable
@@ -873,41 +858,56 @@ private fun RecordMetricsGrid(
     val exerciseMinutes = exercises.sumOf { it.durationMin }
     val exerciseKcal = exercises.sumOf { it.kcalEstimated }
     val recordedWeight = s.weights.firstOrNull { it.epochDay == selectedEpochDay }?.weightKg
+    val previousWeight = s.weights.filter { it.epochDay < selectedEpochDay }.maxByOrNull { it.epochDay }?.weightKg
+    val weightDelta = if (recordedWeight != null && previousWeight != null) recordedWeight - previousWeight else null
+    val target = plan?.targetKcal
+    val remainingKcal = target?.let { it - consumed }
+    val waterGoal = s.prefs.waterGoalMl
+    val kcalFooter = remainingKcal?.let { remaining ->
+        if (remaining >= 0) "还可吃 ${formatKcal(remaining)} kcal" else "已超出 ${formatKcal(-remaining)} kcal"
+    }
+    val waterFooter = if (waterGoal <= 0) null else if (water < waterGoal) "还差 ${waterGoal - water} ml" else "已达标"
+    val exerciseFooter = if (exercises.isEmpty()) null else "$exerciseKcal kcal · 不回补"
+    val weightFooter = when {
+        recordedWeight == null -> null
+        weightDelta == null -> "首次记录"
+        weightDelta >= 0 -> "较上次 +${"%.1f".format(Locale.US, weightDelta)} kg"
+        else -> "较上次 −${"%.1f".format(Locale.US, -weightDelta)} kg"
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val target = plan?.targetKcal
             RecordMetricCard(
                 "卡路里", AppGlyph.MEAL, Green700, Green50, Modifier.weight(1f),
-                headerTrailing = if (target != null) "目标 $target kcal" else "仅记录模式",
+                headerTrailing = if (target != null) "目标 $target" else "仅记录模式",
+                footer = kcalFooter,
             ) {
                 MiniProgressRing(
                     fraction = if (target != null && target > 0) consumed.toFloat() / target else 0f,
                     track = Green100,
                     progress = Green700,
-                    modifier = Modifier.size(RecordMetricRingSize).align(Alignment.CenterHorizontally),
+                    modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$consumed", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("kcal", color = Muted, fontSize = 11.sp)
+                        Text(formatKcal(consumed), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("kcal", color = Muted, fontSize = 9.5.sp)
                     }
                 }
             }
-            RecordMetricCard("运动", AppGlyph.EXERCISE, ApricotInk, ApricotSoft, Modifier.weight(1f)) {
+            RecordMetricCard(
+                "运动", AppGlyph.EXERCISE, ApricotInk, ApricotSoft, Modifier.weight(1f),
+                headerTrailing = if (isToday) "今天" else "当日",
+                footer = exerciseFooter,
+            ) {
                 if (exercises.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
-                        Text("暂无记录", color = Muted, fontSize = 12.sp)
-                    }
+                    Text("暂无记录", color = Muted, fontSize = 12.sp)
                 } else {
-                    Column(
-                        Modifier.fillMaxWidth().height(RecordMetricRingSize),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text("$exerciseMinutes 分钟 · $exerciseKcal kcal", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Spacer(Modifier.height(8.dp))
-                            ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(10.dp))
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("$exerciseMinutes", color = Ink, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                            Text("分钟", color = Muted, fontSize = 9.5.sp, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
                         }
-                        Text("按每项时长分段 · 消耗仅估算", color = Muted, fontSize = 10.sp, maxLines = 1)
+                        Spacer(Modifier.height(8.dp))
+                        ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(8.dp))
                     }
                 }
             }
@@ -915,31 +915,32 @@ private fun RecordMetricsGrid(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RecordMetricCard(
                 "饮水", AppGlyph.DROP, MistInk, Mist, Modifier.weight(1f),
-                headerTrailing = "目标 ${s.prefs.waterGoalMl} ml",
+                headerTrailing = "目标 $waterGoal",
+                footer = waterFooter,
             ) {
                 MiniProgressRing(
-                    fraction = if (s.prefs.waterGoalMl > 0) water.toFloat() / s.prefs.waterGoalMl else 0f,
+                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else 0f,
                     track = Mist,
                     progress = Color(0xFF6FA9B5),
-                    modifier = Modifier.size(RecordMetricRingSize).align(Alignment.CenterHorizontally),
+                    modifier = Modifier.size(RecordMetricRingSize),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$water", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("ml", color = Muted, fontSize = 11.sp)
+                        Text(formatKcal(water), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("ml", color = Muted, fontSize = 9.5.sp)
                     }
                 }
             }
             RecordMetricCard(
                 "体重", AppGlyph.SCALE, ApricotInk, ApricotSoft, Modifier.weight(1f),
                 headerTrailing = if (isToday) "今日记录" else "当日记录",
+                footer = weightFooter,
             ) {
                 if (recordedWeight == null) {
-                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
-                        Text("暂无记录", color = Muted, fontSize = 12.sp)
-                    }
+                    Text("暂无记录", color = Muted, fontSize = 12.sp)
                 } else {
-                    Box(Modifier.fillMaxWidth().height(RecordMetricRingSize), contentAlignment = Alignment.Center) {
-                        Text("%.1f kg".format(Locale.US, recordedWeight), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("%.1f".format(Locale.US, recordedWeight), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("kg", color = Muted, fontSize = 9.5.sp, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
                     }
                 }
             }
@@ -955,12 +956,13 @@ private fun RecordMetricCard(
     background: Color,
     modifier: Modifier = Modifier,
     headerTrailing: String? = null,
+    footer: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(11.dp)) {
+    SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(background), contentAlignment = Alignment.Center) {
-                AppIcon(glyph, tint, Modifier.size(14.dp), 1.8.dp)
+            Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(background), contentAlignment = Alignment.Center) {
+                AppIcon(glyph, tint, Modifier.size(13.dp), 1.8.dp)
             }
             Spacer(Modifier.width(6.dp))
             Text(label, color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
@@ -969,8 +971,17 @@ private fun RecordMetricCard(
                 Text(headerTrailing, color = Muted, fontSize = 10.sp, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(7.dp))
-        content()
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                content()
+            }
+        }
+        if (footer != null) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(footer, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
