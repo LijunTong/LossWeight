@@ -350,7 +350,7 @@ private fun QingheBottomBar(
         val shape = AppShapes.FloatingNav
         BoxWithConstraints(
             Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
-                .softShadow(shape, 14.dp)
+                .softShadow(shape, 20.dp)
                 .clip(shape)
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .99f), Paper.copy(alpha = .975f))))
                 .border(1.dp, Color.White.copy(alpha = .92f), shape),
@@ -364,10 +364,17 @@ private fun QingheBottomBar(
                 label = "tabIndicatorX",
             )
             val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
+            val indicatorWidth = 32.dp
+            val indicatorHeight = 24.dp
             Box(
-                Modifier.align(Alignment.CenterStart)
-                    .offset { IntOffset(6.dp.roundToPx() + indicatorX.roundToPx(), 0) }
-                    .padding(vertical = 4.dp).width(slotWidth).fillMaxHeight().clip(AppShapes.FloatingNavIndicator)
+                Modifier.align(Alignment.TopStart)
+                    .offset {
+                        IntOffset(
+                            6.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(),
+                            9.dp.roundToPx(),
+                        )
+                    }
+                    .size(indicatorWidth, indicatorHeight).clip(AppShapes.FloatingNavIndicator)
                     .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -382,6 +389,7 @@ private fun QingheBottomBar(
         Box(
             Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(Dimens.FloatingNavPlusSize).softShadow(circle, 12.dp)
                 .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
+                .border(2.dp, Bg, circle)
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
@@ -865,7 +873,7 @@ private val RecordMetricSegmentColors = listOf(ApricotStrong, Green700, MistStro
 private val RecordMetricRingSize = 68.dp
 private val RecordMetricRingStroke = 5.dp
 private val RecordMetricRingInset = 5.dp
-private val RecordMetricCardHeight = 124.dp
+private val RecordMetricCardHeight = 148.dp
 
 /** 记录页顶部四指标：比例型用圆环，构成型用分段条，体重只显示所选日期当天记录；图形始终与数字并列。 */
 @Composable
@@ -1010,7 +1018,7 @@ private fun MiniProgressRing(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = Stroke(width = RecordMetricRingStroke.toPx(), cap = StrokeCap.Round)
             val inset = RecordMetricRingInset.toPx()
