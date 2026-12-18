@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,7 +92,8 @@ fun DangerCompactButton(
 }
 
 /**
- * 常态只展示记录本身；左滑露出低频操作。管理态强制露出同一组操作面板。
+ * 常态只展示记录本身；左滑露出低频操作。
+ * 管理态（inlineActions）把同一组操作直接排在右侧，记录内容不位移。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -100,10 +105,31 @@ fun SwipeRevealDeleteRow(
     elevated: Boolean = false,
     enabled: Boolean = true,
     forceRevealed: Boolean = false,
+    inlineActions: Boolean = false,
     revealActions: List<SwipeRevealAction>? = null,
     content: @Composable () -> Unit,
 ) {
     val actions = revealActions ?: listOf(SwipeRevealAction("删除", onDelete))
+    if (inlineActions) {
+        val base = if (elevated) modifier.softShadow(shape, 10.dp) else modifier
+        Row(
+            base.clip(shape).background(containerColor)
+                .then(if (elevated) Modifier.border(1.dp, Color.White.copy(alpha = .72f), shape) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { content() }
+            Row(
+                Modifier.padding(end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                actions.forEach { action ->
+                    InlineActionIcon(label = action.label, danger = action.danger, onClick = action.onClick)
+                }
+            }
+        }
+        return
+    }
     val actionWidth = 64.dp * actions.size + 8.dp
     val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
     val state = remember(actionWidthPx) { AnchoredDraggableState(RevealPosition.Closed) }
@@ -149,5 +175,22 @@ fun SwipeRevealDeleteRow(
     LaunchedEffect(enabled, forceRevealed) {
         if (forceRevealed) state.animateTo(RevealPosition.Revealed)
         else state.animateTo(RevealPosition.Closed)
+    }
+}
+
+@Composable
+private fun InlineActionIcon(label: String, danger: Boolean, onClick: () -> Unit) {
+    val tint = if (danger) Danger else Green700
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(if (danger) DangerSoft else Green50),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(if (danger) AppGlyph.TRASH else AppGlyph.EDIT, tint, Modifier.size(16.dp), 1.9.dp)
+        }
     }
 }

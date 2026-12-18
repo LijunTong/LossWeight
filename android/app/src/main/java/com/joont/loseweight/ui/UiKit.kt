@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,20 @@ enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO,
+}
+
+/**
+ * 页面共用的字号层级：只带字号与行高，字重和颜色仍由调用处决定。
+ * 主页面与二级页面统一从这里取，避免各处零散写死小字号。
+ */
+object AppText {
+    val Micro = TextStyle(fontSize = 10.5.sp, lineHeight = 13.sp)      // 单位、极小注记
+    val Caption = TextStyle(fontSize = 11.sp, lineHeight = 15.sp)      // 说明文字
+    val Label = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp)      // 标签、元信息
+    val Body = TextStyle(fontSize = 12.5.sp, lineHeight = 18.sp)       // 正文
+    val Subtitle = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp)   // 小标题、导航
+    val Title = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)        // 区块标题
+    val Emphasis = TextStyle(fontSize = 16.5.sp, lineHeight = 22.sp)   // 强调数值
 }
 
 @Composable
