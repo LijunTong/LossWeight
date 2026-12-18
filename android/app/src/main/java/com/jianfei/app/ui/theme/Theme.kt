@@ -89,6 +89,8 @@ object Dimens {
 object AppShapes {
     val Control = RoundedCornerShape(12.dp)
     val Compact = RoundedCornerShape(9.dp)
+    val FloatingNav = RoundedCornerShape(18.dp)
+    val FloatingNavIndicator = RoundedCornerShape(12.dp)
 }
 
 private val colors = lightColorScheme(
