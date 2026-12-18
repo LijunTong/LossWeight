@@ -786,6 +786,8 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
         suggestion.estimatedKcal?.let { "约 ${it.first}–${it.last} kcal" },
         suggestion.estimatedProteinG?.let { "蛋白 ${it.first}–${it.last} g" },
     ).joinToString(" · ")
+    val pairingHint = suggestion.detail.substringBefore("。").trim()
+    val hintLine = listOfNotNull(pairingHint.takeIf { it.isNotEmpty() }?.plus("。"), meta.takeIf { it.isNotEmpty() }).joinToString(" ")
     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = SurfaceSoft.copy(alpha = .92f), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(ApricotSoft), contentAlignment = Alignment.Center) {
@@ -796,9 +798,9 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
                 Text("下一顿", color = Green700, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
                 Spacer(Modifier.height(2.dp))
                 Text(suggestion.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (meta.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(meta, color = Muted, fontSize = 11.sp, maxLines = 1)
+                if (hintLine.isNotEmpty()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(hintLine, color = Muted, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -877,7 +879,7 @@ private fun RecordMetricsGrid(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RecordMetricCard(
-                "卡路里", AppGlyph.MEAL, Green700, Green50, Modifier.weight(1f),
+                "卡路里", Modifier.weight(1f),
                 headerTrailing = if (target != null) "目标 $target" else "仅记录模式",
                 footer = kcalFooter,
             ) {
@@ -894,7 +896,7 @@ private fun RecordMetricsGrid(
                 }
             }
             RecordMetricCard(
-                "运动", AppGlyph.EXERCISE, ApricotInk, ApricotSoft, Modifier.weight(1f),
+                "运动", Modifier.weight(1f),
                 headerTrailing = if (isToday) "今天" else "当日",
                 footer = exerciseFooter,
             ) {
@@ -914,7 +916,7 @@ private fun RecordMetricsGrid(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             RecordMetricCard(
-                "饮水", AppGlyph.DROP, MistInk, Mist, Modifier.weight(1f),
+                "饮水", Modifier.weight(1f),
                 headerTrailing = "目标 $waterGoal",
                 footer = waterFooter,
             ) {
@@ -931,7 +933,7 @@ private fun RecordMetricsGrid(
                 }
             }
             RecordMetricCard(
-                "体重", AppGlyph.SCALE, ApricotInk, ApricotSoft, Modifier.weight(1f),
+                "体重", Modifier.weight(1f),
                 headerTrailing = if (isToday) "今日记录" else "当日记录",
                 footer = weightFooter,
             ) {
@@ -951,9 +953,6 @@ private fun RecordMetricsGrid(
 @Composable
 private fun RecordMetricCard(
     label: String,
-    glyph: AppGlyph,
-    tint: Color,
-    background: Color,
     modifier: Modifier = Modifier,
     headerTrailing: String? = null,
     footer: String? = null,
@@ -961,10 +960,6 @@ private fun RecordMetricCard(
 ) {
     SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(background), contentAlignment = Alignment.Center) {
-                AppIcon(glyph, tint, Modifier.size(13.dp), 1.8.dp)
-            }
-            Spacer(Modifier.width(6.dp))
             Text(label, color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
             if (headerTrailing != null) {
                 Spacer(Modifier.width(4.dp))
@@ -1036,83 +1031,56 @@ private fun toneFor(mealName: String, fallback: String?): MealTone = when (mealN
 }
 
 @Composable
-private fun MealList(
+private fun MealLedger(
     entries: List<FoodEntryEntity>,
-    onAdd: (() -> Unit)?,
+    managing: Boolean,
+    onEdit: ((String) -> Unit)?,
     onDelete: ((String) -> Unit)?,
-    showEmptyMeals: Boolean,
-    managing: Boolean = false,
-    onEdit: ((String) -> Unit)? = null,
+    onAdd: (() -> Unit)?,
 ) {
     val grouped = entries.groupBy { it.mealType }
-    val groups: List<Pair<String, List<FoodEntryEntity>>> = if (showEmptyMeals) {
-        MealType.entries.map { it.name to grouped[it.name].orEmpty() }
-    } else {
-        grouped.entries.map { it.key to it.value }.sortedBy { pair -> listOf("BREAKFAST", "LUNCH", "DINNER", "SNACK").indexOf(pair.first).let { if (it < 0) 4 else it } }
-    }
-    groups.forEach { (mealName, list) ->
-        val enumLabel = MealType.entries.firstOrNull { it.name == mealName }?.label
-        val tone = toneFor(mealName, enumLabel)
-        val label = if (mealName == "BREAKFAST" || mealName == "LUNCH" || mealName == "DINNER") tone.label else enumLabel ?: "加餐"
-        val cardModifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-        if (list.isEmpty()) {
-            SoftCard(
-                modifier = cardModifier, shape = RoundedCornerShape(16.dp), color = Paper.copy(alpha = .68f),
-                onClick = onAdd, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MealGlyph(tone, 38.dp)
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                        Text("还没有记录", color = Muted, fontSize = 12.sp)
+    val meals = MealType.entries.filter { grouped[it.name].orEmpty().isNotEmpty() }
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+        if (meals.isEmpty()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("还没有饮食记录", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                if (onAdd != null) {
+                    Box(
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onAdd),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("记一餐", color = Green700, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    if (onAdd != null) Text("＋ 添加", color = Green700, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             }
-            return@forEach
         }
-        SoftCard(modifier = cardModifier, shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MealGlyph(tone, 42.dp)
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(Modifier.width(5.dp))
-                        Text("· ${list.size} 种", color = Muted, fontSize = 12.sp)
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(list.joinToString(" · ") { it.nameSnapshot }, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("${list.sumOf { it.kcal }}", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("kcal", color = Muted, fontSize = 12.sp)
-                }
+        meals.forEachIndexed { index, meal ->
+            val list = grouped[meal.name].orEmpty()
+            val tone = toneFor(meal.name, meal.label)
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                MealGlyph(tone, 30.dp)
+                Spacer(Modifier.width(9.dp))
+                Text(meal.label, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.width(38.dp))
+                Text(
+                    list.joinToString("、") { it.nameSnapshot },
+                    color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("${list.sumOf { it.kcal }} kcal", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(4.dp))
-            list.forEach { e ->
-                if (onDelete == null) {
-                    MealEntryRow(e, compact = false, onManageDelete = null)
-                } else {
+            if (managing) {
+                list.forEach { e ->
                     key(e.id) {
-                        SwipeRevealDeleteRow(
-                            onDelete = { onDelete(e.id) },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !managing,
-                        ) {
-                            MealEntryRow(
-                                e, compact = true,
-                                onManageEdit = if (managing && onEdit != null) ({ onEdit(e.id) }) else null,
-                                onManageDelete = if (managing) ({ onDelete(e.id) }) else null,
-                            )
-                        }
+                        MealEntryRow(
+                            e, compact = true,
+                            onManageEdit = onEdit?.let { edit -> { edit(e.id) } },
+                            onManageDelete = onDelete?.let { delete -> { delete(e.id) } },
+                        )
                     }
                 }
             }
+            if (index != meals.lastIndex) HairlineDivider()
         }
     }
 }
@@ -1175,72 +1143,68 @@ private fun RecordScreen(
     var managingExercise by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(entries.isEmpty()) { if (entries.isEmpty()) managingFood = false }
     LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
+    val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
-        PageHeader("", "记录")
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("记录", style = MaterialTheme.typography.headlineMedium, color = Ink)
+                Spacer(Modifier.height(2.dp))
+                Text("${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}", color = Muted, fontSize = 12.sp)
+            }
+        }
         WeekStrip(s, selectedEpochDay, onDateSelected)
         Spacer(Modifier.height(4.dp))
         RecordMetricsGrid(s, plan, entries, water, exercises, isToday, selectedEpochDay)
-        Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("饮食记录", style = MaterialTheme.typography.titleLarge, color = Ink)
-                Spacer(Modifier.height(2.dp))
-                Text(LocalDate.ofEpochDay(selectedEpochDay).cnMonthDay() + " · " + entries.size + " 条记录", color = Muted, fontSize = 12.sp)
-            }
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("饮食明细", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(6.dp))
+            Text("${entries.size} 条", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
             if (entries.isNotEmpty()) ManageToggle(managingFood, onClick = { managingFood = !managingFood })
-            if (isToday) {
-                Spacer(Modifier.width(6.dp))
-                CompactButton("记一餐", onFood, leadingGlyph = AppGlyph.PLUS, filled = true)
-            }
         }
         Spacer(Modifier.height(4.dp))
-        MealList(entries, onAdd = if (isToday) onFood else null, onDelete = onDeleteFood, showEmptyMeals = true, managing = managingFood, onEdit = onEditFood)
-        Spacer(Modifier.height(10.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+        MealLedger(entries, managingFood, onEditFood, onDeleteFood, onAdd = if (isToday) onFood else null)
+        Spacer(Modifier.height(12.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Mist), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.DROP, MistInk, Modifier.size(20.dp), 1.8.dp)
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("喝水", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("$water / ${s.prefs.waterGoalMl} ml", color = Muted, fontSize = 12.sp)
-                }
-                if (water > 0 && isToday) {
-                    CompactButton("撤回", onUndoWater)
-                    Spacer(Modifier.width(6.dp))
-                }
-                if (isToday) CompactButton("${s.prefs.waterServingMl} ml", onWater, leadingGlyph = AppGlyph.PLUS, filled = true)
+                Text("饮水", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                Text("每杯 ${s.prefs.waterServingMl} ml", color = Muted, fontSize = 11.sp)
             }
-            Spacer(Modifier.height(11.dp))
-            val fraction = (water.toFloat() / s.prefs.waterGoalMl).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(SurfaceSink)) {
-                if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(Color(0xFF6FA9B5)))
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isToday) CompactButton("${s.prefs.waterServingMl} ml 喝水", onWater, leadingGlyph = AppGlyph.PLUS, filled = true)
+                if (isToday && water > 0) CompactButton("撤回", onUndoWater)
             }
-            Spacer(Modifier.height(6.dp))
-            Text("慢慢喝，不用等口渴；少量多次就好。", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (isToday) "总量在上面的指标卡里，这里只放下一步动作。" else "只能记录今天的饮水；总量在上面的指标卡里。",
+                color = Muted, fontSize = 11.sp, lineHeight = 16.sp,
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(ApricotSoft), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.EXERCISE, ApricotInk, Modifier.size(20.dp), 1.8.dp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("运动", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            if (exercises.isNotEmpty()) ManageToggle(managingExercise, onClick = { managingExercise = !managingExercise })
+            if (isToday) {
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onExercise),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("＋ 添加", color = Green700, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("运动记录", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(if (exercises.isEmpty()) "今天还没有运动记录，按自己的节奏来。" else "消耗仅作估算，不回补预算", color = Muted, fontSize = 12.sp)
-                }
-                if (isToday) CompactButton("记运动", onExercise, leadingGlyph = AppGlyph.PLUS)
             }
-            if (exercises.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("已记 ${exercises.size} 项", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    ManageToggle(managingExercise, onClick = { managingExercise = !managingExercise })
+        }
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+            if (exercises.isEmpty()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("还没有运动记录", color = Muted, fontSize = 13.sp)
                 }
-                exercises.forEach { e ->
+            } else {
+                exercises.forEachIndexed { index, e ->
                     key(e.id) {
                         SwipeRevealDeleteRow(
                             onDelete = { onDeleteExercise(e.id) },
@@ -1249,12 +1213,12 @@ private fun RecordScreen(
                             enabled = !managingExercise,
                         ) {
                             Row(
-                                Modifier.fillMaxWidth().clickable(enabled = !managingExercise) { onEditExercise(e.id) }.padding(top = 3.dp, bottom = 1.dp),
+                                Modifier.fillMaxWidth().clickable(enabled = !managingExercise) { onEditExercise(e.id) }.padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                                    Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 12.sp)
+                                    Text("${e.durationMin} 分钟 · 估算消耗 ${e.kcalEstimated} kcal", color = Muted, fontSize = 11.5.sp)
                                 }
                                 if (managingExercise) {
                                     CompactButton("编辑", { onEditExercise(e.id) })
@@ -1264,8 +1228,12 @@ private fun RecordScreen(
                             }
                         }
                     }
+                    if (index != exercises.lastIndex) HairlineDivider()
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            Text("消耗仅作估算，不回补预算。", color = Muted, fontSize = 11.sp)
+            Spacer(Modifier.height(2.dp))
         }
         Spacer(Modifier.height(26.dp))
     }
