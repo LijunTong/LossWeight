@@ -1051,20 +1051,6 @@ private fun MealEntryRow(
 }
 
 @Composable
-private fun LedgerAction(text: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (filled) color.copy(alpha = .10f) else Color.Transparent)
-            .then(if (filled) Modifier else Modifier.border(1.dp, Line, RoundedCornerShape(9.dp)))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = color, style = AppText.Micro, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
 private fun RecordScreen(
     s: AppUiState,
     plan: PlanEntity?,
@@ -1238,7 +1224,17 @@ private fun TrendScreen(
                 label = "trendRangeChart",
             ) { days ->
                 val visibleWeights = s.weights.filter { it.epochDay in (todayEpoch - days + 1)..todayEpoch }
-                WeightChart(visibleWeights, todayEpoch, days, s.profile?.currentWeightGoalKg, Modifier.fillMaxWidth())
+                if (visibleWeights.size < 2) {
+                    Box(Modifier.fillMaxWidth().height(132.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("再称一次，就能连成趋势线", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(2.dp))
+                            Text("尽量在同一时间、同样条件下称", color = Muted, style = AppText.Caption)
+                        }
+                    }
+                } else {
+                    WeightChart(visibleWeights, todayEpoch, days, s.profile?.currentWeightGoalKg, Modifier.fillMaxWidth())
+                }
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,7 +125,7 @@ fun SwipeRevealDeleteRow(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 actions.forEach { action ->
-                    InlineActionIcon(label = action.label, danger = action.danger, onClick = action.onClick)
+                    LedgerAction(action.label, if (action.danger) Danger else InkSoft, filled = action.danger) { action.onClick() }
                 }
             }
         }
@@ -178,19 +179,17 @@ fun SwipeRevealDeleteRow(
     }
 }
 
+/** 明细行里的小操作胶囊：编辑是描边，删除是淡色底。 */
 @Composable
-private fun InlineActionIcon(label: String, danger: Boolean, onClick: () -> Unit) {
-    val tint = if (danger) Danger else Green700
+fun LedgerAction(text: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
+            .background(if (filled) color.copy(alpha = .10f) else Color.Transparent)
+            .then(if (filled) Modifier else Modifier.border(1.dp, Line, RoundedCornerShape(9.dp)))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(30.dp).clip(CircleShape).background(if (danger) DangerSoft else Green50),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(if (danger) AppGlyph.TRASH else AppGlyph.EDIT, tint, Modifier.size(16.dp), 1.9.dp)
-        }
+        Text(text, color = color, style = AppText.Micro, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
