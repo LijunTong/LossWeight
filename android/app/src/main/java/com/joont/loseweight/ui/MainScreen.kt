@@ -384,22 +384,6 @@ private fun QingheBottomBar(
                 .border(1.dp, Line, shape),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            val slotWidth = (maxWidth - 20.dp) / slots.size
-            val selectedSlot = slots.indexOf(tab).coerceAtLeast(0)
-            val indicatorX by animateDpAsState(
-                targetValue = slotWidth * selectedSlot,
-                animationSpec = SlidingTabSpring,
-                label = "tabIndicatorX",
-            )
-            val indicatorWidth = 18.dp
-            Box(
-                Modifier.offset {
-                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 46.dp.roundToPx())
-                }
-                    .size(indicatorWidth, 2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(Amber),
-            )
             Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 slots.forEach { item ->
                     if (item == null) Spacer(Modifier.weight(1f))
@@ -426,6 +410,7 @@ private fun QingheBottomBar(
 @Composable
 private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val tint by animateColorAsState(if (isSelected) Amber else Muted, tween(220), label = "tabTint")
+    val fill by animateFloatAsState(if (isSelected) 1f else 0f, tween(220), label = "tabFill")
     Column(
         modifier.fillMaxHeight()
             .clickable(
@@ -438,7 +423,7 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 1.9f else 1.6f)
+        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 1.9f else 1.6f, fill)
         Spacer(Modifier.height(1.dp))
         Text(
             item.label, color = tint, fontSize = 11.sp, lineHeight = 12.sp, letterSpacing = .3.sp,
@@ -448,7 +433,14 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
 }
 
 @Composable
-private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifier, strokeDp: Float = 1.6f) {
+private fun NavGlyphIcon(
+    tab: MainTab,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    strokeDp: Float = 1.6f,
+    fillFraction: Float = 0f,
+) {
+    val surface = Paper
     Canvas(modifier) {
         val u = size.minDimension / 24f
         val stroke = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -463,7 +455,12 @@ private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifie
                 drawPath(path(6f, 9.4f, 6f, 19.6f, 18f, 19.6f, 18f, 9.4f), tint, style = stroke)
                 drawRoundRect(
                     tint, topLeft = Offset(u * 10f, u * 14.4f), size = Size(u * 4f, u * 5.2f),
-                    cornerRadius = CornerRadius(u * 1f, u * 1f),
+                    cornerRadius = CornerRadius(u * 1f, u * 1f), alpha = fillFraction,
+                )
+                drawPath(path(4.2f, 10.8f, 12f, 3.9f, 19.8f, 10.8f, 18.4f, 20f, 5.6f, 20f, close = true), tint, alpha = fillFraction)
+                drawRoundRect(
+                    surface, topLeft = Offset(u * 10f, u * 14.4f), size = Size(u * 4f, u * 5.2f),
+                    cornerRadius = CornerRadius(u * 1f, u * 1f), alpha = fillFraction,
                 )
             }
             MainTab.RECORD -> {
@@ -476,11 +473,25 @@ private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifie
                 drawLine(tint, Offset(u * 12f, u * 9f), Offset(u * 16f, u * 9f), stroke.width, StrokeCap.Round)
                 drawLine(tint, Offset(u * 12f, u * 13f), Offset(u * 16f, u * 13f), stroke.width, StrokeCap.Round)
                 drawLine(tint, Offset(u * 8.5f, u * 17f), Offset(u * 14.5f, u * 17f), stroke.width, StrokeCap.Round)
+                drawRoundRect(
+                    tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
+                    cornerRadius = CornerRadius(u * 3f, u * 3f), alpha = fillFraction,
+                )
+                drawLine(surface, Offset(u * 8.5f, u * 9f), Offset(u * 15.5f, u * 9f), u * 1.5f, StrokeCap.Round, alpha = fillFraction)
+                drawLine(surface, Offset(u * 8.5f, u * 13f), Offset(u * 15.5f, u * 13f), u * 1.5f, StrokeCap.Round, alpha = fillFraction)
             }
             MainTab.TREND -> {
                 drawPath(path(4f, 18.5f, 9.4f, 13f, 12.9f, 16f, 20f, 8.2f), tint, style = stroke)
                 drawPath(path(15.4f, 8.2f, 20f, 8.2f, 20f, 12.8f), tint, style = stroke)
                 drawCircle(tint, u * 1.6f, Offset(u * 12.9f, u * 16f))
+                drawPath(
+                    path(15.4f, 8.2f, 20f, 8.2f, 20f, 12.8f, close = true), tint, alpha = fillFraction,
+                )
+                drawPath(
+                    path(4f, 18.5f, 9.4f, 13f, 12.9f, 16f, 20f, 8.2f), tint,
+                    style = Stroke(width = stroke.width + 1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    alpha = fillFraction,
+                )
             }
             MainTab.ME -> {
                 drawCircle(tint, u * 3.4f, Offset(u * 12f, u * 8f))
@@ -490,6 +501,13 @@ private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifie
                     cubicTo(u * 15.5f, u * 14.2f, u * 18.4f, u * 16.2f, u * 19f, u * 19.8f)
                 }
                 drawPath(shoulders, tint, style = stroke)
+                val shouldersFilled = Path().apply {
+                    moveTo(u * 5f, u * 20f)
+                    cubicTo(u * 5.6f, u * 16.2f, u * 8.5f, u * 14.2f, u * 12f, u * 14.2f)
+                    cubicTo(u * 15.5f, u * 14.2f, u * 18.4f, u * 16.2f, u * 19f, u * 20f)
+                    close()
+                }
+                drawPath(shouldersFilled, tint, alpha = fillFraction)
             }
         }
     }
