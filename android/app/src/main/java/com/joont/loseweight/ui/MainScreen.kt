@@ -2352,25 +2352,25 @@ private fun MeRecordCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(AccentSoft, Amber.copy(alpha = .55f)))),
+                Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(AccentSoft, Amber.copy(alpha = .55f)))),
                 contentAlignment = Alignment.Center,
             ) {
                 val initial = s.prefs.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
-                Text(initial, color = Green900, style = AppText.Emphasis, fontWeight = FontWeight.Bold)
+                Text(initial, color = AmberInk, fontFamily = DisplayFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         s.prefs.displayName.ifBlank { "我的记录" },
-                        color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold,
+                        color = Ink, style = AppText.Title, fontFamily = DisplayFont, fontWeight = FontWeight.Medium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 Text(
                     if (profile == null) "只记录，不生成减脂计划"
                     else "${profile.ageYears} 岁 · ${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
-                    color = Muted, style = AppText.Body,
+                    color = Muted, style = AppText.Caption,
                 )
             }
             if (planWeek != null) {
@@ -2378,26 +2378,33 @@ private fun MeRecordCard(
                 TinyTag("第 $planWeek 周", AccentSoft, Amber)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         if (plan != null && planDay != null) {
-            MePlanProgressRow(
-                "时间", "$planDay / 84 天", planDay / 84f, "还剩 ${84 - planDay} 天",
-            )
-            MePlanProgressRow(
-                "体重",
-                latest?.let { "${"%.1f".format(Locale.US, it.weightKg)} kg" } ?: "还没有称重",
-                goalProgress?.fraction ?: 0f,
-                when {
-                    goalProgress == null -> "目标 ${profile?.currentWeightGoalKg?.toTrimmed() ?: "未设置"} kg"
-                    goalProgress.isReached -> "已达成"
-                    else -> "已减 ${"%.1f".format(Locale.US, goalProgress.lostKg)} · 还需 ${"%.1f".format(Locale.US, goalProgress.remainingKg)}"
-                },
-                showBar = false,
-            )
-            Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("本周", color = Muted, style = AppText.Body, modifier = Modifier.width(34.dp))
-                Text("记录 $weekTrackedDays 天", color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("运动 $weekExerciseCount 次", color = Muted, style = AppText.Label)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                MeStat("计划", "$planDay", "/ 84 天", Modifier.weight(1f))
+                VerticalHairline()
+                MeStat("体重", latest?.let { "%.1f".format(Locale.US, it.weightKg) } ?: "–", "kg", Modifier.weight(1f))
+                VerticalHairline()
+                MeStat("本周记录", "$weekTrackedDays", "天", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Line)) {
+                Box(
+                    Modifier.fillMaxWidth((planDay / 84f).coerceIn(0f, 1f)).fillMaxHeight()
+                        .clip(RoundedCornerShape(50)).background(Amber),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("还剩 ${84 - planDay} 天", color = Muted, style = AppText.Caption, modifier = Modifier.weight(1f))
+                Text(
+                    when {
+                        goalProgress == null -> "目标 ${profile?.currentWeightGoalKg?.toTrimmed() ?: "未设置"} kg"
+                        goalProgress.isReached -> "体重目标已达成"
+                        else -> "已减 ${"%.1f".format(Locale.US, goalProgress.lostKg)} · 还需 ${"%.1f".format(Locale.US, goalProgress.remainingKg)} kg"
+                    },
+                    color = Muted, style = AppText.Caption,
+                )
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2441,24 +2448,20 @@ private fun MeRecordCard(
 }
 
 @Composable
-private fun MePlanProgressRow(label: String, value: String, fraction: Float, trailing: String, showBar: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, style = AppText.Body, modifier = Modifier.width(34.dp))
-        Text(value, color = Ink, style = AppText.Title, fontWeight = FontWeight.Medium, fontFamily = DisplayFont)
-        if (showBar) {
-            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
-                if (fraction > 0f) {
-                    Box(
-                        Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
-                            .clip(RoundedCornerShape(50)).background(Amber),
-                    )
-                }
-            }
-        } else {
-            Spacer(Modifier.weight(1f))
+private fun MeStat(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = Muted, style = AppText.Micro)
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
+            Text(unit, color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
         }
-        Text(trailing, color = Muted, style = AppText.Label, maxLines = 1)
     }
+}
+
+@Composable
+private fun VerticalHairline() {
+    Box(Modifier.width(1.dp).height(28.dp).background(Line.copy(alpha = .7f)))
 }
 
 @Composable
