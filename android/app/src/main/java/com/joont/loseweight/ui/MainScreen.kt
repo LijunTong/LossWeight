@@ -618,7 +618,7 @@ private fun TodayScreen(
         TodayStatusStrip(s, water, exercises, onRecord)
         if (plan != null) {
             Spacer(Modifier.height(9.dp))
-            NextMealCard(plan, entries, consumed, onFood)
+            NextMealCard(plan, entries, consumed, onFood, onRecord)
         }
         Spacer(Modifier.height(9.dp))
         MealIntakeCard(entries, plan?.targetKcal)
@@ -782,33 +782,44 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
 }
 
 @Composable
-private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consumed: Int, onFood: (MealType) -> Unit) {
+private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consumed: Int, onFood: (MealType) -> Unit, onRecord: () -> Unit) {
     val suggestion = NextMealAdvisor.advise(
         targetKcal = plan.targetKcal,
         consumedKcal = consumed,
         targetProteinG = plan.proteinG,
         consumedProteinG = entries.sumOf { it.proteinG },
     )
-    val nextMeal = when (LocalTime.now().hour) {
+    val hour = LocalTime.now().hour
+    val isNight = hour < 4 || hour > 20
+    val nextMeal = when (hour) {
         in 4..9 -> MealType.BREAKFAST
         in 10..14 -> MealType.LUNCH
-        in 15..20 -> MealType.DINNER
-        else -> MealType.SNACK
+        else -> MealType.DINNER
     }
     SoftCard(
         Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), color = Paper,
-        onClick = { onFood(nextMeal) },
+        onClick = { if (isNight) onRecord() else onFood(nextMeal) },
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(ApricotSoft), contentAlignment = Alignment.Center) {
-                Text(nextMeal.label.take(1), color = ApricotInk, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                if (isNight) {
+                    AppIcon(AppGlyph.LEAF, ApricotInk, Modifier.size(17.dp), 1.8.dp)
+                } else {
+                    Text(nextMeal.label.take(1), color = ApricotInk, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                }
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text(suggestion.title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (isNight) "今天记录到这里就好" else suggestion.title,
+                    color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(3.dp))
-                Text(suggestion.detail, color = Muted, style = AppText.Caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (isNight) "夜里想吃东西时，先喝口水，等十分钟再决定。" else suggestion.detail,
+                    color = Muted, style = AppText.Caption, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(Modifier.width(8.dp))
             AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(14.dp), 1.9.dp)
