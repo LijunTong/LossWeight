@@ -1266,7 +1266,10 @@ private fun TrendScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        val chartEpochs = (todayEpoch - chartRangeDays + 1)..todayEpoch
+        val mondayEpoch = todayEpoch - (s.today.dayOfWeek.value - 1)
+        val chartEpochs = if (chartRangeDays <= 7) mondayEpoch..(mondayEpoch + 6) else (todayEpoch - chartRangeDays + 1)..todayEpoch
+        val todayIndex = (todayEpoch - chartEpochs.first).toInt()
+        val elapsedDays = todayIndex + 1
         val intakeByDay = s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
         val burnByDay = s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
         val waterByDay = s.water.groupBy { it.epochDay }.mapValues { (_, list) -> list.sumOf { it.amountMl } }
@@ -1280,20 +1283,21 @@ private fun TrendScreen(
         val waterGoalMl = 2000f
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("最近 $chartRangeDays 天", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                Text(if (chartRangeDays <= 7) "本周" else "最近 $chartRangeDays 天", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 TrendRangePicker(chartRangeDays) { chartRangeDays = it }
             }
             Spacer(Modifier.height(12.dp))
             WeekMetricBlock(
                 title = "摄入",
-                meta = "日均 ${(intakeValues.average().toInt())} / 预算 ${budgetKcal.toInt()} kcal",
+                meta = "日均 ${(intakeValues.take(elapsedDays).average().toInt())} / 预算 ${budgetKcal.toInt()} kcal",
                 values = intakeValues,
                 maxValue = maxOf(budgetKcal, intakeValues.max()),
                 barColor = Amber,
                 overMaxColor = ApricotStrong,
                 goalValue = budgetKcal,
                 labels = dayLabels,
+                todayIndex = todayIndex,
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
@@ -1303,16 +1307,18 @@ private fun TrendScreen(
                 maxValue = maxOf(1f, burnValues.max() * 1.12f),
                 barColor = Amber,
                 labels = dayLabels,
+                todayIndex = todayIndex,
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
                 title = "饮水",
-                meta = "日均 ${waterValues.average().toInt()} / 目标 ${waterGoalMl.toInt()} ml",
+                meta = "日均 ${waterValues.take(elapsedDays).average().toInt()} / 目标 ${waterGoalMl.toInt()} ml",
                 values = waterValues,
                 maxValue = maxOf(waterGoalMl, waterValues.max()),
                 barColor = MistInk,
                 goalValue = waterGoalMl,
                 labels = dayLabels,
+                todayIndex = todayIndex,
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -1451,6 +1457,7 @@ private fun WeekMetricBlock(
     labels: List<String>,
     goalValue: Float? = null,
     overMaxColor: Color? = null,
+    todayIndex: Int = values.lastIndex,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
@@ -1479,13 +1486,17 @@ private fun WeekMetricBlock(
                             .background(
                                 when {
                                     isOver && overMaxColor != null -> overMaxColor
-                                    index == values.lastIndex -> barColor
+                                    index == todayIndex -> barColor
+                                    index > todayIndex -> barColor.copy(alpha = .2f)
                                     else -> barColor.copy(alpha = .45f)
                                 },
                             ),
                     )
                 } else {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50)).background(Faint.copy(alpha = .5f)))
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50))
+                            .background(if (index > todayIndex) Faint.copy(alpha = .25f) else Faint.copy(alpha = .5f)),
+                    )
                 }
             }
         }
@@ -1496,7 +1507,11 @@ private fun WeekMetricBlock(
             labels.forEachIndexed { index, label ->
                 Text(
                     label,
-                    color = if (index == labels.lastIndex) InkSoft else Faint,
+                    color = when {
+                        index == todayIndex -> InkSoft
+                        index > todayIndex -> Faint.copy(alpha = .6f)
+                        else -> Faint
+                    },
                     style = AppText.Micro,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
