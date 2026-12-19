@@ -356,8 +356,8 @@ private fun QingheBottomBar(
             Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
                 .softShadow(shape, 20.dp)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .99f), Paper.copy(alpha = .975f))))
-                .border(1.dp, Color.White.copy(alpha = .92f), shape),
+                .background(Brush.verticalGradient(listOf(SurfaceSink.copy(alpha = .97f), Paper.copy(alpha = .98f))))
+                .border(1.dp, Line, shape),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
             val slotWidth = (maxWidth - 12.dp) / slots.size
@@ -367,7 +367,7 @@ private fun QingheBottomBar(
                 animationSpec = SlidingTabSpring,
                 label = "tabIndicatorX",
             )
-            val indicatorColor by animateColorAsState(navTone(tab).indicator, tween(300), label = "tabIndicatorColor")
+            val indicatorColor by animateColorAsState(navTone().indicator, tween(300), label = "tabIndicatorColor")
             val indicatorWidth = 32.dp
             val indicatorHeight = 24.dp
             Box(
@@ -392,21 +392,21 @@ private fun QingheBottomBar(
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
             Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(Dimens.FloatingNavPlusSize).softShadow(circle, 12.dp)
-                .clip(circle).background(Brush.linearGradient(listOf(Green700, Green950)))
+                .clip(circle).background(Brush.linearGradient(listOf(Amber, AmberDeep)))
                 .border(2.dp, Bg, circle)
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
-            AppIcon(AppGlyph.PLUS, Color.White, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
+            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
 
 @Composable
 private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val tone = navTone(item)
+    val tone = navTone()
     val tint by animateColorAsState(if (isSelected) tone.icon else InkSoft, tween(220), label = "tabTint")
     Column(
         modifier.fillMaxHeight()
@@ -428,12 +428,8 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
 
 private data class NavTone(val icon: Color, val indicator: Color)
 
-private fun navTone(tab: MainTab): NavTone = when (tab) {
-    MainTab.TODAY -> NavTone(Green800, Green100)
-    MainTab.RECORD -> NavTone(ApricotInk, ApricotSoft)
-    MainTab.TREND -> NavTone(MistInk, Mist)
-    MainTab.ME -> NavTone(ButterInk, Butter)
-}
+/** 夜色琥珀：底栏只用一种强调色，不再按页面分色。 */
+private fun navTone(): NavTone = NavTone(Amber, Amber.copy(alpha = .18f))
 
 @Composable
 private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifier, strokeDp: Float = 1.9f) {
@@ -665,9 +661,9 @@ private fun TodayGoalCard(
                 Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("去记录", color = Green700, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                Text("去记录", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(3.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Green700, Modifier.size(12.dp), 1.9.dp)
+                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.9.dp)
             }
         }
     }
@@ -703,9 +699,9 @@ private fun MealOverviewCard(entries: List<FoodEntryEntity>, onFood: (MealType) 
                 Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("查看今日记录", color = Green700, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                Text("查看今日记录", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(3.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Green700, Modifier.size(12.dp), 1.9.dp)
+                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.9.dp)
             }
         }
         MealType.entries.forEachIndexed { index, meal ->
@@ -725,10 +721,10 @@ private fun MealOverviewCard(entries: List<FoodEntryEntity>, onFood: (MealType) 
                 Box(Modifier.size(48.dp).clickable { onFood(meal) }, contentAlignment = Alignment.Center) {
                     Box(
                         Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (items.isEmpty()) SurfaceSoft else Green50),
+                            .background(if (items.isEmpty()) SurfaceSoft else Amber.copy(alpha = .12f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AppIcon(AppGlyph.PLUS, if (items.isEmpty()) Faint else Green700, Modifier.size(13.dp), 2.dp)
+                        AppIcon(AppGlyph.PLUS, if (items.isEmpty()) Faint else Amber, Modifier.size(13.dp), 2.dp)
                     }
                 }
             }
@@ -751,18 +747,19 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier.fillMaxWidth().softShadow(shape, 14.dp).clip(shape)
-            .background(Brush.linearGradient(listOf(Green950, Green900, Color(0xFF1D5848)))),
+            .background(Brush.linearGradient(listOf(Color(0xFF242015), SurfaceSoft)))
+            .border(1.dp, Amber.copy(alpha = .22f), shape),
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color.White.copy(alpha = .035f), size.width * .48f, Offset(size.width * .96f, size.height * .12f))
-            drawCircle(Color.White.copy(alpha = .028f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
-            drawCircle(Color.White.copy(alpha = .022f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
+            drawCircle(Amber.copy(alpha = .05f), size.width * .48f, Offset(size.width * .96f, size.height * .12f))
+            drawCircle(Amber.copy(alpha = .04f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
+            drawCircle(Amber.copy(alpha = .03f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("今日预算", color = Color.White.copy(alpha = .9f), style = AppText.Label, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
+                Text("今日预算", color = Muted, style = AppText.Label, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
                 Spacer(Modifier.weight(1f))
-                TinyTag(stageLabel, Color.White.copy(alpha = .10f), Lime)
+                TinyTag(stageLabel, Amber.copy(alpha = .14f), Amber)
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -770,17 +767,17 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             formatKcal(if (remaining >= 0) remaining else -remaining),
-                            color = Color.White, fontFamily = DisplayFont, fontSize = 36.sp,
+                            color = Ink, fontFamily = DisplayFont, fontSize = 36.sp,
                             lineHeight = 38.sp, fontWeight = FontWeight.Medium,
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("kcal", color = Color.White.copy(alpha = .62f), style = AppText.Label, modifier = Modifier.padding(bottom = 5.dp))
+                        Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 5.dp))
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
                         if (remaining >= 0) "还能吃 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}"
                         else "已超出 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
-                        color = Color.White.copy(alpha = .62f), style = AppText.Label,
+                        color = Muted, style = AppText.Label,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -827,7 +824,7 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text("下一顿 · ${nextMeal.label}", color = Green700, style = AppText.Caption, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
+                Text("下一顿 · ${nextMeal.label}", color = Amber, style = AppText.Caption, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
                 Spacer(Modifier.height(2.dp))
                 Text(suggestion.title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (hintLine.isNotEmpty()) {
@@ -847,12 +844,12 @@ private fun BudgetRing(fraction: Float) {
     Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(Color.White.copy(alpha = .14f), -90f, 360f, false, style = stroke)
-            if (fraction > 0f) drawArc(LimeStrong, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = stroke)
+            drawArc(Line, -90f, 360f, false, style = stroke)
+            if (fraction > 0f) drawArc(Amber, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$percent%", color = Color.White, fontFamily = DisplayFont, style = AppText.Title, fontWeight = FontWeight.Medium)
-            Text("已用", color = Color.White.copy(alpha = .6f), style = AppText.Micro)
+            Text("$percent%", color = Ink, fontFamily = DisplayFont, style = AppText.Title, fontWeight = FontWeight.Medium)
+            Text("已用", color = Muted, style = AppText.Micro)
         }
     }
 }
