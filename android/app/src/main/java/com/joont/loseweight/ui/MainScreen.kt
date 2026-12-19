@@ -133,6 +133,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var showSteps by remember { mutableStateOf(false) }
     var showReview by remember { mutableStateOf(false) }
     var reviewFromTab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
+    var reviewFromSub by remember { mutableStateOf<MeSub?>(null) }
     var redoScreening by remember { mutableStateOf(false) }
     var showPlanSetup by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
@@ -194,6 +195,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
             s, vm, sub,
             onBack = { meSub = null },
             onReview = {
+                reviewFromSub = sub
                 meSub = null
                 reviewFromTab = MainTab.ME
                 showReview = true
@@ -205,6 +207,8 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
         ReviewScreen(s, vm) {
             showReview = false
             tab = reviewFromTab
+            meSub = reviewFromSub
+            reviewFromSub = null
         }
         return
     }

@@ -84,16 +84,14 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp)) {
                 IconCircleButton(AppGlyph.ARROW_BACK, "返回", onClose, background = Paper, tint = Ink)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("每两周，和身体对一次话", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("本周回顾", style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 27.sp, lineHeight = 33.sp)
-                }
+                Text(
+                    "本周回顾",
+                    style = MaterialTheme.typography.headlineMedium, color = Ink,
+                    fontSize = 27.sp, lineHeight = 33.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+                )
             }
             if (session == null || advice == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,7 +145,13 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                     val statsChange = if (selectedOffset == 0) advice.evidence.weeklyChangeKg else summary?.weightChangeKg
                     val statsChangeSub = when {
                         session.status == "MANUAL" -> "记录模式"
-                        selectedOffset == 0 -> advice.evidence.weeklyChangePercent?.let { "周均 ${signed(it, 2, "%")}" } ?: "称重不足"
+                        selectedOffset == 0 -> advice.evidence.weeklyChangePercent?.let { "周均 ${signed(it, 2, "%")}" }
+                            ?: when {
+                                advice.evidence.weeklyChangeKg != null -> "较前 7 天"
+                                advice.evidence.recentWeightReadings == 0 -> "还没有称重"
+                                advice.evidence.priorWeightReadings == 0 -> "还缺前 7 天的称重"
+                                else -> "称重还不足"
+                            }
                         statsChange != null -> "较前 7 天"
                         else -> "称重不足"
                     }
@@ -213,7 +217,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         }
                     }
 
-                    if (selectedOffset == 0) {
+                    if (selectedOffset == 0 && advice.code != RuleCode.TOO_EARLY) {
                         val canAct = session.status == "PROPOSED" && session.recordId != null && advice.proposal != null &&
                             (advice.code == RuleCode.TOO_FAST || advice.code == RuleCode.PLATEAU_CONFIRMED)
                         val proposal = advice.proposal
@@ -287,7 +291,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         }
                     }
 
-                    if (selectedOffset == 0 && (session.status != "PROPOSED" || advice.proposal == null || session.recordId == null)) {
+                    if (selectedOffset == 0 && advice.code != RuleCode.TOO_EARLY && (session.status != "PROPOSED" || advice.proposal == null || session.recordId == null)) {
                         Spacer(Modifier.height(16.dp))
                         PrimaryButton(if (session.status == "ACCEPTED" || session.status == "SKIPPED" || session.status == "MANUAL") "完成，回到今日" else "知道了", { onClose() }, modifier = Modifier.padding(horizontal = 20.dp))
                     }

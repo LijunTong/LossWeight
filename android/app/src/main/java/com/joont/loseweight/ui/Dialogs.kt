@@ -78,7 +78,7 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
         modifier = Modifier.heightIn(min = 40.dp),
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (danger) Danger else Amber, contentColor = Color.White,
+            containerColor = if (danger) Danger else Amber, contentColor = if (danger) Color.White else AmberInk,
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -186,13 +186,13 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("年龄", age, { age = it }, Modifier.weight(1f))
-                    NumberField("身高 cm", height, { height = it }, Modifier.weight(1f))
+                    CompactField("年龄", age, { age = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    CompactField("身高 cm", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField("当前体重 kg", weight, { weight = it }, Modifier.weight(1f))
-                    NumberField("目标体重 kg", goal, { goal = it }, Modifier.weight(1f))
+                    CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    CompactField("目标 kg", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
@@ -215,12 +215,12 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                     ) {
                         Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Amber else Color.Transparent).border(1.dp, if (selected) Amber else Faint, CircleShape))
                         Spacer(Modifier.width(8.dp))
-                        Text(level.label, color = if (selected) Green900 else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                        Text(level.label, color = if (selected) Amber else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 when (outcome) {
-                    is PlanOutcome.Eligible -> NoteBox("新预算 ${outcome.targets.kcal} kcal / 天 · 蛋白 ${outcome.targets.proteinG} g", "预算变化从明天生效，旧计划留在历史；改当前体重会同步记入今天。")
+                    is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
                     is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
                     null -> NoteBox("请填写完整", "年龄、身高、当前体重与目标体重都需要填写，才能重新估算。")
                 }
@@ -543,6 +543,27 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
     }
 }
 
+/** 身体档案底部的新预算预演：一个大数字 + 蛋白，比整段提示更好扫读。 */
+@Composable
+private fun BudgetPreview(kcal: Int, protein: Int) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AccentSoft).padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("新预算", color = Muted, fontSize = 10.5.sp)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("$kcal", color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(" kcal / 天", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp))
+                }
+            }
+            Text("蛋白 $protein g", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text("从明天生效，旧计划留在历史；改当前体重会同步记入今天。", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+    }
+}
+
 @Composable
 internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWeightViewModel, onDismiss: () -> Unit) {
     val source = s.foods.firstOrNull { it.food.id == entry.foodId }?.food
@@ -826,7 +847,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
     }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("今天动一动", if (existing == null) "记录运动" else "编辑运动") },
+        title = { Text(if (existing == null) "记录运动" else "编辑运动", style = MaterialTheme.typography.headlineMedium, color = Ink) },
         text = {
             Column(Modifier.verticalScroll(exerciseScroll)) {
                 Text("选择运动", color = Muted, fontSize = 12.sp)
