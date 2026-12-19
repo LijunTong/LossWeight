@@ -89,6 +89,8 @@ import java.util.Locale
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -287,7 +289,28 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         trackColor = AccentSoft,
                     )
                 }
-                Box(Modifier.fillMaxSize().then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)
+                        .pointerInput(tab) {
+                            var dx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dx = 0f },
+                                onHorizontalDrag = { _, dragAmount -> dx += dragAmount },
+                                onDragEnd = {
+                                    if (abs(dx) > 64.dp.toPx()) {
+                                        val order = listOf(MainTab.TODAY, MainTab.RECORD, MainTab.TREND, MainTab.ME)
+                                        val index = order.indexOf(tab)
+                                        val target = order.getOrNull(if (dx < 0) index + 1 else index - 1)
+                                        if (target != null) {
+                                            tab = target
+                                            showRecordMenu = false
+                                        }
+                                    }
+                                },
+                            )
+                        },
+                ) {
                     AnimatedContent(
                         targetState = tab,
                         modifier = Modifier.fillMaxSize(),
@@ -348,37 +371,62 @@ private fun QingheBottomBar(
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxWidth().navigationBarsPadding().background(Paper)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        Row(
-            Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
+    ) {
+        val shape = RoundedCornerShape(50)
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(64.dp)
+                .softShadow(shape, 18.dp)
+                .clip(shape)
+                .background(Paper.copy(alpha = .97f))
+                .border(1.dp, Line, shape),
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            slots.forEach { item ->
-                if (item == null) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
-                        Box(
-                            Modifier.size(46.dp).clip(CircleShape).background(Amber)
-                                .clickable(role = Role.Button, onClick = onAdd)
-                                .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(22.dp).rotate(rotation), 2.2.dp)
-                        }
-                    }
-                } else {
-                    BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
+            val slotWidth = (maxWidth - 20.dp) / slots.size
+            val selectedSlot = slots.indexOf(tab).coerceAtLeast(0)
+            val indicatorX by animateDpAsState(
+                targetValue = slotWidth * selectedSlot,
+                animationSpec = SlidingTabSpring,
+                label = "tabIndicatorX",
+            )
+            val indicatorWidth = 48.dp
+            Box(
+                Modifier.offset {
+                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 0)
+                }
+                    .padding(vertical = 9.dp)
+                    .size(indicatorWidth, 46.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Amber),
+            )
+            Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                slots.forEach { item ->
+                    if (item == null) Spacer(Modifier.weight(1f))
+                    else BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
                 }
             }
+        }
+        val circle = CircleShape
+        val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
+        Box(
+            Modifier.align(Alignment.TopCenter).offset(y = (-16).dp).size(52.dp)
+                .softShadow(circle, 12.dp)
+                .clip(circle).background(Amber)
+                .border(2.dp, Bg, circle)
+                .clickable(role = Role.Button, onClick = onAdd)
+                .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
 
 @Composable
 private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val tint by animateColorAsState(if (isSelected) Amber else Muted, tween(220), label = "tabTint")
+    val tint by animateColorAsState(if (isSelected) AmberInk else Muted, tween(220), label = "tabTint")
     Column(
         modifier.fillMaxHeight()
             .clickable(
@@ -391,16 +439,11 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 2.15f else 1.9f)
+        NavGlyphIcon(item, tint, Modifier.size(21.dp), if (isSelected) 2.1f else 1.85f)
         Spacer(Modifier.height(3.dp))
         Text(
             item.label, color = tint, fontSize = 11.sp, letterSpacing = .3.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-        )
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
-                .background(if (isSelected) Amber else Color.Transparent),
         )
     }
 }
