@@ -629,14 +629,14 @@ internal fun ScreeningPage(
                 ) { Text("我想重新核对回答", color = Amber, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             },
         ) {
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ApricotSoft) {
+            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Amber.copy(alpha = .10f)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(Paper.copy(alpha = .75f)), contentAlignment = Alignment.Center) {
-                        AppIcon(AppGlyph.SHIELD, ApricotInk, Modifier.size(21.dp), 1.8.dp)
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) {
+                        AppIcon(AppGlyph.SHIELD, Amber, Modifier.size(21.dp), 1.8.dp)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("建议先咨询专业人士", color = ApricotInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("建议先咨询专业人士", color = Ink, fontFamily = DisplayFont, fontWeight = FontWeight.Medium, fontSize = 18.sp)
                         Spacer(Modifier.height(5.dp))
                         Text(
                             when {
@@ -712,28 +712,26 @@ internal fun ScreeningPage(
             )
         },
     ) {
-        Text("请选择符合你目前情况的项目", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Spacer(Modifier.height(8.dp))
         items.forEach { (key, label) ->
             val checked = isChecked(key)
             SoftCard(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = if (checked) Amber.copy(alpha = .10f) else Paper,
                 onClick = { toggle(key) },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ScreeningCheck(checked)
-                    Spacer(Modifier.width(11.dp))
+                    Spacer(Modifier.width(12.dp))
                     Text(
-                        label, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 13.sp, lineHeight = 20.sp,
+                        label, modifier = Modifier.weight(1f), color = InkSoft, fontSize = 14.sp, lineHeight = 21.sp,
                         fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text("都没有就不用勾选，直接完成筛查。", color = Muted, fontSize = 12.sp)
     }
 }
