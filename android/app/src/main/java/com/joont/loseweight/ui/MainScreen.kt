@@ -870,106 +870,82 @@ private fun RecordMetricsGrid(
         weightDelta >= 0 -> "较上次 +${"%.1f".format(Locale.US, weightDelta)} kg"
         else -> "较上次 −${"%.1f".format(Locale.US, -weightDelta)} kg"
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            RecordMetricCard(
-                "摄入", Modifier.weight(1f),
-                headerTrailing = if (target != null) "目标 ${formatKcal(target)}" else "仅记录模式",
-                footer = kcalFooter,
-            ) {
-                MiniProgressRing(
-                    fraction = if (target != null && target > 0) consumed.toFloat() / target else 0f,
-                    track = AccentSoft,
-                    progress = Amber,
-                    modifier = Modifier.size(RecordMetricRingSize),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(formatKcal(consumed), color = Ink, fontFamily = DisplayFont, style = AppText.Title, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("kcal", color = Muted, style = AppText.Micro)
-                    }
-                }
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(0.dp)) {
+        Column {
+            Row(Modifier.fillMaxWidth()) {
+                RecordStatCell(
+                    "摄入", formatKcal(consumed), "kcal", Modifier.weight(1f),
+                    headerTrailing = if (target != null) "目标 ${formatKcal(target)}" else "仅记录",
+                    sub = kcalFooter,
+                    fraction = if (target != null && target > 0) consumed.toFloat() / target else null,
+                    tint = Amber,
+                )
+                Box(Modifier.width(1.dp).height(IntrinsicSize.Min).fillMaxHeight().background(Line))
+                RecordStatCell(
+                    "饮水", formatKcal(water), "ml", Modifier.weight(1f),
+                    headerTrailing = "目标 ${formatKcal(waterGoal)}",
+                    sub = waterFooter,
+                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else null,
+                    tint = MistStrong,
+                )
             }
-            RecordMetricCard(
-                "饮水", Modifier.weight(1f),
-                headerTrailing = "目标 ${formatKcal(waterGoal)}",
-                footer = waterFooter,
-            ) {
-                MiniProgressRing(
-                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else 0f,
-                    track = Mist,
-                    progress = MistStrong,
-                    modifier = Modifier.size(RecordMetricRingSize),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(formatKcal(water), color = Ink, fontFamily = DisplayFont, style = AppText.Title, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("ml", color = Muted, style = AppText.Micro)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            RecordMetricCard(
-                "运动", Modifier.weight(1f),
-                headerTrailing = if (isToday) "今天" else "当日",
-                footer = exerciseFooter,
-            ) {
-                if (exercises.isEmpty()) {
-                    Text("暂无记录", color = Muted, style = AppText.Label)
-                } else {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("$exerciseMinutes", color = Ink, fontFamily = DisplayFont, fontSize = 22.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
-                            Text("分钟", color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        ExerciseSegmentBar(exercises.map { it.durationMin }, Modifier.fillMaxWidth().height(5.dp))
-                    }
-                }
-            }
-            RecordMetricCard(
-                "体重", Modifier.weight(1f),
-                headerTrailing = LocalDate.ofEpochDay(selectedEpochDay).let { "${it.monthValue}/${it.dayOfMonth}" },
-                footer = weightFooter,
-            ) {
-                if (recordedWeight == null) {
-                    Text("暂无记录", color = Muted, style = AppText.Label)
-                } else {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("%.1f".format(Locale.US, recordedWeight), color = Ink, fontFamily = DisplayFont, fontSize = 23.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text("kg", color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-                    }
-                }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+            Row(Modifier.fillMaxWidth()) {
+                RecordStatCell(
+                    "运动", "$exerciseMinutes", "分钟", Modifier.weight(1f),
+                    headerTrailing = if (isToday) "今天" else "当日",
+                    sub = exerciseFooter,
+                    fraction = null,
+                    tint = Amber,
+                )
+                Box(Modifier.width(1.dp).height(IntrinsicSize.Min).fillMaxHeight().background(Line))
+                RecordStatCell(
+                    "体重", recordedWeight?.let { "%.1f".format(Locale.US, it) } ?: "–", if (recordedWeight != null) "kg" else "", Modifier.weight(1f),
+                    headerTrailing = LocalDate.ofEpochDay(selectedEpochDay).let { "${it.monthValue}/${it.dayOfMonth}" },
+                    sub = weightFooter,
+                    fraction = null,
+                    tint = Amber,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun RecordMetricCard(
+private fun RecordStatCell(
     label: String,
+    value: String,
+    unit: String,
     modifier: Modifier = Modifier,
     headerTrailing: String? = null,
     footer: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    sub: String? = null,
+    fraction: Float? = null,
+    tint: Color = Amber,
 ) {
-    SoftCard(modifier = modifier.height(RecordMetricCardHeight), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(10.dp)) {
+    Column(modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = InkSoft, style = AppText.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
             if (headerTrailing != null) {
-                Spacer(Modifier.width(4.dp))
-                Text(headerTrailing, color = Muted, style = AppText.Caption, maxLines = 1)
+                Text(headerTrailing, color = Muted, style = AppText.Micro, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                content()
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            if (unit.isNotEmpty()) {
+                Text(unit, color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 3.dp, bottom = 5.dp))
             }
         }
-        if (footer != null) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(footer, color = Muted, style = AppText.Micro, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (fraction != null) {
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(tint.copy(alpha = .16f))) {
+                Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
             }
+        }
+        if (sub != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(sub, color = Muted, style = AppText.Micro, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
