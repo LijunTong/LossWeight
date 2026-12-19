@@ -91,7 +91,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                 IconCircleButton(AppGlyph.ARROW_BACK, "返回", onClose, background = Paper, tint = Ink)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("每两周，和身体对一次话", color = Green700, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("每两周，和身体对一次话", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Text("本周回顾", style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 27.sp, lineHeight = 33.sp)
                 }
             }
@@ -99,7 +99,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (s.reviewBusy) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = Green700, strokeWidth = 3.dp)
+                            CircularProgressIndicator(color = Amber, strokeWidth = 3.dp)
                             Spacer(Modifier.height(14.dp))
                             Text("正在读取这 14 天的记录…", color = Muted, fontSize = 13.sp)
                         }
@@ -118,20 +118,20 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                     Box(
                         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .background(Brush.linearGradient(listOf(Green700, Green900, Green950))),
+                            .background(Brush.linearGradient(listOf(Color(0xFF2A2114), SurfaceSoft))),
                     ) {
-                        Box(Modifier.align(Alignment.TopEnd).offset(42.dp, (-58).dp).size(176.dp).clip(CircleShape).background(Color.White.copy(alpha = .035f)))
+                        Box(Modifier.align(Alignment.TopEnd).offset(42.dp, (-58).dp).size(176.dp).clip(CircleShape).background(Amber.copy(alpha = .05f)))
                         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 21.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(copy.kicker, color = Lime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, modifier = Modifier.weight(1f))
+                                Text(copy.kicker, color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, modifier = Modifier.weight(1f))
                                 val end = if (selectedOffset == 0) s.today else s.today.minusWeeks(selectedOffset.toLong())
-                                Text("${end.minusDays(if (selectedOffset == 0) 13 else 6).cnMonthDay()} – ${end.cnMonthDay()}", color = Color.White.copy(alpha = .65f), fontSize = 10.5.sp)
+                                Text("${end.minusDays(if (selectedOffset == 0) 13 else 6).cnMonthDay()} – ${end.cnMonthDay()}", color = Muted, fontSize = 10.5.sp)
                             }
                             Spacer(Modifier.height(13.dp))
-                            Text(copy.first, color = Color(0xFFF7F5EA), fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
-                            Text(copy.accent, color = Lime, fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
+                            Text(copy.first, color = Ink, fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
+                            Text(copy.accent, color = Amber, fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(9.dp))
-                            Text(copy.detail, color = Color(0xFFF7F5EA).copy(alpha = .76f), fontSize = 12.5.sp, lineHeight = 21.sp)
+                            Text(copy.detail, color = Muted, fontSize = 12.5.sp, lineHeight = 21.sp)
                         }
                     }
 
@@ -220,13 +220,13 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         val cardShape = RoundedCornerShape(20.dp)
                         Column(
                             Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(cardShape)
-                                .background(Brush.linearGradient(listOf(Color(0xFFF9FCF5), Color(0xFFEDF4E9))))
+                                .background(Brush.linearGradient(listOf(Color(0xFF221D14), Paper)))
                                 .padding(start = 17.dp, end = 17.dp, top = 17.dp, bottom = 17.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppIcon(AppGlyph.CALENDAR, Green700, Modifier.size(16.dp))
+                                AppIcon(AppGlyph.CALENDAR, Amber, Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text(statusLabel(session), color = Green700, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
+                                Text(statusLabel(session), color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(advice.title, color = Ink, fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 27.sp)
@@ -236,7 +236,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                 Spacer(Modifier.height(14.dp))
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     CompareBox("现在", s.planFor()?.targetKcal ?: 0, false, Modifier.weight(1f))
-                                    AppIcon(AppGlyph.ARROW_RIGHT, Green600, Modifier.size(19.dp))
+                                    AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(19.dp))
                                     CompareBox("建议", proposal.newTargetKcal, true, Modifier.weight(1f))
                                 }
                                 val goal = s.profile?.currentWeightGoalKg
@@ -263,7 +263,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                 proposal?.alternativeActivity?.let {
                                     Spacer(Modifier.height(11.dp))
                                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = .8f)).padding(12.dp), verticalAlignment = Alignment.Top) {
-                                        AppIcon(AppGlyph.EXERCISE, Green700, Modifier.size(18.dp))
+                                        AppIcon(AppGlyph.EXERCISE, Amber, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(it, color = InkSoft, fontSize = 12.5.sp, lineHeight = 20.sp)
                                     }
@@ -280,7 +280,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                             shape = RoundedCornerShape(18.dp), color = if (positive) Sage else ApricotSoft, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
-                                AppIcon(if (positive) AppGlyph.CHECK else AppGlyph.INFO, if (positive) Green800 else ApricotInk, Modifier.size(18.dp))
+                                AppIcon(if (positive) AppGlyph.CHECK else AppGlyph.INFO, if (positive) Amber else ApricotInk, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(message, color = if (positive) Green900 else ApricotInk, fontSize = 12.5.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                             }
@@ -303,7 +303,7 @@ private fun ReviewStat(label: String, value: String, unit: String, sub: String, 
         Text(label, color = Muted, fontSize = 10.5.sp, maxLines = 1)
         Spacer(Modifier.height(3.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, color = if (good) Green800 else Ink, fontFamily = UiFont, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, color = if (good) Amber else Ink, fontFamily = UiFont, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (unit.isNotBlank()) {
                 Spacer(Modifier.width(2.dp))
                 Text(unit, color = Muted, fontSize = 10.5.sp, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
@@ -329,11 +329,11 @@ private fun CompareBox(label: String, kcal: Int, suggested: Boolean, modifier: M
     Column(
         modifier.clip(shape).background(if (suggested) Green900 else Paper.copy(alpha = .78f)).padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
-        Text(label, color = if (suggested) Color(0xFFF7F5EA).copy(alpha = .68f) else Muted, fontSize = 10.5.sp)
+            Text(label, color = Muted, fontSize = 10.5.sp)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(formatKcal(kcal), color = if (suggested) Lime else Ink, fontFamily = UiFont, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(formatKcal(kcal), color = if (suggested) Amber else Ink, fontFamily = UiFont, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(3.dp))
-            Text("千卡", color = if (suggested) Color(0xFFF7F5EA).copy(alpha = .7f) else Muted, fontSize = 10.5.sp, modifier = Modifier.padding(bottom = 3.dp))
+            Text("千卡", color = Muted, fontSize = 10.5.sp, modifier = Modifier.padding(bottom = 3.dp))
         }
     }
 }

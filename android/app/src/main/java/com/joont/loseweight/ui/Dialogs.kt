@@ -78,7 +78,7 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
         modifier = Modifier.heightIn(min = Dimens.ButtonHeight),
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (danger) Danger else Green800, contentColor = Color.White,
+            containerColor = if (danger) Danger else Amber, contentColor = Color.White,
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
@@ -209,11 +209,11 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                     val selected = activity == level
                     val shape = RoundedCornerShape(14.dp)
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) Green50 else Paper)
-                            .border(1.dp, if (selected) Green600 else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) AccentSoft else Paper)
+                            .border(1.dp, if (selected) Amber else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Green700 else Color.Transparent).border(1.dp, if (selected) Green700 else Faint, CircleShape))
+                        Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Amber else Color.Transparent).border(1.dp, if (selected) Amber else Faint, CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text(level.label, color = if (selected) Green900 else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
                     }
@@ -241,10 +241,10 @@ private data class FoodTone(val background: Color, val foreground: Color, val gl
 private fun toneForFood(name: String): FoodTone = when {
     "蛋" in name -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
     listOf("奶", "酸奶", "奶酪", "豆浆").any { it in name } -> FoodTone(Mist, MistInk, AppGlyph.DROP)
-    listOf("豆腐", "豆").any { it in name } -> FoodTone(Green50, Green700, AppGlyph.LEAF)
+    listOf("豆腐", "豆").any { it in name } -> FoodTone(AccentSoft, Amber, AppGlyph.LEAF)
     listOf("鸡", "牛", "肉", "鱼", "虾", "排").any { it in name } -> FoodTone(ApricotSoft, ApricotInk, AppGlyph.MEAL)
-    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(Green100, Green700, AppGlyph.APPLE)
-    else -> FoodTone(Green50, Green700, AppGlyph.MEAL)
+    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(AccentSoft, Amber, AppGlyph.APPLE)
+    else -> FoodTone(AccentSoft, Amber, AppGlyph.MEAL)
 }
 
 @Composable
@@ -309,14 +309,14 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                             else if (selected != null) selected = null
                             else if (multiSelect) { multiSelect = false; selectedForBatch = emptySet() }
                             else onDismiss()
-                        }, background = Paper, tint = Green800, size = 48.dp)
+                        }, background = Paper, tint = Amber, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的摄入" })
                             Spacer(Modifier.height(3.dp))
                             Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; multiSelect -> "多选食物"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", Green50, Green700)
+                        if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", AccentSoft, Amber)
                     }
                     Spacer(Modifier.height(12.dp))
                     if (!creatingCustom) {
@@ -389,7 +389,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                         Spacer(Modifier.height(8.dp))
                         if (filtered.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Green700, Modifier.size(26.dp), 1.8.dp) }
+                                Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Amber, Modifier.size(26.dp), 1.8.dp) }
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     when {
@@ -410,7 +410,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                     val tone = toneForFood(item.food.name)
                                     val isChecked = item.food.id in selectedForBatch
                                     SoftCard(
-                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = if (isChecked) Green50 else Paper,
+                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = if (isChecked) AccentSoft else Paper,
                                         onClick = {
                                             if (multiSelect) {
                                                 selectedForBatch = if (isChecked) selectedForBatch - item.food.id else selectedForBatch + item.food.id
@@ -433,8 +433,8 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                                 Spacer(Modifier.height(2.dp))
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Box(Modifier.size(40.dp).clip(CircleShape).background(if (isChecked) Green700 else Green50), contentAlignment = Alignment.Center) {
-                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Green700, Modifier.size(18.dp), 2.dp)
+                                            Box(Modifier.size(40.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
+                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(18.dp), 2.dp)
                                             }
                                         }
                                     }
@@ -558,7 +558,7 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWe
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconCircleButton(AppGlyph.CLOSE, "关闭", onClick = onDismiss, background = Paper, tint = Green800, size = 48.dp)
+                        IconCircleButton(AppGlyph.CLOSE, "关闭", onClick = onDismiss, background = Paper, tint = Amber, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             LabelText("编辑饮食记录")
@@ -654,7 +654,7 @@ private fun ColumnScope.CustomFoodForm(
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Green50, contentPadding = PaddingValues(14.dp)) {
+            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = AccentSoft, contentPadding = PaddingValues(14.dp)) {
                 Text("照着你手边的包装或食谱填", color = Green900, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                 Spacer(Modifier.height(4.dp))
                 Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = InkSoft, fontSize = 12.sp, lineHeight = 18.sp)
@@ -756,10 +756,10 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(if (recordDay == s.today) "今天" else recordDay.cnMonthDay(), color = Green700, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (recordDay == s.today) "今天" else recordDay.cnMonthDay(), color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 NumberField("体重 kg（20–300）", kg, { kg = it; confirmAnomaly = false }, Modifier.fillMaxWidth())
-                if (existing != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有一条记录，保存会更新它。", color = Green700, fontSize = 12.sp) }
+                if (existing != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有一条记录，保存会更新它。", color = Amber, fontSize = 12.sp) }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
                 Spacer(Modifier.height(10.dp))
@@ -768,7 +768,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 SectionTitle("腰围（可选，cm，0.1 精度）")
                 Spacer(Modifier.height(6.dp))
                 NumberField("腰围 cm", waist, { waist = it }, Modifier.fillMaxWidth())
-                if (existingWaist != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有腰围记录，保存会更新它。", color = Green700, fontSize = 12.sp) }
+                if (existingWaist != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有腰围记录，保存会更新它。", color = Amber, fontSize = 12.sp) }
             }
         },
         confirmButton = {
@@ -825,14 +825,14 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                     val active = selected?.id == item.id
                     val shape = RoundedCornerShape(14.dp)
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = Dimens.TouchMin).clip(shape).background(if (active) Green50 else SurfaceSoft.copy(alpha = .7f))
-                            .border(1.dp, if (active) Green600 else Line, shape).selectable(selected = active, role = Role.RadioButton) { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = Dimens.TouchMin).clip(shape).background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
+                            .border(1.dp, if (active) Amber else Line, shape).selectable(selected = active, role = Role.RadioButton) { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppIcon(AppGlyph.EXERCISE, if (active) Green700 else Muted, Modifier.size(18.dp), 1.8.dp)
+                        AppIcon(AppGlyph.EXERCISE, if (active) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
                         Spacer(Modifier.width(9.dp))
                         Text(item.name, modifier = Modifier.weight(1f), color = if (active) Green900 else InkSoft, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                        Text(if (item.met > 0) "MET ${item.met}" else "手动填写", color = if (active) Green700 else Muted, fontSize = 12.sp)
+                        Text(if (item.met > 0) "MET ${item.met}" else "手动填写", color = if (active) Amber else Muted, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
