@@ -1191,6 +1191,7 @@ private fun TrendScreen(
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var managingRecords by rememberSaveable { mutableStateOf(false) }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
+    var chartRangeDays by rememberSaveable { mutableIntStateOf(7) }
     LaunchedEffect(s.weights.isEmpty() && s.waist.isEmpty()) { if (s.weights.isEmpty() && s.waist.isEmpty()) managingRecords = false }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
@@ -1265,26 +1266,23 @@ private fun TrendScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        val weekEpochs = (todayEpoch - 6)..todayEpoch
+        val chartEpochs = (todayEpoch - chartRangeDays + 1)..todayEpoch
         val intakeByDay = s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
         val burnByDay = s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
         val waterByDay = s.water.groupBy { it.epochDay }.mapValues { (_, list) -> list.sumOf { it.amountMl } }
-        val weekLabels = weekEpochs.map { epoch ->
+        val dayLabels = if (chartRangeDays <= 7) chartEpochs.map { epoch ->
             "一二三四五六日"[LocalDate.ofEpochDay(epoch).dayOfWeek.value - 1].toString()
-        }
-        val intakeValues = weekEpochs.map { (intakeByDay[it] ?: 0).toFloat() }
-        val burnValues = weekEpochs.map { (burnByDay[it] ?: 0).toFloat() }
-        val waterValues = weekEpochs.map { (waterByDay[it] ?: 0).toFloat() }
+        } else emptyList()
+        val intakeValues = chartEpochs.map { (intakeByDay[it] ?: 0).toFloat() }
+        val burnValues = chartEpochs.map { (burnByDay[it] ?: 0).toFloat() }
+        val waterValues = chartEpochs.map { (waterByDay[it] ?: 0).toFloat() }
         val budgetKcal = s.planFor()?.targetKcal?.toFloat() ?: 2000f
         val waterGoalMl = 2000f
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("这一周", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                Text("最近 $chartRangeDays 天", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text(
-                    "${LocalDate.ofEpochDay(todayEpoch - 6).cnMonthDay()} – ${LocalDate.ofEpochDay(todayEpoch).cnMonthDay()}",
-                    color = Muted, style = AppText.Caption,
-                )
+                TrendRangePicker(chartRangeDays) { chartRangeDays = it }
             }
             Spacer(Modifier.height(12.dp))
             WeekMetricBlock(
@@ -1295,16 +1293,16 @@ private fun TrendScreen(
                 barColor = Amber,
                 overMaxColor = ApricotStrong,
                 goalValue = budgetKcal,
-                labels = weekLabels,
+                labels = dayLabels,
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
                 title = "运动",
-                meta = if (burnValues.any { it > 0f }) "本周 ${burnValues.sum().toInt()} kcal" else "本周还没有运动",
+                meta = if (burnValues.any { it > 0f }) "${if (chartRangeDays <= 7) "本周" else "共"} ${burnValues.sum().toInt()} kcal" else "还没有运动记录",
                 values = burnValues,
-                maxValue = maxOf(1f, burnValues.max()),
+                maxValue = maxOf(1f, burnValues.max() * 1.12f),
                 barColor = Amber,
-                labels = weekLabels,
+                labels = dayLabels,
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
@@ -1314,44 +1312,10 @@ private fun TrendScreen(
                 maxValue = maxOf(waterGoalMl, waterValues.max()),
                 barColor = MistInk,
                 goalValue = waterGoalMl,
-                labels = weekLabels,
+                labels = dayLabels,
             )
         }
         Spacer(Modifier.height(12.dp))
-        val weekExercises = s.exercises.filter { it.loggedEpochDay in (todayEpoch - 6)..todayEpoch }
-        val weekSteps = s.steps.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }
-        val averageSteps = if (weekSteps.isEmpty()) null else weekSteps.sumOf { it.steps } / weekSteps.size
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(Amber))
-            Spacer(Modifier.width(6.dp))
-            Column(Modifier.weight(1f)) {
-                Text("本周活动", color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(1.dp))
-                Text(
-                    when {
-                        weekExercises.isEmpty() && weekSteps.isEmpty() -> "还没有运动或步数记录"
-                        else -> buildString {
-                            if (weekExercises.isNotEmpty()) append("运动 ${weekExercises.size} 次 · ${weekExercises.sumOf { it.durationMin }} 分钟")
-                            if (averageSteps != null) {
-                                if (isNotEmpty()) append(" · ")
-                                append("步数日均 $averageSteps")
-                            }
-                            append(" · 不回补预算")
-                        }
-                    },
-                    color = Muted, style = AppText.Caption,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Row(
-                Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("记录", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(3.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.8.dp)
-            }
-        }
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("身体记录", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1494,14 +1458,24 @@ private fun WeekMetricBlock(
         Text(meta, color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val gap = when {
+        values.size <= 7 -> 8.dp
+        values.size <= 31 -> 3.dp
+        else -> 1.dp
+    }
+    val inner = when {
+        values.size <= 7 -> 15.dp
+        values.size <= 31 -> 2.dp
+        else -> .5.dp
+    }
+    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
         values.forEachIndexed { index, value ->
             val fraction = if (maxValue > 0f) (value / maxValue).coerceIn(0f, 1f) else 0f
             val isOver = goalValue != null && value > goalValue
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
                 if (fraction > 0f) {
                     Box(
-                        Modifier.fillMaxWidth().padding(horizontal = 7.dp).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
+                        Modifier.fillMaxWidth().padding(horizontal = inner).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
                             .background(
                                 when {
                                     isOver && overMaxColor != null -> overMaxColor
@@ -1511,21 +1485,23 @@ private fun WeekMetricBlock(
                             ),
                     )
                 } else {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 7.dp).height(2.dp).clip(RoundedCornerShape(50)).background(Faint.copy(alpha = .5f)))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50)).background(Faint.copy(alpha = .5f)))
                 }
             }
         }
     }
-    Spacer(Modifier.height(4.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        labels.forEachIndexed { index, label ->
-            Text(
-                label,
-                color = if (index == labels.lastIndex) InkSoft else Faint,
-                style = AppText.Micro,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
+    if (labels.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            labels.forEachIndexed { index, label ->
+                Text(
+                    label,
+                    color = if (index == labels.lastIndex) InkSoft else Faint,
+                    style = AppText.Micro,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
