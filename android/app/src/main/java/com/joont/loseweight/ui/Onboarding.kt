@@ -222,11 +222,12 @@ private fun OnboardingScaffold(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val glow = Amber
     Box(Modifier.fillMaxSize().background(Bg)) {
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Amber.copy(alpha = .10f), Amber.copy(alpha = .03f), Color.Transparent),
+                    colors = listOf(glow.copy(alpha = .10f), glow.copy(alpha = .03f), Color.Transparent),
                     center = Offset(size.width * .92f, size.height * .03f),
                     radius = size.width * .65f,
                 ),
@@ -743,7 +744,7 @@ private fun PlanReadyPage(
                 val t = outcome.targets
                 Box(
                     Modifier.fillMaxWidth().softShadow(RoundedCornerShape(20.dp), 10.dp).clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF242015), SurfaceSoft)))
+                        .background(Brush.linearGradient(listOf(AccentSoft, SurfaceSoft)))
                         .border(1.dp, Amber.copy(alpha = .30f), RoundedCornerShape(20.dp)),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {

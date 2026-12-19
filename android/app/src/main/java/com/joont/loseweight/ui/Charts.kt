@@ -45,6 +45,7 @@ fun SegmentedRing(
     gapDegrees: Float = 8f,
     content: @Composable () -> Unit = {},
 ) {
+    val fallbackColor = Amber
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Butt)
@@ -55,7 +56,7 @@ fun SegmentedRing(
                 if (value > 0f) {
                     val sweep = (360f * value - gapDegrees).coerceAtLeast(1f)
                     drawArc(
-                        color = colors.getOrElse(index) { colors.lastOrNull() ?: Amber },
+                        color = colors.getOrElse(index) { colors.lastOrNull() ?: fallbackColor },
                         startAngle = start,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -104,13 +105,11 @@ fun MiniBars(
                     }
                 }
                 Spacer(Modifier.height(5.dp))
-                Text(bar.label, color = if (bar.highlight) HighlightLabel else Muted, style = AppText.Micro)
+                Text(bar.label, color = if (bar.highlight) Amber else Muted, style = AppText.Micro)
             }
         }
     }
 }
-
-private val HighlightLabel = Amber
 
 /** 折线：可带面积填充与目标虚线。值按 (v - min) / (max - min) 归一化。 */
 @Composable
@@ -119,11 +118,12 @@ fun Sparkline(
     color: Color = Amber,
     modifier: Modifier = Modifier,
     target: Float? = null,
-    targetColor: Color = MkMutedDash,
+    targetColor: Color? = null,
     withFill: Boolean = true,
     strokeWidth: Dp = 2.dp,
 ) {
     if (values.size < 2) return
+    val dashColor = targetColor ?: Muted.copy(alpha = .5f)
     Canvas(modifier) {
         val all = values + listOfNotNull(target)
         val minV = all.minOrNull() ?: 0f
@@ -136,7 +136,7 @@ fun Sparkline(
             val ty = y(target)
             var dash = 0f
             while (dash < size.width) {
-                drawLine(targetColor, Offset(dash, ty), Offset((dash + 6.dp.toPx()).coerceAtMost(size.width), ty), strokeWidth = 1.dp.toPx())
+                drawLine(dashColor, Offset(dash, ty), Offset((dash + 6.dp.toPx()).coerceAtMost(size.width), ty), strokeWidth = 1.dp.toPx())
                 dash += 11.dp.toPx()
             }
         }
@@ -162,5 +162,3 @@ fun Sparkline(
         drawCircle(color, radius = 3.dp.toPx(), center = Offset(x(values.lastIndex), y(values.last())))
     }
 }
-
-private val MkMutedDash = Muted.copy(alpha = .5f)

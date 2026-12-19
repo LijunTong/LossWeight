@@ -238,6 +238,7 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
 
 private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)
 
+@Composable
 private fun toneForFood(name: String): FoodTone = when {
     "蛋" in name -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
     listOf("奶", "酸奶", "奶酪", "豆浆").any { it in name } -> FoodTone(Mist, MistInk, AppGlyph.DROP)

@@ -1,11 +1,16 @@
 package com.joont.loseweight.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -13,21 +18,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// 「夜色琥珀」：与 design/v2/app.css 对齐的暗色视觉变量。
-// 近黑画布 + 琥珀强调 + 鼠尾草绿状态色；正文卡片保持实色，玻璃只留给浮层。
-val Bg = Color(0xFF111312)
-val BgDeep = Color(0xFF0B0D0C)
-val Paper = Color(0xFF171A18)
-val SurfaceSoft = Color(0xFF1B1E1C)
-val SurfaceSink = Color(0xFF202421)
-val Ink = Color(0xFFF2EFE6)
-val InkSoft = Color(0xFFCFCBBF)
-val Muted = Color(0xFF9A9D94)
-val Faint = Color(0xFF6E726B)
-val Line = Color(0xFF2A2D2B)
-val Hairline = Color(0x1AFFFFFF)
+// 语义色：跟随系统深浅色切换（LwColors.kt 定义两套色板）。
+// 页面只读这些语义名，不写死色值，也不关心当前是浅色还是深色。
+val Bg: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.bg
+val BgDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.bgDeep
+val Paper: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.paper
+val SurfaceSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.surfaceSoft
+val SurfaceSink: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.surfaceSink
+val Ink: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.ink
+val InkSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.inkSoft
+val Muted: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.muted
+val Faint: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.faint
+val Line: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.line
+val Hairline: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.hairline
+val CardShadow: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.cardShadow
+val Amber: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accent
+val AmberDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentDeep
+val AmberInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.onAccent
+val AccentSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentSoft
 
-// 绿色仍用于品牌字标与「达标/安全」语义，但在暗色里整体提亮。
+// 品牌与数据色：暂不随主题变化，逐屏重做时再收敛。
 val Green950 = Color(0xFF0B1512)
 val Green900 = Color(0xFF122019)
 val Green800 = Color(0xFF1A2F27)
@@ -59,11 +69,6 @@ val CarbsDeep = Color(0xFF8FA85A)
 val Fat = Color(0xFFEFA57D)
 val FatDeep = Color(0xFFC97A4E)
 
-// v2 品牌与语义色。
-val Amber = Color(0xFFF5B05B)
-val AmberDeep = Color(0xFFD98E3A)
-val AmberInk = Color(0xFF241A0C)
-val AccentSoft = Color(0xFF2E2415)
 val SageTint = Color(0xFFA8C6A0)
 val SageDeep = Color(0xFF7FA079)
 val Coral = Color(0xFFE58F6F)
@@ -73,10 +78,9 @@ val Pine = Green700
 val PineDeep = Green950
 val Leaf = Green600
 val Sage = SageTint
-val Cream = Bg
+val Cream: Color @Composable @ReadOnlyComposable get() = Bg
 val Clay = FatDeep
 val Sun = Color(0xFFF5D887)
-val CardShadow = Color(0x66000000)
 
 val DisplayFont = FontFamily.Serif
 val UiFont = FontFamily.SansSerif
@@ -107,35 +111,60 @@ object AppShapes {
     val FloatingNavIndicator = RoundedCornerShape(12.dp)
 }
 
-private val colors = darkColorScheme(
-    primary = Amber,
-    onPrimary = AmberInk,
-    primaryContainer = Green100,
-    onPrimaryContainer = Ink,
-    secondary = ApricotStrong,
-    onSecondary = AmberInk,
-    secondaryContainer = ApricotSoft,
-    onSecondaryContainer = ApricotInk,
-    tertiary = MistInk,
-    onTertiary = Bg,
-    tertiaryContainer = Mist,
-    onTertiaryContainer = MistInk,
-    background = Bg,
-    onBackground = Ink,
-    surface = Paper,
-    onSurface = Ink,
-    surfaceVariant = SurfaceSink,
-    onSurfaceVariant = Muted,
-    outline = Line,
-    outlineVariant = Hairline,
-    error = Danger,
-    onError = BgDeep,
-    errorContainer = DangerSoft,
-    onErrorContainer = Danger,
-    surfaceContainer = Paper,
-    surfaceContainerLow = SurfaceSoft,
-    surfaceContainerHigh = SurfaceSink,
-)
+@Composable
+private fun lwColorScheme(c: LwColors, dark: Boolean): ColorScheme {
+    val base = if (dark) {
+        darkColorScheme(
+            primary = c.accent,
+            onPrimary = c.onAccent,
+            primaryContainer = c.accentSoft,
+            onPrimaryContainer = c.ink,
+            background = c.bg,
+            onBackground = c.ink,
+            surface = c.paper,
+            onSurface = c.ink,
+            surfaceVariant = c.surfaceSink,
+            onSurfaceVariant = c.muted,
+            outline = c.line,
+            outlineVariant = c.hairline,
+            surfaceContainer = c.paper,
+            surfaceContainerLow = c.surfaceSoft,
+            surfaceContainerHigh = c.surfaceSink,
+        )
+    } else {
+        lightColorScheme(
+            primary = c.accent,
+            onPrimary = c.onAccent,
+            primaryContainer = c.accentSoft,
+            onPrimaryContainer = c.ink,
+            background = c.bg,
+            onBackground = c.ink,
+            surface = c.paper,
+            onSurface = c.ink,
+            surfaceVariant = c.surfaceSink,
+            onSurfaceVariant = c.muted,
+            outline = c.line,
+            outlineVariant = c.hairline,
+            surfaceContainer = c.paper,
+            surfaceContainerLow = c.surfaceSoft,
+            surfaceContainerHigh = c.surfaceSink,
+        )
+    }
+    return base.copy(
+        secondary = ApricotStrong,
+        onSecondary = c.onAccent,
+        secondaryContainer = ApricotSoft,
+        onSecondaryContainer = ApricotInk,
+        tertiary = MistInk,
+        onTertiary = c.bg,
+        tertiaryContainer = Mist,
+        onTertiaryContainer = MistInk,
+        error = Danger,
+        onError = c.bgDeep,
+        errorContainer = DangerSoft,
+        onErrorContainer = Danger,
+    )
+}
 
 private val typography = Typography(
     displayLarge = TextStyle(
@@ -186,17 +215,20 @@ private val typography = Typography(
 
 @Composable
 fun LoseWeightTheme(content: @Composable () -> Unit) {
-    // v2 统一为暗色「夜色琥珀」；不再提供浅色回退，避免两套视觉并行。
-    MaterialTheme(
-        colorScheme = colors,
-        typography = typography,
-        shapes = Shapes(
-            extraSmall = RoundedCornerShape(8.dp),
-            small = RoundedCornerShape(10.dp),
-            medium = RoundedCornerShape(14.dp),
-            large = RoundedCornerShape(18.dp),
-            extraLarge = RoundedCornerShape(22.dp),
-        ),
-        content = content,
-    )
+    val dark = isSystemInDarkTheme()
+    val colors = if (dark) DarkLwColors else LightLwColors
+    CompositionLocalProvider(LocalLwColors provides colors) {
+        MaterialTheme(
+            colorScheme = lwColorScheme(colors, dark),
+            typography = typography,
+            shapes = Shapes(
+                extraSmall = RoundedCornerShape(8.dp),
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(18.dp),
+                extraLarge = RoundedCornerShape(22.dp),
+            ),
+            content = content,
+        )
+    }
 }

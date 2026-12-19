@@ -429,6 +429,7 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
 private data class NavTone(val icon: Color, val indicator: Color)
 
 /** 夜色琥珀：底栏只用一种强调色，不再按页面分色。 */
+@Composable
 private fun navTone(): NavTone = NavTone(Amber, Amber.copy(alpha = .18f))
 
 @Composable
@@ -701,15 +702,16 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
     }
     val remaining = plan.targetKcal - consumed
     val shape = RoundedCornerShape(20.dp)
+    val glow = Amber
     Box(
         Modifier.fillMaxWidth().softShadow(shape, 14.dp).clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF242015), SurfaceSoft)))
+            .background(Brush.linearGradient(listOf(AccentSoft, SurfaceSoft)))
             .border(1.dp, Amber.copy(alpha = .22f), shape),
     ) {
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(Amber.copy(alpha = .05f), size.width * .48f, Offset(size.width * .96f, size.height * .12f))
-            drawCircle(Amber.copy(alpha = .04f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
-            drawCircle(Amber.copy(alpha = .03f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
+            drawCircle(glow.copy(alpha = .05f), size.width * .48f, Offset(size.width * .96f, size.height * .12f))
+            drawCircle(glow.copy(alpha = .04f), size.width * .35f, Offset(size.width * .02f, size.height * 1.02f))
+            drawCircle(glow.copy(alpha = .03f), size.width * .22f, Offset(size.width * .80f, size.height * .96f))
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -851,18 +853,17 @@ private fun MacroMeter(label: String, value: Double, target: Double, color: Colo
     val fraction = (value / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color.White.copy(alpha = .68f), style = AppText.Caption, maxLines = 1)
+            Text(label, color = Muted, style = AppText.Caption, maxLines = 1)
             Spacer(Modifier.weight(1f))
-            Text("${"%.0f".format(Locale.US, value)} / ${target.toInt()}", color = Color.White.copy(alpha = .92f), style = AppText.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("${"%.0f".format(Locale.US, value)} / ${target.toInt()}", color = Ink, style = AppText.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Spacer(Modifier.height(3.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .13f))) {
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Line)) {
             if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
         }
     }
 }
 
-private val RecordMetricSegmentColors = listOf(ApricotStrong, Amber, MistStrong, ButterInk)
 private val RecordMetricRingSize = 68.dp
 private val RecordMetricRingStroke = 5.dp
 private val RecordMetricRingInset = 5.dp
@@ -1029,16 +1030,18 @@ private fun MiniProgressRing(
 
 @Composable
 private fun ExerciseSegmentBar(durations: List<Int>, modifier: Modifier = Modifier) {
+    val trackColor = SurfaceSink
+    val segmentColors = listOf(ApricotStrong, Amber, MistStrong, ButterInk)
     Canvas(modifier) {
         val radius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
-        drawRoundRect(SurfaceSink, topLeft = Offset.Zero, size = size, cornerRadius = radius)
+        drawRoundRect(trackColor, topLeft = Offset.Zero, size = size, cornerRadius = radius)
         val total = durations.sum().toFloat().coerceAtLeast(1f)
         var x = 0f
         durations.forEachIndexed { index, minutes ->
             if (minutes <= 0) return@forEachIndexed
             val width = size.width * minutes / total
             drawRoundRect(
-                RecordMetricSegmentColors[index % RecordMetricSegmentColors.size],
+                segmentColors[index % segmentColors.size],
                 topLeft = Offset(x, 0f), size = Size(width, size.height), cornerRadius = radius,
             )
             x += width
@@ -1302,10 +1305,12 @@ private fun TrendScreen(
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {
+                val accent = Amber
+                val dot = ApricotStrong
                 Canvas(Modifier.width(12.dp).height(7.dp)) {
                     val y = size.height / 2
-                    drawLine(Amber, Offset(0f, y), Offset(size.width, y), 1.8.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(ApricotStrong, 2.4.dp.toPx(), Offset(size.width / 2, y))
+                    drawLine(accent, Offset(0f, y), Offset(size.width, y), 1.8.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(dot, 2.4.dp.toPx(), Offset(size.width / 2, y))
                 }
                 Spacer(Modifier.width(4.dp))
                 Text("称重记录", color = Muted, style = AppText.Caption, maxLines = 1)
@@ -1598,6 +1603,11 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                     Text("%.1f".format(Locale.US, v), color = Faint, style = AppText.Caption)
                 }
             }
+            val gridColor = Line
+            val lineColor = Amber
+            val dotHalo = Paper
+            val dotColor = ApricotStrong
+            val dotCore = LimeStrong
             Canvas(Modifier.weight(1f).height(150.dp).semantics { contentDescription = chartDescription }) {
                 val w = size.width; val h = size.height
                 val topPad = 6.dp.toPx(); val bottomPad = 8.dp.toPx()
@@ -1609,7 +1619,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                 for (i in 0..2) {
                     val y = topPad + drawH * i / 2f
                     drawLine(
-                        Line.copy(alpha = .9f), Offset(0f, y), Offset(w, y), 1.dp.toPx(),
+                        gridColor.copy(alpha = .9f), Offset(0f, y), Offset(w, y), 1.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 5.dp.toPx())),
                     )
                 }
@@ -1626,18 +1636,18 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                     val area = Path().apply {
                         addPath(path); lineTo(pts.last().x, h - bottomPad); lineTo(pts.first().x, h - bottomPad); close()
                     }
-                    drawPath(area, Brush.verticalGradient(listOf(Amber.copy(alpha = .18f), Color.Transparent), startY = topPad, endY = h - bottomPad), style = Fill)
-                    drawPath(path, Amber, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = .18f), Color.Transparent), startY = topPad, endY = h - bottomPad), style = Fill)
+                    drawPath(path, lineColor, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
                 pts.forEach { p ->
-                    drawCircle(Paper, 3.6.dp.toPx(), p)
-                    drawCircle(ApricotStrong, 2.4.dp.toPx(), p)
+                    drawCircle(dotHalo, 3.6.dp.toPx(), p)
+                    drawCircle(dotColor, 2.4.dp.toPx(), p)
                 }
                 sorted.lastOrNull()?.let { last ->
                     val p = xy(last.epochDay, last.weightKg)
-                    drawCircle(Paper, 5.dp.toPx(), p)
-                    drawCircle(ApricotStrong, 3.4.dp.toPx(), p)
-                    drawCircle(LimeStrong, 1.2.dp.toPx(), p)
+                    drawCircle(dotHalo, 5.dp.toPx(), p)
+                    drawCircle(dotColor, 3.4.dp.toPx(), p)
+                    drawCircle(dotCore, 1.2.dp.toPx(), p)
                 }
             }
         }
@@ -2423,7 +2433,7 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
             checked = enabled, onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White, checkedTrackColor = Amber,
-                uncheckedThumbColor = Color.White, uncheckedTrackColor = Color(0xFFD3DCD2), uncheckedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Paper, uncheckedTrackColor = SurfaceSink, uncheckedBorderColor = Color.Transparent,
             ),
         )
     }

@@ -321,6 +321,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
     }
 }
 
+@Composable
 fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifier =
     this.shadow(elevation = elevation, shape = shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
 

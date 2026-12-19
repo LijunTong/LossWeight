@@ -118,7 +118,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                     Box(
                         Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF2A2114), SurfaceSoft))),
+                            .background(Brush.linearGradient(listOf(AccentSoft, SurfaceSoft))),
                     ) {
                         Box(Modifier.align(Alignment.TopEnd).offset(42.dp, (-58).dp).size(176.dp).clip(CircleShape).background(Amber.copy(alpha = .05f)))
                         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 21.dp)) {
@@ -220,7 +220,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         val cardShape = RoundedCornerShape(20.dp)
                         Column(
                             Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(cardShape)
-                                .background(Brush.linearGradient(listOf(Color(0xFF221D14), Paper)))
+                                .background(Brush.linearGradient(listOf(AccentSoft.copy(alpha = .55f), Paper)))
                                 .padding(start = 17.dp, end = 17.dp, top = 17.dp, bottom = 17.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -21,7 +21,8 @@ import com.joont.loseweight.ui.LoseWeightRoot
 import com.joont.loseweight.ui.LoseWeightViewModel
 import com.joont.loseweight.ui.SplashScreen
 import com.joont.loseweight.ui.theme.Green900
-import com.joont.loseweight.ui.theme.Bg
+import com.joont.loseweight.ui.theme.DarkLwColors
+import com.joont.loseweight.ui.theme.LightLwColors
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 
 class MainActivity : ComponentActivity() {
@@ -68,11 +69,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setSplashSystemUi(splash: Boolean) {
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val navColor = (if (dark) DarkLwColors else LightLwColors).bg
         window.statusBarColor = if (splash) Green900.toArgb() else AndroidColor.TRANSPARENT
-        window.navigationBarColor = if (splash) Green900.toArgb() else Bg.toArgb()
+        window.navigationBarColor = if (splash) Green900.toArgb() else navColor.toArgb()
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = !dark && !splash
+            isAppearanceLightNavigationBars = !dark && !splash
         }
     }
 }
