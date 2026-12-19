@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>底栏图标方案</title>
+<style>
+  :root { --bg:#111312; --card:#171A18; --line:#2A2D2B; --ink:#F2EFE6; --muted:#9A9D94; --amber:#F5B05B; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",sans-serif; padding:36px 44px 32px; }
+  h1 { font-size:21px; font-weight:600; margin:0 0 4px; letter-spacing:.5px; }
+  p.sub { color:var(--muted); margin:0 0 26px; font-size:13px; }
+  table { border-collapse:collapse; }
+  th { color:var(--muted); font-weight:500; font-size:13px; padding:0 24px 14px; border-bottom:1px solid var(--line); }
+  th:first-child { border-bottom:none; }
+  td { padding:12px 24px; text-align:center; }
+  td.row-label { color:var(--muted); font-size:13px; text-align:right; padding-right:34px; }
+  .cell { width:92px; height:92px; display:flex; align-items:center; justify-content:center; border-radius:22px; background:var(--card); border:1px solid var(--line); }
+  .cell.sel { background:var(--amber); border-color:var(--amber); color:#241A0C; }
+  svg { width:42px; height:42px; display:block; }
+  .cap { color:var(--muted); font-size:11px; margin-top:7px; letter-spacing:.4px; }
+  .sel .cap { color:#5A3D16; }
+  .note { color:var(--muted); font-size:12px; margin-top:24px; line-height:1.7; }
+  .note b { color:var(--ink); font-weight:500; }
+</style>
+</head>
+<body>
+<h1>底栏图标 · 三款方案</h1>
+<p class="sub">同一套语义，三种笔触。第一列同时展示选中态（琥珀底）。</p>
+<table>
+  <tr><th></th><th>A · 细线描边</th><th>B · 粗线圆角</th><th>C · 线性 + 实心点缀</th></tr>
+  <tr>
+    <td class="row-label">今日</td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.6 12 4.2l7.5 6.4"/><path d="M6 9.4v10.2h12V9.4"/><path d="M10 19.6v-5.2h4v5.2"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.6 12 4.2l7.5 6.4"/><path d="M6.4 9.8v9.4h11.2V9.8"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.6 12 4.2l7.5 6.4"/><path d="M6 9.4v10.2h12V9.4"/><rect x="10" y="14.4" width="4" height="5.2" rx="1" fill="currentColor" stroke="none"/></svg></div></td>
+  </tr>
+  <tr>
+    <td class="row-label">记录</td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="3"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="3.8" width="14.4" height="16.4" rx="3"/><path d="M9 9.5h6M9 13.5h4.5"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="15" height="17" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M12 9h4M12 13h4M8.5 17h6"/></svg></div></td>
+  </tr>
+  <tr>
+    <td class="row-label">趋势</td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5 9.4 13l3.5 3L20 8.2"/><path d="M15.4 8.2H20v4.6"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18.5 9.6 13.2l3.4 3L19.5 8.6"/><path d="M15.8 8.6h3.7v3.7"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5 9.4 13l3.5 3L20 8.2"/><path d="M15.4 8.2H20v4.6"/><circle cx="12.9" cy="16" r="1.6" fill="currentColor" stroke="none"/></svg></div></td>
+  </tr>
+  <tr>
+    <td class="row-label">我的</td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 19.8c.6-3.6 3.5-5.6 7-5.6s6.4 2 7 5.6"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.2"/><path d="M5.6 19.6c.7-3.3 3.3-5.2 6.4-5.2s5.7 1.9 6.4 5.2"/></svg></div></td>
+    <td><div class="cell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19.8c.6-3.6 3.5-5.6 7-5.6s6.4 2 7 5.6"/><circle cx="12" cy="8" r="3.4" fill="currentColor" stroke="none"/></svg></div></td>
+  </tr>
+</table>
+<p class="note"><b>A</b> 最安静，贴近正文的编辑排版气质；<b>B</b> 更醒目，小尺寸下最清楚；<b>C</b> 折中，用一个实心点建立焦点。</p>
+</body>
+</html>

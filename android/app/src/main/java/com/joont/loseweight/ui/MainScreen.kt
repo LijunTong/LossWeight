@@ -391,14 +391,13 @@ private fun QingheBottomBar(
                 animationSpec = SlidingTabSpring,
                 label = "tabIndicatorX",
             )
-            val indicatorWidth = 48.dp
+            val indicatorWidth = 18.dp
             Box(
                 Modifier.offset {
-                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 0)
+                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 52.dp.roundToPx())
                 }
-                    .padding(vertical = 9.dp)
-                    .size(indicatorWidth, 46.dp)
-                    .clip(RoundedCornerShape(50))
+                    .size(indicatorWidth, 2.dp)
+                    .clip(RoundedCornerShape(1.dp))
                     .background(Amber),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -426,7 +425,7 @@ private fun QingheBottomBar(
 
 @Composable
 private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val tint by animateColorAsState(if (isSelected) AmberInk else Muted, tween(220), label = "tabTint")
+    val tint by animateColorAsState(if (isSelected) Amber else Muted, tween(220), label = "tabTint")
     Column(
         modifier.fillMaxHeight()
             .clickable(
@@ -439,8 +438,8 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        NavGlyphIcon(item, tint, Modifier.size(21.dp), if (isSelected) 2.1f else 1.85f)
-        Spacer(Modifier.height(3.dp))
+        NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 1.9f else 1.6f)
+        Spacer(Modifier.height(2.dp))
         Text(
             item.label, color = tint, fontSize = 11.sp, letterSpacing = .3.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
@@ -449,52 +448,40 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
 }
 
 @Composable
-private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifier, strokeDp: Float = 1.9f) {
+private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifier, strokeDp: Float = 1.6f) {
     Canvas(modifier) {
         val u = size.minDimension / 24f
         val stroke = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun path(vararg points: Float, close: Boolean = false) = Path().apply {
+            moveTo(u * points[0], u * points[1])
+            for (i in 2 until points.size step 2) lineTo(u * points[i], u * points[i + 1])
+            if (close) close()
+        }
         when (tab) {
             MainTab.TODAY -> {
-                val roof = Path().apply {
-                    moveTo(u * 3f, u * 11.1f); lineTo(u * 12f, u * 3f); lineTo(u * 21f, u * 11.1f)
-                }
-                drawPath(roof, tint, style = stroke)
-                val walls = Path().apply {
-                    moveTo(u * 5.2f, u * 9.6f); lineTo(u * 5.2f, u * 20f); lineTo(u * 18.8f, u * 20f); lineTo(u * 18.8f, u * 9.6f)
-                }
-                drawPath(walls, tint, style = stroke)
-                val door = Path().apply {
-                    moveTo(u * 9.6f, u * 20f); lineTo(u * 9.6f, u * 14.2f); lineTo(u * 14.4f, u * 14.2f); lineTo(u * 14.4f, u * 20f)
-                }
-                drawPath(door, tint, style = stroke)
+                drawPath(path(4.5f, 10.6f, 12f, 4.2f, 19.5f, 10.6f), tint, style = stroke)
+                drawPath(path(6f, 9.4f, 6f, 19.6f, 18f, 19.6f, 18f, 9.4f), tint, style = stroke)
+                drawPath(path(10f, 19.6f, 10f, 14.4f, 14f, 14.4f, 14f, 19.6f), tint, style = stroke)
             }
             MainTab.RECORD -> {
                 drawRoundRect(
-                    tint, topLeft = Offset(u * 3.8f, u * 2.6f), size = Size(u * 16.4f, u * 18.2f),
-                    cornerRadius = CornerRadius(u * 3.4f, u * 3.4f), style = stroke,
+                    tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
+                    cornerRadius = CornerRadius(u * 3f, u * 3f), style = stroke,
                 )
-                drawLine(tint, Offset(u * 8.5f, u * 7.6f), Offset(u * 15.5f, u * 7.6f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 8.5f, u * 11.6f), Offset(u * 15.5f, u * 11.6f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 8.5f, u * 15.6f), Offset(u * 12.7f, u * 15.6f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(u * 8.5f, u * 8.5f), Offset(u * 15.5f, u * 8.5f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(u * 8.5f, u * 12f), Offset(u * 15.5f, u * 12f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(u * 8.5f, u * 15.5f), Offset(u * 12.5f, u * 15.5f), stroke.width, StrokeCap.Round)
             }
             MainTab.TREND -> {
-                val line = Path().apply {
-                    moveTo(u * 3.2f, u * 19.6f); lineTo(u * 8.5f, u * 14.6f); lineTo(u * 12.1f, u * 17.6f); lineTo(u * 20.6f, u * 6.2f)
-                }
-                drawPath(line, tint, style = stroke)
-                drawCircle(tint, u * 1.35f, Offset(u * 8.5f, u * 14.6f))
-                drawCircle(tint, u * 1.35f, Offset(u * 12.1f, u * 17.6f))
-                val tip = Path().apply {
-                    moveTo(u * 16.4f, u * 6.2f); lineTo(u * 20.6f, u * 6.2f); lineTo(u * 20.6f, u * 10.4f)
-                }
-                drawPath(tip, tint, style = stroke)
+                drawPath(path(4f, 18.5f, 9.4f, 13f, 12.9f, 16f, 20f, 8.2f), tint, style = stroke)
+                drawPath(path(15.4f, 8.2f, 20f, 8.2f, 20f, 12.8f), tint, style = stroke)
             }
             MainTab.ME -> {
-                drawCircle(tint, u * 3.4f, Offset(u * 12f, u * 7.5f), style = stroke)
+                drawCircle(tint, u * 3.4f, Offset(u * 12f, u * 8f), style = stroke)
                 val shoulders = Path().apply {
-                    moveTo(u * 3.9f, u * 20.4f)
-                    cubicTo(u * 3.9f, u * 16.5f, u * 7.8f, u * 14.2f, u * 12f, u * 14.2f)
-                    cubicTo(u * 16.2f, u * 14.2f, u * 20.1f, u * 16.5f, u * 20.1f, u * 20.4f)
+                    moveTo(u * 5f, u * 19.8f)
+                    cubicTo(u * 5.6f, u * 16.2f, u * 8.5f, u * 14.2f, u * 12f, u * 14.2f)
+                    cubicTo(u * 15.5f, u * 14.2f, u * 18.4f, u * 16.2f, u * 19f, u * 19.8f)
                 }
                 drawPath(shoulders, tint, style = stroke)
             }
