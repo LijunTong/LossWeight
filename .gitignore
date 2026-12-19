@@ -17,4 +17,5 @@ android/.idea/
 android/*.iml
 *.apk
 android/app/release/
-.tmp-seed/
+# 临时草稿与过程截图
+.tmp*/
