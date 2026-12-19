@@ -28,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -1936,8 +1937,8 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         Text("完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。数据只保存在这台手机上。", color = Muted, style = AppText.Subtitle)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
-                            SecondaryButton("从备份恢复", onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.IMPORT)
+                            CompactButton("导出备份", { exportLauncher.launch(vm.suggestedBackupFileName()) }, Modifier.weight(1f), filled = true, fillWidth = true)
+                            CompactButton("从备份恢复", { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, Modifier.weight(1f), fillWidth = true)
                         }
                         if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理文件，请稍候…", color = Muted, style = AppText.Subtitle) }
                     }
@@ -1951,7 +1952,7 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                             Spacer(Modifier.width(8.dp))
                             val csvEnabled = !s.backupBusy && !s.loading
                             Box(
-                                Modifier.height(32.dp).clip(RoundedCornerShape(50))
+                                Modifier.height(32.dp).clip(RoundedCornerShape(9.dp))
                                     .background(if (csvEnabled) Amber else SurfaceSink)
                                     .clickable(enabled = csvEnabled) { csvLauncher.launch(vm.suggestedCsvFileName()) }
                                     .padding(horizontal = 12.dp),
@@ -2028,7 +2029,6 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                     Spacer(Modifier.height(12.dp))
                     Text("日常与每周", color = Muted, style = AppText.Micro, letterSpacing = .8.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
                     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) {
-                        HairlineDivider()
                         ReminderRow("称重", AppGlyph.SCALE, ApricotSoft, ApricotInk, s.prefs.weightEnabled, s.prefs.weightMinutes, { if (it) enableReminder("WEIGHT") else vm.saveReminder("WEIGHT", false, s.prefs.weightMinutes) }, { timeKind = "WEIGHT" })
                         HairlineDivider()
                         ReminderRow("喝水", AppGlyph.DROP, Mist, MistInk, s.prefs.waterEnabled, s.prefs.waterMinutes, { if (it) enableReminder("WATER") else vm.saveReminder("WATER", false, s.prefs.waterMinutes) }, { timeKind = "WATER" })
@@ -2527,36 +2527,46 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
         "腰围（周日）" -> "每周日最多一次，按你的节奏"
         else -> "每 14 天邀请你看一次本周回顾"
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(tintBg), contentAlignment = Alignment.Center) {
-            AppIcon(glyph, tint, Modifier.size(20.dp), 1.8.dp)
-        }
-        Spacer(Modifier.width(10.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        AppIcon(glyph, tint, Modifier.size(18.dp), 1.8.dp)
+        Spacer(Modifier.width(11.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = Ink, fontWeight = FontWeight.Bold, style = AppText.Title)
+                Text(label, color = Ink, fontWeight = FontWeight.Medium, style = AppText.Body)
                 if (minutes != null) {
-                    Spacer(Modifier.width(7.dp))
+                    Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (enabled) AccentSoft else SurfaceSink)
-                            .clickable(enabled = onTime != null) { onTime?.invoke() }.padding(horizontal = 8.dp, vertical = 5.dp),
+                        Modifier.height(48.dp).clickable(enabled = onTime != null) { onTime?.invoke() },
                         contentAlignment = Alignment.Center,
-                    ) { Text(minutesToClock(minutes), color = if (enabled) Amber else Muted, style = AppText.Subtitle, fontWeight = FontWeight.Bold) }
+                    ) {
+                        Box(
+                            Modifier.height(24.dp).clip(RoundedCornerShape(7.dp))
+                                .border(1.dp, if (enabled) Amber.copy(alpha = .45f) else Line, RoundedCornerShape(7.dp))
+                                .padding(horizontal = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(minutesToClock(minutes), color = if (enabled) Amber else Muted, style = AppText.Micro, fontWeight = FontWeight.SemiBold) }
+                    }
                 }
             }
             if (description.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(description, color = Muted, style = AppText.Subtitle)
+                Text(description, color = Muted, style = AppText.Caption)
             }
         }
-        Spacer(Modifier.width(6.dp))
-        Switch(
-            checked = enabled, onCheckedChange = onToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White, checkedTrackColor = Amber,
-                uncheckedThumbColor = Paper, uncheckedTrackColor = SurfaceSink, uncheckedBorderColor = Color.Transparent,
-            ),
-        )
+        CompactSwitch(enabled, onToggle)
+    }
+}
+
+/** 小号开关：视觉 34×20dp，外层 48dp 保留触控范围。 */
+@Composable
+private fun CompactSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Box(
+        Modifier.size(44.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.Center,
+    ) {
+        val thumbOffset by animateDpAsState(if (checked) 17.dp else 3.dp, label = "compactSwitchThumb")
+        Box(Modifier.size(34.dp, 20.dp).clip(RoundedCornerShape(50)).background(if (checked) Amber else SurfaceSink)) {
+            Box(Modifier.offset(x = thumbOffset, y = 3.dp).size(14.dp).clip(CircleShape).background(if (checked) AmberInk else Paper))
+        }
     }
 }
 

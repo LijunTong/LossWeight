@@ -96,8 +96,6 @@ private fun RecordQuickPanel(
             .padding(PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 12.dp)),
     ) {
         Text("想记点什么？", color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 30.sp)
-        Spacer(Modifier.height(4.dp))
-        Text("挑一件，很快就好。", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(10.dp))
         RecordMenuRow("饮食", "记一餐", AppGlyph.MEAL, onFood)
         RecordMenuRow("喝水", "记一杯", AppGlyph.DROP, onWater)
