@@ -160,11 +160,6 @@ function latestWeight() {
   return state.profile && state.profile.weight ? state.profile.weight : null;
 }
 
-function weightBefore(date) {
-  const list = weightSeries().filter((w) => w.date <= date);
-  return list.length ? list[list.length - 1].kg : null;
-}
-
 function upsertWeight(kg, date = TODAY) {
   const i = state.weights.findIndex((w) => w.date === date);
   if (i >= 0) state.weights[i].kg = kg;
@@ -424,11 +419,24 @@ function plan() {
 }
 
 /* ---------- 今日 ---------- */
-function coachLine(pl, intake, protein, water) {
-  if (pl && protein < pl.protein * 0.7 && intake < pl.kcal) return '蛋白质还差一点。<b>晚饭加个鸡蛋或一杯酸奶</b>就够。';
-  if (water < 6) return '水还可以再补两杯，<b>不用一次喝完</b>。';
-  if (pl && intake > pl.kcal) return '今天超过预算了。没关系，<b>明天照常记</b>就好。';
-  if (pl) return '今天的记录挺完整。<b>剩下的交给明天。</b>';
+const WATER_GOAL = 8;
+const EXERCISE_GOAL_MIN = 30;
+
+function weeksSince(startIso) {
+  if (!startIso) return 1;
+  const days = Math.round((new Date(TODAY + 'T00:00:00') - new Date(startIso + 'T00:00:00')) / 86400000);
+  return clamp(Math.floor(days / 7) + 1, 1, 12);
+}
+
+function coachLine() {
+  const d = dayLog();
+  const pl = state.plan;
+  const ex = sum(d.exercise, (e) => e.minutes);
+  if (pl && sum(d.meals, (m) => m.kcal) > pl.kcal) return '今天超预算了。没关系，<b>明天照常记</b>就好。';
+  if (ex < EXERCISE_GOAL_MIN) return '运动还差一点。<b>晚饭后快走 10 分钟</b>也算。';
+  if (d.water < WATER_GOAL) return '水还可以再补几杯，<b>不用一次喝完</b>。';
+  if (!d.weight) return '今天还没称体重。<b>早上空腹</b>最稳。';
+  if (pl) return '今天的计划差不多齐了。<b>剩下的交给明天。</b>';
   return '记录本身就是进展。<b>不用急着做决定。</b>';
 }
 
@@ -437,31 +445,78 @@ function today() {
   const pl = state.plan;
   const d = dayLog();
   const intake = sum(d.meals, (m) => m.kcal);
-  const mp = sum(d.meals, (m) => m.p);
-  const mc = sum(d.meals, (m) => m.c);
-  const mf = sum(d.meals, (m) => m.f);
+  const exMin = sum(d.exercise, (e) => e.minutes);
+  const weight = d.weight ?? latestWeight();
+  const goal = p.goal;
   const budget = pl ? pl.kcal : null;
   const remain = budget ? Math.max(0, budget - intake) : null;
-  const pct = budget ? clamp(intake / budget * 100, 0, 100) : 0;
-  const weight = d.weight ?? latestWeight();
-  const weekAgo = weightBefore(addDays(TODAY, -7));
-  const delta = weight != null && weekAgo != null ? weight - weekAgo : null;
   const hour = new Date().getHours();
   const greet = hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
-  const slots = ['早餐', '午餐', '晚餐', '加餐'];
+
+  const rows = [
+    {
+      name: '卡路里',
+      icon: ICON.food,
+      now: fmt(intake),
+      target: budget ? `${fmt(budget)} kcal` : '记录模式',
+      pct: budget ? clamp(intake / budget * 100, 0, 100) : 0,
+      tag: budget ? (intake > budget ? '超预算' : `${Math.round(intake / budget * 100)}%`) : (intake > 0 ? '已记' : '未记'),
+      foot: budget ? (intake > budget ? `超出 ${fmt(intake - budget)} kcal` : `还差 ${fmt(budget - intake)} kcal`) : '没有预算，只记录',
+      tone: budget && intake > budget ? 'warn' : '',
+      done: budget ? intake > 0 && intake <= budget : intake > 0,
+    },
+    {
+      name: '运动',
+      icon: ICON.run,
+      now: exMin,
+      target: `${EXERCISE_GOAL_MIN} 分钟`,
+      pct: clamp(exMin / EXERCISE_GOAL_MIN * 100, 0, 100),
+      tag: exMin >= EXERCISE_GOAL_MIN ? '达标' : `${Math.round(clamp(exMin / EXERCISE_GOAL_MIN * 100, 0, 100))}%`,
+      foot: exMin >= EXERCISE_GOAL_MIN ? '今天动够了' : `还差 ${EXERCISE_GOAL_MIN - exMin} 分钟`,
+      tone: exMin >= EXERCISE_GOAL_MIN ? 'good' : '',
+      done: exMin >= EXERCISE_GOAL_MIN,
+    },
+    {
+      name: '饮水',
+      icon: ICON.water,
+      now: d.water,
+      target: `${WATER_GOAL} 杯`,
+      pct: clamp(d.water / WATER_GOAL * 100, 0, 100),
+      tag: d.water >= WATER_GOAL ? '达标' : `${Math.round(clamp(d.water / WATER_GOAL * 100, 0, 100))}%`,
+      foot: d.water >= WATER_GOAL ? '今天喝够了' : `还差 ${WATER_GOAL - d.water} 杯`,
+      tone: d.water >= WATER_GOAL ? 'good' : '',
+      done: d.water >= WATER_GOAL,
+    },
+    {
+      name: '体重',
+      icon: ICON.scale,
+      now: weight == null ? '—' : one(weight),
+      target: goal ? `${one(goal)} kg` : '未设目标',
+      pct: d.weight ? 100 : 0,
+      tag: d.weight ? '已记' : '未记',
+      foot: weight != null && goal ? `距目标还差 ${one(Math.max(0, weight - goal))} kg` : '今天还没称',
+      tone: d.weight ? 'good' : '',
+      done: !!d.weight,
+    },
+  ];
+
+  const doneCount = rows.filter((r) => r.done).length;
+  const donePct = Math.round(doneCount / rows.length * 100);
+  const week = weeksSince(pl ? pl.start : TODAY);
+  const pace = pl ? Math.max(0, (pl.tdee - pl.kcal) * 7 / 7700) : 0;
 
   return `<div class="screen">
     <div class="today-head">
       <div>
         <p class="eyebrow">${dateLabel(TODAY)}</p>
-        <h1 class="display">${greet}，${esc(p.name || '你')}。<br><em>${d.meals.length ? `今天记了 ${d.meals.length} 笔。` : '今天慢慢来。'}</em></h1>
+        <h1 class="display">${greet}，${esc(p.name || '你')}。<br><em>${d.meals.length || d.exercise.length ? `今天记了 ${d.meals.length + d.exercise.length} 笔。` : '今天慢慢来。'}</em></h1>
         ${pl ? '' : '<span class="mode-pill">记录模式 · 暂无减脂计划</span>'}
       </div>
       <a class="avatar" href="#/settings" aria-label="我的">${esc((p.name || '你').slice(0, 1))}</a>
     </div>
 
     <div class="card hero">
-      <div class="ring" style="--p:${pct.toFixed(0)}"><div class="ring-in"><b>${Math.round(pct)}%</b><span>${budget ? '已用' : '已记'}</span></div></div>
+      <div class="ring" style="--p:${donePct}"><div class="ring-in"><b>${doneCount}/4</b><span>项完成</span></div></div>
       <div class="hero-txt">
         <span class="label">${budget ? '今天还能吃' : '今天已摄入'}</span>
         <b class="big">${fmt(budget ? remain : intake)}<small>kcal</small></b>
@@ -469,46 +524,25 @@ function today() {
       </div>
     </div>
 
-    <div class="chips" style="margin-top:10px">
-      <span class="chip p"><i></i>蛋白质<b>${Math.round(mp)}${pl ? `/${pl.protein}` : ''}g</b></span>
-      <span class="chip c"><i></i>碳水<b>${Math.round(mc)}${pl ? `/${pl.carbs}` : ''}g</b></span>
-      <span class="chip f"><i></i>脂肪<b>${Math.round(mf)}${pl ? `/${pl.fat}` : ''}g</b></span>
-    </div>
-
     <div class="card" style="margin-top:10px">
-      <div class="card-head"><b>今天吃了什么</b><span>${fmt(intake)} kcal</span></div>
-      ${slots.map((slot) => {
-        const items = d.meals.filter((m) => m.slot === slot);
-        if (!items.length) {
-          return `<button class="row row-empty" data-action="add-food" data-slot="${slot}">
-            <span class="thumb">${slot[0]}</span>
-            <span class="main"><span class="name">${slot}</span><span class="sub">还没记</span></span>
-            <span class="val">＋</span>
-          </button>`;
-        }
-        return items.map((m) => `<div class="row">
-          <span class="thumb">${slot[0]}</span>
-          <span class="main"><span class="name">${esc(m.name)}</span><span class="sub">${esc(m.slot)} · ${m.grams}g</span></span>
-          <span class="val">${Math.round(m.kcal)}</span>
-          <button class="row-del" data-action="del-meal" data-id="${m.id}" aria-label="删除${esc(m.name)}">${ICON.trash}</button>
-        </div>`).join('');
-      }).join('')}
-      <button class="btn btn-ghost btn-sm" style="margin-top:10px" data-action="add-food" data-slot="晚餐">＋ 补记一笔</button>
+      <div class="card-head"><b>今日计划</b><span>4 项 · 已完成 ${doneCount} 项</span></div>
+      ${rows.map((r) => `<div class="plan-row ${r.tone}">
+        <span class="plan-ico">${r.icon}</span>
+        <div class="plan-main">
+          <div class="plan-line"><span class="name">${r.name}</span><span class="nums"><b>${r.now}</b> / ${r.target}</span></div>
+          <div class="plan-bar"><i style="width:${r.pct.toFixed(0)}%"></i></div>
+          <div class="plan-foot"><span>${r.foot}</span><span class="tag">${r.tag}</span></div>
+        </div>
+      </div>`).join('')}
     </div>
 
-    <div class="card water-card">
-      <div class="card-head"><b>饮水</b><span>${d.water} / 8 杯</span></div>
-      <div class="drops">${Array.from({ length: 8 }, (_, i) => `<i class="${i < d.water ? 'on' : ''}"></i>`).join('')}</div>
-      <button class="mini-btn" data-action="water">＋ 喝了一杯</button>
-    </div>
+    ${pl ? `<div class="card plan-weeks">
+      <div class="card-head"><b>12 周计划</b><span>第 ${week} 周 / 共 12 周</span></div>
+      <div class="week-track">${Array.from({ length: 12 }, (_, i) => `<i class="${i + 1 < week ? 'past' : i + 1 === week ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="plan-meta"><span>目标 ${goal ? `${one(goal)} kg` : '未设置'}</span><span>预计每周 −${one(pace)} kg</span></div>
+    </div>` : ''}
 
-    <a class="card weight-strip" href="#/trends">
-      <div><span class="k">体重</span><b>${weight == null ? '还没记' : one(weight)}${weight == null ? '' : '<small>kg</small>'}</b></div>
-      <span class="delta ${delta == null ? '' : delta < 0 ? 'down' : 'up'}">${delta == null ? '暂无上周对比' : `${delta > 0 ? '+' : ''}${one(delta)} kg · 较上周`}</span>
-      ${ICON.chevron}
-    </a>
-
-    <p class="coach">${coachLine(pl, intake, mp, d.water)}</p>
+    <p class="coach">${coachLine()}</p>
   </div>`;
 }
 

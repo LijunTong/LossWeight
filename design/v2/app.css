@@ -245,7 +245,7 @@ svg { display: block; }
 .card-head b { font-size: 12px; font-weight: 600; color: var(--ink); }
 
 /* ---------- 主卡 · 环形 ---------- */
-.hero { display: flex; align-items: center; gap: 16px; padding: 18px; }
+.hero { display: flex; align-items: center; gap: 16px; padding: 16px; }
 
 .ring {
   --p: 41;
@@ -608,6 +608,32 @@ svg { display: block; }
 }
 
 .coach b { color: var(--amber); font-weight: 500; }
+
+/* 今日计划：四项进度 */
+.plan-row { display: flex; gap: 12px; padding: 10px 0 11px; border-bottom: 1px solid var(--line); }
+.plan-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+.plan-ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--surface-2); color: var(--amber); }
+.plan-ico .ico { width: 16px; height: 16px; }
+.plan-main { flex: 1; min-width: 0; }
+.plan-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.plan-line .name { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.plan-line .nums { font: 400 10px var(--font-mono); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.plan-line .nums b { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+.plan-bar { height: 4px; margin-top: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.plan-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--amber-deep), var(--amber)); }
+.plan-row.good .plan-bar i { background: linear-gradient(90deg, var(--sage-deep), var(--sage)); }
+.plan-row.warn .plan-bar i { background: linear-gradient(90deg, #a85a49, var(--coral)); }
+.plan-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 10px; color: var(--muted); }
+.plan-foot .tag { font-family: var(--font-mono); letter-spacing: .04em; color: var(--faint); }
+.plan-row.good .plan-foot .tag { color: var(--sage); }
+.plan-row.warn .plan-foot .tag { color: var(--coral); }
+
+.plan-weeks { margin-top: 10px; }
+.week-track { display: flex; gap: 5px; margin: 10px 0; }
+.week-track i { flex: 1; height: 18px; border-radius: 5px; background: var(--surface-2); }
+.week-track i.past { background: rgba(168, 198, 160, .32); }
+.week-track i.now { background: var(--amber); box-shadow: 0 0 12px rgba(245, 176, 91, .35); }
+.plan-meta { display: flex; justify-content: space-between; gap: 8px; font: 400 10px var(--font-mono); letter-spacing: .04em; color: var(--muted); }
 
 /* ---------- 记录 ---------- */
 .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
