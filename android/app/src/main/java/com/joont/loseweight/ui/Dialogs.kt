@@ -820,6 +820,8 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                                     .padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                AppIcon(exerciseGlyph(item.id), if (active) Amber else Muted, Modifier.size(14.dp), 1.7.dp)
+                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     item.name, modifier = Modifier.weight(1f),
                                     color = if (active) Ink else InkSoft, fontSize = 13.sp,
@@ -890,6 +892,22 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
 }
 
 private fun ExerciseEntryEntity.wasManual(): Boolean = met == 0.0
+
+/** 每种运动一个无底色的线性图标，与运动目录的 id 对应。 */
+private fun exerciseGlyph(id: String): AppGlyph = when (id) {
+    "walk", "brisk_walk" -> AppGlyph.WALK
+    "jog", "run" -> AppGlyph.RUN
+    "cycle" -> AppGlyph.BIKE
+    "swim" -> AppGlyph.SWIM
+    "rope" -> AppGlyph.ROPE
+    "stairs" -> AppGlyph.STAIRS
+    "strength" -> AppGlyph.EXERCISE
+    "hiit" -> AppGlyph.HIIT
+    "badminton" -> AppGlyph.RACKET
+    "yoga" -> AppGlyph.LOTUS
+    "stretch" -> AppGlyph.STRETCH
+    else -> AppGlyph.DOTS
+}
 
 @Composable
 internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, onSave: (Int) -> Unit) {

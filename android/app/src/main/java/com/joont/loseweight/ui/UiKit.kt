@@ -63,7 +63,7 @@ import kotlin.math.sin
 enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
-    CLOSE, TRASH, INFO,
+    CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS,
 }
 
 /**
@@ -187,6 +187,88 @@ fun AppIcon(
                 drawRoundRect(tint, at(.655f, .35f), Size(w * .12f, h * .3f), CornerRadius(w * .04f), style = stroke)
                 drawRoundRect(tint, at(.09f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
                 drawRoundRect(tint, at(.79f, .27f), Size(w * .12f, h * .46f), CornerRadius(w * .05f), style = stroke)
+            }
+            AppGlyph.WALK -> {
+                drawCircle(tint, w * .1f, at(.5f, .16f), style = stroke)
+                line(.5f, .27f, .47f, .55f)
+                line(.47f, .55f, .34f, .86f)
+                line(.47f, .55f, .62f, .84f)
+                line(.5f, .36f, .34f, .5f)
+                line(.5f, .36f, .65f, .46f)
+            }
+            AppGlyph.RUN -> {
+                drawCircle(tint, w * .09f, at(.62f, .15f), style = stroke)
+                line(.6f, .24f, .46f, .52f)
+                line(.46f, .52f, .28f, .76f)
+                line(.46f, .52f, .68f, .7f)
+                line(.68f, .7f, .84f, .78f)
+                line(.59f, .32f, .76f, .4f)
+                line(.59f, .32f, .4f, .28f)
+            }
+            AppGlyph.BIKE -> {
+                drawCircle(tint, w * .15f, at(.3f, .7f), style = stroke)
+                drawCircle(tint, w * .15f, at(.72f, .7f), style = stroke)
+                line(.3f, .7f, .5f, .48f)
+                line(.5f, .48f, .72f, .7f)
+                line(.5f, .48f, .44f, .3f)
+                line(.44f, .3f, .3f, .3f)
+                line(.5f, .48f, .63f, .34f)
+                line(.55f, .34f, .7f, .34f)
+            }
+            AppGlyph.SWIM -> {
+                drawCircle(tint, w * .09f, at(.34f, .3f), style = stroke)
+                path { moveTo(w * .38f, h * .44f); cubicTo(w * .52f, h * .34f, w * .66f, h * .5f, w * .8f, h * .56f) }
+                path {
+                    moveTo(w * .14f, h * .72f)
+                    cubicTo(w * .3f, h * .62f, w * .44f, h * .82f, w * .6f, h * .72f)
+                    cubicTo(w * .68f, h * .67f, w * .76f, h * .68f, w * .86f, h * .74f)
+                }
+                path { moveTo(w * .18f, h * .86f); cubicTo(w * .34f, h * .76f, w * .46f, h * .94f, w * .62f, h * .86f) }
+            }
+            AppGlyph.ROPE -> {
+                path { moveTo(w * .24f, h * .28f); cubicTo(w * .3f, h * .72f, w * .7f, h * .72f, w * .76f, h * .28f) }
+                drawCircle(tint, w * .05f, at(.24f, .24f), style = stroke)
+                drawCircle(tint, w * .05f, at(.76f, .24f), style = stroke)
+            }
+            AppGlyph.STAIRS -> {
+                path {
+                    moveTo(w * .14f, h * .84f); lineTo(w * .34f, h * .84f); lineTo(w * .34f, h * .66f); lineTo(w * .52f, h * .66f)
+                    lineTo(w * .52f, h * .48f); lineTo(w * .7f, h * .48f); lineTo(w * .7f, h * .3f); lineTo(w * .88f, h * .3f)
+                }
+                line(.78f, .18f, .88f, .3f)
+                line(.88f, .3f, .74f, .36f)
+            }
+            AppGlyph.HIIT -> {
+                path {
+                    moveTo(w * .56f, h * .1f); lineTo(w * .3f, h * .54f); lineTo(w * .48f, h * .54f)
+                    lineTo(w * .42f, h * .9f); lineTo(w * .7f, h * .44f); lineTo(w * .52f, h * .44f); close()
+                }
+            }
+            AppGlyph.RACKET -> {
+                drawCircle(tint, w * .2f, at(.44f, .38f), style = stroke)
+                line(.57f, .52f, .84f, .84f)
+                path { moveTo(w * .62f, h * .1f); lineTo(w * .84f, h * .1f); lineTo(w * .74f, h * .28f); close() }
+                line(.68f, .28f, .78f, .28f)
+            }
+            AppGlyph.LOTUS -> {
+                drawCircle(tint, w * .08f, at(.5f, .16f), style = stroke)
+                line(.5f, .25f, .5f, .52f)
+                path { moveTo(w * .2f, h * .78f); cubicTo(w * .34f, h * .56f, w * .66f, h * .56f, w * .8f, h * .78f) }
+                line(.5f, .52f, .3f, .66f)
+                line(.5f, .52f, .7f, .66f)
+                line(.2f, .88f, .8f, .88f)
+            }
+            AppGlyph.STRETCH -> {
+                drawCircle(tint, w * .08f, at(.42f, .16f), style = stroke)
+                path { moveTo(w * .46f, h * .26f); lineTo(w * .58f, h * .5f); lineTo(w * .4f, h * .72f) }
+                line(.58f, .5f, .84f, .44f)
+                line(.4f, .72f, .2f, .86f)
+                line(.58f, .5f, .76f, .72f)
+            }
+            AppGlyph.DOTS -> {
+                drawCircle(tint, w * .07f, at(.3f, .5f))
+                drawCircle(tint, w * .07f, at(.5f, .5f))
+                drawCircle(tint, w * .07f, at(.7f, .5f))
             }
             AppGlyph.APPLE -> {
                 path {
