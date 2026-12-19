@@ -20,6 +20,22 @@
 | 趋势 | 体重/腰围折线、目标进度、7/30/90 天柱状图、周回顾 |
 | 我的 | 计划详情、本周回顾、日常目标（饮水/步数/运动）、外观（跟随系统/浅色/深色）、数据与提醒、备份恢复、CSV 导出、更新检查 |
 
+## 界面预览
+
+浅色 / 深色跟随系统，也可以在「我的 → 外观」里固定。
+
+| 今日 | 记录 |
+| --- | --- |
+| <img src="design/v2/shots/today-light.png" width="260" alt="今日页"> | <img src="design/v2/shots/record-light.png" width="260" alt="记录页"> |
+
+| 本周回顾 | 计划详情 |
+| --- | --- |
+| <img src="design/v2/shots/review-light.png" width="260" alt="本周回顾"> | <img src="design/v2/shots/sub-plan-light.png" width="260" alt="计划详情"> |
+
+| 我的 | 记一餐（深色） |
+| --- | --- |
+| <img src="design/v2/shots/me-appearance-light.png" width="260" alt="我的"> | <img src="design/v2/shots/food-dark.png" width="260" alt="记一餐"> |
+
 ## 技术栈
 
 Kotlin · Jetpack Compose（Material 3）· Room · DataStore · WorkManager · Navigation Compose · kotlinx.serialization / coroutines。
