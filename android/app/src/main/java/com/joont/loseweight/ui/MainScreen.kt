@@ -348,67 +348,37 @@ private fun QingheBottomBar(
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(start = Dimens.FloatingNavSideInset, end = Dimens.FloatingNavSideInset, bottom = Dimens.FloatingNavBottomGap),
-    ) {
-        val shape = AppShapes.FloatingNav
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight)
-                .softShadow(shape, 20.dp)
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(SurfaceSink.copy(alpha = .97f), Paper.copy(alpha = .98f))))
-                .border(1.dp, Line, shape),
+    Column(modifier.fillMaxWidth().navigationBarsPadding().background(Paper)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+        Row(
+            Modifier.fillMaxWidth().height(Dimens.FloatingNavHeight).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val slots = listOf(MainTab.TODAY, MainTab.RECORD, null, MainTab.TREND, MainTab.ME)
-            val slotWidth = (maxWidth - 12.dp) / slots.size
-            val selectedSlot = slots.indexOf(tab)
-            val indicatorX by animateDpAsState(
-                targetValue = slotWidth * selectedSlot,
-                animationSpec = SlidingTabSpring,
-                label = "tabIndicatorX",
-            )
-            val indicatorColor by animateColorAsState(navTone().indicator, tween(300), label = "tabIndicatorColor")
-            val indicatorWidth = 32.dp
-            val indicatorHeight = 24.dp
-            Box(
-                Modifier.align(Alignment.TopStart)
-                    .offset {
-                        IntOffset(
-                            6.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(),
-                            9.dp.roundToPx(),
-                        )
+            slots.forEach { item ->
+                if (item == null) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
+                        Box(
+                            Modifier.size(46.dp).clip(CircleShape).background(Amber)
+                                .clickable(role = Role.Button, onClick = onAdd)
+                                .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(22.dp).rotate(rotation), 2.2.dp)
+                        }
                     }
-                    .size(indicatorWidth, indicatorHeight).clip(AppShapes.FloatingNavIndicator)
-                    .background(Brush.verticalGradient(listOf(indicatorColor.copy(alpha = .98f), indicatorColor.copy(alpha = .72f)))),
-            )
-            Row(Modifier.fillMaxSize().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                slots.forEach { item ->
-                    if (item == null) Spacer(Modifier.weight(1f))
-                    else BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
+                } else {
+                    BottomItem(item, tab == item, { onTab(item) }, Modifier.weight(1f))
                 }
             }
-        }
-        val circle = CircleShape
-        val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
-        Box(
-            Modifier.align(Alignment.TopCenter).offset(y = -Dimens.FloatingNavPlusOverhang).size(Dimens.FloatingNavPlusSize).softShadow(circle, 12.dp)
-                .clip(circle).background(Brush.linearGradient(listOf(Amber, AmberDeep)))
-                .border(2.dp, Bg, circle)
-                .clickable(role = Role.Button, onClick = onAdd)
-                .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.fillMaxSize().padding(3.dp).clip(circle).background(Color.White.copy(alpha = .04f)))
-            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
 
 @Composable
 private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val tone = navTone()
-    val tint by animateColorAsState(if (isSelected) tone.icon else InkSoft, tween(220), label = "tabTint")
+    val tint by animateColorAsState(if (isSelected) Amber else Muted, tween(220), label = "tabTint")
     Column(
         modifier.fillMaxHeight()
             .clickable(
@@ -422,16 +392,18 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
         verticalArrangement = Arrangement.Center,
     ) {
         NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 2.15f else 1.9f)
-        Spacer(Modifier.height(2.dp))
-        Text(item.label, style = AppText.Subtitle, color = tint, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            item.label, color = tint, fontSize = 11.sp, letterSpacing = .3.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+        )
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
+                .background(if (isSelected) Amber else Color.Transparent),
+        )
     }
 }
-
-private data class NavTone(val icon: Color, val indicator: Color)
-
-/** 夜色琥珀：底栏只用一种强调色，不再按页面分色。 */
-@Composable
-private fun navTone(): NavTone = NavTone(Amber, Amber.copy(alpha = .18f))
 
 @Composable
 private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifier, strokeDp: Float = 1.9f) {
@@ -723,8 +695,8 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (remaining >= 0) "还能吃 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}"
-                        else "已超出 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
+                        "已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}" +
+                            if (remaining < 0) " · 已超出 ${formatKcal(-remaining)}" else "",
                         color = Muted, style = AppText.Label,
                     )
                 }
