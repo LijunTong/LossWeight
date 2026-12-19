@@ -583,7 +583,8 @@ private fun GreetingHeader(name: String, today: LocalDate) {
 
 @Composable
 private fun WeekStrip(s: AppUiState, selectedEpochDay: Long, onSelect: (Long) -> Unit) {
-    val start = s.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    // 滚动显示最近 7 天（含今天），跨周也不会漏掉昨天的数据。
+    val start = s.today.minusDays(6)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp)) {
         for (i in 0..6) {
             val day = start.plusDays(i.toLong())
@@ -597,7 +598,7 @@ private fun WeekStrip(s: AppUiState, selectedEpochDay: Long, onSelect: (Long) ->
                     .padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("一二三四五六日"[i].toString(), style = AppText.Label, color = if (isSelected || isToday) Amber else Muted, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal)
+                Text("一二三四五六日"[day.dayOfWeek.value - 1].toString(), style = AppText.Label, color = if (isSelected || isToday) Amber else Muted, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal)
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.size(width = 30.dp, height = 34.dp).clip(RoundedCornerShape(11.dp)).background(if (isSelected) Amber else Color.Transparent), contentAlignment = Alignment.Center) {
                     Text(day.dayOfMonth.toString(), style = AppText.Subtitle, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) Color.White else if (isToday) Amber else InkSoft)
@@ -1171,7 +1172,7 @@ private fun RecordScreen(
             Spacer(Modifier.weight(1f))
             if (entries.isNotEmpty()) ManageToggle(managingFood, onClick = { managingFood = !managingFood })
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(16.dp))
         MealLedger(entries, managingFood, onEditFood, onDeleteFood, onAdd = if (isToday) onFood else null)
         Spacer(Modifier.height(11.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(13.dp)) {
