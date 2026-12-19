@@ -319,79 +319,56 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
         if (uri != null) vm.pickBackup(uri)
     }
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Spacer(Modifier.statusBarsPadding().height(16.dp))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BrandWordmark(size = 28.dp)
-                    Spacer(Modifier.weight(1f))
-                    Text("本机运行 · 无需账号", color = Muted, fontSize = 11.sp, letterSpacing = .4.sp)
-                }
-                Spacer(Modifier.height(46.dp))
-                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
-                    Text("把减肥，", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 42.sp, lineHeight = 50.sp)
-                    Text("变成一件小事。", style = MaterialTheme.typography.displayLarge, color = Ink, fontSize = 42.sp, lineHeight = 50.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("不催你瘦得快，陪你一天天变轻。", color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-                }
-                Spacer(Modifier.height(26.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Line))
-                Spacer(Modifier.height(22.dp))
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    WelcomeStep("01", "记下来", "一餐饭、一次运动、一笔体重，三步之内。")
-                    WelcomeStep("02", "看懂它", "趋势与周回顾，把数字变成你听得懂的话。")
-                    WelcomeStep("03", "慢慢调整", "计划跟着你的身体走，不是反过来。")
-                }
-                Spacer(Modifier.height(24.dp))
+        Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 28.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().statusBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BrandWordmark(size = 104.dp)
+                Spacer(Modifier.height(34.dp))
+                Text(
+                    "把减肥，变成一件小事。",
+                    style = MaterialTheme.typography.displayLarge, color = Ink,
+                    fontSize = 26.sp, lineHeight = 38.sp, textAlign = TextAlign.Center,
+                )
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 10.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { readAgreed = !readAgreed }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ScreeningCheck(readAgreed)
-                    Spacer(Modifier.width(10.dp))
-                    Text("我已阅读并同意《隐私政策》与《用户须知》", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
-                }
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { noticeUnderstood = !noticeUnderstood }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ScreeningCheck(noticeUnderstood)
-                    Spacer(Modifier.width(10.dp))
-                    Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "隐私政策", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.PRIVACY }.padding(vertical = 8.dp),
-                    )
-                    Text("·", color = Faint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                    Text(
-                        "用户须知", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.NOTICE }.padding(vertical = 8.dp),
-                    )
-                }
-                PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
-                Spacer(Modifier.height(2.dp))
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
-                        .clickable { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    AppIcon(AppGlyph.IMPORT, Amber, Modifier.size(17.dp))
-                    Spacer(Modifier.width(7.dp))
-                    Text("已有备份？从文件恢复", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    AppIcon(AppGlyph.LOCK, Muted, Modifier.size(13.dp), 1.4.dp)
-                    Spacer(Modifier.width(5.dp))
-                    Text("数据只保存在这台手机 · 不上传", color = Muted, fontSize = 12.sp)
-                }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { readAgreed = !readAgreed },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ScreeningCheck(readAgreed)
+                Spacer(Modifier.width(10.dp))
+                Text("我已阅读并同意《隐私政策》与《用户须知》", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+            }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { noticeUnderstood = !noticeUnderstood },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ScreeningCheck(noticeUnderstood)
+                Spacer(Modifier.width(10.dp))
+                Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "隐私政策", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.PRIVACY }.padding(vertical = 8.dp),
+                )
+                Text("·", color = Faint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                Text(
+                    "用户须知", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.NOTICE }.padding(vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                    .clickable { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text("已有备份？从文件恢复", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -413,21 +390,6 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
             confirmButton = { TextButton(onClick = { vm.confirmRestore() }, enabled = !s.backupBusy) { Text("覆盖并恢复", color = Green700, fontWeight = FontWeight.SemiBold) } },
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
         )
-    }
-}
-
-@Composable
-private fun WelcomeStep(index: String, title: String, body: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Text(
-            index, color = Amber, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp,
-            modifier = Modifier.width(30.dp).padding(top = 4.dp),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(3.dp))
-            Text(body, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-        }
     }
 }
 
