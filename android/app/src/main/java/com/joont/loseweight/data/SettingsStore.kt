@@ -34,6 +34,7 @@ data class AppPreferences(
     val waterGoalMl: Int = 1500,
     val waterServingMl: Int = 250,
     val stepGoal: Int = 6000,
+    val exerciseGoalMinutes: Int = 30,
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
         "BREAKFAST" -> breakfastEnabled
@@ -79,6 +80,7 @@ class SettingsStore(private val context: Context) {
         val weeklyReviewEnabled = booleanPreferencesKey("weekly_review_enabled")
         val waterGoalMl = intPreferencesKey("water_goal_ml")
         val stepGoal = intPreferencesKey("step_goal")
+        val exerciseGoalMinutes = intPreferencesKey("exercise_goal_minutes")
     }
 
     val preferences: Flow<AppPreferences> = context.settingsDataStore.data
@@ -102,6 +104,7 @@ class SettingsStore(private val context: Context) {
                 weeklyReviewEnabled = p[Keys.weeklyReviewEnabled] ?: defaults.weeklyReviewEnabled,
                 waterGoalMl = (p[Keys.waterGoalMl] ?: defaults.waterGoalMl).coerceIn(500, 5000),
                 stepGoal = (p[Keys.stepGoal] ?: defaults.stepGoal).coerceIn(1000, 50000),
+                exerciseGoalMinutes = (p[Keys.exerciseGoalMinutes] ?: defaults.exerciseGoalMinutes).coerceIn(5, 300),
             )
     }
 
@@ -119,9 +122,10 @@ class SettingsStore(private val context: Context) {
         }
     }
     suspend fun saveWeeklyReview(enabled: Boolean) = edit { it[Keys.weeklyReviewEnabled] = enabled }
-    suspend fun saveGoals(waterMl: Int, steps: Int) = edit {
+    suspend fun saveGoals(waterMl: Int, steps: Int, exerciseMinutes: Int) = edit {
         it[Keys.waterGoalMl] = waterMl.coerceIn(500, 5000)
         it[Keys.stepGoal] = steps.coerceIn(1000, 50000)
+        it[Keys.exerciseGoalMinutes] = exerciseMinutes.coerceIn(5, 300)
     }
     suspend fun replaceAll(value: AppPreferences) = edit {
         it.clear()
@@ -141,6 +145,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.weeklyReviewEnabled] = value.weeklyReviewEnabled
         it[Keys.waterGoalMl] = value.waterGoalMl.coerceIn(500, 5000)
         it[Keys.stepGoal] = value.stepGoal.coerceIn(1000, 50000)
+        it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
     }
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsDataStore.edit { block(it) }

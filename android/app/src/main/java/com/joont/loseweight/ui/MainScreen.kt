@@ -675,7 +675,12 @@ private fun TodayStatusStrip(
     val tiles = listOf(
         StatusTile("饮水", "$water / ${s.prefs.waterGoalMl} ml", water.toFloat() / s.prefs.waterGoalMl.coerceAtLeast(1), MistStrong),
         StatusTile("步数", "$steps / ${s.prefs.stepGoal} 步", steps.toFloat() / s.prefs.stepGoal.coerceAtLeast(1), LimeStrong),
-        StatusTile("运动", if (exerciseMinutes > 0) "$exerciseMinutes 分钟" else "还没运动", exerciseMinutes / 30f, Amber),
+        StatusTile(
+            "运动",
+            if (exerciseMinutes > 0) "$exerciseMinutes / ${s.prefs.exerciseGoalMinutes} 分钟" else "还没运动",
+            exerciseMinutes.toFloat() / s.prefs.exerciseGoalMinutes.coerceAtLeast(1),
+            Amber,
+        ),
         StatusTile("体重", todayWeight?.let { "%.1f kg".format(Locale.US, it.weightKg) } ?: "今天还没称", if (todayWeight != null) 1f else 0f, SageTint),
     )
     SoftCard(
@@ -1789,20 +1794,32 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         var editingGoals by remember { mutableStateOf(false) }
         var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
         var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
+        var exerciseGoal by remember(s.prefs.exerciseGoalMinutes) { mutableStateOf(s.prefs.exerciseGoalMinutes.toString()) }
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
             MeCardHeader("日常目标", if (editingGoals) "收起" else "调整") { editingGoals = !editingGoals }
             if (!editingGoals) {
                 InfoLinkRow("饮水", AppGlyph.DROP, "按杯记录，默认 250 ml", trailingText = "${s.prefs.waterGoalMl} ml") { editingGoals = true }
                 HairlineDivider()
                 InfoLinkRow("步数", AppGlyph.TREND, "只作为活动目标，不折成热量", trailingText = "${s.prefs.stepGoal} 步") { editingGoals = true }
+                HairlineDivider()
+                InfoLinkRow("运动", AppGlyph.RUN, "按时长计，不折成热量", trailingText = "${s.prefs.exerciseGoalMinutes} 分钟") { editingGoals = true }
             } else {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CompactGoalField("饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.weight(1f))
                     CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CompactGoalField("运动", exerciseGoal, { exerciseGoal = it.filter(Char::isDigit).take(3) }, "分钟", Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     Box(
                         Modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(Amber)
                             .clickable(role = Role.Button) {
-                                vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal)
+                                vm.saveGoals(
+                                    waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl,
+                                    stepGoal.toIntOrNull() ?: s.prefs.stepGoal,
+                                    exerciseGoal.toIntOrNull() ?: s.prefs.exerciseGoalMinutes,
+                                )
                                 editingGoals = false
                             }
                             .padding(horizontal = 13.dp),
@@ -2098,10 +2115,10 @@ private fun PlanDetailScreen(s: AppUiState, onReview: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         HairlineDivider()
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Text("饮水 ${s.prefs.waterGoalMl} ml", color = InkSoft, style = AppText.Caption, modifier = Modifier.weight(1f))
-            Text("步数 ${s.prefs.stepGoal} 步", color = InkSoft, style = AppText.Caption)
-        }
+        Text(
+            "饮水 ${s.prefs.waterGoalMl} ml · 步数 ${s.prefs.stepGoal} 步 · 运动 ${s.prefs.exerciseGoalMinutes} 分钟",
+            color = InkSoft, style = AppText.Caption,
+        )
         Spacer(Modifier.height(4.dp))
         Text("运动单独记录，消耗不会加回今天的摄入预算。", color = Muted, style = AppText.Caption)
     }

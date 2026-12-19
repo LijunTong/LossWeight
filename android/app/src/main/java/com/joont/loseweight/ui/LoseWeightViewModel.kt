@@ -268,7 +268,7 @@ class LoseWeightViewModel(
         repo.syncReminders()
         null
     }
-    fun saveGoals(water: Int, steps: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps); null }
+    fun saveGoals(water: Int, steps: Int, exerciseMinutes: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps, exerciseMinutes); null }
     fun clearAll() = act("数据已清空，可重新开始") { repo.clearAllData(); null }
     fun suggestedBackupFileName(): String = repo.backup.suggestedFileName()
     fun suggestedCsvFileName(): String = repo.backup.suggestedCsvFileName()
