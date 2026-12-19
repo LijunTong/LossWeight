@@ -1843,7 +1843,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                         ThemeMode.label(mode),
                         s.prefs.themeMode == mode,
                         onClick = { vm.setThemeMode(mode) },
-                        modifier = Modifier.weight(1f),
                         compact = true,
                     )
                 }
