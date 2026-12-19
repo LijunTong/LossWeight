@@ -346,21 +346,43 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                     } else {
                     val chosen = selected
                     if (chosen == null) {
-                        CompactSearchField(query, { query = it }, "燕麦、鸡蛋、牛奶…", Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SelectPill("全部类别", category == null, { category = null }, compact = true)
-                            FoodSearchRules.categoryLabels.forEach { (key, text) ->
-                                SelectPill(text, category == key, { category = if (category == key) null else key }, compact = true)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CompactSearchField(query, { query = it }, "燕麦、鸡蛋、牛奶…", Modifier.weight(1f))
+                            var categoryMenu by remember { mutableStateOf(false) }
+                            Box {
+                                val filterShape = RoundedCornerShape(10.dp)
+                                Box(
+                                    Modifier.size(42.dp).clip(filterShape)
+                                        .background(if (category != null) AccentSoft else Paper)
+                                        .border(1.dp, if (category != null) Amber.copy(alpha = .45f) else Line, filterShape)
+                                        .clickable(role = Role.Button) { categoryMenu = true },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AppIcon(AppGlyph.FILTER, if (category != null) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
+                                }
+                                DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, containerColor = Paper) {
+                                    DropdownMenuItem(
+                                        text = { Text("全部类别", color = if (category == null) Amber else InkSoft, fontSize = 13.sp) },
+                                        onClick = { category = null; categoryMenu = false },
+                                    )
+                                    FoodSearchRules.categoryLabels.forEach { (key, text) ->
+                                        DropdownMenuItem(
+                                            text = { Text(text, color = if (category == key) Amber else InkSoft, fontSize = 13.sp) },
+                                            onClick = { category = key; categoryMenu = false },
+                                        )
+                                    }
+                                }
                             }
-                            Box(Modifier.width(1.dp).height(18.dp).background(Line))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT }, compact = true)
                             SelectPill(
                                 "收藏", filter == FoodFilter.FAVORITE, { filter = if (filter == FoodFilter.FAVORITE) FoodFilter.ALL else FoodFilter.FAVORITE },
                                 leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = filter == FoodFilter.FAVORITE, role = Role.Checkbox, compact = true,
                             )
                             CompactButton(if (multiSelect) "完成" else "多选", { multiSelect = !multiSelect; selectedForBatch = emptySet() })
-                            CompactButton("自定义食物", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
+                            CompactButton("自定义", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
                         }
                         Spacer(Modifier.height(8.dp))
                         if (filtered.isEmpty()) {

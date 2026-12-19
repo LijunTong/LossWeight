@@ -63,7 +63,7 @@ import kotlin.math.sin
 enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, IMPORT, CLOCK, CHECK, SUN,
-    CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS,
+    CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
 }
 
 /**
@@ -269,6 +269,14 @@ fun AppIcon(
                 drawCircle(tint, w * .07f, at(.3f, .5f))
                 drawCircle(tint, w * .07f, at(.5f, .5f))
                 drawCircle(tint, w * .07f, at(.7f, .5f))
+            }
+            AppGlyph.FILTER -> {
+                line(.16f, .3f, .84f, .3f)
+                drawCircle(tint, w * .07f, at(.36f, .3f), style = stroke)
+                line(.16f, .5f, .84f, .5f)
+                drawCircle(tint, w * .07f, at(.62f, .5f), style = stroke)
+                line(.16f, .7f, .84f, .7f)
+                drawCircle(tint, w * .07f, at(.44f, .7f), style = stroke)
             }
             AppGlyph.APPLE -> {
                 path {
