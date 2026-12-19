@@ -542,12 +542,13 @@ fun CompactButton(
     filled: Boolean = false,
     enabled: Boolean = true,
     fillWidth: Boolean = false,
+    compact: Boolean = false,
 ) {
     val shape = AppShapes.Compact
     val background = if (!enabled) SurfaceSink else if (filled) Amber else Paper
     val contentColor = if (!enabled) Faint else if (filled) AmberInk else InkSoft
     Box(
-        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = if (compact) Dimens.CompactHeight else Dimens.TouchMin)
             .noRippleClickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

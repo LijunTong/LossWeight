@@ -1,7 +1,7 @@
 {
-  "version": "usda-fdc-2026.12.18-v2",
-  "count": 519,
-  "sha256": "2f2935b44e8c919be556826ff503b6d7af3fd082dd9abe0a06470e5d0f42d0b0",
+  "version": "usda-fdc-2026.12.18-v2+combo1",
+  "count": 526,
+  "sha256": "f79c57970ddc696027f8edd06e9c186bcbb43e209037e994be07f09c332033a7",
   "source": "USDA FoodData Central: SR Legacy (2018-04) + FNDDS 2021-2023; public-domain U.S. Government data. Details: docs/data/food-library/README.md",
   "license": "USDA FDC data: public domain (U.S. Government work, 17 U.S.C. 105). Recipe calculations & provenance: docs/data/food-library/"
 }

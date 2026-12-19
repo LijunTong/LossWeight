@@ -1,5 +1,5 @@
 {
-  "version": "usda-fdc-2026.12.18-v2",
+  "version": "usda-fdc-2026.12.18-v2+combo1",
   "items": [
     {
       "id": "cn_grain_rice_white_cooked",
@@ -12744,6 +12744,216 @@
           "grams": 200,
           "sortOrder": 0,
           "isDefault": true
+        }
+      ]
+    },
+    {
+      "id": "combo_cn_breakfast",
+      "name": "套餐 · 豆浆包子早餐",
+      "aliases": [
+        "套餐",
+        "中式早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 105,
+      "proteinPer100g": 5.8,
+      "fatPer100g": 3.7,
+      "carbsPer100g": 12.3,
+      "portions": [
+        {
+          "id": "combo_cn_breakfast__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_cn_breakfast__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_light_lunch",
+      "name": "套餐 · 鸡胸米饭午餐",
+      "aliases": [
+        "套餐",
+        "减脂午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 102,
+      "proteinPer100g": 10.5,
+      "fatPer100g": 1.2,
+      "carbsPer100g": 12.6,
+      "portions": [
+        {
+          "id": "combo_light_lunch__p1",
+          "label": "1份",
+          "grams": 420,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_light_lunch__p2",
+          "label": "半份",
+          "grams": 210,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_fast_dinner",
+      "name": "套餐 · 蛋炒饭配汤",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 97,
+      "proteinPer100g": 3.6,
+      "fatPer100g": 4.1,
+      "carbsPer100g": 11.4,
+      "portions": [
+        {
+          "id": "combo_fast_dinner__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_fast_dinner__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_coffee_breakfast",
+      "name": "套餐 · 拿铁轻早餐",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 86,
+      "proteinPer100g": 3.8,
+      "fatPer100g": 1.6,
+      "carbsPer100g": 14.8,
+      "portions": [
+        {
+          "id": "combo_coffee_breakfast__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_coffee_breakfast__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_snack",
+      "name": "套餐 · 酸奶坚果加餐",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 86,
+      "proteinPer100g": 3.4,
+      "fatPer100g": 4.0,
+      "carbsPer100g": 10.6,
+      "portions": [
+        {
+          "id": "combo_snack__p1",
+          "label": "1份",
+          "grams": 315,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_snack__p2",
+          "label": "半份",
+          "grams": 158,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_salmon_rice",
+      "name": "套餐 · 三文鱼饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 125,
+      "proteinPer100g": 9.1,
+      "fatPer100g": 4.2,
+      "carbsPer100g": 12.4,
+      "portions": [
+        {
+          "id": "combo_salmon_rice__p1",
+          "label": "1份",
+          "grams": 370,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_salmon_rice__p2",
+          "label": "半份",
+          "grams": 185,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_dumplings",
+      "name": "套餐 · 素饺子",
+      "aliases": [
+        "套餐",
+        "饺子",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 81,
+      "proteinPer100g": 2.9,
+      "fatPer100g": 2.6,
+      "carbsPer100g": 12.1,
+      "portions": [
+        {
+          "id": "combo_dumplings__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_dumplings__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
         }
       ]
     }
