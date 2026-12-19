@@ -581,7 +581,7 @@ private fun TodayScreen(
             NextMealCard(plan, entries, consumed, onFood)
         }
         Spacer(Modifier.height(9.dp))
-        TodayGoalCard(s, plan, entries, water, exercises, onRecord)
+        TodayStatusStrip(s, water, exercises, onRecord)
         Spacer(Modifier.height(9.dp))
         MealOverviewCard(entries, onFood, onRecord)
         Spacer(Modifier.height(20.dp))
@@ -589,18 +589,15 @@ private fun TodayScreen(
 }
 
 @Composable
-private fun TodayGoalCard(
+private fun TodayStatusStrip(
     s: AppUiState,
-    plan: PlanEntity?,
-    entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
     onRecord: () -> Unit,
 ) {
-    val consumed = entries.sumOf { it.kcal }
-    val proteinG = entries.sumOf { it.proteinG }
     val steps = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }?.steps ?: 0
     val exerciseMinutes = exercises.sumOf { it.durationMin }
+    val todayWeight = s.weights.firstOrNull { it.epochDay == s.today.toEpochDay() }
     val weekStart = s.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val recordedDays = (0..6).count { offset ->
         val epochDay = weekStart.plusDays(offset.toLong()).toEpochDay()
@@ -609,81 +606,41 @@ private fun TodayGoalCard(
             s.water.any { it.epochDay == epochDay } ||
             s.exercises.any { it.loggedEpochDay == epochDay }
     }
-    val todayWeight = s.weights.firstOrNull { it.epochDay == s.today.toEpochDay() }
-    val weightCopy = when {
-        todayWeight != null -> "今天已称 ${"%.1f".format(Locale.US, todayWeight.weightKg)} kg"
-        else -> s.weights.lastOrNull()?.let { "最近 ${"%.1f".format(Locale.US, it.weightKg)} kg · 今天还没称" } ?: "还没有称重"
-    }
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("今日目标", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Title, modifier = Modifier.weight(1f))
+    val tiles = listOf(
+        StatusTile("饮水", "$water / ${s.prefs.waterGoalMl} ml", water.toFloat() / s.prefs.waterGoalMl.coerceAtLeast(1), MistStrong),
+        StatusTile("步数", "$steps / ${s.prefs.stepGoal} 步", steps.toFloat() / s.prefs.stepGoal.coerceAtLeast(1), LimeStrong),
+        StatusTile("运动", if (exerciseMinutes > 0) "$exerciseMinutes 分钟" else "还没运动", exerciseMinutes / 30f, Amber),
+        StatusTile("体重", todayWeight?.let { "%.1f kg".format(Locale.US, it.weightKg) } ?: "今天还没称", if (todayWeight != null) 1f else 0f, SageTint),
+    )
+    SoftCard(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+        onClick = onRecord,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("今天还差", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Title, modifier = Modifier.weight(1f))
             Text("本周 $recordedDays 天有记录", color = Muted, style = AppText.Label)
         }
-        GoalRow(
-            label = "热量",
-            value = if (plan == null) "${formatKcal(consumed)} kcal" else formatKcal(consumed),
-            target = plan?.let { " / ${formatKcal(it.targetKcal)} kcal" },
-            fraction = plan?.let { consumed.toFloat() / it.targetKcal.coerceAtLeast(1) },
-            color = Amber,
-        )
-        GoalRow(
-            label = "蛋白质",
-            value = if (plan == null) "${"%.1f".format(Locale.US, proteinG)} g" else "%.1f".format(Locale.US, proteinG),
-            target = plan?.let { " / ${it.proteinG} g" },
-            fraction = plan?.let { proteinG.toFloat() / it.proteinG.coerceAtLeast(1) },
-            color = Protein,
-        )
-        GoalRow(
-            label = "饮水",
-            value = "$water",
-            target = " / ${s.prefs.waterGoalMl} ml",
-            fraction = if (s.prefs.waterGoalMl > 0) water.toFloat() / s.prefs.waterGoalMl else null,
-            color = MistStrong,
-        )
-        GoalRow(
-            label = "步数",
-            value = "$steps",
-            target = " / ${s.prefs.stepGoal} 步",
-            fraction = if (s.prefs.stepGoal > 0) steps.toFloat() / s.prefs.stepGoal else null,
-            color = LimeStrong,
-        )
-        GoalRow(
-            label = "运动",
-            value = if (exerciseMinutes > 0) "$exerciseMinutes 分钟" else "还没运动",
-            target = " · 不回补预算",
-            fraction = null,
-            color = Amber,
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(weightCopy, color = Muted, style = AppText.Caption, modifier = Modifier.weight(1f))
-            Row(
-                Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("去记录", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(3.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.9.dp)
+        tiles.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { tile -> StatusTileView(tile, Modifier.weight(1f)) }
             }
         }
     }
 }
 
+private data class StatusTile(val label: String, val value: String, val fraction: Float, val color: Color)
+
 @Composable
-private fun GoalRow(label: String, value: String, target: String?, fraction: Float?, color: Color) {
-    Column(Modifier.fillMaxWidth().padding(top = 7.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Muted, style = AppText.Label)
-            Spacer(Modifier.weight(1f))
-            Text(value, color = Ink, style = AppText.Body, fontWeight = FontWeight.Bold)
-            if (target != null) Text(target, color = Muted, style = AppText.Caption)
-        }
-        if (fraction != null) {
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
-                if (fraction > 0f) {
-                    Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(color))
-                }
+private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+        Text(tile.label, color = Muted, style = AppText.Caption)
+        Spacer(Modifier.height(2.dp))
+        Text(tile.value, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
+            if (tile.fraction > 0f) {
+                Box(Modifier.fillMaxWidth(tile.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(tile.color))
             }
         }
     }
