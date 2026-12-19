@@ -321,8 +321,6 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                     }
                     Spacer(Modifier.height(12.dp))
                     if (!creatingCustom) {
-                        SectionTitle(stringResource(R.string.meal_select_hint))
-                        Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MealType.entries.forEach { m ->
                                 SelectPill(
@@ -337,7 +335,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                     }
                     if (creatingCustom) {
                         CustomFoodForm(
@@ -349,36 +347,12 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                     if (chosen == null) {
                         QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
                         Spacer(Modifier.height(8.dp))
-                        if (!multiSelect && mealType != null) {
-                            val frequentIds = MealSuggestionRules.frequentForMeal(
-                                s.entries.mapNotNull { e -> e.foodId?.let { MealFoodUsage(it, e.mealType, e.loggedAtMillis) } },
-                                mealType,
-                            )
-                            val frequentItems = frequentIds.mapNotNull { id -> s.foods.firstOrNull { it.food.id == id } }
-                            if (frequentItems.isNotEmpty()) {
-                                SectionTitle(stringResource(R.string.meal_frequent_title))
-                                Spacer(Modifier.height(8.dp))
-                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    frequentItems.forEach { item ->
-                                        SelectPill(item.food.name, false, onClick = {
-                                            val portion = defaultPortion(item)
-                                            selected = item
-                                            grams = portion?.grams?.toDisplayText() ?: "100"
-                                            label = portion?.label
-                                        })
-                                    }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                            }
-                        }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SelectPill("全部类别", category == null, { category = null })
                             FoodSearchRules.categoryLabels.forEach { (key, text) ->
                                 SelectPill(text, category == key, { category = if (category == key) null else key })
                             }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.width(1.dp).height(18.dp).background(Line))
                             SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT })
                             SelectPill(
                                 "收藏", filter == FoodFilter.FAVORITE, { filter = if (filter == FoodFilter.FAVORITE) FoodFilter.ALL else FoodFilter.FAVORITE },
@@ -425,17 +399,17 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(21.dp), 1.8.dp)
+                                            Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(18.dp), 1.8.dp)
                                             }
-                                            Spacer(Modifier.width(11.dp))
+                                            Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 Spacer(Modifier.height(2.dp))
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Box(Modifier.size(40.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
-                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(18.dp), 2.dp)
+                                            Box(Modifier.size(32.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
+                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(15.dp), 2.dp)
                                             }
                                         }
                                     }
@@ -742,10 +716,8 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
         title = { DialogTitle("身体的变化", "记录体重和腰围") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("建议晨起、空腹、相近着装时称重。单日波动是正常的，不必每天称。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Spacer(Modifier.height(10.dp))
-                SectionTitle("记录日期（可补记过去 30 天）")
-                Spacer(Modifier.height(6.dp))
+                Text("记录日期 · 可补记 30 天", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     for (offset in 0..29) {
                         val candidate = s.today.minusDays(offset.toLong())
@@ -756,20 +728,22 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(if (recordDay == s.today) "今天" else recordDay.cnMonthDay(), color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
-                NumberField("体重 kg（20–300）", kg, { kg = it; confirmAnomaly = false }, Modifier.fillMaxWidth())
-                if (existing != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有一条记录，保存会更新它。", color = Amber, fontSize = 12.sp) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("体重 kg", kg, { kg = it; confirmAnomaly = false }, Modifier.weight(1f))
+                    NumberField("腰围 cm", waist, { waist = it }, Modifier.weight(1f))
+                }
+                if (existing != null || existingWaist != null) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        if (existing != null) "这一天已有记录，保存会更新它。" else "这一天已有腰围记录，保存会更新它。",
+                        color = Amber, fontSize = 12.sp,
+                    )
+                }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
                 Spacer(Modifier.height(10.dp))
                 QingheField(note, { note = it.take(200) }, "备注（可选）", Modifier.fillMaxWidth(), placeholder = "例如：运动后、经期前")
-                Spacer(Modifier.height(14.dp))
-                SectionTitle("腰围（可选，cm，0.1 精度）")
-                Spacer(Modifier.height(6.dp))
-                NumberField("腰围 cm", waist, { waist = it }, Modifier.fillMaxWidth())
-                if (existingWaist != null) { Spacer(Modifier.height(5.dp)); Text("这一天已有腰围记录，保存会更新它。", color = Amber, fontSize = 12.sp) }
             }
         },
         confirmButton = {
@@ -820,27 +794,38 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
         title = { DialogTitle("今天动一动", if (existing == null) "记录运动" else "编辑运动") },
         text = {
             Column(Modifier.verticalScroll(exerciseScroll)) {
-                SectionTitle("选择今天的运动")
+                Text("选择运动", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
-                s.catalog.forEach { item ->
-                    val active = selected?.id == item.id
-                    val shape = RoundedCornerShape(14.dp)
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = Dimens.TouchMin).clip(shape).background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
-                            .border(1.dp, if (active) Amber else Line, shape).selectable(selected = active, role = Role.RadioButton) { selected = item }.padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AppIcon(AppGlyph.EXERCISE, if (active) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
-                        Spacer(Modifier.width(9.dp))
-                        Text(item.name, modifier = Modifier.weight(1f), color = if (active) Green900 else InkSoft, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                        Text(if (item.met > 0) "MET ${item.met}" else "手动填写", color = if (active) Amber else Muted, fontSize = 12.sp)
+                s.catalog.chunked(2).forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        rowItems.forEach { item ->
+                            val active = selected?.id == item.id
+                            val shape = RoundedCornerShape(12.dp)
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
+                                    .background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
+                                    .border(1.dp, if (active) Amber else Line, shape)
+                                    .selectable(selected = active, role = Role.RadioButton) { selected = item }
+                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    item.name, modifier = Modifier.weight(1f),
+                                    color = if (active) Ink else InkSoft, fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(6.dp))
                 }
                 Spacer(Modifier.height(8.dp))
                 NumberField("时长（分钟）", minutes, { minutes = it }, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
-                SectionTitle("运动强度（仅记录）")
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("运动强度（仅记录）", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     ExerciseIntensity.entries.forEach { option ->
                         SelectPill("${option.label}强度", intensity == option, { intensity = option }, Modifier.weight(1f))
