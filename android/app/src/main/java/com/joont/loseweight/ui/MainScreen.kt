@@ -969,9 +969,8 @@ private fun MealLedger(
     onAdd: (() -> Unit)?,
 ) {
     val grouped = entries.groupBy { it.mealType }
-    val meals = MealType.entries.filter { grouped[it.name].orEmpty().isNotEmpty() }
     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
-        if (meals.isEmpty()) {
+        if (entries.isEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("还没有饮食记录", color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
                 if (onAdd != null) {
@@ -984,17 +983,30 @@ private fun MealLedger(
                 }
             }
         }
-        meals.forEachIndexed { index, meal ->
+        MealType.entries.forEachIndexed { index, meal ->
             val list = grouped[meal.name].orEmpty()
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(meal.label, color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Label, modifier = Modifier.width(30.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(meal.label, color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Label)
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    list.joinToString("、") { it.nameSnapshot },
-                    color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (list.isEmpty()) "还没记" else "${list.size} 条 · ${list.sumOf { it.kcal }} kcal",
+                    color = Muted, style = AppText.Caption,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text("${list.sumOf { it.kcal }} kcal", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.Medium)
+                if (onAdd != null) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
+                        Text("＋", color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            list.forEach { e ->
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(3.dp).clip(CircleShape).background(Amber.copy(alpha = .55f)))
+                    Spacer(Modifier.width(8.dp))
+                    Text(e.nameSnapshot, color = InkSoft, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(6.dp))
+                    Text("${e.kcal}", color = Muted, style = AppText.Caption)
+                }
             }
             if (managing) {
                 list.forEach { e ->
@@ -1007,7 +1019,29 @@ private fun MealLedger(
                     }
                 }
             }
-            if (index != meals.lastIndex) HairlineDivider()
+            if (index != MealType.entries.lastIndex) HairlineDivider()
+        }
+    }
+}
+
+/** 饮水：把目标按每杯切成小段，满一段就是一杯。 */
+@Composable
+private fun WaterSegments(water: Int, serving: Int, goal: Int) {
+    if (serving <= 0 || goal <= 0) return
+    val cups = (goal + serving - 1) / serving
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(cups) { index ->
+            val filled = water >= (index + 1) * serving
+            val partial = !filled && water > index * serving
+            Box(
+                Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(
+                    when {
+                        filled -> MistStrong
+                        partial -> MistStrong.copy(alpha = .45f)
+                        else -> Mist.copy(alpha = .6f)
+                    },
+                ),
+            )
         }
     }
 }
@@ -1092,7 +1126,9 @@ private fun RecordScreen(
                 Spacer(Modifier.weight(1f))
                 Text("已喝 $water / ${s.prefs.waterGoalMl} ml", color = Muted, style = AppText.Caption)
             }
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(10.dp))
+            WaterSegments(water = water, serving = s.prefs.waterServingMl, goal = s.prefs.waterGoalMl)
+            Spacer(Modifier.height(10.dp))
             if (isToday) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompactButton("${s.prefs.waterServingMl} ml 喝水", onWater, modifier = Modifier.weight(1f), leadingGlyph = AppGlyph.PLUS, filled = true, fillWidth = true)
