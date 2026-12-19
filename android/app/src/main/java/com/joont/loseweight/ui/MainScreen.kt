@@ -1265,6 +1265,59 @@ private fun TrendScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
+        val weekEpochs = (todayEpoch - 6)..todayEpoch
+        val intakeByDay = s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
+        val burnByDay = s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
+        val waterByDay = s.water.groupBy { it.epochDay }.mapValues { (_, list) -> list.sumOf { it.amountMl } }
+        val weekLabels = weekEpochs.map { epoch ->
+            "一二三四五六日"[LocalDate.ofEpochDay(epoch).dayOfWeek.value - 1].toString()
+        }
+        val intakeValues = weekEpochs.map { (intakeByDay[it] ?: 0).toFloat() }
+        val burnValues = weekEpochs.map { (burnByDay[it] ?: 0).toFloat() }
+        val waterValues = weekEpochs.map { (waterByDay[it] ?: 0).toFloat() }
+        val budgetKcal = s.planFor()?.targetKcal?.toFloat() ?: 2000f
+        val waterGoalMl = 2000f
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("这一周", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${LocalDate.ofEpochDay(todayEpoch - 6).cnMonthDay()} – ${LocalDate.ofEpochDay(todayEpoch).cnMonthDay()}",
+                    color = Muted, style = AppText.Caption,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            WeekMetricBlock(
+                title = "摄入",
+                meta = "日均 ${(intakeValues.average().toInt())} / 预算 ${budgetKcal.toInt()} kcal",
+                values = intakeValues,
+                maxValue = maxOf(budgetKcal, intakeValues.max()),
+                barColor = Amber,
+                overMaxColor = ApricotStrong,
+                goalValue = budgetKcal,
+                labels = weekLabels,
+            )
+            HairlineDivider(Modifier.padding(vertical = 12.dp))
+            WeekMetricBlock(
+                title = "运动",
+                meta = if (burnValues.any { it > 0f }) "本周 ${burnValues.sum().toInt()} kcal" else "本周还没有运动",
+                values = burnValues,
+                maxValue = maxOf(1f, burnValues.max()),
+                barColor = Amber,
+                labels = weekLabels,
+            )
+            HairlineDivider(Modifier.padding(vertical = 12.dp))
+            WeekMetricBlock(
+                title = "饮水",
+                meta = "日均 ${waterValues.average().toInt()} / 目标 ${waterGoalMl.toInt()} ml",
+                values = waterValues,
+                maxValue = maxOf(waterGoalMl, waterValues.max()),
+                barColor = MistInk,
+                goalValue = waterGoalMl,
+                labels = weekLabels,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         val weekExercises = s.exercises.filter { it.loggedEpochDay in (todayEpoch - 6)..todayEpoch }
         val weekSteps = s.steps.filter { it.epochDay in (todayEpoch - 6)..todayEpoch }
         val averageSteps = if (weekSteps.isEmpty()) null else weekSteps.sumOf { it.steps } / weekSteps.size
@@ -1421,6 +1474,59 @@ private fun WeightDeltaChip(deltaKg: Double) {
 private fun WaistChip(waistCm: Double) {
     Box(Modifier.clip(RoundedCornerShape(50)).background(Mist).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text("腰围 ${trimOneDecimal(waistCm)}", color = MistInk, style = AppText.Micro, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun WeekMetricBlock(
+    title: String,
+    meta: String,
+    values: List<Float>,
+    maxValue: Float,
+    barColor: Color,
+    labels: List<String>,
+    goalValue: Float? = null,
+    overMaxColor: Color? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        Text(meta, color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        values.forEachIndexed { index, value ->
+            val fraction = if (maxValue > 0f) (value / maxValue).coerceIn(0f, 1f) else 0f
+            val isOver = goalValue != null && value > goalValue
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                if (fraction > 0f) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 7.dp).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
+                            .background(
+                                when {
+                                    isOver && overMaxColor != null -> overMaxColor
+                                    index == values.lastIndex -> barColor
+                                    else -> barColor.copy(alpha = .45f)
+                                },
+                            ),
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 7.dp).height(2.dp).clip(RoundedCornerShape(50)).background(Faint.copy(alpha = .5f)))
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEachIndexed { index, label ->
+            Text(
+                label,
+                color = if (index == labels.lastIndex) InkSoft else Faint,
+                style = AppText.Micro,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -2350,8 +2456,8 @@ private fun MePlanProgressRow(label: String, value: String, fraction: Float, tra
 }
 
 @Composable
-private fun HairlineDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+private fun HairlineDivider(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(Hairline))
 }
 
 @Composable
