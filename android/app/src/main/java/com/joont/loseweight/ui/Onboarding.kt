@@ -792,33 +792,29 @@ private fun PlanReadyPage(
         when (outcome) {
             is PlanOutcome.Eligible -> {
                 val t = outcome.targets
-                Box(
-                    Modifier.fillMaxWidth().softShadow(RoundedCornerShape(20.dp), 10.dp).clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(AccentSoft, SurfaceSoft)))
-                        .border(1.dp, Amber.copy(alpha = .30f), RoundedCornerShape(20.dp)),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BrandWordmark(size = 24.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("${if (name.isBlank()) "你" else name}的每日预算", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
-                            Spacer(Modifier.weight(1f))
-                            TinyTag("温和缺口", Amber.copy(alpha = .14f), Amber)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(formatKcal(t.kcal), color = Ink, fontSize = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, fontFamily = DisplayFont)
-                            Spacer(Modifier.width(8.dp))
-                            Text("千卡 / 天", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text("蛋白质 ${t.proteinG} g  ·  碳水 ${t.carbsG} g  ·  脂肪 ${t.fatG} g", color = InkSoft, fontSize = 13.sp)
-                        Spacer(Modifier.height(10.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-                        Spacer(Modifier.height(10.dp))
-                        Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${if (name.isBlank()) "你" else name}的每日预算", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+                    Spacer(Modifier.weight(1f))
+                    TinyTag("温和缺口", Amber.copy(alpha = .14f), Amber)
                 }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(formatKcal(t.kcal), color = Ink, fontSize = 64.sp, lineHeight = 72.sp, fontWeight = FontWeight.Normal, letterSpacing = (-1.5).sp, fontFamily = DisplayFont)
+                    Spacer(Modifier.width(8.dp))
+                    Text("千卡 / 天", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 14.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    MacroStat("蛋白质", "${t.proteinG} g", Modifier.weight(1f))
+                    MacroStat("碳水", "${t.carbsG} g", Modifier.weight(1f))
+                    MacroStat("脂肪", "${t.fatG} g", Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                Spacer(Modifier.height(12.dp))
+                Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(14.dp))
                 InfoCard("估算依据", "Mifflin–St Jeor 公式 · 基础代谢约 ${t.bmrKcal.toInt()} kcal，日常消耗约 ${t.tdeeKcal.toInt()} kcal，计划缺口约 ${t.deficitKcal.toInt()} kcal/天。${if (t.isConservativeEstimate) "已采用保守估算。" else ""}")
             }
@@ -828,6 +824,15 @@ private fun PlanReadyPage(
 }
 // 由根节点在组合前注入，避免把 ViewModel 一路传给每个小组件。
 private val LocalVm = androidx.compose.runtime.staticCompositionLocalOf<LoseWeightViewModel> { error("ViewModel not provided") }
+
+@Composable
+private fun MacroStat(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, color = Muted, fontSize = 11.sp, letterSpacing = .6.sp)
+        Spacer(Modifier.height(3.dp))
+        Text(value, color = Ink, fontSize = 18.sp, fontFamily = DisplayFont)
+    }
+}
 
 @Composable
 fun ProvideVm(vm: LoseWeightViewModel, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVm provides vm, content = content)
