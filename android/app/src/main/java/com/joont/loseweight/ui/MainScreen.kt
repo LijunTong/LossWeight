@@ -517,8 +517,6 @@ private fun GreetingHeader(name: String, today: LocalDate) {
             color = Ink, fontFamily = DisplayFont, fontSize = 26.sp, lineHeight = 31.sp,
             fontWeight = FontWeight.Medium,
         )
-        Spacer(Modifier.height(3.dp))
-        Text("今天，也好好吃饭。", color = Muted, style = AppText.Body)
     }
 }
 
