@@ -681,11 +681,11 @@ private data class StatusTile(val label: String, val value: String, val fraction
 
 @Composable
 private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 6.dp, vertical = 8.dp)) {
+    Column(modifier.height(74.dp).padding(horizontal = 6.dp, vertical = 8.dp)) {
         Text(tile.label, color = Muted, style = AppText.Caption)
         Spacer(Modifier.height(2.dp))
         Text(tile.value, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
             if (tile.fraction > 0f) {
                 Box(Modifier.fillMaxWidth(tile.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(tile.color))
