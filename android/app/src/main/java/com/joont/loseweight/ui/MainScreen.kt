@@ -95,6 +95,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private val SlidingTabSpring = spring<Dp>(dampingRatio = 0.72f, stiffness = 340f)
 
@@ -1187,8 +1188,9 @@ private fun TrendScreen(
     onDeleteWaist: (String) -> Unit,
     onRecord: () -> Unit,
 ) {
-    var rangeDays by rememberSaveable { mutableIntStateOf(30) }
+    var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var managingRecords by rememberSaveable { mutableStateOf(false) }
+    var showAllRecords by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(s.weights.isEmpty() && s.waist.isEmpty()) { if (s.weights.isEmpty() && s.waist.isEmpty()) managingRecords = false }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
@@ -1312,7 +1314,8 @@ private fun TrendScreen(
         val waistByDay = s.waist.associateBy { it.epochDay }
         val sortedWeights = s.weights.sortedBy { it.epochDay }
         val previousWeightByDay = sortedWeights.mapIndexed { index, entry -> entry.epochDay to sortedWeights.getOrNull(index - 1) }.toMap()
-        val recordDays = (weightByDay.keys + waistByDay.keys).sortedDescending().take(10)
+        val recordDays = (weightByDay.keys + waistByDay.keys).sortedDescending()
+        val visibleDays = if (showAllRecords) recordDays else recordDays.take(10)
         if (recordDays.isEmpty()) {
             InfoCard("还没有身体记录", "点右上角 + 可一起记下体重和腰围。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
         } else {
@@ -1321,7 +1324,7 @@ private fun TrendScreen(
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(0.dp),
             ) {
-                recordDays.forEachIndexed { index, day ->
+                visibleDays.forEachIndexed { index, day ->
                     key(day) {
                         val w = weightByDay[day]
                         val waist = waistByDay[day]
@@ -1372,8 +1375,24 @@ private fun TrendScreen(
                                 if (w != null && waist != null) WaistChip(waist.waistCm)
                             }
                         }
-                        if (index < recordDays.lastIndex) HairlineDivider()
+                        if (index < visibleDays.lastIndex) HairlineDivider()
                     }
+                }
+            }
+            if (recordDays.size > 10) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable { showAllRecords = !showAllRecords }.padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (showAllRecords) "收起" else "查看全部 ${recordDays.size} 天",
+                        color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    AppIcon(if (showAllRecords) AppGlyph.ARROW_BACK else AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.8.dp)
                 }
             }
         }
@@ -1449,13 +1468,20 @@ private fun GoalProgressCard(
         }
         if (progress != null) {
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
-                if (progress.fraction > 0f) {
-                    Box(
-                        Modifier.fillMaxWidth(progress.fraction).fillMaxHeight().clip(RoundedCornerShape(50))
-                            .background(if (progress.isReached) LimeStrong else Amber),
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
+                    if (progress.fraction > 0f) {
+                        Box(
+                            Modifier.fillMaxWidth(progress.fraction).fillMaxHeight().clip(RoundedCornerShape(50))
+                                .background(if (progress.isReached) LimeStrong else Amber),
+                        )
+                    }
                 }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${(progress.fraction.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                    color = Muted, style = AppText.Micro, fontWeight = FontWeight.SemiBold,
+                )
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
