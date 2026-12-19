@@ -25,6 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -170,11 +174,23 @@ private fun UpdateVersionCard(
             }
             updateCheck.release != null -> {
                 val release = updateCheck.release
+                var notesExpanded by remember { mutableStateOf(false) }
                 Spacer(Modifier.height(10.dp))
                 Text("发现新版本 ${release.version}", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 if (release.notes.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
-                    Text(release.notes, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(
+                        release.notes,
+                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
+                        maxLines = if (notesExpanded) Int.MAX_VALUE else 4,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (notesExpanded) "收起说明" else "展开全部说明",
+                        color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable(role = Role.Button) { notesExpanded = !notesExpanded }.padding(vertical = 6.dp),
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 if (release.apkUrl != null && onDownloadUpdate != null) {

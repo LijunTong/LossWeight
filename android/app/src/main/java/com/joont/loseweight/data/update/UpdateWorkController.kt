@@ -21,14 +21,22 @@ class UpdateWorkController(context: Context) {
 
     fun enqueue(url: String, version: String) = UpdateDownloadWorker.enqueue(appContext, url, version)
 
-    fun cancel() = workManager.cancelUniqueWork(UpdateDownloadWorker.UNIQUE_NAME)
+    fun cancel() {
+        workManager.cancelUniqueWork(UpdateDownloadWorker.UNIQUE_NAME)
+        // 已完成的记录不会被 cancel 清掉，prune 后才能回到「可重新检查更新」的状态。
+        workManager.pruneWork()
+    }
 
     val state: Flow<UpdateWorkState> = workManager.getWorkInfosForUniqueWorkFlow(UpdateDownloadWorker.UNIQUE_NAME).map { infos ->
         val info = infos.firstOrNull() ?: return@map UpdateWorkState()
         when (info.state) {
             WorkInfo.State.ENQUEUED -> UpdateWorkState(enqueued = true)
             WorkInfo.State.RUNNING -> UpdateWorkState(enqueued = true, running = true, progress = info.progress.getInt(UpdateDownloadWorker.KEY_PROGRESS, 0))
-            WorkInfo.State.SUCCEEDED -> UpdateWorkState(enqueued = true, progress = 100, localPath = info.outputData.getString(UpdateDownloadWorker.KEY_LOCAL_PATH))
+            WorkInfo.State.SUCCEEDED -> {
+                // 安装包可能已被清理（重装或用户删除），此时不应再显示「更新已下载」。
+                val path = info.outputData.getString(UpdateDownloadWorker.KEY_LOCAL_PATH)
+                if (path != null && java.io.File(path).exists()) UpdateWorkState(enqueued = true, progress = 100, localPath = path) else UpdateWorkState()
+            }
             WorkInfo.State.FAILED, WorkInfo.State.BLOCKED -> UpdateWorkState(enqueued = true, failed = true)
             WorkInfo.State.CANCELLED -> UpdateWorkState()
         }
