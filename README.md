@@ -98,4 +98,4 @@ adb install -r app\build\outputs\apk\debug\LoseWeight-v<版本>-android36.apk
 
 ## 许可
 
-应用内使用 Kotlin、AndroidX、Room、WorkManager 等开源组件，各自遵循其许可证。仓库本身尚未声明开源许可证。
+本项目采用 [MIT 许可证](LICENSE)。应用内使用的 Kotlin、AndroidX、Room、WorkManager 等开源组件，各自遵循其许可证。
