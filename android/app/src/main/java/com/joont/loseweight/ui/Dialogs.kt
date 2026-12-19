@@ -332,6 +332,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                     },
                                     meal == m.name,
                                     onClick = { meal = m.name },
+                                    compact = true,
                                 )
                             }
                         }
@@ -345,18 +346,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                     } else {
                     val chosen = selected
                     if (chosen == null) {
-                        QingheField(query, { query = it }, "搜索食物", Modifier.fillMaxWidth(), placeholder = "燕麦、鸡蛋、牛奶…", leading = { AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(19.dp), 1.8.dp) })
+                        CompactSearchField(query, { query = it }, "燕麦、鸡蛋、牛奶…", Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SelectPill("全部类别", category == null, { category = null })
+                            SelectPill("全部类别", category == null, { category = null }, compact = true)
                             FoodSearchRules.categoryLabels.forEach { (key, text) ->
-                                SelectPill(text, category == key, { category = if (category == key) null else key })
+                                SelectPill(text, category == key, { category = if (category == key) null else key }, compact = true)
                             }
                             Box(Modifier.width(1.dp).height(18.dp).background(Line))
-                            SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT })
+                            SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT }, compact = true)
                             SelectPill(
                                 "收藏", filter == FoodFilter.FAVORITE, { filter = if (filter == FoodFilter.FAVORITE) FoodFilter.ALL else FoodFilter.FAVORITE },
-                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = filter == FoodFilter.FAVORITE, role = Role.Checkbox,
+                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = filter == FoodFilter.FAVORITE, role = Role.Checkbox, compact = true,
                             )
                             CompactButton(if (multiSelect) "完成" else "多选", { multiSelect = !multiSelect; selectedForBatch = emptySet() })
                             CompactButton("自定义食物", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS)
@@ -380,12 +381,13 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                 CompactButton("记一个自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, filled = true)
                             }
                         } else {
-                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                                items(filtered, key = { it.food.id }) { item ->
+                            var visibleCount by remember(query, filter, category) { mutableStateOf(20) }
+                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                                items(filtered.take(visibleCount), key = { it.food.id }) { item ->
                                     val tone = toneForFood(item.food.name)
                                     val isChecked = item.food.id in selectedForBatch
                                     SoftCard(
-                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = if (isChecked) AccentSoft else Paper,
+                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = if (isChecked) AccentSoft else Paper,
                                         onClick = {
                                             if (multiSelect) {
                                                 selectedForBatch = if (isChecked) selectedForBatch - item.food.id else selectedForBatch + item.food.id
@@ -396,21 +398,29 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                                 label = portion?.label
                                             }
                                         },
-                                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+                                        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(18.dp), 1.8.dp)
+                                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(16.dp), 1.8.dp)
                                             }
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
-                                                Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 Spacer(Modifier.height(2.dp))
-                                                Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Box(Modifier.size(32.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
-                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(15.dp), 2.dp)
+                                            Box(Modifier.size(28.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
+                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(13.dp), 2.dp)
                                             }
+                                        }
+                                    }
+                                }
+                                if (filtered.size > visibleCount) {
+                                    item {
+                                        LaunchedEffect(visibleCount) { visibleCount += 20 }
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
+                                            Text("正在加载更多…", color = Muted, fontSize = 12.sp)
                                         }
                                     }
                                 }
@@ -725,13 +735,14 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                             when (offset) { 0 -> "今天"; 1 -> "昨天"; else -> candidate.cnMonthDay() },
                             recordDay == candidate,
                             { chooseDay(candidate) },
+                            compact = true,
                         )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NumberField("体重 kg", kg, { kg = it; confirmAnomaly = false }, Modifier.weight(1f))
-                    NumberField("腰围 cm", waist, { waist = it }, Modifier.weight(1f))
+                    CompactField("体重 kg", kg, { kg = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    CompactField("腰围 cm", waist, { waist = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
                 if (existing != null || existingWaist != null) {
                     Spacer(Modifier.height(5.dp))
@@ -743,7 +754,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
                 Spacer(Modifier.height(10.dp))
-                QingheField(note, { note = it.take(200) }, "备注（可选）", Modifier.fillMaxWidth(), placeholder = "例如：运动后、经期前")
+                CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：运动后、经期前")
             }
         },
         confirmButton = {
@@ -802,11 +813,11 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                             val active = selected?.id == item.id
                             val shape = RoundedCornerShape(12.dp)
                             Row(
-                                Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
+                                Modifier.weight(1f).heightIn(min = 34.dp).clip(shape)
                                     .background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
                                     .border(1.dp, if (active) Amber else Line, shape)
                                     .selectable(selected = active, role = Role.RadioButton) { selected = item }
-                                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -822,27 +833,27 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                     Spacer(Modifier.height(6.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                NumberField("时长（分钟）", minutes, { minutes = it }, Modifier.fillMaxWidth())
+                CompactField("时长（分钟）", minutes, { minutes = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), keyboardType = KeyboardType.Number)
                 Spacer(Modifier.height(10.dp))
                 Text("运动强度（仅记录）", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     ExerciseIntensity.entries.forEach { option ->
-                        SelectPill("${option.label}强度", intensity == option, { intensity = option }, Modifier.weight(1f))
+                        SelectPill("${option.label}强度", intensity == option, { intensity = option }, Modifier.weight(1f), compact = true)
                     }
                 }
                 if (selected?.id == "strength") {
                     Spacer(Modifier.height(8.dp))
-                    SelectPill("这次力量训练已完成", strengthCompleted, { strengthCompleted = !strengthCompleted }, leadingGlyph = AppGlyph.CHECK, role = Role.Checkbox)
+                    SelectPill("这次力量训练已完成", strengthCompleted, { strengthCompleted = !strengthCompleted }, leadingGlyph = AppGlyph.CHECK, role = Role.Checkbox, compact = true)
                 }
                 Spacer(Modifier.height(11.dp))
                 if (selected != null) {
                     if (selected?.id != "other") {
-                        SelectPill("改为手动填写消耗", manualEntry, { manualEntry = !manualEntry; manualKcal = "" }, role = Role.Checkbox)
+                        SelectPill("改为手动填写消耗", manualEntry, { manualEntry = !manualEntry; manualKcal = "" }, role = Role.Checkbox, compact = true)
                         Spacer(Modifier.height(8.dp))
                     }
                     if (needsManual) {
-                        NumberField("本次消耗 kcal（手动填写，1–3000）", manualKcal, { manualKcal = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth())
+                        CompactField("本次消耗 kcal", manualKcal, { manualKcal = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), placeholder = "手动填写，1–3000", keyboardType = KeyboardType.Number)
                         Spacer(Modifier.height(7.dp))
                         Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日摄入预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
@@ -855,7 +866,7 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                     Text(if (weight == null) "请先记录体重或建立身体档案，再估算运动消耗。" else "选好运动与时长，就会看到本次的粗略消耗估算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                QingheField(note, { note = it.take(200) }, "备注（可选）", Modifier.fillMaxWidth(), placeholder = "例如：晚饭后散步、略感吃力")
+                CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：晚饭后散步")
                 Spacer(Modifier.height(8.dp))
                 Text("如有不适请停止运动，并咨询专业人士。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }

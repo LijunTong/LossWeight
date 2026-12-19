@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -411,28 +412,29 @@ fun SelectPill(
     leadingTint: Color = Amber,
     leadingFilled: Boolean = false,
     role: Role = Role.RadioButton,
+    compact: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(if (compact) 9.dp else 12.dp)
     val contentColor = if (selected) Amber else InkSoft
     Box(
         modifier
-            .defaultMinSize(minHeight = Dimens.TouchMin)
+            .defaultMinSize(minHeight = if (compact) 32.dp else Dimens.TouchMin)
             .clip(shape)
             .background(if (selected) Color(0x24F5B05B) else Paper)
             .border(1.dp, if (selected) Color(0x47F5B05B) else Line, shape)
             .selectable(selected = selected, role = role, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (leadingGlyph != null) {
-                AppIcon(leadingGlyph, if (selected) Amber else leadingTint, Modifier.size(18.dp), isFilled = leadingFilled)
-                Spacer(Modifier.width(6.dp))
+                AppIcon(leadingGlyph, if (selected) Amber else leadingTint, Modifier.size(if (compact) 15.dp else 18.dp), isFilled = leadingFilled)
+                Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
             }
             Text(
                 label,
                 color = contentColor,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (compact) MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )
         }
@@ -532,6 +534,77 @@ fun QingheField(
             errorLabelColor = Danger,
         ),
     )
+}
+
+/** 紧凑的单行输入：左侧小标签，右侧数值，边框 10dp 圆角，用于弹窗里的数字/文本输入。 */
+@Composable
+fun CompactField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.height(44.dp).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
+        Spacer(Modifier.width(10.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = TextStyle(color = Ink, fontSize = 15.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            cursorBrush = SolidColor(Amber),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty() && placeholder != null) Text(placeholder, color = Faint, fontSize = 14.sp)
+                    inner()
+                }
+            },
+        )
+    }
+}
+
+/** 紧凑搜索框：42dp 高、10dp 圆角，带清空按钮。 */
+@Composable
+fun CompactSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.height(42.dp).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(16.dp), 1.8.dp)
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = TextStyle(color = Ink, fontSize = 14.sp),
+            cursorBrush = SolidColor(Amber),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, color = Faint, fontSize = 14.sp)
+                    inner()
+                }
+            },
+        )
+        if (value.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            AppIcon(AppGlyph.CLOSE, Muted, Modifier.size(15.dp).clickable(role = Role.Button) { onValueChange("") }, 1.9.dp)
+        }
+    }
 }
 
 @Composable
