@@ -553,3 +553,103 @@ cn_dish_squid_celery,西芹炒鱿鱼,DISH,recipe,FDC-based recipe calculation,,,
 cn_dish_edamame_cold,盐水毛豆（凉菜）,DISH,recipe,FDC-based recipe calculation,,,,142,12.6,6.6,10.7,毛豆（青大豆，生）(cn_veg_edamame_raw) 150g; 水(water) 300g; 食盐(cn_other_salt) 3g,155,
 cn_dish_mushroom_greens_soup,菌菇青菜汤,DISH,recipe,FDC-based recipe calculation,,,,8,0.6,0.1,1.5,香菇（鲜，生）(cn_veg_shiitake_raw) 60g; 金针菇（生）(cn_veg_enoki_raw) 60g; 小白菜（青江菜，生）(cn_veg_bok_choy_raw) 80g; 水(water) 500g; 食盐(cn_other_salt) 2g,680,
 cn_dish_tomato_beef_stew,番茄炖牛腩,DISH,recipe,FDC-based recipe calculation,,,,122,11.7,6.4,4.3,牛胸肉（瘦，生）(cn_protein_beef_brisket_lean_raw) 180g; 番茄（生）(cn_veg_tomato_raw) 200g; 洋葱（生）(cn_veg_onion_raw) 60g; 大豆油(cn_other_oil_soybean) 8g; 食盐(cn_other_salt) 2g; 水(water) 150g,340,
+combo_cn_breakfast,套餐 · 豆浆包子早餐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,105,5.8,3.7,12.3,cn_dish_bao_bun_fndds:100g; cn_bev_soymilk_unsweetened:250g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_light_lunch,套餐 · 鸡胸米饭午餐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,102,10.5,1.2,12.6,cn_protein_chicken_breast_grilled:120g; cn_grain_rice_white_cooked:150g; cn_veg_broccoli_cooked:150g,420,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_fast_dinner,套餐 · 蛋炒饭配汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,97,3.6,4.1,11.4,cn_dish_egg_fried_rice:200g; cn_dish_tofu_soup:200g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_coffee_breakfast,套餐 · 拿铁轻早餐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,86,3.8,1.6,14.8,cn_bev_latte:240g; cn_grain_bread_whole_wheat:60g; cn_fruit_banana_raw:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_snack,套餐 · 酸奶坚果加餐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,86,3.4,4.0,10.6,cn_dairy_yogurt_plain_lowfat:150g; cn_snack_walnuts_raw:15g; cn_fruit_apple_raw:150g,315,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_salmon_rice,套餐 · 三文鱼饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,125,9.1,4.2,12.4,cn_protein_salmon_atlantic_farmed_cooked:120g; cn_grain_rice_white_cooked:150g; cn_veg_spinach_cooked:100g,370,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_dumplings,套餐 · 素饺子,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,81,2.9,2.6,12.1,cn_dish_dumpling_vegetarian_fndds:200g; cn_dish_tofu_soup:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_oat_egg_apple,套餐 · 燕麦粥水煮蛋配苹果,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,74,2.9,2.1,11.4,cn_grain_oatmeal_cooked:250g; cn_protein_egg_boiled:50g; cn_fruit_apple_raw:150g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_whole_wheat_egg_milk,套餐 · 全麦吐司煎蛋牛奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,108,6.5,4.0,11.6,cn_grain_bread_whole_wheat:70g; cn_protein_egg_fried:50g; cn_dairy_milk_2pct:250g,370,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_congee_egg_tofu,套餐 · 白粥鸡蛋配腐乳,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,58,2.7,1.9,7.2,cn_grain_white_congee:300g; cn_protein_egg_boiled:50g; cn_protein_tofu_fermented:15g,365,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_millet_egg_spinach,套餐 · 小米粥鸡蛋菠菜,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,100,4.5,2.0,15.9,cn_grain_millet_cooked:250g; cn_protein_egg_boiled:50g; cn_veg_spinach_cooked:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_oatmeal_milk_blueberry,套餐 · 燕麦牛奶蓝莓,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,91,3.8,2.1,15.4,cn_grain_instant_oats_plain_raw:40g; cn_dairy_milk_2pct:200g; cn_fruit_blueberry_raw:80g,320,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_greek_yogurt_granola_strawberry,套餐 · 希腊酸奶谷物草莓,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,103,7.1,3.7,10.6,cn_dairy_yogurt_greek_lowfat_plain:150g; cn_snack_granola_homemade:30g; cn_fruit_strawberry_raw:100g,280,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_bagel_cream_cheese_coffee,套餐 · 贝果奶酪配黑咖啡,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,98,3.3,3.1,14.2,cn_grain_bagel_plain:100g; cn_dairy_cream_cheese:30g; cn_bev_coffee_brewed:250g,380,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_sweet_potato_egg_soymilk,套餐 · 红薯鸡蛋豆浆,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,70,3.9,2.2,9.0,cn_grain_sweet_potato_baked:200g; cn_protein_egg_boiled:50g; cn_bev_soymilk_unsweetened:250g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_corn_egg_milk,套餐 · 玉米鸡蛋牛奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,74,4.2,2.5,9.9,cn_grain_corn_yellow_canned:150g; cn_protein_egg_boiled:50g; cn_dairy_milk_2pct:200g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_croissant_latte,套餐 · 可颂拿铁,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,116,3.9,5.5,12.7,cn_grain_croissant:60g; cn_bev_latte:240g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_pancake_syrup_milk,套餐 · 松饼枫糖牛奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,134,4.5,5.1,17.5,cn_grain_pancake_plain:100g; cn_other_maple_syrup:15g; cn_dairy_milk_2pct:200g,315,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_cornbread_scramble_milk,套餐 · 玉米面包炒蛋牛奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,123,5.3,5.4,13.3,cn_grain_cornbread_homemade:80g; cn_protein_egg_scrambled:60g; cn_dairy_milk_2pct:200g,340,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_toast_avocado_poached_egg,套餐 · 牛油果吐司水波蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,194,9.3,8.6,20.5,cn_grain_bread_whole_wheat:70g; cn_fruit_avocado_raw:50g; cn_protein_egg_poached:50g,170,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_oatbran_yogurt_mango,套餐 · 燕麦麸酸奶芒果,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,75,4.5,1.6,14.3,cn_grain_oat_bran:20g; cn_dairy_yogurt_plain_lowfat:150g; cn_fruit_mango_raw:100g,270,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_bao_soymilk_egg,套餐 · 包子豆浆加蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,111,6.6,4.5,10.9,cn_dish_bao_bun_fndds:100g; cn_bev_soymilk_unsweetened:250g; cn_protein_egg_boiled:50g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_rice_noodle_soup_egg,套餐 · 米线热汤配蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,75,3.1,1.9,11.2,cn_grain_rice_noodles_cooked:200g; cn_dish_tofu_soup:200g; cn_protein_egg_boiled:50g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_congee_vegetables_egg,套餐 · 蔬菜粥配水煮蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,79,6.6,3.6,5.8,cn_grain_congee_vegetables:250g; cn_protein_egg_boiled:50g; cn_protein_tofu_firm_raw:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_cinnamon_oat_banana,套餐 · 肉桂燕麦香蕉,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,67,2.6,1.3,11.8,cn_grain_oatmeal_cinnamon_instant:40g; cn_dairy_milk_2pct:200g; cn_fruit_banana_raw:100g,340,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_peanut_banana_toast,套餐 · 花生酱香蕉吐司,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,125,5.4,4.3,17.2,cn_grain_bread_whole_wheat:70g; cn_snack_peanut_butter_smooth:20g; cn_fruit_banana_raw:100g; cn_dairy_milk_2pct:200g,390,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_yogurt_pear_flax,套餐 · 酸奶梨亚麻籽,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,75,3.3,2.2,11.7,cn_dairy_yogurt_plain_lowfat:150g; cn_fruit_pear_raw:150g; cn_snack_flaxseed:10g,310,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_beef_broccoli_rice,套餐 · 西兰花牛肉饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,133,8.8,4.2,15.2,cn_dish_beef_broccoli:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_mapo_tofu_rice,套餐 · 麻婆豆腐饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,171,11.9,8.1,14.2,cn_dish_mapo_tofu:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tomato_egg_rice,套餐 · 番茄炒蛋盖饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,118,4.3,4.7,14.3,cn_dish_tomato_egg:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_kung_pao_chicken_rice,套餐 · 宫保鸡丁饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,159,10.0,7.3,13.4,cn_dish_kung_pao_chicken_home:200g; cn_grain_rice_white_cooked:150g; cn_dish_cold_cucumber:100g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_sweet_sour_pork_rice,套餐 · 糖醋里脊饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,167,8.3,6.1,19.5,cn_dish_sweet_sour_pork_home:150g; cn_grain_rice_white_cooked:150g; cn_dish_stirfry_spinach:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_pork_belly_rice,套餐 · 红烧肉饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,221,4.4,16.3,14.1,cn_dish_pork_belly_braised:100g; cn_grain_rice_white_cooked:150g; cn_dish_stirfry_bokchoy:150g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_egg_fried_rice_tomato_soup,套餐 · 蛋炒饭配番茄蛋汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,95,3.1,4.0,11.4,cn_dish_egg_fried_rice:200g; cn_dish_egg_tomato_soup:200g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_veg_fried_rice_seaweed_soup,套餐 · 蔬菜炒饭配紫菜汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,92,3.4,4.0,10.9,cn_dish_vegetable_fried_rice:200g; cn_dish_seaweed_egg_soup:200g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_greens_noodle_cucumber,套餐 · 青菜鸡蛋面配拍黄瓜,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,54,2.3,1.7,7.5,cn_dish_egg_noodle_soup:300g; cn_dish_cold_cucumber:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_beef_noodle_greens,套餐 · 牛肉面配青菜,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,113,7.2,3.8,12.6,cn_grain_egg_noodles_cooked:200g; cn_dish_beef_pepper:150g; cn_veg_bok_choy_raw:100g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_lo_mein_chicken,套餐 · 什锦捞面配滑鸡,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,151,7.5,6.6,15.5,cn_dish_lo_mein_fndds:250g; cn_dish_chicken_mushroom:100g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_wonton_rice_greens,套餐 · 馄饨汤配米饭青菜,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,58,2.4,1.8,8.2,cn_dish_wonton_soup_fndds:300g; cn_grain_rice_white_cooked:100g; cn_dish_stirfry_bokchoy:100g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_dumpling_seaweed_soup,套餐 · 素饺子配紫菜汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,72,2.4,2.5,10.3,cn_dish_dumpling_vegetarian_fndds:200g; cn_dish_seaweed_egg_soup:200g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_shrimp_broccoli_rice,套餐 · 虾仁西兰花饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,110,8.4,2.1,15.0,cn_dish_shrimp_broccoli:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_steamed_fish_rice,套餐 · 清蒸鲈鱼饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,124,10.4,3.1,13.3,cn_dish_steamed_fish:150g; cn_grain_rice_white_cooked:150g; cn_dish_stirfry_broccoli:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_cod_brown_rice,套餐 · 鳕鱼糙米饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,90,9.5,0.8,11.2,cn_dish_cod_steamed:150g; cn_grain_brown_rice_cooked:150g; cn_veg_spinach_cooked:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tofu_braised_rice,套餐 · 家常豆腐饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,156,10.0,7.3,14.2,cn_dish_tofu_braised:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_chicken_quinoa_soymilk,套餐 · 鸡胸藜麦碗配豆浆,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,85,7.2,3.7,6.2,cn_dish_chicken_quinoa_bowl:300g; cn_bev_soymilk_unsweetened:250g,550,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_salmon_quinoa_tea,套餐 · 三文鱼藜麦碗配绿茶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,60,4.1,2.9,4.7,cn_dish_salmon_quinoa_bowl:300g; cn_bev_green_tea_brewed:300g,600,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_shrimp_brown_rice_soup,套餐 · 虾仁糙米碗配豆腐汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,70,5.8,1.9,8.0,cn_dish_shrimp_brown_rice_bowl:300g; cn_dish_tofu_soup:200g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tuna_salad_bread,套餐 · 金枪鱼沙拉配全麦面包,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,111,8.8,4.1,10.3,cn_dish_tuna_salad:250g; cn_grain_bread_whole_wheat:60g,310,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_chickpea_salad_pita,套餐 · 鹰嘴豆沙拉配皮塔饼,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,135,4.7,4.1,20.5,cn_dish_chickpea_salad:250g; cn_grain_bread_pita:60g,310,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tofu_buddha_soymilk,套餐 · 豆腐杂蔬碗配豆浆,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,87,6.3,4.2,7.1,cn_dish_tofu_buddha_bowl:300g; cn_bev_soymilk_unsweetened:250g,550,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_chicken_wrap_apple,套餐 · 鸡胸卷饼配苹果,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,98,8.8,1.8,12.4,cn_dish_chicken_salad_wrap:200g; cn_fruit_apple_raw:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tomato_beef_rice,套餐 · 番茄炖牛腩饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,125,8.3,4.1,13.2,cn_dish_tomato_beef_stew:250g; cn_grain_rice_white_cooked:150g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_mushroom_chicken_rice,套餐 · 香菇滑鸡饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,157,7.7,8.8,11.8,cn_dish_chicken_mushroom:200g; cn_grain_rice_white_cooked:150g; cn_dish_stirfry_bokchoy:100g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_pepper_pork_rice,套餐 · 青椒肉丝饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,85,5.3,2.7,9.6,cn_dish_pork_tenderloin_stirfry:150g; cn_grain_rice_white_cooked:150g; cn_dish_egg_tomato_soup:200g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_ground_pork_bean_rice,套餐 · 肉末四季豆饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,142,5.0,5.9,17.2,cn_dish_pork_ground_bean:150g; cn_grain_rice_white_cooked:150g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_cabbage_tofu_rice,套餐 · 醋溜白菜豆腐饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,110,5.5,4.5,13.0,cn_dish_pork_cabbage:200g; cn_protein_tofu_firm_raw:100g; cn_grain_rice_white_cooked:150g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_eggplant_rice_soup,套餐 · 红烧茄子饭配豆腐汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,90,2.2,4.0,11.9,cn_dish_stirfry_eggplant:200g; cn_grain_rice_white_cooked:150g; cn_dish_tofu_soup:200g,550,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_lotus_chicken_rice,套餐 · 藕片鸡胸饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,132,9.7,2.8,17.4,cn_dish_stirfry_lotus:150g; cn_protein_chicken_breast_grilled:100g; cn_grain_rice_white_cooked:150g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_broccoli_salmon_rice,套餐 · 蒜蓉西兰花三文鱼饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,133,8.8,5.4,12.4,cn_dish_stirfry_broccoli:150g; cn_protein_salmon_atlantic_farmed_cooked:120g; cn_grain_rice_white_cooked:130g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_squid_celery_rice,套餐 · 西芹鱿鱼饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,123,8.0,3.4,14.3,cn_dish_squid_celery:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_edamame_congee_egg,套餐 · 毛豆白粥配蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,79,5.2,3.0,8.1,cn_dish_edamame_cold:100g; cn_grain_white_congee:250g; cn_protein_egg_boiled:50g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_mushroom_soup_chicken_sweet_potato,套餐 · 菌菇汤鸡胸红薯,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,67,7.4,0.8,7.9,cn_dish_mushroom_greens_soup:250g; cn_protein_chicken_breast_grilled:120g; cn_grain_sweet_potato_baked:200g,570,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tofu_soup_rice_shrimp,套餐 · 豆腐汤米饭虾,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,70,6.7,0.9,8.9,cn_dish_tofu_soup:250g; cn_grain_rice_white_cooked:150g; cn_protein_shrimp_cooked:100g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_hot_sour_dumplings,套餐 · 酸辣汤饺子,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,77,3.0,2.2,11.6,cn_dish_hot_sour_soup_fndds:250g; cn_dish_dumpling_vegetarian_fndds:200g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_tomato_soup_corn_chicken,套餐 · 番茄蛋汤玉米鸡胸,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,67,8.3,1.5,6.1,cn_dish_egg_tomato_soup:250g; cn_grain_corn_yellow_canned:150g; cn_protein_chicken_breast_grilled:120g,520,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_seaweed_soup_brown_rice_cod,套餐 · 紫菜蛋汤糙米鳕鱼,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,74,7.2,1.2,8.2,cn_dish_seaweed_egg_soup:200g; cn_grain_brown_rice_cooked:150g; cn_protein_cod_atlantic_cooked:120g,470,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_plain_lo_mein_tofu,套餐 · 素捞面配家常豆腐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,137,7.8,5.3,15.5,cn_dish_lo_mein_meatless_fndds:250g; cn_dish_tofu_braised:100g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_chicken_veg_rice,套餐 · 鸡肉炒蔬菜饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,110,5.8,2.8,15.1,cn_dish_chicken_veg_fndds:200g; cn_grain_rice_white_cooked:150g,350,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_hunan_beef_rice_broccoli,套餐 · 湖南牛肉饭配西兰花,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,96,4.3,2.2,15.0,cn_dish_hunan_beef_fndds:150g; cn_grain_rice_white_cooked:150g; cn_veg_broccoli_cooked:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_szechuan_beef_rice_soup,套餐 · 四川牛肉饭配酸辣汤,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,91,4.1,2.3,13.2,cn_dish_szechuan_beef_fndds:150g; cn_grain_rice_white_cooked:150g; cn_dish_hot_sour_soup_fndds:150g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_moo_shu_pork_rice,套餐 · 木须肉饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,141,6.5,5.5,16.0,cn_dish_moo_shu_pork_fndds:150g; cn_grain_rice_white_cooked:150g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_kung_pao_shrimp_rice,套餐 · 宫保虾球饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,151,8.3,5.5,16.7,cn_dish_kung_pao_shrimp_fndds:150g; cn_grain_rice_white_cooked:150g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_orange_chicken_rice_broccoli,套餐 · 橙汁鸡饭配西兰花,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,155,7.0,5.0,20.7,cn_dish_orange_chicken_fndds:150g; cn_grain_rice_white_cooked:150g; cn_veg_broccoli_cooked:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_sesame_chicken_rice,套餐 · 芝麻鸡饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,211,8.5,7.3,27.4,cn_dish_sesame_chicken_fndds:150g; cn_grain_rice_white_cooked:150g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_spring_roll_congee_greens,套餐 · 春卷白粥配青菜,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,85,2.0,3.2,11.8,cn_dish_egg_roll_vegetarian_fndds:100g; cn_grain_white_congee:250g; cn_veg_bok_choy_raw:100g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_steamed_fish_tofu_soup_rice,套餐 · 鲈鱼豆腐汤配米饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,93,8.4,2.3,9.2,cn_dish_steamed_fish:150g; cn_dish_tofu_soup:200g; cn_grain_rice_white_cooked:150g,500,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_kung_pao_chicken_soup_rice,套餐 · 宫保鸡丁配酸辣汤饭,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,99,5.0,2.8,13.1,cn_dish_kung_pao_chicken_fndds:150g; cn_grain_rice_white_cooked:150g; cn_dish_hot_sour_soup_fndds:150g,450,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_yogurt_banana,套餐 · 酸奶香蕉,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,73,3.6,1.1,13.3,cn_dairy_yogurt_plain_lowfat:150g; cn_fruit_banana_raw:100g,250,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_yogurt_blueberry_almond,套餐 · 酸奶蓝莓杏仁,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,93,4.8,4.1,10.3,cn_dairy_yogurt_plain_lowfat:150g; cn_fruit_blueberry_raw:80g; cn_snack_almonds_raw:15g,245,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_apple_peanut_butter,套餐 · 苹果花生酱,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,102,2.3,4.9,14.6,cn_fruit_apple_raw:150g; cn_snack_peanut_butter_smooth:15g,165,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_banana_walnut,套餐 · 香蕉核桃,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,163,2.9,8.8,21.6,cn_fruit_banana_raw:100g; cn_snack_walnuts_raw:15g,115,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_milk_cocoa,套餐 · 牛奶可可,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,53,3.7,2.1,5.9,cn_dairy_milk_2pct:250g; cn_other_cocoa_powder:5g,255,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_hot_cocoa_bread,套餐 · 热可可配全麦面包,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,102,3.6,1.4,18.8,cn_bev_hot_cocoa:250g; cn_grain_bread_whole_wheat:50g,300,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_latte_banana,套餐 · 拿铁配香蕉,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,57,2.3,1.2,9.8,cn_bev_latte:240g; cn_fruit_banana_raw:100g,340,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_iced_latte_blueberry,套餐 · 冰拿铁配蓝莓,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,33,1.6,0.9,5.3,cn_bev_iced_latte:300g; cn_fruit_blueberry_raw:80g,380,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_soymilk_corn,套餐 · 豆浆配玉米,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,53,3.1,1.5,8.1,cn_bev_soymilk_unsweetened:250g; cn_grain_corn_yellow_canned:150g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_soymilk_sweet_potato,套餐 · 豆浆配红薯,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,57,3.0,1.4,8.6,cn_bev_soymilk_unsweetened:250g; cn_grain_sweet_potato_baked:150g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_orange_juice_egg,套餐 · 橙汁配水煮蛋,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,69,3.2,2.4,8.4,cn_bev_orange_juice:200g; cn_protein_egg_boiled:50g,250,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_greek_yogurt_honey_walnut,套餐 · 希腊酸奶蜂蜜核桃,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,142,8.9,8.2,9.2,cn_dairy_yogurt_greek_whole_plain:150g; cn_other_honey:10g; cn_snack_walnuts_raw:10g,170,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_icecream_strawberry,套餐 · 冰淇淋配草莓,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,110,1.9,5.1,14.8,cn_snack_icecream_vanilla:80g; cn_fruit_strawberry_raw:100g,180,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_dark_chocolate_almond,套餐 · 黑巧克力配杏仁,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,522,11.5,38.5,45.8,cn_snack_chocolate_semisweet:20g; cn_snack_almonds_raw:15g,35,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_protein_bar_milk,套餐 · 蛋白棒配牛奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,122,8.8,4.6,11.6,cn_snack_protein_bar_chocolate:50g; cn_dairy_milk_2pct:200g,250,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_popcorn_diet_cola,套餐 · 爆米花配无糖可乐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,34,1.2,0.4,6.8,cn_snack_popcorn_air_popped:30g; cn_bev_cola_diet:330g,360,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_chips_diet_cola,套餐 · 薯片配无糖可乐,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,46,0.6,2.8,4.8,cn_snack_potato_chips_salted:30g; cn_bev_cola_diet:330g,360,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_crackers_cheddar,套餐 · 苏打饼干配奶酪,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,414,15.0,18.8,45.4,cn_snack_crackers_saltine:30g; cn_dairy_cheddar:20g,50,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_whole_wheat_crackers_yogurt,套餐 · 全麦饼干配酸奶,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,124,6.2,3.7,17.4,cn_snack_crackers_whole_wheat:30g; cn_dairy_yogurt_plain_lowfat:150g,180,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_oatmeal_raisin,套餐 · 燕麦粥配葡萄干,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,88,2.6,1.4,17.0,cn_grain_oatmeal_cooked:250g; cn_fruit_raisins_dark:20g,270,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_rice_cake_peanut_butter,套餐 · 糙米饼配花生酱,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,477,14.2,23.6,56.1,cn_snack_rice_cakes_brown:20g; cn_snack_peanut_butter_smooth:15g,35,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_coconut_water_banana,套餐 · 椰子水配香蕉,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,36,0.4,0.1,8.8,cn_bev_coconut_water:300g; cn_fruit_banana_raw:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测
+combo_lemonade_strawberry,套餐 · 柠檬水配草莓,COMBO,recipe,本项目套餐组合（库内条目按克数相加）,,,,42,0.2,0.1,11.0,cn_bev_lemonade:300g; cn_fruit_strawberry_raw:100g,400,套餐组合；营养值为库内条目按克数加权，非实验室检测

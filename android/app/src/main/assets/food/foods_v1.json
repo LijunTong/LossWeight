@@ -1,5 +1,5 @@
 {
-  "version": "usda-fdc-2026.12.18-v2+combo1",
+  "version": "usda-fdc-2026.12.18-v2+combo100",
   "items": [
     {
       "id": "cn_grain_rice_white_cooked",
@@ -12952,6 +12952,2796 @@
           "id": "combo_dumplings__p2",
           "label": "半份",
           "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_oat_egg_apple",
+      "name": "套餐 · 燕麦粥水煮蛋配苹果",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 74,
+      "proteinPer100g": 2.9,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 11.4,
+      "portions": [
+        {
+          "id": "combo_oat_egg_apple__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_oat_egg_apple__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_whole_wheat_egg_milk",
+      "name": "套餐 · 全麦吐司煎蛋牛奶",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 108,
+      "proteinPer100g": 6.5,
+      "fatPer100g": 4.0,
+      "carbsPer100g": 11.6,
+      "portions": [
+        {
+          "id": "combo_whole_wheat_egg_milk__p1",
+          "label": "1份",
+          "grams": 370,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_whole_wheat_egg_milk__p2",
+          "label": "半份",
+          "grams": 185,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_congee_egg_tofu",
+      "name": "套餐 · 白粥鸡蛋配腐乳",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 58,
+      "proteinPer100g": 2.7,
+      "fatPer100g": 1.9,
+      "carbsPer100g": 7.2,
+      "portions": [
+        {
+          "id": "combo_congee_egg_tofu__p1",
+          "label": "1份",
+          "grams": 365,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_congee_egg_tofu__p2",
+          "label": "半份",
+          "grams": 182,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_millet_egg_spinach",
+      "name": "套餐 · 小米粥鸡蛋菠菜",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 100,
+      "proteinPer100g": 4.5,
+      "fatPer100g": 2.0,
+      "carbsPer100g": 15.9,
+      "portions": [
+        {
+          "id": "combo_millet_egg_spinach__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_millet_egg_spinach__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_oatmeal_milk_blueberry",
+      "name": "套餐 · 燕麦牛奶蓝莓",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 91,
+      "proteinPer100g": 3.8,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 15.4,
+      "portions": [
+        {
+          "id": "combo_oatmeal_milk_blueberry__p1",
+          "label": "1份",
+          "grams": 320,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_oatmeal_milk_blueberry__p2",
+          "label": "半份",
+          "grams": 160,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_greek_yogurt_granola_strawberry",
+      "name": "套餐 · 希腊酸奶谷物草莓",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 103,
+      "proteinPer100g": 7.1,
+      "fatPer100g": 3.7,
+      "carbsPer100g": 10.6,
+      "portions": [
+        {
+          "id": "combo_greek_yogurt_granola_strawberry__p1",
+          "label": "1份",
+          "grams": 280,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_greek_yogurt_granola_strawberry__p2",
+          "label": "半份",
+          "grams": 140,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_bagel_cream_cheese_coffee",
+      "name": "套餐 · 贝果奶酪配黑咖啡",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 98,
+      "proteinPer100g": 3.3,
+      "fatPer100g": 3.1,
+      "carbsPer100g": 14.2,
+      "portions": [
+        {
+          "id": "combo_bagel_cream_cheese_coffee__p1",
+          "label": "1份",
+          "grams": 380,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_bagel_cream_cheese_coffee__p2",
+          "label": "半份",
+          "grams": 190,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_sweet_potato_egg_soymilk",
+      "name": "套餐 · 红薯鸡蛋豆浆",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 70,
+      "proteinPer100g": 3.9,
+      "fatPer100g": 2.2,
+      "carbsPer100g": 9.0,
+      "portions": [
+        {
+          "id": "combo_sweet_potato_egg_soymilk__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_sweet_potato_egg_soymilk__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_corn_egg_milk",
+      "name": "套餐 · 玉米鸡蛋牛奶",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 74,
+      "proteinPer100g": 4.2,
+      "fatPer100g": 2.5,
+      "carbsPer100g": 9.9,
+      "portions": [
+        {
+          "id": "combo_corn_egg_milk__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_corn_egg_milk__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_croissant_latte",
+      "name": "套餐 · 可颂拿铁",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 116,
+      "proteinPer100g": 3.9,
+      "fatPer100g": 5.5,
+      "carbsPer100g": 12.7,
+      "portions": [
+        {
+          "id": "combo_croissant_latte__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_croissant_latte__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_pancake_syrup_milk",
+      "name": "套餐 · 松饼枫糖牛奶",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 134,
+      "proteinPer100g": 4.5,
+      "fatPer100g": 5.1,
+      "carbsPer100g": 17.5,
+      "portions": [
+        {
+          "id": "combo_pancake_syrup_milk__p1",
+          "label": "1份",
+          "grams": 315,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_pancake_syrup_milk__p2",
+          "label": "半份",
+          "grams": 158,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_cornbread_scramble_milk",
+      "name": "套餐 · 玉米面包炒蛋牛奶",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 123,
+      "proteinPer100g": 5.3,
+      "fatPer100g": 5.4,
+      "carbsPer100g": 13.3,
+      "portions": [
+        {
+          "id": "combo_cornbread_scramble_milk__p1",
+          "label": "1份",
+          "grams": 340,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_cornbread_scramble_milk__p2",
+          "label": "半份",
+          "grams": 170,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_toast_avocado_poached_egg",
+      "name": "套餐 · 牛油果吐司水波蛋",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 194,
+      "proteinPer100g": 9.3,
+      "fatPer100g": 8.6,
+      "carbsPer100g": 20.5,
+      "portions": [
+        {
+          "id": "combo_toast_avocado_poached_egg__p1",
+          "label": "1份",
+          "grams": 170,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_toast_avocado_poached_egg__p2",
+          "label": "半份",
+          "grams": 85,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_oatbran_yogurt_mango",
+      "name": "套餐 · 燕麦麸酸奶芒果",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 75,
+      "proteinPer100g": 4.5,
+      "fatPer100g": 1.6,
+      "carbsPer100g": 14.3,
+      "portions": [
+        {
+          "id": "combo_oatbran_yogurt_mango__p1",
+          "label": "1份",
+          "grams": 270,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_oatbran_yogurt_mango__p2",
+          "label": "半份",
+          "grams": 135,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_bao_soymilk_egg",
+      "name": "套餐 · 包子豆浆加蛋",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 111,
+      "proteinPer100g": 6.6,
+      "fatPer100g": 4.5,
+      "carbsPer100g": 10.9,
+      "portions": [
+        {
+          "id": "combo_bao_soymilk_egg__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_bao_soymilk_egg__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_rice_noodle_soup_egg",
+      "name": "套餐 · 米线热汤配蛋",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 75,
+      "proteinPer100g": 3.1,
+      "fatPer100g": 1.9,
+      "carbsPer100g": 11.2,
+      "portions": [
+        {
+          "id": "combo_rice_noodle_soup_egg__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_rice_noodle_soup_egg__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_congee_vegetables_egg",
+      "name": "套餐 · 蔬菜粥配水煮蛋",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 79,
+      "proteinPer100g": 6.6,
+      "fatPer100g": 3.6,
+      "carbsPer100g": 5.8,
+      "portions": [
+        {
+          "id": "combo_congee_vegetables_egg__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_congee_vegetables_egg__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_cinnamon_oat_banana",
+      "name": "套餐 · 肉桂燕麦香蕉",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 67,
+      "proteinPer100g": 2.6,
+      "fatPer100g": 1.3,
+      "carbsPer100g": 11.8,
+      "portions": [
+        {
+          "id": "combo_cinnamon_oat_banana__p1",
+          "label": "1份",
+          "grams": 340,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_cinnamon_oat_banana__p2",
+          "label": "半份",
+          "grams": 170,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_peanut_banana_toast",
+      "name": "套餐 · 花生酱香蕉吐司",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 125,
+      "proteinPer100g": 5.4,
+      "fatPer100g": 4.3,
+      "carbsPer100g": 17.2,
+      "portions": [
+        {
+          "id": "combo_peanut_banana_toast__p1",
+          "label": "1份",
+          "grams": 390,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_peanut_banana_toast__p2",
+          "label": "半份",
+          "grams": 195,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_yogurt_pear_flax",
+      "name": "套餐 · 酸奶梨亚麻籽",
+      "aliases": [
+        "套餐",
+        "早餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 75,
+      "proteinPer100g": 3.3,
+      "fatPer100g": 2.2,
+      "carbsPer100g": 11.7,
+      "portions": [
+        {
+          "id": "combo_yogurt_pear_flax__p1",
+          "label": "1份",
+          "grams": 310,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_yogurt_pear_flax__p2",
+          "label": "半份",
+          "grams": 155,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_beef_broccoli_rice",
+      "name": "套餐 · 西兰花牛肉饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 133,
+      "proteinPer100g": 8.8,
+      "fatPer100g": 4.2,
+      "carbsPer100g": 15.2,
+      "portions": [
+        {
+          "id": "combo_beef_broccoli_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_beef_broccoli_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_mapo_tofu_rice",
+      "name": "套餐 · 麻婆豆腐饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 171,
+      "proteinPer100g": 11.9,
+      "fatPer100g": 8.1,
+      "carbsPer100g": 14.2,
+      "portions": [
+        {
+          "id": "combo_mapo_tofu_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_mapo_tofu_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tomato_egg_rice",
+      "name": "套餐 · 番茄炒蛋盖饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 118,
+      "proteinPer100g": 4.3,
+      "fatPer100g": 4.7,
+      "carbsPer100g": 14.3,
+      "portions": [
+        {
+          "id": "combo_tomato_egg_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tomato_egg_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_kung_pao_chicken_rice",
+      "name": "套餐 · 宫保鸡丁饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 159,
+      "proteinPer100g": 10.0,
+      "fatPer100g": 7.3,
+      "carbsPer100g": 13.4,
+      "portions": [
+        {
+          "id": "combo_kung_pao_chicken_rice__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_kung_pao_chicken_rice__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_sweet_sour_pork_rice",
+      "name": "套餐 · 糖醋里脊饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 167,
+      "proteinPer100g": 8.3,
+      "fatPer100g": 6.1,
+      "carbsPer100g": 19.5,
+      "portions": [
+        {
+          "id": "combo_sweet_sour_pork_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_sweet_sour_pork_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_pork_belly_rice",
+      "name": "套餐 · 红烧肉饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 221,
+      "proteinPer100g": 4.4,
+      "fatPer100g": 16.3,
+      "carbsPer100g": 14.1,
+      "portions": [
+        {
+          "id": "combo_pork_belly_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_pork_belly_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_egg_fried_rice_tomato_soup",
+      "name": "套餐 · 蛋炒饭配番茄蛋汤",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 95,
+      "proteinPer100g": 3.1,
+      "fatPer100g": 4.0,
+      "carbsPer100g": 11.4,
+      "portions": [
+        {
+          "id": "combo_egg_fried_rice_tomato_soup__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_egg_fried_rice_tomato_soup__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_veg_fried_rice_seaweed_soup",
+      "name": "套餐 · 蔬菜炒饭配紫菜汤",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 92,
+      "proteinPer100g": 3.4,
+      "fatPer100g": 4.0,
+      "carbsPer100g": 10.9,
+      "portions": [
+        {
+          "id": "combo_veg_fried_rice_seaweed_soup__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_veg_fried_rice_seaweed_soup__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_greens_noodle_cucumber",
+      "name": "套餐 · 青菜鸡蛋面配拍黄瓜",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 54,
+      "proteinPer100g": 2.3,
+      "fatPer100g": 1.7,
+      "carbsPer100g": 7.5,
+      "portions": [
+        {
+          "id": "combo_greens_noodle_cucumber__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_greens_noodle_cucumber__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_beef_noodle_greens",
+      "name": "套餐 · 牛肉面配青菜",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 113,
+      "proteinPer100g": 7.2,
+      "fatPer100g": 3.8,
+      "carbsPer100g": 12.6,
+      "portions": [
+        {
+          "id": "combo_beef_noodle_greens__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_beef_noodle_greens__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_lo_mein_chicken",
+      "name": "套餐 · 什锦捞面配滑鸡",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 151,
+      "proteinPer100g": 7.5,
+      "fatPer100g": 6.6,
+      "carbsPer100g": 15.5,
+      "portions": [
+        {
+          "id": "combo_lo_mein_chicken__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_lo_mein_chicken__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_wonton_rice_greens",
+      "name": "套餐 · 馄饨汤配米饭青菜",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 58,
+      "proteinPer100g": 2.4,
+      "fatPer100g": 1.8,
+      "carbsPer100g": 8.2,
+      "portions": [
+        {
+          "id": "combo_wonton_rice_greens__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_wonton_rice_greens__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_dumpling_seaweed_soup",
+      "name": "套餐 · 素饺子配紫菜汤",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 72,
+      "proteinPer100g": 2.4,
+      "fatPer100g": 2.5,
+      "carbsPer100g": 10.3,
+      "portions": [
+        {
+          "id": "combo_dumpling_seaweed_soup__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_dumpling_seaweed_soup__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_shrimp_broccoli_rice",
+      "name": "套餐 · 虾仁西兰花饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 110,
+      "proteinPer100g": 8.4,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 15.0,
+      "portions": [
+        {
+          "id": "combo_shrimp_broccoli_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_shrimp_broccoli_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_steamed_fish_rice",
+      "name": "套餐 · 清蒸鲈鱼饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 124,
+      "proteinPer100g": 10.4,
+      "fatPer100g": 3.1,
+      "carbsPer100g": 13.3,
+      "portions": [
+        {
+          "id": "combo_steamed_fish_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_steamed_fish_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_cod_brown_rice",
+      "name": "套餐 · 鳕鱼糙米饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 90,
+      "proteinPer100g": 9.5,
+      "fatPer100g": 0.8,
+      "carbsPer100g": 11.2,
+      "portions": [
+        {
+          "id": "combo_cod_brown_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_cod_brown_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tofu_braised_rice",
+      "name": "套餐 · 家常豆腐饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 156,
+      "proteinPer100g": 10.0,
+      "fatPer100g": 7.3,
+      "carbsPer100g": 14.2,
+      "portions": [
+        {
+          "id": "combo_tofu_braised_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tofu_braised_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_chicken_quinoa_soymilk",
+      "name": "套餐 · 鸡胸藜麦碗配豆浆",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 85,
+      "proteinPer100g": 7.2,
+      "fatPer100g": 3.7,
+      "carbsPer100g": 6.2,
+      "portions": [
+        {
+          "id": "combo_chicken_quinoa_soymilk__p1",
+          "label": "1份",
+          "grams": 550,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_chicken_quinoa_soymilk__p2",
+          "label": "半份",
+          "grams": 275,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_salmon_quinoa_tea",
+      "name": "套餐 · 三文鱼藜麦碗配绿茶",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 60,
+      "proteinPer100g": 4.1,
+      "fatPer100g": 2.9,
+      "carbsPer100g": 4.7,
+      "portions": [
+        {
+          "id": "combo_salmon_quinoa_tea__p1",
+          "label": "1份",
+          "grams": 600,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_salmon_quinoa_tea__p2",
+          "label": "半份",
+          "grams": 300,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_shrimp_brown_rice_soup",
+      "name": "套餐 · 虾仁糙米碗配豆腐汤",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 70,
+      "proteinPer100g": 5.8,
+      "fatPer100g": 1.9,
+      "carbsPer100g": 8.0,
+      "portions": [
+        {
+          "id": "combo_shrimp_brown_rice_soup__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_shrimp_brown_rice_soup__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tuna_salad_bread",
+      "name": "套餐 · 金枪鱼沙拉配全麦面包",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 111,
+      "proteinPer100g": 8.8,
+      "fatPer100g": 4.1,
+      "carbsPer100g": 10.3,
+      "portions": [
+        {
+          "id": "combo_tuna_salad_bread__p1",
+          "label": "1份",
+          "grams": 310,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tuna_salad_bread__p2",
+          "label": "半份",
+          "grams": 155,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_chickpea_salad_pita",
+      "name": "套餐 · 鹰嘴豆沙拉配皮塔饼",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 135,
+      "proteinPer100g": 4.7,
+      "fatPer100g": 4.1,
+      "carbsPer100g": 20.5,
+      "portions": [
+        {
+          "id": "combo_chickpea_salad_pita__p1",
+          "label": "1份",
+          "grams": 310,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_chickpea_salad_pita__p2",
+          "label": "半份",
+          "grams": 155,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tofu_buddha_soymilk",
+      "name": "套餐 · 豆腐杂蔬碗配豆浆",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 87,
+      "proteinPer100g": 6.3,
+      "fatPer100g": 4.2,
+      "carbsPer100g": 7.1,
+      "portions": [
+        {
+          "id": "combo_tofu_buddha_soymilk__p1",
+          "label": "1份",
+          "grams": 550,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tofu_buddha_soymilk__p2",
+          "label": "半份",
+          "grams": 275,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_chicken_wrap_apple",
+      "name": "套餐 · 鸡胸卷饼配苹果",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 98,
+      "proteinPer100g": 8.8,
+      "fatPer100g": 1.8,
+      "carbsPer100g": 12.4,
+      "portions": [
+        {
+          "id": "combo_chicken_wrap_apple__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_chicken_wrap_apple__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tomato_beef_rice",
+      "name": "套餐 · 番茄炖牛腩饭",
+      "aliases": [
+        "套餐",
+        "午餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 125,
+      "proteinPer100g": 8.3,
+      "fatPer100g": 4.1,
+      "carbsPer100g": 13.2,
+      "portions": [
+        {
+          "id": "combo_tomato_beef_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tomato_beef_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_mushroom_chicken_rice",
+      "name": "套餐 · 香菇滑鸡饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 157,
+      "proteinPer100g": 7.7,
+      "fatPer100g": 8.8,
+      "carbsPer100g": 11.8,
+      "portions": [
+        {
+          "id": "combo_mushroom_chicken_rice__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_mushroom_chicken_rice__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_pepper_pork_rice",
+      "name": "套餐 · 青椒肉丝饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 85,
+      "proteinPer100g": 5.3,
+      "fatPer100g": 2.7,
+      "carbsPer100g": 9.6,
+      "portions": [
+        {
+          "id": "combo_pepper_pork_rice__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_pepper_pork_rice__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_ground_pork_bean_rice",
+      "name": "套餐 · 肉末四季豆饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 142,
+      "proteinPer100g": 5.0,
+      "fatPer100g": 5.9,
+      "carbsPer100g": 17.2,
+      "portions": [
+        {
+          "id": "combo_ground_pork_bean_rice__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_ground_pork_bean_rice__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_cabbage_tofu_rice",
+      "name": "套餐 · 醋溜白菜豆腐饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 110,
+      "proteinPer100g": 5.5,
+      "fatPer100g": 4.5,
+      "carbsPer100g": 13.0,
+      "portions": [
+        {
+          "id": "combo_cabbage_tofu_rice__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_cabbage_tofu_rice__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_eggplant_rice_soup",
+      "name": "套餐 · 红烧茄子饭配豆腐汤",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 90,
+      "proteinPer100g": 2.2,
+      "fatPer100g": 4.0,
+      "carbsPer100g": 11.9,
+      "portions": [
+        {
+          "id": "combo_eggplant_rice_soup__p1",
+          "label": "1份",
+          "grams": 550,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_eggplant_rice_soup__p2",
+          "label": "半份",
+          "grams": 275,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_lotus_chicken_rice",
+      "name": "套餐 · 藕片鸡胸饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 132,
+      "proteinPer100g": 9.7,
+      "fatPer100g": 2.8,
+      "carbsPer100g": 17.4,
+      "portions": [
+        {
+          "id": "combo_lotus_chicken_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_lotus_chicken_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_broccoli_salmon_rice",
+      "name": "套餐 · 蒜蓉西兰花三文鱼饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 133,
+      "proteinPer100g": 8.8,
+      "fatPer100g": 5.4,
+      "carbsPer100g": 12.4,
+      "portions": [
+        {
+          "id": "combo_broccoli_salmon_rice__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_broccoli_salmon_rice__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_squid_celery_rice",
+      "name": "套餐 · 西芹鱿鱼饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 123,
+      "proteinPer100g": 8.0,
+      "fatPer100g": 3.4,
+      "carbsPer100g": 14.3,
+      "portions": [
+        {
+          "id": "combo_squid_celery_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_squid_celery_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_edamame_congee_egg",
+      "name": "套餐 · 毛豆白粥配蛋",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 79,
+      "proteinPer100g": 5.2,
+      "fatPer100g": 3.0,
+      "carbsPer100g": 8.1,
+      "portions": [
+        {
+          "id": "combo_edamame_congee_egg__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_edamame_congee_egg__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_mushroom_soup_chicken_sweet_potato",
+      "name": "套餐 · 菌菇汤鸡胸红薯",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 67,
+      "proteinPer100g": 7.4,
+      "fatPer100g": 0.8,
+      "carbsPer100g": 7.9,
+      "portions": [
+        {
+          "id": "combo_mushroom_soup_chicken_sweet_potato__p1",
+          "label": "1份",
+          "grams": 570,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_mushroom_soup_chicken_sweet_potato__p2",
+          "label": "半份",
+          "grams": 285,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tofu_soup_rice_shrimp",
+      "name": "套餐 · 豆腐汤米饭虾",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 70,
+      "proteinPer100g": 6.7,
+      "fatPer100g": 0.9,
+      "carbsPer100g": 8.9,
+      "portions": [
+        {
+          "id": "combo_tofu_soup_rice_shrimp__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tofu_soup_rice_shrimp__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_hot_sour_dumplings",
+      "name": "套餐 · 酸辣汤饺子",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 77,
+      "proteinPer100g": 3.0,
+      "fatPer100g": 2.2,
+      "carbsPer100g": 11.6,
+      "portions": [
+        {
+          "id": "combo_hot_sour_dumplings__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_hot_sour_dumplings__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_tomato_soup_corn_chicken",
+      "name": "套餐 · 番茄蛋汤玉米鸡胸",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 67,
+      "proteinPer100g": 8.3,
+      "fatPer100g": 1.5,
+      "carbsPer100g": 6.1,
+      "portions": [
+        {
+          "id": "combo_tomato_soup_corn_chicken__p1",
+          "label": "1份",
+          "grams": 520,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_tomato_soup_corn_chicken__p2",
+          "label": "半份",
+          "grams": 260,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_seaweed_soup_brown_rice_cod",
+      "name": "套餐 · 紫菜蛋汤糙米鳕鱼",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 74,
+      "proteinPer100g": 7.2,
+      "fatPer100g": 1.2,
+      "carbsPer100g": 8.2,
+      "portions": [
+        {
+          "id": "combo_seaweed_soup_brown_rice_cod__p1",
+          "label": "1份",
+          "grams": 470,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_seaweed_soup_brown_rice_cod__p2",
+          "label": "半份",
+          "grams": 235,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_plain_lo_mein_tofu",
+      "name": "套餐 · 素捞面配家常豆腐",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 137,
+      "proteinPer100g": 7.8,
+      "fatPer100g": 5.3,
+      "carbsPer100g": 15.5,
+      "portions": [
+        {
+          "id": "combo_plain_lo_mein_tofu__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_plain_lo_mein_tofu__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_chicken_veg_rice",
+      "name": "套餐 · 鸡肉炒蔬菜饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 110,
+      "proteinPer100g": 5.8,
+      "fatPer100g": 2.8,
+      "carbsPer100g": 15.1,
+      "portions": [
+        {
+          "id": "combo_chicken_veg_rice__p1",
+          "label": "1份",
+          "grams": 350,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_chicken_veg_rice__p2",
+          "label": "半份",
+          "grams": 175,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_hunan_beef_rice_broccoli",
+      "name": "套餐 · 湖南牛肉饭配西兰花",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 96,
+      "proteinPer100g": 4.3,
+      "fatPer100g": 2.2,
+      "carbsPer100g": 15.0,
+      "portions": [
+        {
+          "id": "combo_hunan_beef_rice_broccoli__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_hunan_beef_rice_broccoli__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_szechuan_beef_rice_soup",
+      "name": "套餐 · 四川牛肉饭配酸辣汤",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 91,
+      "proteinPer100g": 4.1,
+      "fatPer100g": 2.3,
+      "carbsPer100g": 13.2,
+      "portions": [
+        {
+          "id": "combo_szechuan_beef_rice_soup__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_szechuan_beef_rice_soup__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_moo_shu_pork_rice",
+      "name": "套餐 · 木须肉饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 141,
+      "proteinPer100g": 6.5,
+      "fatPer100g": 5.5,
+      "carbsPer100g": 16.0,
+      "portions": [
+        {
+          "id": "combo_moo_shu_pork_rice__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_moo_shu_pork_rice__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_kung_pao_shrimp_rice",
+      "name": "套餐 · 宫保虾球饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 151,
+      "proteinPer100g": 8.3,
+      "fatPer100g": 5.5,
+      "carbsPer100g": 16.7,
+      "portions": [
+        {
+          "id": "combo_kung_pao_shrimp_rice__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_kung_pao_shrimp_rice__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_orange_chicken_rice_broccoli",
+      "name": "套餐 · 橙汁鸡饭配西兰花",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 155,
+      "proteinPer100g": 7.0,
+      "fatPer100g": 5.0,
+      "carbsPer100g": 20.7,
+      "portions": [
+        {
+          "id": "combo_orange_chicken_rice_broccoli__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_orange_chicken_rice_broccoli__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_sesame_chicken_rice",
+      "name": "套餐 · 芝麻鸡饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 211,
+      "proteinPer100g": 8.5,
+      "fatPer100g": 7.3,
+      "carbsPer100g": 27.4,
+      "portions": [
+        {
+          "id": "combo_sesame_chicken_rice__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_sesame_chicken_rice__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_spring_roll_congee_greens",
+      "name": "套餐 · 春卷白粥配青菜",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 85,
+      "proteinPer100g": 2.0,
+      "fatPer100g": 3.2,
+      "carbsPer100g": 11.8,
+      "portions": [
+        {
+          "id": "combo_spring_roll_congee_greens__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_spring_roll_congee_greens__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_steamed_fish_tofu_soup_rice",
+      "name": "套餐 · 鲈鱼豆腐汤配米饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 93,
+      "proteinPer100g": 8.4,
+      "fatPer100g": 2.3,
+      "carbsPer100g": 9.2,
+      "portions": [
+        {
+          "id": "combo_steamed_fish_tofu_soup_rice__p1",
+          "label": "1份",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_steamed_fish_tofu_soup_rice__p2",
+          "label": "半份",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_kung_pao_chicken_soup_rice",
+      "name": "套餐 · 宫保鸡丁配酸辣汤饭",
+      "aliases": [
+        "套餐",
+        "晚餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 99,
+      "proteinPer100g": 5.0,
+      "fatPer100g": 2.8,
+      "carbsPer100g": 13.1,
+      "portions": [
+        {
+          "id": "combo_kung_pao_chicken_soup_rice__p1",
+          "label": "1份",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_kung_pao_chicken_soup_rice__p2",
+          "label": "半份",
+          "grams": 225,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_yogurt_banana",
+      "name": "套餐 · 酸奶香蕉",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 73,
+      "proteinPer100g": 3.6,
+      "fatPer100g": 1.1,
+      "carbsPer100g": 13.3,
+      "portions": [
+        {
+          "id": "combo_yogurt_banana__p1",
+          "label": "1份",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_yogurt_banana__p2",
+          "label": "半份",
+          "grams": 125,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_yogurt_blueberry_almond",
+      "name": "套餐 · 酸奶蓝莓杏仁",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 93,
+      "proteinPer100g": 4.8,
+      "fatPer100g": 4.1,
+      "carbsPer100g": 10.3,
+      "portions": [
+        {
+          "id": "combo_yogurt_blueberry_almond__p1",
+          "label": "1份",
+          "grams": 245,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_yogurt_blueberry_almond__p2",
+          "label": "半份",
+          "grams": 122,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_apple_peanut_butter",
+      "name": "套餐 · 苹果花生酱",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 102,
+      "proteinPer100g": 2.3,
+      "fatPer100g": 4.9,
+      "carbsPer100g": 14.6,
+      "portions": [
+        {
+          "id": "combo_apple_peanut_butter__p1",
+          "label": "1份",
+          "grams": 165,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_apple_peanut_butter__p2",
+          "label": "半份",
+          "grams": 82,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_banana_walnut",
+      "name": "套餐 · 香蕉核桃",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 163,
+      "proteinPer100g": 2.9,
+      "fatPer100g": 8.8,
+      "carbsPer100g": 21.6,
+      "portions": [
+        {
+          "id": "combo_banana_walnut__p1",
+          "label": "1份",
+          "grams": 115,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_banana_walnut__p2",
+          "label": "半份",
+          "grams": 58,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_milk_cocoa",
+      "name": "套餐 · 牛奶可可",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 53,
+      "proteinPer100g": 3.7,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 5.9,
+      "portions": [
+        {
+          "id": "combo_milk_cocoa__p1",
+          "label": "1份",
+          "grams": 255,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_milk_cocoa__p2",
+          "label": "半份",
+          "grams": 128,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_hot_cocoa_bread",
+      "name": "套餐 · 热可可配全麦面包",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 102,
+      "proteinPer100g": 3.6,
+      "fatPer100g": 1.4,
+      "carbsPer100g": 18.8,
+      "portions": [
+        {
+          "id": "combo_hot_cocoa_bread__p1",
+          "label": "1份",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_hot_cocoa_bread__p2",
+          "label": "半份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_latte_banana",
+      "name": "套餐 · 拿铁配香蕉",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 57,
+      "proteinPer100g": 2.3,
+      "fatPer100g": 1.2,
+      "carbsPer100g": 9.8,
+      "portions": [
+        {
+          "id": "combo_latte_banana__p1",
+          "label": "1份",
+          "grams": 340,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_latte_banana__p2",
+          "label": "半份",
+          "grams": 170,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_iced_latte_blueberry",
+      "name": "套餐 · 冰拿铁配蓝莓",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 33,
+      "proteinPer100g": 1.6,
+      "fatPer100g": 0.9,
+      "carbsPer100g": 5.3,
+      "portions": [
+        {
+          "id": "combo_iced_latte_blueberry__p1",
+          "label": "1份",
+          "grams": 380,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_iced_latte_blueberry__p2",
+          "label": "半份",
+          "grams": 190,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_soymilk_corn",
+      "name": "套餐 · 豆浆配玉米",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 53,
+      "proteinPer100g": 3.1,
+      "fatPer100g": 1.5,
+      "carbsPer100g": 8.1,
+      "portions": [
+        {
+          "id": "combo_soymilk_corn__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_soymilk_corn__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_soymilk_sweet_potato",
+      "name": "套餐 · 豆浆配红薯",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 57,
+      "proteinPer100g": 3.0,
+      "fatPer100g": 1.4,
+      "carbsPer100g": 8.6,
+      "portions": [
+        {
+          "id": "combo_soymilk_sweet_potato__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_soymilk_sweet_potato__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_orange_juice_egg",
+      "name": "套餐 · 橙汁配水煮蛋",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 69,
+      "proteinPer100g": 3.2,
+      "fatPer100g": 2.4,
+      "carbsPer100g": 8.4,
+      "portions": [
+        {
+          "id": "combo_orange_juice_egg__p1",
+          "label": "1份",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_orange_juice_egg__p2",
+          "label": "半份",
+          "grams": 125,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_greek_yogurt_honey_walnut",
+      "name": "套餐 · 希腊酸奶蜂蜜核桃",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 142,
+      "proteinPer100g": 8.9,
+      "fatPer100g": 8.2,
+      "carbsPer100g": 9.2,
+      "portions": [
+        {
+          "id": "combo_greek_yogurt_honey_walnut__p1",
+          "label": "1份",
+          "grams": 170,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_greek_yogurt_honey_walnut__p2",
+          "label": "半份",
+          "grams": 85,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_icecream_strawberry",
+      "name": "套餐 · 冰淇淋配草莓",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 110,
+      "proteinPer100g": 1.9,
+      "fatPer100g": 5.1,
+      "carbsPer100g": 14.8,
+      "portions": [
+        {
+          "id": "combo_icecream_strawberry__p1",
+          "label": "1份",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_icecream_strawberry__p2",
+          "label": "半份",
+          "grams": 90,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_dark_chocolate_almond",
+      "name": "套餐 · 黑巧克力配杏仁",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 522,
+      "proteinPer100g": 11.5,
+      "fatPer100g": 38.5,
+      "carbsPer100g": 45.8,
+      "portions": [
+        {
+          "id": "combo_dark_chocolate_almond__p1",
+          "label": "1份",
+          "grams": 35,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_dark_chocolate_almond__p2",
+          "label": "半份",
+          "grams": 18,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_protein_bar_milk",
+      "name": "套餐 · 蛋白棒配牛奶",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 122,
+      "proteinPer100g": 8.8,
+      "fatPer100g": 4.6,
+      "carbsPer100g": 11.6,
+      "portions": [
+        {
+          "id": "combo_protein_bar_milk__p1",
+          "label": "1份",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_protein_bar_milk__p2",
+          "label": "半份",
+          "grams": 125,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_popcorn_diet_cola",
+      "name": "套餐 · 爆米花配无糖可乐",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 34,
+      "proteinPer100g": 1.2,
+      "fatPer100g": 0.4,
+      "carbsPer100g": 6.8,
+      "portions": [
+        {
+          "id": "combo_popcorn_diet_cola__p1",
+          "label": "1份",
+          "grams": 360,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_popcorn_diet_cola__p2",
+          "label": "半份",
+          "grams": 180,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_chips_diet_cola",
+      "name": "套餐 · 薯片配无糖可乐",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 46,
+      "proteinPer100g": 0.6,
+      "fatPer100g": 2.8,
+      "carbsPer100g": 4.8,
+      "portions": [
+        {
+          "id": "combo_chips_diet_cola__p1",
+          "label": "1份",
+          "grams": 360,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_chips_diet_cola__p2",
+          "label": "半份",
+          "grams": 180,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_crackers_cheddar",
+      "name": "套餐 · 苏打饼干配奶酪",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 414,
+      "proteinPer100g": 15.0,
+      "fatPer100g": 18.8,
+      "carbsPer100g": 45.4,
+      "portions": [
+        {
+          "id": "combo_crackers_cheddar__p1",
+          "label": "1份",
+          "grams": 50,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_crackers_cheddar__p2",
+          "label": "半份",
+          "grams": 25,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_whole_wheat_crackers_yogurt",
+      "name": "套餐 · 全麦饼干配酸奶",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 124,
+      "proteinPer100g": 6.2,
+      "fatPer100g": 3.7,
+      "carbsPer100g": 17.4,
+      "portions": [
+        {
+          "id": "combo_whole_wheat_crackers_yogurt__p1",
+          "label": "1份",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_whole_wheat_crackers_yogurt__p2",
+          "label": "半份",
+          "grams": 90,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_oatmeal_raisin",
+      "name": "套餐 · 燕麦粥配葡萄干",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 88,
+      "proteinPer100g": 2.6,
+      "fatPer100g": 1.4,
+      "carbsPer100g": 17.0,
+      "portions": [
+        {
+          "id": "combo_oatmeal_raisin__p1",
+          "label": "1份",
+          "grams": 270,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_oatmeal_raisin__p2",
+          "label": "半份",
+          "grams": 135,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_rice_cake_peanut_butter",
+      "name": "套餐 · 糙米饼配花生酱",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 477,
+      "proteinPer100g": 14.2,
+      "fatPer100g": 23.6,
+      "carbsPer100g": 56.1,
+      "portions": [
+        {
+          "id": "combo_rice_cake_peanut_butter__p1",
+          "label": "1份",
+          "grams": 35,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_rice_cake_peanut_butter__p2",
+          "label": "半份",
+          "grams": 18,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_coconut_water_banana",
+      "name": "套餐 · 椰子水配香蕉",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 36,
+      "proteinPer100g": 0.4,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 8.8,
+      "portions": [
+        {
+          "id": "combo_coconut_water_banana__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_coconut_water_banana__p2",
+          "label": "半份",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ]
+    },
+    {
+      "id": "combo_lemonade_strawberry",
+      "name": "套餐 · 柠檬水配草莓",
+      "aliases": [
+        "套餐",
+        "加餐",
+        "组合餐"
+      ],
+      "category": "COMBO",
+      "kcalPer100g": 42,
+      "proteinPer100g": 0.2,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 11.0,
+      "portions": [
+        {
+          "id": "combo_lemonade_strawberry__p1",
+          "label": "1份",
+          "grams": 400,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "combo_lemonade_strawberry__p2",
+          "label": "半份",
+          "grams": 200,
           "sortOrder": 1,
           "isDefault": false
         }
