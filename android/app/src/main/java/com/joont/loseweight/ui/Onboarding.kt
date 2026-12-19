@@ -522,7 +522,7 @@ private fun BodyPage(
         step = 2,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, onBack = onBack, enabled = canContinue) },
     ) {
-        BigNumberField("身高（cm）", height, onHeight, Modifier.fillMaxWidth())
+        BigNumberField("身高（cm）", height, onHeight, Modifier.fillMaxWidth(), decimal = true)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             BigNumberField("当前体重（kg）", weight, onWeight, Modifier.weight(1f), decimal = true)
@@ -841,7 +841,7 @@ private fun BigNumberField(label: String, value: String, onChange: (String) -> U
         BasicTextField(
             value = value,
             onValueChange = { raw ->
-                onChange(if (decimal) raw.filter { c -> c.isDigit() || c == '.' }.take(6) else raw.filter(Char::isDigit).take(3))
+                onChange(if (decimal) sanitizeDecimal(raw) else raw.filter(Char::isDigit).take(3))
             },
             textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 40.sp, color = Ink, lineHeight = 48.sp),
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
@@ -850,6 +850,15 @@ private fun BigNumberField(label: String, value: String, onChange: (String) -> U
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/** 最多三位整数 + 一个小数点 + 一位小数，例如 165.5。 */
+private fun sanitizeDecimal(raw: String): String {
+    val dot = raw.indexOf('.')
+    if (dot < 0) return raw.filter(Char::isDigit).take(3)
+    val whole = raw.take(dot).filter(Char::isDigit).take(3).ifEmpty { "0" }
+    val fraction = raw.drop(dot + 1).filter(Char::isDigit).take(1)
+    return "$whole.$fraction"
 }
 
 @Composable
