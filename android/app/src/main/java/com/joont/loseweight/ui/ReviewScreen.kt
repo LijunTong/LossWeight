@@ -84,14 +84,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconCircleButton(AppGlyph.ARROW_BACK, "返回", onClose, background = Paper, tint = Ink)
-                Spacer(Modifier.width(14.dp))
-                Text("本周回顾", style = MaterialTheme.typography.headlineMedium, color = Ink, fontSize = 27.sp, lineHeight = 33.sp)
-            }
+            PageHeader("本周回顾", onClose, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
             if (session == null || advice == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (s.reviewBusy) {

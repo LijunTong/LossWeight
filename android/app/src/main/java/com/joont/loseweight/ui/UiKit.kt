@@ -422,6 +422,16 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
 fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifier =
     this.shadow(elevation = elevation, shape = shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
 
+/** 二级页统一头部：圆底返回按钮 + 页面标题。各页只负责左右留白。 */
+@Composable
+fun PageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink)
+        Spacer(Modifier.width(12.dp))
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,

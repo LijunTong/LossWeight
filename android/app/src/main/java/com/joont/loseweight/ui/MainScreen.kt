@@ -1878,11 +1878,7 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink)
-                Spacer(Modifier.width(12.dp))
-                Text(sub.title, style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
-            }
+            PageHeader(sub.title, onBack)
             Spacer(Modifier.height(16.dp))
             when (sub) {
                 MeSub.PLAN -> PlanDetailScreen(s, onReview)

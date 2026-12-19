@@ -95,14 +95,7 @@ fun InfoScreen(
         )
     }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-            ) { AppIcon(AppGlyph.ARROW_BACK, Green700, Modifier.size(19.dp), 1.9.dp, contentDescription = "返回") }
-            Spacer(Modifier.width(6.dp))
-            Text(doc.title, color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
+        PageHeader(doc.title, onBack)
         Spacer(Modifier.height(12.dp))
         if (doc == InfoDoc.ABOUT) {
             UpdateVersionCard(updateCheck, updateWork, onCheckUpdate, onDownloadUpdate, onCancelDownload, onInstallUpdate)
