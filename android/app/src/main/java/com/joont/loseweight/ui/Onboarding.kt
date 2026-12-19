@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -47,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.LinkAnnotation
@@ -442,15 +446,9 @@ private fun IdentityPage(
         step = 1,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (validAge) onNext() }, enabled = validAge) },
     ) {
-        QingheField(
-            value = age,
-            onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
-            label = "年龄（周岁）",
-            keyboardType = KeyboardType.Number,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(22.dp))
-        Text("用于能量估算的生理性别", color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        AgeField(age, onAge)
+        Spacer(Modifier.height(26.dp))
+        Text("生理性别", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EnergySex.entries.forEach { option ->
@@ -459,7 +457,7 @@ private fun IdentityPage(
         }
         Spacer(Modifier.height(8.dp))
         Text("仅用于估算，不代表身份认同；不确定可选「暂不提供」。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(26.dp))
         QingheField(
             value = name,
             onValueChange = { onName(it.take(20)) },
@@ -467,6 +465,42 @@ private fun IdentityPage(
             placeholder = "例如：小禾",
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/** 年龄：一个大号衬线数字 + 加减步进，比普通输入框更像「回答一个问题」。 */
+@Composable
+private fun AgeField(age: String, onAge: (String) -> Unit) {
+    val value = age.toIntOrNull()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("年龄（周岁）", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
+            BasicTextField(
+                value = age,
+                onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
+                textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 44.sp, color = Ink, lineHeight = 52.sp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                cursorBrush = SolidColor(Amber),
+                modifier = Modifier.width(120.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AgeStepButton("−", enabled = value == null || value > 1) { onAge(((value ?: 1) - 1).coerceAtLeast(1).toString()) }
+            AgeStepButton("+", enabled = value == null || value < 120) { onAge(((value ?: 0) + 1).toString()) }
+        }
+    }
+}
+
+@Composable
+private fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (symbol == "+") "增加一岁" else "减少一岁" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 22.sp, fontWeight = FontWeight.Medium)
     }
 }
 
