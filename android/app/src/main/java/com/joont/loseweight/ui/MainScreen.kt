@@ -76,6 +76,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.backup.BackupCodec
+import com.joont.loseweight.data.ThemeMode
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.PlanEntity
@@ -1827,6 +1828,21 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     ) { Text("保存", color = AmberInk, style = AppText.Label, fontWeight = FontWeight.SemiBold) }
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+            MeCardHeader("外观")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.all.forEach { mode ->
+                    SelectPill(
+                        ThemeMode.label(mode),
+                        s.prefs.themeMode == mode,
+                        onClick = { vm.setThemeMode(mode) },
+                        modifier = Modifier.weight(1f),
+                        compact = true,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(14.dp))

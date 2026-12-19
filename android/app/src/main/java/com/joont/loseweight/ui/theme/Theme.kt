@@ -214,8 +214,7 @@ private val typography = Typography(
 )
 
 @Composable
-fun LoseWeightTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun LoseWeightTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colors = if (dark) DarkLwColors else LightLwColors
     CompositionLocalProvider(LocalLwColors provides colors) {
         MaterialTheme(

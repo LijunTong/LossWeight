@@ -665,59 +665,57 @@ private fun ColumnScope.CustomFoodForm(
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = AccentSoft, contentPadding = PaddingValues(14.dp)) {
-                Text("照着你手边的包装或食谱填", color = Green900, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                Spacer(Modifier.height(4.dp))
-                Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = InkSoft, fontSize = 12.sp, lineHeight = 18.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            QingheField(name, { name = it; error = null }, "食物名称", Modifier.fillMaxWidth(), placeholder = "例如：自制番茄牛肉汤")
+            Text("照着你手边的包装或食谱填", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            Spacer(Modifier.height(3.dp))
+            Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Spacer(Modifier.height(14.dp))
+            CompactField("名称", name, { name = it; error = null }, Modifier.fillMaxWidth(), placeholder = "例如：自制番茄牛肉汤")
             Spacer(Modifier.height(12.dp))
             SectionTitle("每 100 g 的营养")
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumberField("热量 kcal", kcal, { kcal = it; error = null }, Modifier.weight(1f))
-                NumberField("蛋白质 g", protein, { protein = it; error = null }, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactField("热量", kcal, { kcal = it; error = null }, Modifier.weight(1f), placeholder = "kcal", keyboardType = KeyboardType.Number)
+                CompactField("蛋白质", protein, { protein = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
             }
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumberField("脂肪 g", fat, { fat = it; error = null }, Modifier.weight(1f))
-                NumberField("碳水 g", carbs, { carbs = it; error = null }, Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CompactField("脂肪", fat, { fat = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
+                CompactField("碳水", carbs, { carbs = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
             }
             Spacer(Modifier.height(14.dp))
             SectionTitle("你常吃的一份是多少")
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                QingheField(portionLabel, { portionLabel = it; error = null }, "份量名称", Modifier.weight(1.1f), placeholder = "1 份 / 1 杯")
-                NumberField("这份多少 g", portionGrams, { portionGrams = it; error = null }, Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                CompactField("份量", portionLabel, { portionLabel = it; error = null }, Modifier.weight(1.1f), placeholder = "1 份 / 1 杯")
+                CompactField("克数", portionGrams, { portionGrams = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
             }
             Spacer(Modifier.height(10.dp))
-            NoteBox("只在你的手机里", "不联网也能搜到并记录它；之后更新食物库，不会删掉你的自定义食物。")
-            Spacer(Modifier.height(6.dp))
         }
         error?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
         }
         Spacer(Modifier.height(8.dp))
-        PrimaryButton(
-            "保存自定义食物",
-            onClick = {
-                val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams)
-                when (val result = CustomFoodRules.validate(draft)) {
-                    is CustomFoodValidation.Invalid -> error = result.message
-                    is CustomFoodValidation.Valid -> {
-                        if (foods.any { it.food.name.equals(result.values.name, ignoreCase = true) }) {
-                            error = "已有同名食物，可以直接搜索使用。"
-                        } else {
-                            error = null
-                            vm.addCustomFood(draft)
-                            onSaved(result.values.name)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            ConfirmButton(
+                "保存自定义食物",
+                onClick = {
+                    val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams)
+                    when (val result = CustomFoodRules.validate(draft)) {
+                        is CustomFoodValidation.Invalid -> error = result.message
+                        is CustomFoodValidation.Valid -> {
+                            if (foods.any { it.food.name.equals(result.values.name, ignoreCase = true) }) {
+                                error = "已有同名食物，可以直接搜索使用。"
+                            } else {
+                                error = null
+                                vm.addCustomFood(draft)
+                                onSaved(result.values.name)
+                            }
                         }
                     }
-                }
-            },
-            trailingArrow = false,
-        )
+                },
+            )
+        }
     }
 }
 
