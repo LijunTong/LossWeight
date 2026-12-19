@@ -49,6 +49,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -339,7 +344,12 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
             ) {
                 ScreeningCheck(readAgreed)
                 Spacer(Modifier.width(10.dp))
-                Text("我已阅读并同意《隐私政策》与《用户须知》", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    ConsentText(
+                        onPrivacy = { infoDoc = InfoDoc.PRIVACY },
+                        onNotice = { infoDoc = InfoDoc.NOTICE },
+                    )
+                }
             }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { noticeUnderstood = !noticeUnderstood },
@@ -348,17 +358,6 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                 ScreeningCheck(noticeUnderstood)
                 Spacer(Modifier.width(10.dp))
                 Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth().padding(start = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "隐私政策", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.PRIVACY }.padding(vertical = 8.dp),
-                )
-                Text("·", color = Faint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
-                Text(
-                    "用户须知", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable(role = Role.Button) { infoDoc = InfoDoc.NOTICE }.padding(vertical = 8.dp),
-                )
             }
             Spacer(Modifier.height(6.dp))
             PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
@@ -391,6 +390,20 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
             dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
         )
     }
+}
+
+@Composable
+private fun ConsentText(onPrivacy: () -> Unit, onNotice: () -> Unit) {
+    val linkStyle = TextLinkStyles(SpanStyle(color = Amber, fontWeight = FontWeight.Medium))
+    Text(
+        buildAnnotatedString {
+            append("我已阅读并同意")
+            withLink(LinkAnnotation.Clickable("privacy", linkStyle) { onPrivacy() }) { append("《隐私政策》") }
+            append("与")
+            withLink(LinkAnnotation.Clickable("notice", linkStyle) { onNotice() }) { append("《用户须知》") }
+        },
+        color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp,
+    )
 }
 
 @Composable
