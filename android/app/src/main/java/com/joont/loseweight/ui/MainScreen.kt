@@ -133,22 +133,12 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
     val infoSnackbar = remember { SnackbarHostState() }
-    val undoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
-    LaunchedEffect(s.message, s.canUndoWater) {
+    LaunchedEffect(s.message) {
         val message = s.message ?: return@LaunchedEffect
-        if (s.canUndoWater) {
-            val result = undoSnackbar.showSnackbar(
-                message = message,
-                actionLabel = "撤回",
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) vm.undoWater(s.today)
-        } else {
-            infoSnackbar.showSnackbar(message = message)
-        }
+        infoSnackbar.showSnackbar(message = message)
         vm.clearMessage()
     }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
@@ -265,12 +255,6 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
                 ) { data ->
                     Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp))
-                }
-                SnackbarHost(
-                    undoSnackbar,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.FloatingNavClearance).navigationBarsPadding(),
-                ) { data ->
-                    Snackbar(data, containerColor = Green900, contentColor = Color.White, actionColor = Lime, shape = RoundedCornerShape(16.dp))
                 }
             }
         },
