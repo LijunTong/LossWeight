@@ -1153,7 +1153,7 @@ private fun RecordScreen(
             if (isToday) {
                 Spacer(Modifier.width(6.dp))
                 Box(
-                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onExercise),
+                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).noRippleClickable(onClick = onExercise),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("＋ 添加", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
@@ -2476,7 +2476,7 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
                 if (minutes != null) {
                     Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.height(48.dp).clickable(enabled = onTime != null) { onTime?.invoke() },
+                        Modifier.height(48.dp).noRippleClickable(enabled = onTime != null) { onTime?.invoke() },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -2499,8 +2499,9 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
 /** 小号开关：视觉 34×20dp，外层 48dp 保留触控范围。 */
 @Composable
 private fun CompactSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Box(
-        Modifier.size(44.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        Modifier.size(44.dp).toggleable(value = checked, role = Role.Switch, indication = null, interactionSource = interaction, onValueChange = onCheckedChange),
         contentAlignment = Alignment.Center,
     ) {
         val thumbOffset by animateDpAsState(if (checked) 17.dp else 3.dp, label = "compactSwitchThumb")

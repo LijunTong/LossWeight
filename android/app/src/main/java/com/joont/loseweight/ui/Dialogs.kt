@@ -75,22 +75,22 @@ private fun DialogTitle(label: String, title: String) {
 private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = Modifier.heightIn(min = Dimens.ButtonHeight),
+        modifier = Modifier.heightIn(min = 40.dp),
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (danger) Danger else Amber, contentColor = Color.White,
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
         ),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-    ) { Text(text, fontSize = 13.5.sp, fontWeight = FontWeight.Bold) }
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
 }
 
 @Composable
 private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+        onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
 }
 
 @Composable
@@ -159,7 +159,7 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
         title = { DialogTitle("轻提醒", "提醒时间") },
         text = {
             Column {
-                QingheField(value, { value = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, "HH:mm", Modifier.fillMaxWidth(), placeholder = "07:30", isError = parsed != null && !allowed)
+                CompactField("时间", value, { value = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, Modifier.fillMaxWidth(), placeholder = "07:30")
                 Spacer(Modifier.height(8.dp))
                 Text(hint, color = if (parsed != null && !allowed) Danger else Muted, fontSize = 12.sp, lineHeight = 18.sp)
             }

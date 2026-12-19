@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -456,7 +458,7 @@ fun CompactButton(
     val contentColor = if (!enabled) Faint else if (filled) AmberInk else InkSoft
     Box(
         modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .noRippleClickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -472,6 +474,13 @@ fun CompactButton(
             Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
+}
+
+/** 去掉点击水波纹：小控件上默认的方形涟漪很突兀，只保留状态变化本身作为反馈。 */
+@Composable
+fun Modifier.noRippleClickable(enabled: Boolean = true, role: Role? = null, onClick: () -> Unit): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    return clickable(enabled = enabled, role = role, indication = null, interactionSource = interaction, onClick = onClick)
 }
 
 @Composable
