@@ -28,8 +28,8 @@ import com.joont.loseweight.R
 import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Green900
 import com.joont.loseweight.ui.theme.Green950
+import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.Lime
-import com.joont.loseweight.ui.theme.Paper
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -95,7 +95,7 @@ fun SplashScreen(reduceMotion: Boolean, onFinished: () -> Unit) {
                 fontSize = (88 - 30 * shrink).sp,
                 lineHeight = 112.sp,
                 fontWeight = FontWeight((900 - 500 * shrink).roundToInt()),
-                color = Paper,
+                color = Ink,
                 modifier = Modifier.graphicsLayer(scaleX = 1f - 0.14f * shrink),
             )
         }

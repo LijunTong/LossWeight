@@ -4,7 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -13,62 +13,73 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// 与 M0 原型 design/tokens.css 对齐的暖纸、松针绿视觉变量。
-val Bg = Color(0xFFEEF2E9)
-val BgDeep = Color(0xFFE4EADF)
-val Paper = Color(0xFFFFFDF7)
-val SurfaceSoft = Color(0xFFF7F6EE)
-val SurfaceSink = Color(0xFFEDF1E7)
-val Ink = Color(0xFF16261F)
-val InkSoft = Color(0xFF34463D)
-val Muted = Color(0xFF65756C)
-val Faint = Color(0xFF8C9991)
-val Line = Color(0xFFDCE4D9)
-val Hairline = Color(0x1A1B3A2D)
+// 「夜色琥珀」：与 design/v2/app.css 对齐的暗色视觉变量。
+// 近黑画布 + 琥珀强调 + 鼠尾草绿状态色；正文卡片保持实色，玻璃只留给浮层。
+val Bg = Color(0xFF111312)
+val BgDeep = Color(0xFF0B0D0C)
+val Paper = Color(0xFF171A18)
+val SurfaceSoft = Color(0xFF1B1E1C)
+val SurfaceSink = Color(0xFF202421)
+val Ink = Color(0xFFF2EFE6)
+val InkSoft = Color(0xFFCFCBBF)
+val Muted = Color(0xFF9A9D94)
+val Faint = Color(0xFF6E726B)
+val Line = Color(0xFF2A2D2B)
+val Hairline = Color(0x1AFFFFFF)
 
-val Green950 = Color(0xFF0E2E25)
-val Green900 = Color(0xFF143E33)
-val Green800 = Color(0xFF1B5041)
-val Green700 = Color(0xFF236654)
-val Green600 = Color(0xFF32806B)
-val Green100 = Color(0xFFDCEBE1)
-val Green50 = Color(0xFFEAF3EC)
+// 绿色仍用于品牌字标与「达标/安全」语义，但在暗色里整体提亮。
+val Green950 = Color(0xFF0B1512)
+val Green900 = Color(0xFF122019)
+val Green800 = Color(0xFF1A2F27)
+val Green700 = Color(0xFF2E5145)
+val Green600 = Color(0xFF4F8574)
+val Green100 = Color(0xFF20352D)
+val Green50 = Color(0xFF19241F)
 val Lime = Color(0xFFD8E8AB)
 val LimeStrong = Color(0xFFC5DD88)
 val LimeInk = Color(0xFF263D22)
 
-val Apricot = Color(0xFFEF9368)
-val ApricotStrong = Color(0xFFE47E50)
-val ApricotSoft = Color(0xFFFBE6D7)
-val ApricotInk = Color(0xFF8A4426)
-val Mist = Color(0xFFDBE8EA)
-val MistStrong = Color(0xFF9DC3C8)
-val MistInk = Color(0xFF2E5960)
-val Butter = Color(0xFFF4E7B8)
-val ButterInk = Color(0xFF6B531C)
-val Warning = Color(0xFFA8751F)
-val Danger = Color(0xFFB64A3D)
-val DangerSoft = Color(0xFFFBEBE7)
+val Apricot = Color(0xFFE58F6F)
+val ApricotStrong = Color(0xFFF0A176)
+val ApricotSoft = Color(0xFF3A241C)
+val ApricotInk = Color(0xFFF3C4A9)
+val Mist = Color(0xFF1E2E33)
+val MistStrong = Color(0xFF8FB8BF)
+val MistInk = Color(0xFFA9CDD3)
+val Butter = Color(0xFF3A3220)
+val ButterInk = Color(0xFFE8D49A)
+val Warning = Color(0xFFE0AE5E)
+val Danger = Color(0xFFE5806F)
+val DangerSoft = Color(0xFF3A211D)
 
-val Protein = Color(0xFF6FB39C)
-val ProteinDeep = Color(0xFF2F725F)
+val Protein = Color(0xFF8FD0BC)
+val ProteinDeep = Color(0xFF5FA994)
 val Carbs = Color(0xFFB9CF82)
-val CarbsDeep = Color(0xFF637D2E)
-val Fat = Color(0xFFEF9B72)
-val FatDeep = Color(0xFFA35632)
+val CarbsDeep = Color(0xFF8FA85A)
+val Fat = Color(0xFFEFA57D)
+val FatDeep = Color(0xFFC97A4E)
+
+// v2 品牌与语义色。
+val Amber = Color(0xFFF5B05B)
+val AmberDeep = Color(0xFFD98E3A)
+val AmberInk = Color(0xFF241A0C)
+val SageTint = Color(0xFFA8C6A0)
+val SageDeep = Color(0xFF7FA079)
+val Coral = Color(0xFFE58F6F)
 
 // 语义别名，供页面表达保持在同一套色彩里。
 val Pine = Green700
 val PineDeep = Green950
 val Leaf = Green600
-val Sage = Green100
+val Sage = SageTint
 val Cream = Bg
 val Clay = FatDeep
 val Sun = Color(0xFFF5D887)
-val CardShadow = Color(0x1F234235)
+val CardShadow = Color(0x66000000)
 
 val DisplayFont = FontFamily.Serif
 val UiFont = FontFamily.SansSerif
+val MonoFont = FontFamily.Monospace
 
 // 原生控件尺寸与形状：普通交互用明确圆角，胶囊留给标签、选择 chip 与悬浮底部导航。
 object Dimens {
@@ -95,17 +106,17 @@ object AppShapes {
     val FloatingNavIndicator = RoundedCornerShape(12.dp)
 }
 
-private val colors = lightColorScheme(
-    primary = Green700,
-    onPrimary = Color.White,
+private val colors = darkColorScheme(
+    primary = Amber,
+    onPrimary = AmberInk,
     primaryContainer = Green100,
-    onPrimaryContainer = Green950,
+    onPrimaryContainer = Ink,
     secondary = ApricotStrong,
-    onSecondary = Color.White,
+    onSecondary = AmberInk,
     secondaryContainer = ApricotSoft,
     onSecondaryContainer = ApricotInk,
     tertiary = MistInk,
-    onTertiary = Color.White,
+    onTertiary = Bg,
     tertiaryContainer = Mist,
     onTertiaryContainer = MistInk,
     background = Bg,
@@ -117,12 +128,12 @@ private val colors = lightColorScheme(
     outline = Line,
     outlineVariant = Hairline,
     error = Danger,
-    onError = Color.White,
+    onError = BgDeep,
     errorContainer = DangerSoft,
     onErrorContainer = Danger,
     surfaceContainer = Paper,
     surfaceContainerLow = SurfaceSoft,
-    surfaceContainerHigh = Paper,
+    surfaceContainerHigh = SurfaceSink,
 )
 
 private val typography = Typography(
@@ -174,7 +185,7 @@ private val typography = Typography(
 
 @Composable
 fun LoseWeightTheme(content: @Composable () -> Unit) {
-    // M0 只确认了浅色暖纸视觉；不强行把浅色图表反相成高对比深色。
+    // v2 统一为暗色「夜色琥珀」；不再提供浅色回退，避免两套视觉并行。
     MaterialTheme(
         colorScheme = colors,
         typography = typography,

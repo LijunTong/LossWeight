@@ -71,8 +71,8 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = if (splash) Green900.toArgb() else AndroidColor.TRANSPARENT
         window.navigationBarColor = if (splash) Green900.toArgb() else Bg.toArgb()
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !splash
-            isAppearanceLightNavigationBars = !splash
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
     }
 }

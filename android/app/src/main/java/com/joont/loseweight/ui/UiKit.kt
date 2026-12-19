@@ -314,7 +314,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
                 fontSize = (size.value * .5f).sp,
                 lineHeight = (size.value * .88f).sp,
                 fontWeight = FontWeight(850),
-                color = if (pale) Green900 else Paper,
+                color = if (pale) Green900 else Ink,
                 modifier = Modifier.graphicsLayer(scaleX = .86f),
             )
         }
@@ -333,7 +333,7 @@ fun SoftCard(
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Color.White.copy(alpha = .72f), shape)
+    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Hairline, shape)
     if (onClick != null) base = base.clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
@@ -348,7 +348,7 @@ fun PrimaryButton(
     leadingGlyph: AppGlyph? = null,
 ) {
     val shape = AppShapes.Control
-    val base = if (enabled) Brush.horizontalGradient(listOf(Green900, Green700)) else SolidColor(Color(0xFFD9E1D6))
+    val base = if (enabled) SolidColor(Amber) else SolidColor(SurfaceSink)
     Box(
         modifier
             .fillMaxWidth()
@@ -361,11 +361,11 @@ fun PrimaryButton(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (leadingGlyph != null) {
-                AppIcon(leadingGlyph, if (enabled) Color.White else Muted, Modifier.size(19.dp), 2.dp)
+                AppIcon(leadingGlyph, if (enabled) AmberInk else Faint, Modifier.size(19.dp), 2.dp)
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, color = if (enabled) Color.White else Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) Color.White else Muted, Modifier.size(18.dp)) }
+            Text(text, color = if (enabled) AmberInk else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) AmberInk else Faint, Modifier.size(18.dp)) }
         }
     }
 }
@@ -391,8 +391,8 @@ fun SecondaryButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) Green700 else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
-        Text(text, color = if (enabled) Green800 else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) SageTint else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
+        Text(text, color = if (enabled) InkSoft else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -403,25 +403,25 @@ fun SelectPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingGlyph: AppGlyph? = null,
-    leadingTint: Color = Green700,
+    leadingTint: Color = Amber,
     leadingFilled: Boolean = false,
     role: Role = Role.RadioButton,
 ) {
     val shape = RoundedCornerShape(12.dp)
-    val contentColor = if (selected) Color.White else InkSoft
+    val contentColor = if (selected) Amber else InkSoft
     Box(
         modifier
             .defaultMinSize(minHeight = Dimens.TouchMin)
             .clip(shape)
-            .background(if (selected) Green700 else Paper)
-            .then(if (selected) Modifier else Modifier.border(1.dp, Line, shape))
+            .background(if (selected) Color(0x24F5B05B) else Paper)
+            .border(1.dp, if (selected) Color(0x47F5B05B) else Line, shape)
             .selectable(selected = selected, role = role, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (leadingGlyph != null) {
-                AppIcon(leadingGlyph, if (selected) Color.White else leadingTint, Modifier.size(18.dp), isFilled = leadingFilled)
+                AppIcon(leadingGlyph, if (selected) Amber else leadingTint, Modifier.size(18.dp), isFilled = leadingFilled)
                 Spacer(Modifier.width(6.dp))
             }
             Text(
@@ -445,8 +445,8 @@ fun CompactButton(
     fillWidth: Boolean = false,
 ) {
     val shape = AppShapes.Compact
-    val background = if (!enabled) SurfaceSink else if (filled) Green800 else Paper
-    val contentColor = if (!enabled) Muted else if (filled) Color.White else Green800
+    val background = if (!enabled) SurfaceSink else if (filled) Amber else Paper
+    val contentColor = if (!enabled) Faint else if (filled) AmberInk else InkSoft
     Box(
         modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -517,11 +517,11 @@ fun QingheField(
             unfocusedTextColor = Ink,
             focusedContainerColor = Paper,
             unfocusedContainerColor = Paper,
-            focusedBorderColor = Green600,
+            focusedBorderColor = Amber,
             unfocusedBorderColor = Line,
-            focusedLabelColor = Green700,
+            focusedLabelColor = Amber,
             unfocusedLabelColor = Muted,
-            cursorColor = Green700,
+            cursorColor = Amber,
             errorBorderColor = Danger,
             errorContainerColor = Paper,
             errorLabelColor = Danger,
@@ -554,8 +554,8 @@ fun IconCircleButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    background: Color = Green800,
-    tint: Color = Color.White,
+    background: Color = Amber,
+    tint: Color = AmberInk,
     size: Dp = Dimens.IconButton,
 ) {
     val shape = CircleShape
