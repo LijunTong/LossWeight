@@ -891,12 +891,17 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                     val estimate = ExerciseCalculator.estimateKcal(selected!!.met, weight, m)
                     NoteBox("估算消耗约 $estimate kcal", "按体重 ${"%.1f".format(Locale.US, weight)} kg、目录 MET ${selected!!.met} 与时长估算。强度仅作记录，结果只是粗略值，不增加今日预算。")
                 } else if (!needsManual) {
-                    Text(if (weight == null) "请先记录体重或建立身体档案，再估算运动消耗。" else "选好运动与时长，就会看到本次的粗略消耗估算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    Text(
+                        if (weight == null) "请先记录体重或建立身体档案，再估算运动消耗。" else "选好运动与时长，就会看到本次的粗略消耗估算。",
+                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：晚饭后散步")
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Text("如有不适请停止运动，并咨询专业人士。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Spacer(Modifier.height(6.dp))
             }
         },
         confirmButton = {

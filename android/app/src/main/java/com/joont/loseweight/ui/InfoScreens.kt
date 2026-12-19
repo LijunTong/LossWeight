@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.update.UpdateWorkState
 import com.joont.loseweight.ui.theme.Amber
@@ -67,6 +68,7 @@ fun InfoScreen(
     onCancelDownload: (() -> Unit)? = null,
     onInstallUpdate: (() -> Unit)? = null,
 ) {
+    BackHandler(onBack = onBack)
     val sections: List<Pair<String, String>> = when (doc) {
         InfoDoc.PRIVACY -> listOf(
             "适用范围" to "本政策适用于 Android 应用「减肥」当前版本（${BuildConfig.VERSION_NAME}）。生效日期：2026 年 12 月 18 日。",
