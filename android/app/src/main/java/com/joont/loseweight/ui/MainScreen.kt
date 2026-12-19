@@ -461,23 +461,29 @@ private fun NavGlyphIcon(tab: MainTab, tint: Color, modifier: Modifier = Modifie
             MainTab.TODAY -> {
                 drawPath(path(4.5f, 10.6f, 12f, 4.2f, 19.5f, 10.6f), tint, style = stroke)
                 drawPath(path(6f, 9.4f, 6f, 19.6f, 18f, 19.6f, 18f, 9.4f), tint, style = stroke)
-                drawPath(path(10f, 19.6f, 10f, 14.4f, 14f, 14.4f, 14f, 19.6f), tint, style = stroke)
+                drawRoundRect(
+                    tint, topLeft = Offset(u * 10f, u * 14.4f), size = Size(u * 4f, u * 5.2f),
+                    cornerRadius = CornerRadius(u * 1f, u * 1f),
+                )
             }
             MainTab.RECORD -> {
                 drawRoundRect(
                     tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
                     cornerRadius = CornerRadius(u * 3f, u * 3f), style = stroke,
                 )
-                drawLine(tint, Offset(u * 8.5f, u * 8.5f), Offset(u * 15.5f, u * 8.5f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 8.5f, u * 12f), Offset(u * 15.5f, u * 12f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 8.5f, u * 15.5f), Offset(u * 12.5f, u * 15.5f), stroke.width, StrokeCap.Round)
+                drawCircle(tint, u * 1.1f, Offset(u * 9f, u * 9f))
+                drawCircle(tint, u * 1.1f, Offset(u * 9f, u * 13f))
+                drawLine(tint, Offset(u * 12f, u * 9f), Offset(u * 16f, u * 9f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(u * 12f, u * 13f), Offset(u * 16f, u * 13f), stroke.width, StrokeCap.Round)
+                drawLine(tint, Offset(u * 8.5f, u * 17f), Offset(u * 14.5f, u * 17f), stroke.width, StrokeCap.Round)
             }
             MainTab.TREND -> {
                 drawPath(path(4f, 18.5f, 9.4f, 13f, 12.9f, 16f, 20f, 8.2f), tint, style = stroke)
                 drawPath(path(15.4f, 8.2f, 20f, 8.2f, 20f, 12.8f), tint, style = stroke)
+                drawCircle(tint, u * 1.6f, Offset(u * 12.9f, u * 16f))
             }
             MainTab.ME -> {
-                drawCircle(tint, u * 3.4f, Offset(u * 12f, u * 8f), style = stroke)
+                drawCircle(tint, u * 3.4f, Offset(u * 12f, u * 8f))
                 val shoulders = Path().apply {
                     moveTo(u * 5f, u * 19.8f)
                     cubicTo(u * 5.6f, u * 16.2f, u * 8.5f, u * 14.2f, u * 12f, u * 14.2f)
