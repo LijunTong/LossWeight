@@ -700,7 +700,6 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
         else -> "第 $week 周"
     }
     val remaining = plan.targetKcal - consumed
-    val usedFraction = consumed.toFloat() / plan.targetKcal.coerceAtLeast(1)
     val shape = RoundedCornerShape(20.dp)
     Box(
         Modifier.fillMaxWidth().softShadow(shape, 14.dp).clip(shape)
@@ -738,7 +737,9 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                BudgetRing(usedFraction)
+                BudgetRing(MealType.entries.map { meal ->
+                    entries.filter { it.mealType == meal.name }.sumOf { it.kcal }.toFloat() / plan.targetKcal.coerceAtLeast(1)
+                })
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -746,8 +747,41 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                 MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
                 MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
             }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
+            Spacer(Modifier.height(10.dp))
+            WeekIntakeBars(s, plan)
         }
     }
+}
+
+/** 本周七天摄入柱：今日高亮，没记录的那天画一条短线。 */
+@Composable
+private fun WeekIntakeBars(s: AppUiState, plan: PlanEntity) {
+    val weekStart = s.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val labels = listOf("一", "二", "三", "四", "五", "六", "日")
+    val days = (0..6).map { weekStart.plusDays(it.toLong()) }
+    val kcalByDay = days.map { d -> s.entries.filter { it.loggedEpochDay == d.toEpochDay() }.sumOf { it.kcal } }
+    val max = maxOf(kcalByDay.maxOrNull() ?: 0, plan.targetKcal).coerceAtLeast(1)
+    val todayEpoch = s.today.toEpochDay()
+    MiniBars(
+        bars = days.mapIndexed { i, d ->
+            MiniBar(
+                label = labels[i],
+                valueLabel = when {
+                    kcalByDay[i] > 0 -> formatKcal(kcalByDay[i])
+                    d.toEpochDay() <= todayEpoch -> "休"
+                    else -> ""
+                },
+                fraction = kcalByDay[i].toFloat() / max,
+                highlight = d == s.today,
+                rest = kcalByDay[i] == 0,
+            )
+        },
+        trackHeight = 44.dp,
+        barColor = Color.White.copy(alpha = .22f),
+        restColor = Muted.copy(alpha = .35f),
+    )
 }
 
 @Composable
@@ -796,14 +830,15 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
 }
 
 @Composable
-private fun BudgetRing(fraction: Float) {
-    val percent = ((fraction.coerceAtLeast(0f) * 100f) + .5f).toInt()
-    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(Line, -90f, 360f, false, style = stroke)
-            if (fraction > 0f) drawArc(Amber, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = stroke)
-        }
+private fun BudgetRing(segments: List<Float>) {
+    val used = segments.sum().coerceIn(0f, 1f)
+    val percent = ((used * 100f) + .5f).toInt()
+    SegmentedRing(
+        fractions = segments,
+        colors = listOf(Amber, ApricotStrong, MistStrong, ButterInk),
+        modifier = Modifier.size(72.dp),
+        strokeWidth = 6.dp,
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$percent%", color = Ink, fontFamily = DisplayFont, style = AppText.Title, fontWeight = FontWeight.Medium)
             Text("已用", color = Muted, style = AppText.Micro)
