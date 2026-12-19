@@ -99,7 +99,6 @@ const ACTIVITIES = [
 const QUESTIONS = [
   { id: 'organ', q: '过去 12 个月，医生说过你的心脏、肾脏或肝脏有问题吗？', hint: '比如心律不齐、肾功能异常、肝病。', short: '心脏 / 肾脏 / 肝脏相关问题' },
   { id: 'ed', q: '你有没有过进食障碍，或正在接受相关治疗？', hint: '比如暴食、催吐、厌食。', short: '进食障碍相关经历' },
-  { id: 'pregnant', q: '你现在怀孕或哺乳吗？', hint: '这段时间的热量需求不一样，需要医生一起看。', short: '怀孕或哺乳' },
 ];
 
 /* ---------- 状态 ---------- */
@@ -272,24 +271,14 @@ function tabbar(route) {
   </nav>`;
 }
 
-const BOWL = `<svg viewBox="0 0 220 160" fill="none" aria-hidden="true">
-  <path d="M30 78h160c0 44-36 72-80 72S30 122 30 78Z" stroke="#f5b05b" stroke-width="1.4"/>
-  <path d="M52 78c0 34 14 56 30 66" stroke="rgba(245,176,91,.32)" stroke-width="1"/>
-  <path d="M168 78c0 34-14 56-30 66" stroke="rgba(245,176,91,.32)" stroke-width="1"/>
-  <path d="M84 60c-8-12 6-18 0-30M110 62c-8-14 8-20 0-34M136 60c-8-12 6-18 0-30" stroke="rgba(242,239,230,.4)" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M172 52c14-10 26-6 30 4-12 6-24 4-30-4Z" fill="rgba(168,198,160,.5)"/>
-  <path d="M172 52c6 4 10 10 10 18" stroke="rgba(168,198,160,.75)" stroke-width="1.2"/>
-</svg>`;
-
 /* ---------- 欢迎 ---------- */
 function welcome() {
   return `<div class="screen"><div class="welcome">
-    <div class="welcome-top"><span class="mark">减</span><span class="welcome-meta">本地优先 · 无账号</span></div>
-    <div class="welcome-art">${BOWL}</div>
+    <div class="welcome-top"><span class="mark">减</span></div>
+    <div class="welcome-art"><img class="brand-logo" src="logo.svg" alt="减肥" width="108" height="108"></div>
     <div class="welcome-copy">
       <p class="eyebrow">一本会算账的减肥手账</p>
       <h1 class="display">好好吃饭，<br><em>慢慢变轻。</em></h1>
-      <p class="lead">不催你，也不吓你。先记录，再一起看懂。</p>
     </div>
     <div class="welcome-actions">
       <a class="btn btn-primary" href="#/screening">开始，先认识你</a>
@@ -332,13 +321,25 @@ function screeningResult() {
   const risky = riskyAnswers();
   return `<div class="screen">
     ${head('筛查结果')}
-    <div class="result-art">${ICON.shield}</div>
-    <h2 class="h2">先别急着减。<br>让医生先看一眼。</h2>
-    <p class="lead">你选了「有」或「不确定」的项目。这不代表一定有问题，只是现在更需要专业的人帮你判断。</p>
-    <ul class="reason-list">
-      ${risky.length ? risky.map((q) => `<li>${q.short}</li>`).join('') : '<li>筛查还没完成</li>'}
-    </ul>
-    <p class="lead">我们不会为你生成减脂计划。你可以先只记录饮食和体重，等确认后再回来。</p>
+
+    <div class="result-hero">
+      <span class="result-icon">${ICON.shield}</span>
+      <p class="eyebrow">先照顾好自己</p>
+      <h2 class="h2">先别急着减。<br>让医生先看一眼。</h2>
+      <p class="lead">你选了「有」或「不确定」的项目。这不代表一定有问题，只是现在更需要专业的人帮你判断。</p>
+    </div>
+
+    <div class="card reason-card">
+      <div class="card-head"><b>需要留意的项目</b><span>${risky.length} 项</span></div>
+      <ul class="reason-list">
+        ${risky.length ? risky.map((q) => `<li><span class="dot"></span><span>${q.short}</span></li>`).join('') : '<li><span class="dot"></span><span>筛查还没完成</span></li>'}
+      </ul>
+    </div>
+
+    <div class="card note-card">
+      <p>我们不会为你生成减脂计划。你可以先只记录饮食和体重，等确认后再回来。</p>
+    </div>
+
     <div class="screening-foot">
       <button class="btn btn-primary" data-action="record-mode">先仅记录</button>
       <button class="btn btn-quiet" data-action="screening-restart">返回，重新回答</button>
@@ -365,6 +366,13 @@ function setup() {
         <div class="seg" data-seg="sex">
           ${[['female', '女'], ['male', '男'], ['none', '不选']].map(([v, l]) => `<button type="button" data-value="${v}" class="${p.sex === v ? 'on' : ''}">${l}</button>`).join('')}
         </div>
+      </div>
+      <div class="field" id="preg-field" ${p.sex === 'female' ? '' : 'hidden'}>
+        <label class="check-row">
+          <input type="checkbox" id="f-pregnant" ${p.pregnant ? 'checked' : ''}>
+          <span>怀孕或哺乳中</span>
+        </label>
+        <p class="hint" id="preg-hint" ${p.pregnant ? '' : 'hidden'}>这期间不生成减脂计划，只做记录；热量需求请和医生确认。</p>
       </div>
       <div class="grid-2">
         <div class="field"><label for="f-age">年龄</label><input class="input" id="f-age" inputmode="numeric" placeholder="28" value="${esc(val(p.age))}"></div>
@@ -1013,7 +1021,7 @@ function nextQuestion() {
 function startRecordMode() {
   state.mode = 'record';
   state.onboarded = true;
-  state.profile = state.profile || { name: '你', sex: 'none', age: null, height: null, weight: null, goal: null, activity: 'light' };
+  state.profile = state.profile || { name: '你', sex: 'none', age: null, height: null, weight: null, goal: null, activity: 'light', pregnant: false };
   state.plan = null;
   saveState();
   go('today');
@@ -1209,13 +1217,14 @@ function submitSetup() {
   const goal = Number($('#f-goal').value);
   const sex = ($('[data-seg="sex"] .on') && $('[data-seg="sex"] .on').dataset.value) || 'none';
   const activity = ($('[data-seg="activity"] .on') && $('[data-seg="activity"] .on').dataset.value) || 'light';
+  const pregnant = sex === 'female' && !!($('#f-pregnant') && $('#f-pregnant').checked);
 
   const problems = [];
   if (!(age >= 16 && age <= 80)) problems.push('年龄填 16–80 之间');
   if (!(height >= 130 && height <= 210)) problems.push('身高填 130–210 cm');
   if (!(weight >= 40 && weight <= 200)) problems.push('体重填 40–200 kg');
   if (!(goal >= 35 && goal <= 200)) problems.push('目标体重填 35–200 kg');
-  if (!problems.length && goal >= weight) problems.push('目标体重需要低于当前体重，或先去咨询医生');
+  if (!problems.length && !pregnant && goal >= weight) problems.push('目标体重需要低于当前体重，或先去咨询医生');
 
   if (problems.length) {
     err.hidden = false;
@@ -1223,13 +1232,36 @@ function submitSetup() {
     return;
   }
 
-  state.profile = { name, sex, age, height, weight, goal, activity };
-  state.plan = calcPlan(state.profile);
+  state.profile = { name, sex, age, height, weight, goal, activity, pregnant };
   state.onboarded = true;
-  state.mode = 'plan';
   upsertWeight(weight);
+
+  if (pregnant) {
+    state.plan = null;
+    state.mode = 'record';
+    saveState();
+    go('today');
+    toast('已按记录模式开始');
+    return;
+  }
+
+  state.plan = calcPlan(state.profile);
+  state.mode = 'plan';
   saveState();
   go('plan');
+}
+
+function syncPregnancyUI() {
+  const field = $('#preg-field');
+  const box = $('#f-pregnant');
+  const hint = $('#preg-hint');
+  const submit = $('#setup-form button[type="submit"]');
+  if (!field || !box) return;
+  const sex = ($('[data-seg="sex"] .on') && $('[data-seg="sex"] .on').dataset.value) || 'none';
+  field.hidden = sex !== 'female';
+  if (field.hidden) box.checked = false;
+  if (hint) hint.hidden = !box.checked;
+  if (submit) submit.textContent = box.checked ? '先按记录模式开始' : '算出我的计划';
 }
 
 function submitExercise() {
@@ -1306,6 +1338,11 @@ function afterRender(route) {
     const input = $('#ex-min');
     if (input) input.addEventListener('input', updateExPreview);
   }
+  if (route === 'setup') {
+    syncPregnancyUI();
+    const box = $('#f-pregnant');
+    if (box) box.addEventListener('change', syncPregnancyUI);
+  }
 }
 
 /* ---------- 事件 ---------- */
@@ -1319,6 +1356,7 @@ app.addEventListener('click', (e) => {
   const segBtn = e.target.closest('[data-seg] [data-value]');
   if (segBtn) {
     $$('button', segBtn.parentElement).forEach((b) => b.classList.toggle('on', b === segBtn));
+    syncPregnancyUI();
     return;
   }
 

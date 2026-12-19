@@ -397,8 +397,14 @@ svg { display: block; }
 .row-del .ico { width: 16px; height: 16px; }
 
 /* ---------- 表单 ---------- */
+[hidden] { display: none !important; }
+
 .field { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .field > label { font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.field .hint { font-size: 11.5px; line-height: 1.65; color: var(--faint); }
+
+.check-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
+.check-row input { width: 18px; height: 18px; margin: 0; accent-color: var(--amber); }
 
 .input {
   width: 100%;
@@ -477,13 +483,11 @@ svg { display: block; }
 .welcome { min-height: 100%; display: flex; flex-direction: column; padding: 10px 0 4px; }
 .welcome-top { display: flex; align-items: center; gap: 10px; }
 .welcome-top .mark { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(245, 176, 91, .4); border-radius: 13px; color: var(--amber); font-family: var(--font-display); font-size: 19px; }
-.welcome-meta { font: 500 9.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 
 .welcome-art { flex: 1; display: grid; place-items: center; min-height: 180px; padding: 20px 0; }
-.welcome-art svg { width: 82%; max-width: 300px; height: auto; }
+.welcome-art .brand-logo { width: 118px; height: 118px; border-radius: 26px; box-shadow: 0 34px 64px -30px rgba(0, 0, 0, .9); }
 
 .welcome-copy .display { margin-top: 12px; font-size: 38px; line-height: 1.22; }
-.welcome-copy .lead { max-width: 290px; }
 
 .welcome-actions { margin-top: 26px; display: flex; flex-direction: column; gap: 8px; }
 .privacy { margin-top: 8px; text-align: center; font-size: 10px; line-height: 1.6; color: var(--faint); }
@@ -519,16 +523,24 @@ svg { display: block; }
 .option.on .mark { border-color: var(--amber); background: var(--amber); color: var(--amber-ink); }
 .option .mark .ico { width: 12px; height: 12px; stroke-width: 2.4; }
 
-.screening-foot { margin-top: 20px; }
+.screening-foot { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
 
 /* 筛查结果 */
-.result-art { width: 76px; height: 76px; margin: 18px 0 4px; display: grid; place-items: center; border-radius: 24px; border: 1px solid rgba(245, 176, 91, .3); background: rgba(245, 176, 91, .08); color: var(--amber); }
-.result-art .ico { width: 32px; height: 32px; stroke-width: 1.4; }
+.result-hero { padding: 22px 0 18px; }
+.result-icon { width: 46px; height: 46px; margin-bottom: 16px; display: grid; place-items: center; border-radius: 15px; border: 1px solid rgba(168, 198, 160, .3); background: rgba(168, 198, 160, .12); color: var(--sage); }
+.result-icon .ico { width: 22px; height: 22px; stroke-width: 1.5; }
+.result-hero .eyebrow { margin-bottom: 10px; }
+.result-hero .h2 { font-size: 26px; line-height: 1.45; }
+.result-hero .lead { margin-top: 12px; }
 
-.reason-list { margin: 18px 0 0; padding: 0; list-style: none; }
-.reason-list li { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
-.reason-list li:last-child { border-bottom: 0; }
-.reason-list li::before { content: "·"; color: var(--amber); }
+.reason-card { margin-top: 2px; }
+.reason-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.reason-list li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); }
+.reason-list li:last-child { border-bottom: 0; padding-bottom: 2px; }
+.reason-list .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+
+.note-card { margin-top: 10px; border-color: rgba(245, 176, 91, .16); background: rgba(245, 176, 91, .06); }
+.note-card p { font-size: 12px; line-height: 1.8; color: var(--ink-soft); }
 
 /* ---------- 计划 ---------- */
 .plan-hero {
