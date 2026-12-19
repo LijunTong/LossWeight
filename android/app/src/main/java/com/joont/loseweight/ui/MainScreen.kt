@@ -1049,24 +1049,34 @@ private fun MealEntryRow(
     onManageDelete: (() -> Unit)?,
     onManageEdit: (() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = if (compact) 1.dp else 3.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
-                Spacer(Modifier.height(1.dp))
-                Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, style = AppText.Label)
-            }
-            Text("${e.kcal} kcal", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.Medium)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = if (compact) 3.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
+            Spacer(Modifier.height(1.dp))
+            Text("${if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)} g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g", color = Muted, style = AppText.Label)
         }
-        if (onManageEdit != null || onManageDelete != null) {
-            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (onManageEdit != null) CompactButton("编辑", onClick = onManageEdit)
-                if (onManageDelete != null) {
-                    if (onManageEdit != null) Spacer(Modifier.width(2.dp))
-                    DangerCompactButton("删除", onClick = onManageDelete)
-                }
-            }
+        if (onManageEdit != null) LedgerAction("编辑", InkSoft) { onManageEdit() }
+        if (onManageDelete != null) {
+            Spacer(Modifier.width(4.dp))
+            LedgerAction("删除", Danger, filled = true) { onManageDelete() }
         }
+    }
+}
+
+@Composable
+private fun LedgerAction(text: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
+            .background(if (filled) color.copy(alpha = .10f) else Color.Transparent)
+            .then(if (filled) Modifier else Modifier.border(1.dp, Line, RoundedCornerShape(9.dp)))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = color, style = AppText.Micro, fontWeight = FontWeight.Medium)
     }
 }
 
