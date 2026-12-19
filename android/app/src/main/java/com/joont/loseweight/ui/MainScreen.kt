@@ -1174,9 +1174,9 @@ private fun RecordScreen(
                                 }
                                 if (!managingExercise) Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
                                 if (managingExercise) {
-                                    CompactButton("编辑", { onEditExercise(e.id) })
+                                    LedgerAction("编辑", InkSoft) { onEditExercise(e.id) }
                                     Spacer(Modifier.width(4.dp))
-                                    DangerCompactButton("删除", onClick = { onDeleteExercise(e.id) })
+                                    LedgerAction("删除", Danger, filled = true) { onDeleteExercise(e.id) }
                                 }
                             }
                         }
