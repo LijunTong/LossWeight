@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -60,6 +63,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1779,19 +1784,22 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 InfoLinkRow("步数", AppGlyph.TREND, "只作为活动目标，不折成热量", trailingText = "${s.prefs.stepGoal} 步") { editingGoals = true }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QingheField(waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "饮水 ml", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
-                    QingheField(stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "每日步数", Modifier.weight(1f), keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                    CompactGoalField("饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.weight(1f))
+                    CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
-                SecondaryButton(
-                    "保存目标",
-                    onClick = {
-                        vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal)
-                        editingGoals = false
-                    },
-                    leadingGlyph = AppGlyph.CHECK,
-                )
-                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        Modifier.height(32.dp).clip(RoundedCornerShape(50)).background(Amber)
+                            .clickable(role = Role.Button) {
+                                vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal)
+                                editingGoals = false
+                            }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("保存", color = AmberInk, style = AppText.Label, fontWeight = FontWeight.SemiBold) }
+                }
+                Spacer(Modifier.height(10.dp))
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -2441,6 +2449,29 @@ private fun MeRecordCard(
                 CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
                 CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactGoalField(label: String, value: String, onValue: (String) -> Unit, suffix: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, color = Muted, style = AppText.Micro)
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp)).background(SurfaceSoft).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValue,
+                textStyle = TextStyle(fontSize = 15.sp, color = Ink, fontWeight = FontWeight.Medium),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                cursorBrush = SolidColor(Amber),
+                modifier = Modifier.weight(1f),
+            )
+            Text(suffix, color = Muted, style = AppText.Micro)
         }
     }
 }
