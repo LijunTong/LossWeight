@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +29,6 @@ import com.joont.loseweight.R
 import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Green900
 import com.joont.loseweight.ui.theme.Green950
-import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.Lime
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -95,7 +95,7 @@ fun SplashScreen(reduceMotion: Boolean, onFinished: () -> Unit) {
                 fontSize = (88 - 30 * shrink).sp,
                 lineHeight = 112.sp,
                 fontWeight = FontWeight((900 - 500 * shrink).roundToInt()),
-                color = Ink,
+                color = Color(0xFFFFFDF7),
                 modifier = Modifier.graphicsLayer(scaleX = 1f - 0.14f * shrink),
             )
         }

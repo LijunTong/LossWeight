@@ -297,7 +297,11 @@ fun AppIcon(
  */
 @Composable
 fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
-    val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Green600, Green900))
+    // 品牌标始终是深松绿底 + 浅色字，不跟随主题，避免浅色模式下「肥」融进底色。
+    val brandPine = Color(0xFF143E33)
+    val brandLime = Color(0xFFD8E8AB)
+    val brandCream = Color(0xFFFFFDF7)
+    val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Color(0xFF1E5A4A), brandPine))
     Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
@@ -306,7 +310,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
                 fontSize = (size.value * .4f).sp,
                 lineHeight = (size.value * .88f).sp,
                 fontWeight = FontWeight(350),
-                color = if (pale) Green900 else Lime,
+                color = if (pale) Green900 else brandLime,
             )
             Text(
                 stringResource(R.string.splash_fei),
@@ -314,7 +318,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
                 fontSize = (size.value * .5f).sp,
                 lineHeight = (size.value * .88f).sp,
                 fontWeight = FontWeight(850),
-                color = if (pale) Green900 else Ink,
+                color = if (pale) Green900 else brandCream,
                 modifier = Modifier.graphicsLayer(scaleX = .86f),
             )
         }
