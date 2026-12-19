@@ -522,12 +522,12 @@ private fun BodyPage(
         step = 2,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, onBack = onBack, enabled = canContinue) },
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumField("身高 cm", height, onHeight, Modifier.weight(1f))
-            NumField("当前体重 kg", weight, onWeight, Modifier.weight(1f))
+        BigNumberField("身高（cm）", height, onHeight, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            BigNumberField("当前体重（kg）", weight, onWeight, Modifier.weight(1f), decimal = true)
+            BigNumberField("目标体重（kg）", goal, onGoal, Modifier.weight(1f), decimal = true)
         }
-        Spacer(Modifier.height(10.dp))
-        NumField("目标体重 kg", goal, onGoal, Modifier.fillMaxWidth())
         if (bodyError != null) {
             Spacer(Modifier.height(14.dp))
             InfoCard("再核对一下", bodyError)
@@ -560,17 +560,25 @@ private fun LifestylePage(
         ActivityLevel.entries.forEach { level ->
             val selected = activity == level
             SoftCard(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = if (selected) Amber.copy(alpha = .10f) else Paper,
                 onClick = { onActivity(level) },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(level.label, fontWeight = FontWeight.SemiBold, color = InkSoft, fontSize = 14.sp)
+                        Text(level.label, fontWeight = FontWeight.SemiBold, color = if (selected) Ink else InkSoft, fontSize = 15.sp)
                         Text(level.description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth(.7f).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Line)) {
+                            Box(
+                                Modifier.fillMaxWidth(((level.factor - 1.1) / 0.8).toFloat()).height(3.dp)
+                                    .clip(RoundedCornerShape(2.dp)).background(if (selected) Amber else Muted.copy(alpha = .55f)),
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(12.dp))
                     Box(
                         Modifier.size(22.dp).clip(CircleShape).background(if (selected) Amber else SurfaceSink),
                         contentAlignment = Alignment.Center,
@@ -827,14 +835,21 @@ private val LocalVm = androidx.compose.runtime.staticCompositionLocalOf<LoseWeig
 fun ProvideVm(vm: LoseWeightViewModel, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVm provides vm, content = content)
 
 @Composable
-private fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    QingheField(
-        value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' }.take(6)) },
-        label = label,
-        keyboardType = KeyboardType.Decimal,
-        modifier = modifier,
-    )
+private fun BigNumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = false) {
+    Column(modifier) {
+        Text(label, color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
+        BasicTextField(
+            value = value,
+            onValueChange = { raw ->
+                onChange(if (decimal) raw.filter { c -> c.isDigit() || c == '.' }.take(6) else raw.filter(Char::isDigit).take(3))
+            },
+            textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 40.sp, color = Ink, lineHeight = 48.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            singleLine = true,
+            cursorBrush = SolidColor(Amber),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
