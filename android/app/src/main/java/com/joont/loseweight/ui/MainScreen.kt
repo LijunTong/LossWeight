@@ -577,11 +577,13 @@ private fun TodayScreen(
             }
         } else {
             BudgetCard(s, plan, entries, consumed)
-            Spacer(Modifier.height(9.dp))
-            NextMealCard(plan, entries, consumed, onFood)
         }
         Spacer(Modifier.height(9.dp))
         TodayStatusStrip(s, water, exercises, onRecord)
+        if (plan != null) {
+            Spacer(Modifier.height(9.dp))
+            NextMealCard(plan, entries, consumed, onFood)
+        }
         Spacer(Modifier.height(9.dp))
         MealOverviewCard(entries, onFood, onRecord)
         Spacer(Modifier.height(20.dp))
@@ -788,7 +790,7 @@ private fun BudgetRing(segments: List<Float>) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("$percent%", color = Ink, fontFamily = DisplayFont, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Text("已用", color = Muted, style = AppText.Micro)
+            Text("摄入", color = Muted, style = AppText.Micro)
         }
     }
 }
