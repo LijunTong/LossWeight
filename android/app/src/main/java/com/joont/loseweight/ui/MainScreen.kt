@@ -116,7 +116,7 @@ enum class MainTab(val label: String) {
 private data class DeleteRequest(val title: String, val message: String, val onConfirm: () -> Unit)
 
 private enum class MeSub(val title: String) {
-    DATA("数据"), PRIVACY("隐私提醒"), PLAN("计划详情"),
+    DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"),
 }
 
 @Composable
@@ -1804,9 +1804,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             MeCardHeader("数据与提醒")
             InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传") { onSub(MeSub.DATA) }
             HairlineDivider()
-            InfoLinkRow("导出明细", AppGlyph.IMPORT, "饮食 / 体重 / 腰围 / 饮水") { onSub(MeSub.DATA) }
-            HairlineDivider()
-            InfoLinkRow("隐私提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.PRIVACY) }
+            InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.REMINDERS) }
         }
         Spacer(Modifier.height(14.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
@@ -1932,28 +1930,47 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                         if (uri != null) vm.pickBackup(uri)
                     }
-                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
-                        Text("备份与恢复", color = Ink, fontWeight = FontWeight.Bold, style = AppText.Emphasis)
+                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
+                        Text("备份与恢复", color = Ink, fontWeight = FontWeight.Bold, style = AppText.Subtitle)
                         Spacer(Modifier.height(4.dp))
-                        Text("导出的完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。数据只保存在这台手机上，请把备份文件像健康记录一样妥善保管。", color = Muted, style = AppText.Subtitle)
+                        Text("完整备份包含档案、计划、记录与设置；恢复前会校验文件并显示内容摘要。数据只保存在这台手机上。", color = Muted, style = AppText.Subtitle)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                             PrimaryButton("导出备份", onClick = { exportLauncher.launch(vm.suggestedBackupFileName()) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, trailingArrow = false, leadingGlyph = AppGlyph.EXPORT)
                             SecondaryButton("从备份恢复", onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, modifier = Modifier.weight(1f), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.IMPORT)
                         }
-                        Spacer(Modifier.height(9.dp))
-                        SecondaryButton("导出明细 CSV", onClick = { csvLauncher.launch(vm.suggestedCsvFileName()) }, modifier = Modifier.fillMaxWidth(), enabled = !s.backupBusy && !s.loading, leadingGlyph = AppGlyph.EXPORT)
-                        Spacer(Modifier.height(7.dp))
-                        Text("明细包未加密，内含饮食、运动、体重、腰围四份带中文表头的表格，只用于自行分析，不能导回恢复。", color = Muted, style = AppText.Subtitle)
                         if (s.backupBusy) { Spacer(Modifier.height(8.dp)); Text("正在处理文件，请稍候…", color = Muted, style = AppText.Subtitle) }
-                        Spacer(Modifier.height(13.dp))
-                        Box(
-                            Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(DangerSoft.copy(alpha = .55f)).clickable { clearAsk = true },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("清空全部本地数据", color = Danger, style = AppText.Title, fontWeight = FontWeight.SemiBold) }
-                        Spacer(Modifier.height(10.dp))
-                        Text("食物营养值来自可追溯的公开数据，部分菜品为配方估算值，尚未经营养专业人员复核，不能代替权威食物成分表。", color = Muted, style = AppText.Subtitle)
                     }
+                    Spacer(Modifier.height(12.dp))
+                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("导出明细 CSV", color = Ink, style = AppText.Body, fontWeight = FontWeight.Medium)
+                                Text("饮食 / 运动 / 体重 / 腰围，打包成 ZIP", color = Muted, style = AppText.Caption)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            val csvEnabled = !s.backupBusy && !s.loading
+                            Box(
+                                Modifier.height(32.dp).clip(RoundedCornerShape(50))
+                                    .background(if (csvEnabled) Amber else SurfaceSink)
+                                    .clickable(enabled = csvEnabled) { csvLauncher.launch(vm.suggestedCsvFileName()) }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("导出", color = if (csvEnabled) AmberInk else Muted, style = AppText.Label, fontWeight = FontWeight.SemiBold) }
+                        }
+                        HairlineDivider()
+                        Text("明细包未加密，只用于自行分析，不能导回恢复。", color = Muted, style = AppText.Caption, modifier = Modifier.padding(vertical = 9.dp))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp).clickable { clearAsk = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("清空全部本地数据", color = Danger, style = AppText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("食物营养值来自可追溯的公开数据，部分菜品为配方估算值，尚未经营养专业人员复核，不能代替权威食物成分表。", color = Muted, style = AppText.Caption)
                     if (clearAsk) AlertDialog(
                         onDismissRequest = { clearAsk = false }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
                         title = { Text("清空全部本地数据？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
@@ -1978,7 +1995,7 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         )
                     }
                 }
-                MeSub.PRIVACY -> {
+                MeSub.REMINDERS -> {
                     var timeKind by remember { mutableStateOf<String?>(null) }
                     var pendingEnable by remember { mutableStateOf<String?>(null) }
                     val context = LocalContext.current
@@ -2000,12 +2017,17 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }
-                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) {
+                    Text("用餐提醒", color = Muted, style = AppText.Micro, letterSpacing = .8.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) {
                         ReminderRow("早餐", AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk, s.prefs.breakfastEnabled, s.prefs.breakfastMinutes, { if (it) enableReminder("BREAKFAST") else vm.saveReminder("BREAKFAST", false, s.prefs.breakfastMinutes) }, { timeKind = "BREAKFAST" })
                         HairlineDivider()
                         ReminderRow("午餐", AppGlyph.MEAL, AccentSoft, Amber, s.prefs.lunchEnabled, s.prefs.lunchMinutes, { if (it) enableReminder("LUNCH") else vm.saveReminder("LUNCH", false, s.prefs.lunchMinutes) }, { timeKind = "LUNCH" })
                         HairlineDivider()
                         ReminderRow("晚餐", AppGlyph.MEAL, Mist, MistInk, s.prefs.dinnerEnabled, s.prefs.dinnerMinutes, { if (it) enableReminder("DINNER") else vm.saveReminder("DINNER", false, s.prefs.dinnerMinutes) }, { timeKind = "DINNER" })
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("日常与每周", color = Muted, style = AppText.Micro, letterSpacing = .8.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp)) {
                         HairlineDivider()
                         ReminderRow("称重", AppGlyph.SCALE, ApricotSoft, ApricotInk, s.prefs.weightEnabled, s.prefs.weightMinutes, { if (it) enableReminder("WEIGHT") else vm.saveReminder("WEIGHT", false, s.prefs.weightMinutes) }, { timeKind = "WEIGHT" })
                         HairlineDivider()
@@ -2014,10 +2036,9 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         ReminderRow("腰围（周日）", AppGlyph.SCALE, Mist, MistInk, s.prefs.waistEnabled, s.prefs.waistMinutes, { if (it) enableReminder("WAIST") else vm.saveReminder("WAIST", false, s.prefs.waistMinutes) }, { timeKind = "WAIST" })
                         HairlineDivider()
                         ReminderRow("周回顾", AppGlyph.CALENDAR, AccentSoft, Amber, s.prefs.weeklyReviewEnabled, null, { if (it) enableReminder("WEEKLY") else vm.saveWeeklyReview(false) }, null)
-                        Spacer(Modifier.height(4.dp))
-                        Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，22:00–08:00 不安排提醒。腰围提醒固定周日，可修改到白天时间。", color = Muted, style = AppText.Subtitle)
-                        Spacer(Modifier.height(9.dp))
                     }
+                    Spacer(Modifier.height(10.dp))
+                    Text("提醒由系统在本机调度，省电模式下可能有延迟。首次默认关闭，22:00–08:00 不安排提醒。腰围提醒固定周日，可修改到白天时间。", color = Muted, style = AppText.Subtitle, modifier = Modifier.padding(horizontal = 4.dp))
                     if (timeKind != null) {
                         val kind = timeKind!!
                         TimeDialog(minutesToClock(s.prefs.reminderMinutes(kind)), onDismiss = { timeKind = null }, onSave = { v -> timeKind = null; vm.saveReminder(kind, s.prefs.isReminderEnabled(kind), v) })
