@@ -2287,10 +2287,8 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
-            AppIcon(glyph, Amber, Modifier.size(16.dp), 1.8.dp)
-        }
-        Spacer(Modifier.width(9.dp))
+        AppIcon(glyph, Amber, Modifier.size(18.dp), 1.8.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, style = AppText.Body, fontWeight = FontWeight.Medium)
             if (subtitle != null) Text(subtitle, color = Muted, style = AppText.Caption)
