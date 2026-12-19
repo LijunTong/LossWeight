@@ -547,22 +547,27 @@ fun CompactButton(
     val shape = AppShapes.Compact
     val background = if (!enabled) SurfaceSink else if (filled) Amber else Paper
     val contentColor = if (!enabled) Faint else if (filled) AmberInk else InkSoft
+    val pillHeight = if (compact) 32.dp else Dimens.CompactHeight
     Box(
-        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = if (compact) Dimens.CompactHeight else Dimens.TouchMin)
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = if (compact) 32.dp else Dimens.TouchMin)
             .noRippleClickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(Dimens.CompactHeight).then(if (fillWidth) Modifier.fillMaxWidth() else Modifier).clip(shape).background(background)
-                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = 12.dp),
+            Modifier.height(pillHeight).then(if (fillWidth) Modifier.fillMaxWidth() else Modifier).clip(shape).background(background)
+                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = if (compact) 10.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (leadingGlyph != null) {
-                AppIcon(leadingGlyph, contentColor, Modifier.size(16.dp), 2.dp)
+                AppIcon(leadingGlyph, contentColor, Modifier.size(if (compact) 15.dp else 16.dp), 2.dp)
                 Spacer(Modifier.width(4.dp))
             }
-            Text(text, color = contentColor, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                text, color = contentColor,
+                style = if (compact) MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp) else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold, maxLines = 1,
+            )
         }
     }
 }
