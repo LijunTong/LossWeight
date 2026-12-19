@@ -1286,7 +1286,7 @@ private fun TrendScreen(
         val burnValues = chartEpochs.map { (burnByDay[it] ?: 0).toFloat() }
         val waterValues = chartEpochs.map { (waterByDay[it] ?: 0).toFloat() }
         val budgetKcal = s.planFor()?.targetKcal?.toFloat() ?: 2000f
-        val waterGoalMl = 2000f
+        val waterGoalMl = s.prefs.waterGoalMl.toFloat()
         SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("最近 $chartRangeDays 天", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
@@ -1478,29 +1478,41 @@ private fun WeekMetricBlock(
         values.size <= 31 -> 2.dp
         else -> .5.dp
     }
-    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        values.forEachIndexed { index, value ->
-            val fraction = if (maxValue > 0f) (value / maxValue).coerceIn(0f, 1f) else 0f
-            val isOver = goalValue != null && value > goalValue
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                if (fraction > 0f) {
-                    Box(
-                        Modifier.fillMaxWidth().padding(horizontal = inner).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
-                            .background(
-                                when {
-                                    isOver && overMaxColor != null -> overMaxColor
-                                    index == todayIndex -> barColor
-                                    index > todayIndex -> barColor.copy(alpha = .2f)
-                                    else -> barColor.copy(alpha = .45f)
-                                },
-                            ),
-                    )
-                } else {
-                    Box(
-                        Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50))
-                            .background(if (index > todayIndex) Faint.copy(alpha = .25f) else Faint.copy(alpha = .5f)),
-                    )
+    Box(Modifier.fillMaxWidth().height(56.dp)) {
+        val scaleMax = if (goalValue != null) maxOf(maxValue, goalValue) * 1.06f else maxValue
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            values.forEachIndexed { index, value ->
+                val fraction = if (scaleMax > 0f) (value / scaleMax).coerceIn(0f, 1f) else 0f
+                val isOver = goalValue != null && value > goalValue
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                    if (fraction > 0f) {
+                        Box(
+                            Modifier.fillMaxWidth().padding(horizontal = inner).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
+                                .background(
+                                    when {
+                                        isOver && overMaxColor != null -> overMaxColor
+                                        index == todayIndex -> barColor
+                                        index > todayIndex -> barColor.copy(alpha = .2f)
+                                        else -> barColor.copy(alpha = .45f)
+                                    },
+                                ),
+                        )
+                    } else {
+                        Box(
+                            Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50))
+                                .background(if (index > todayIndex) Faint.copy(alpha = .25f) else Faint.copy(alpha = .5f)),
+                        )
+                    }
                 }
+            }
+        }
+        if (goalValue != null && scaleMax > 0f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val y = size.height * (1f - (goalValue / scaleMax).coerceIn(0f, 1f))
+                drawLine(
+                    ApricotStrong, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
+                )
             }
         }
     }
