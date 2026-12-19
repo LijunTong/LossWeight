@@ -3,12 +3,16 @@ package com.joont.loseweight.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,10 +34,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.BuildConfig
+import com.joont.loseweight.data.update.UpdateWorkState
+import com.joont.loseweight.ui.theme.Amber
+import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.Green700
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
+import com.joont.loseweight.ui.theme.Line
 import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.Paper
 
@@ -43,9 +51,18 @@ enum class InfoDoc(val title: String) {
     ABOUT("版本与许可"),
 }
 
-/** 本地静态说明页，不联网拉取内容，也不包含任何个人健康记录。 */
+/** 本地静态说明页，不联网拉取内容，也不包含任何个人健康记录；版本页可发起更新检查与下载。 */
 @Composable
-fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
+fun InfoScreen(
+    doc: InfoDoc,
+    onBack: () -> Unit,
+    updateCheck: UpdateUiState = UpdateUiState(),
+    updateWork: UpdateWorkState = UpdateWorkState(),
+    onCheckUpdate: (() -> Unit)? = null,
+    onDownloadUpdate: (() -> Unit)? = null,
+    onCancelDownload: (() -> Unit)? = null,
+    onInstallUpdate: (() -> Unit)? = null,
+) {
     val sections: List<Pair<String, String>> = when (doc) {
         InfoDoc.PRIVACY -> listOf(
             "适用范围" to "本政策适用于 Android 应用「减肥」当前版本（${BuildConfig.VERSION_NAME}）。生效日期：2026 年 12 月 18 日。",
@@ -66,7 +83,6 @@ fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
             "你的数据由你掌控" to "应用无账号，健康数据不上传；只有你主动检查更新并确认下载时才会访问 GitHub 的公开接口。卸载或清空后记录不可找回；请自行决定是否导出并妥善保管备份文件。",
         )
         InfoDoc.ABOUT -> listOf(
-            "应用版本" to "${BuildConfig.APPLICATION_ID} · ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）",
             "本地数据" to "食物库版本：usda-fdc-2026.12.18-v2（519 条可直接记录的食物，源自 USDA FoodData Central 公开数据，含按食材计算的配方菜品）；运动 MET 值为估算。配方菜品的用油、熟重与营养值为估算假设，尚未经营养专业人员复核，正式发布前仍需完成临床/营养复核，这项依赖不因本地功能补齐而自动满足。",
             "开源组件" to "应用使用 Kotlin、Kotlinx Coroutines/Serialization、AndroidX（含 Compose、Room、DataStore、WorkManager、Navigation）等开源组件，其许可与版权归各自项目所有；分发时应随安装包保留对应许可声明。本应用不包含广告、统计或云端 SDK。",
             "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒和后台更新下载；经你授权后申请活动识别权限，仅在本机读取设备计步传感器估算当天步数，不上传；拒绝后仍可手动填写步数。检查更新需要网络权限，仅用于读取并在你确认后下载 GitHub 公开发布的安装包，下载完成后由你点按通知或按钮安装，不会上传健康数据。系统云备份与调试备份已关闭。",
@@ -82,6 +98,10 @@ fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
             Text(doc.title, color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
+        if (doc == InfoDoc.ABOUT) {
+            UpdateVersionCard(updateCheck, updateWork, onCheckUpdate, onDownloadUpdate, onCancelDownload, onInstallUpdate)
+            Spacer(Modifier.height(10.dp))
+        }
         sections.forEach { (heading, body) ->
             SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -91,4 +111,100 @@ fun InfoScreen(doc: InfoDoc, onBack: () -> Unit) {
         }
         Text("说明版本：2026-12-18 · ${doc.title}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 24.dp))
     }
+}
+
+@Composable
+private fun UpdateVersionCard(
+    updateCheck: UpdateUiState,
+    updateWork: UpdateWorkState,
+    onCheckUpdate: (() -> Unit)?,
+    onDownloadUpdate: (() -> Unit)?,
+    onCancelDownload: (() -> Unit)?,
+    onInstallUpdate: (() -> Unit)?,
+) {
+    val idle = !updateCheck.checking && updateCheck.release == null && !updateCheck.upToDate && !updateCheck.failed &&
+        !updateWork.enqueued && updateWork.localPath == null
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("应用版本", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· ${BuildConfig.APPLICATION_ID}", color = InkSoft, fontSize = 13.sp)
+            }
+            if (idle && onCheckUpdate != null) {
+                Spacer(Modifier.width(8.dp))
+                ActionPill("查看更新", onClick = onCheckUpdate)
+            }
+        }
+        when {
+            updateWork.localPath != null -> {
+                Spacer(Modifier.height(10.dp))
+                Text("更新已下载，可以安装。", color = InkSoft, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onInstallUpdate != null) ActionPill("安装更新", filled = true, onClick = onInstallUpdate)
+                    if (onCancelDownload != null) ActionPill("删掉安装包", onClick = onCancelDownload)
+                }
+            }
+            updateWork.enqueued -> {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (updateWork.failed) "下载失败，可以稍后重试。" else "正在下载 ${updateWork.progress}%（可在后台继续）",
+                    color = InkSoft, fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
+                    Box(
+                        Modifier.fillMaxWidth((updateWork.progress / 100f).coerceIn(0f, 1f)).fillMaxHeight()
+                            .clip(RoundedCornerShape(50)).background(Amber),
+                    )
+                }
+                if (onCancelDownload != null && !updateWork.failed) {
+                    Spacer(Modifier.height(8.dp))
+                    ActionPill("取消下载", onClick = onCancelDownload)
+                }
+            }
+            updateCheck.checking -> {
+                Spacer(Modifier.height(8.dp))
+                Text("正在检查更新…", color = Muted, fontSize = 13.sp)
+            }
+            updateCheck.release != null -> {
+                val release = updateCheck.release
+                Spacer(Modifier.height(10.dp))
+                Text("发现新版本 ${release.version}", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                if (release.notes.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(release.notes, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(8.dp))
+                if (release.apkUrl != null && onDownloadUpdate != null) {
+                    ActionPill("下载更新", filled = true, onClick = onDownloadUpdate)
+                } else {
+                    Text("这次发布没有匹配的安装包，请到 GitHub 发布页手动下载。", color = Muted, fontSize = 12.sp)
+                }
+            }
+            updateCheck.upToDate -> {
+                Spacer(Modifier.height(8.dp))
+                Text("已是最新版本。", color = Muted, fontSize = 13.sp)
+            }
+            updateCheck.failed -> {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("暂时无法检查更新。", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (onCheckUpdate != null) ActionPill("重试", onClick = onCheckUpdate)
+                }
+            }
+        }
+    }
+}
+
+/** 页内小操作：9dp 圆角，与记录页「编辑 / 删除」、目标「保存」同一规格。 */
+@Composable
+private fun ActionPill(text: String, filled: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
+            .background(if (filled) Amber else Amber.copy(alpha = .12f))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = if (filled) AmberInk else Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }

@@ -190,14 +190,6 @@ internal data class ScreeningDraft(
 @Composable
 fun LoseWeightRoot(vm: LoseWeightViewModel) {
     val s by vm.state.collectAsState()
-    val context = LocalContext.current
-    val installEvent = s.updateInstallEvent
-    if (installEvent != null) {
-        LaunchedEffect(installEvent) {
-            launchUpdateInstall(context, installEvent, vm)
-            vm.consumeInstallEvent()
-        }
-    }
     ProvideVm(vm) {
         Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
             when {
@@ -321,7 +313,7 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
     var noticeUnderstood by rememberSaveable { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     infoDoc?.let { doc ->
-        InfoScreen(doc) { infoDoc = null }
+        InfoScreen(doc, onBack = { infoDoc = null })
         return
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

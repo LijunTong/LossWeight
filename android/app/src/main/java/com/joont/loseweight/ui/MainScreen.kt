@@ -143,6 +143,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
+    val context = LocalContext.current
     LaunchedEffect(s.message) {
         val message = s.message ?: return@LaunchedEffect
         infoSnackbar.showSnackbar(message = message)
@@ -173,7 +174,18 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
         return
     }
     infoDoc?.let { doc ->
-        InfoScreen(doc) { infoDoc = null }
+        InfoScreen(
+            doc,
+            onBack = { infoDoc = null },
+            updateCheck = s.updateCheck,
+            updateWork = s.updateWork,
+            onCheckUpdate = { vm.checkForUpdate() },
+            onDownloadUpdate = { vm.enqueueUpdateDownload() },
+            onCancelDownload = { vm.clearUpdateWork() },
+            onInstallUpdate = {
+                s.updateWork.localPath?.let { path -> launchUpdateInstall(context, path, vm) }
+            },
+        )
         return
     }
     meSub?.let { sub ->
@@ -1814,94 +1826,12 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             HairlineDivider()
             InfoLinkRow("用户须知", AppGlyph.SHIELD) { onInfo(InfoDoc.NOTICE) }
             HairlineDivider()
-            InfoLinkRow(
-                title = if (s.updateCheck.checking) "正在检查更新…" else "检查更新",
-                glyph = AppGlyph.IMPORT,
-                onClick = { if (!s.updateCheck.checking) vm.checkForUpdate() },
-                subtitle = "当前版本 ${BuildConfig.VERSION_NAME}",
-            )
-            HairlineDivider()
-            InfoLinkRow("版本与许可", AppGlyph.INFO) { onInfo(InfoDoc.ABOUT) }
-        }
-        val work = s.updateWork
-        if (work.enqueued) {
-            Spacer(Modifier.height(10.dp))
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
-                Text(
-                    if (work.localPath != null) "更新已下载" else if (work.failed) "下载失败" else if (work.running) "正在后台下载更新…" else "更新正在排队…",
-                    color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { (if (work.localPath != null) 100 else work.progress) / 100f },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = Amber,
-                    trackColor = ApricotSoft,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    if (work.localPath != null) "点按安装，或等待完成通知。" else if (work.failed) "可稍后重新检查更新。" else "已下载 ${work.progress}% · 可以离开此页，下载会继续。",
-                    color = Muted, style = AppText.Subtitle,
-                )
-                if (work.localPath != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = { launchUpdateInstall(context, work.localPath, vm) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("安装更新")
-                    }
-                }
-                if (work.failed) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { vm.clearUpdateWork() }) { Text("知道了", color = Muted) }
-                }
-            }
+            InfoLinkRow("版本与许可", AppGlyph.INFO, "当前版本 ${BuildConfig.VERSION_NAME}") { onInfo(InfoDoc.ABOUT) }
         }
         Spacer(Modifier.height(26.dp))
     }
     if (editName) NameDialog(s.prefs.displayName) { editName = false; vm.saveName(it) }
     if (editProfile && profile != null) ProfileEditDialog(s, onCancel = { editProfile = false }) { input, targets -> editProfile = false; vm.reviseProfile(input, targets) }
-    val updateRelease = s.updateCheck.release
-    if (updateRelease != null) AlertDialog(
-        onDismissRequest = { vm.dismissUpdate() }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { Text("发现新版本", style = MaterialTheme.typography.headlineMedium, color = Ink) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("当前 ${BuildConfig.VERSION_NAME} → ${updateRelease.version}", color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold)
-                if (updateRelease.notes.isNotBlank()) {
-                    Text(updateRelease.notes, color = InkSoft, style = AppText.Subtitle, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                }
-                if (updateRelease.apkUrl != null) {
-                    Text("会在后台下载安装包；完成后点通知即可安装，不会上传任何健康数据。", color = Muted, style = AppText.Subtitle)
-                } else {
-                    Text("这次发布没有匹配的安装包，将打开 GitHub 发布页由你选择。", color = Muted, style = AppText.Subtitle)
-                }
-            }
-        },
-        confirmButton = {
-            if (updateRelease.apkUrl != null) {
-                TextButton(onClick = { vm.enqueueUpdateDownload() }) { Text("后台下载", color = Amber, fontWeight = FontWeight.SemiBold) }
-            } else {
-                TextButton(onClick = {
-                    vm.dismissUpdate()
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateRelease.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { vm.notifyUser("无法打开浏览器，请手动访问项目的 GitHub 发布页。") }
-                }) { Text("前往下载", color = Amber, fontWeight = FontWeight.SemiBold) }
-            }
-        },
-        dismissButton = {
-            Row {
-                if (updateRelease.apkUrl != null) {
-                    TextButton(onClick = {
-                        vm.dismissUpdate()
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateRelease.releaseUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure { vm.notifyUser("无法打开浏览器，请手动访问项目的 GitHub 发布页。") }
-                    }) { Text("浏览器下载", color = Muted) }
-                }
-                TextButton(onClick = { vm.dismissUpdate() }) { Text("稍后再说", color = Muted) }
-            }
-        },
-    )
 }
 
 @Composable
@@ -2289,6 +2219,12 @@ private fun ruleLabel(code: String): String {
 }
 
 internal fun launchUpdateInstall(context: Context, path: String, vm: LoseWeightViewModel) {
+    val file = File(path)
+    if (!file.exists()) {
+        vm.notifyUser("安装包已被清理，请在版本页重新下载。")
+        vm.clearUpdateWork()
+        return
+    }
     if (!context.packageManager.canRequestPackageInstalls()) {
         vm.notifyUser("请先允许本应用安装未知应用。")
         runCatching {
@@ -2299,7 +2235,11 @@ internal fun launchUpdateInstall(context: Context, path: String, vm: LoseWeightV
         }
         return
     }
-    val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", File(path))
+    val uri = runCatching { FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file) }.getOrNull()
+    if (uri == null) {
+        vm.notifyUser("无法读取安装包，请到发布页手动下载。")
+        return
+    }
     val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, "application/vnd.android.package-archive")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -69,13 +70,23 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
         }
+
+        /** Android 10+ 必须声明前台服务类型，否则系统会以 type none 拒绝并杀掉进程。 */
+        private fun foregroundInfo(context: Context, version: String, progress: Int): ForegroundInfo {
+            val notification = progressNotification(context, version, progress).build()
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ForegroundInfo(PROGRESS_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                ForegroundInfo(PROGRESS_NOTIFICATION_ID, notification)
+            }
+        }
     }
 
     override suspend fun doWork(): Result {
         val url = inputData.getString(KEY_URL) ?: return Result.failure()
         val version = inputData.getString(KEY_VERSION).orEmpty()
         val context = applicationContext
-        setForegroundAsync(ForegroundInfo(PROGRESS_NOTIFICATION_ID, progressNotification(context, version, 0).build()))
+        setForegroundAsync(foregroundInfo(context, version, 0))
         var lastShown = 0
         val repo = (context as LoseWeightApp).container.updateRepository
         val result = try {
@@ -83,7 +94,7 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
                 setProgressAsync(workDataOf(KEY_PROGRESS to percent))
                 if (percent - lastShown >= 10 || percent == 100) {
                     lastShown = percent
-                    setForegroundAsync(ForegroundInfo(PROGRESS_NOTIFICATION_ID, progressNotification(context, version, percent).build()))
+                    setForegroundAsync(foregroundInfo(context, version, percent))
                 }
             }
         } catch (e: CancellationException) {

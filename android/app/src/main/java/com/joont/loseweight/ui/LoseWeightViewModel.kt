@@ -68,6 +68,8 @@ data class ReviewSession(
 data class UpdateUiState(
     val checking: Boolean = false,
     val release: LatestRelease? = null,
+    val upToDate: Boolean = false,
+    val failed: Boolean = false,
 )
 
 data class AppUiState(
@@ -235,8 +237,8 @@ class LoseWeightViewModel(
             }
             when (result) {
                 is UpdateCheckResult.Available -> _state.update { it.copy(updateCheck = UpdateUiState(release = result.release)) }
-                UpdateCheckResult.UpToDate -> _state.update { it.copy(updateCheck = UpdateUiState(), message = "已经是最新版本。", canUndoWater = false) }
-                UpdateCheckResult.Unavailable -> _state.update { it.copy(updateCheck = UpdateUiState(), message = "暂时无法检查更新，请稍后再试。", canUndoWater = false) }
+                UpdateCheckResult.UpToDate -> _state.update { it.copy(updateCheck = UpdateUiState(upToDate = true)) }
+                UpdateCheckResult.Unavailable -> _state.update { it.copy(updateCheck = UpdateUiState(failed = true)) }
             }
         }
     }
@@ -245,12 +247,15 @@ class LoseWeightViewModel(
         val release = _state.value.updateCheck.release ?: return
         val url = release.apkUrl ?: return
         updateWorkController.enqueue(url, release.version)
-        _state.update { it.copy(updateCheck = UpdateUiState(), message = "已在后台下载，完成后会通知你。", canUndoWater = false) }
     }
     fun consumeInstallEvent() = _state.update { it.copy(updateInstallEvent = null) }
     fun clearUpdateWork() {
+        val downloadedPath = _state.value.updateWork.localPath
         updateWorkController.cancel()
         _state.update { it.copy(updateWork = UpdateWorkState()) }
+        if (downloadedPath != null) {
+            io.launch { runCatching { java.io.File(downloadedPath).delete() } }
+        }
     }
     fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
         if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
