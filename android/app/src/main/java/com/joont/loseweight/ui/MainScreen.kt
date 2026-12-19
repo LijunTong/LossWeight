@@ -608,7 +608,51 @@ private fun TodayScreen(
             NextMealCard(plan, entries, consumed, onFood)
         }
         Spacer(Modifier.height(9.dp))
+        MealProgressCard(entries, plan?.targetKcal)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun MealProgressCard(entries: List<FoodEntryEntity>, targetKcal: Int?) {
+    val grouped = entries.groupBy { it.mealType }
+    val meals = MealType.entries.map { meal -> meal to grouped[meal.name].orEmpty().sumOf { it.kcal } }
+    val tints = listOf(Amber, ApricotStrong, MistStrong, ButterInk)
+    val consumed = meals.sumOf { it.second }
+    val trackTotal = (targetKcal ?: consumed).coerceAtLeast(consumed).coerceAtLeast(1)
+    val remaining = (trackTotal - consumed).coerceAtLeast(0)
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("四餐进度", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Subtitle, modifier = Modifier.weight(1f))
+            Text(
+                if (targetKcal != null) "还可吃 ${formatKcal(remaining)} kcal" else "已记 ${formatKcal(consumed)} kcal",
+                color = Muted, style = AppText.Caption,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(SurfaceSoft)) {
+            meals.forEachIndexed { index, (_, kcal) ->
+                if (kcal > 0) Box(Modifier.weight(kcal.toFloat()).fillMaxHeight().background(tints[index]))
+            }
+            if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).fillMaxHeight())
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth()) {
+            meals.forEachIndexed { index, (meal, kcal) ->
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(tints[index]))
+                        Spacer(Modifier.width(5.dp))
+                        Text(meal.label, color = InkSoft, style = AppText.Caption)
+                    }
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        if (kcal > 0) "${formatKcal(kcal)} kcal" else "未记",
+                        color = if (kcal > 0) Ink else Muted, style = AppText.Micro, maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
 
