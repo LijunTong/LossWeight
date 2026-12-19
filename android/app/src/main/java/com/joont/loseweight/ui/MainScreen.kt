@@ -139,6 +139,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var showPlanSetup by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     var meSub by remember { mutableStateOf<MeSub?>(null) }
+    var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
@@ -153,6 +154,8 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
         infoSnackbar.showSnackbar(message = message)
         vm.clearMessage()
     }
+    // 每次启动在后台查一次更新；有结果时在主页面上方提示，点「去看看」进版本页。
+    LaunchedEffect(Unit) { vm.checkForUpdate() }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
     if (showPlanSetup) {
         Box(Modifier.fillMaxSize()) {
@@ -362,6 +365,28 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+    val availableUpdate = s.updateCheck.release
+    if (availableUpdate != null && availableUpdate.version != promptedUpdateVersion) {
+        AlertDialog(
+            onDismissRequest = { promptedUpdateVersion = availableUpdate.version },
+            title = {
+                Text("有新版本 ${availableUpdate.version}", color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold)
+            },
+            text = {
+                Text("可以在「版本与许可」查看更新说明并下载。", color = Muted, style = AppText.Body)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    promptedUpdateVersion = availableUpdate.version
+                    infoDoc = InfoDoc.ABOUT
+                }) { Text("去看看", color = Amber, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { promptedUpdateVersion = availableUpdate.version }) { Text("稍后", color = Muted) }
+            },
+            containerColor = Paper,
+        )
     }
     if (showFood) AddFoodDialog(s, vm, s.today, initialMeal = foodMeal) { showFood = false; foodMeal = null }
     editingFood?.let { entry -> EditFoodLogDialog(s, entry, vm) { editingFood = null } }
