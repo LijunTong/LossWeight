@@ -377,8 +377,8 @@ private fun QingheBottomBar(
     ) {
         val shape = RoundedCornerShape(50)
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(64.dp)
-                .softShadow(shape, 18.dp)
+            Modifier.fillMaxWidth().height(56.dp)
+                .softShadow(shape, 26.dp)
                 .clip(shape)
                 .background(Paper.copy(alpha = .97f))
                 .border(1.dp, Line, shape),
@@ -394,7 +394,7 @@ private fun QingheBottomBar(
             val indicatorWidth = 18.dp
             Box(
                 Modifier.offset {
-                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 52.dp.roundToPx())
+                    IntOffset(10.dp.roundToPx() + indicatorX.roundToPx() + ((slotWidth - indicatorWidth) / 2).roundToPx(), 46.dp.roundToPx())
                 }
                     .size(indicatorWidth, 2.dp)
                     .clip(RoundedCornerShape(1.dp))
@@ -410,15 +410,15 @@ private fun QingheBottomBar(
         val circle = CircleShape
         val rotation by animateFloatAsState(if (isAddExpanded) 45f else 0f, tween(180), label = "addRotation")
         Box(
-            Modifier.align(Alignment.TopCenter).offset(y = (-16).dp).size(52.dp)
-                .softShadow(circle, 12.dp)
+            Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(48.dp)
+                .softShadow(circle, 18.dp)
                 .clip(circle).background(Amber)
                 .border(2.dp, Bg, circle)
                 .clickable(role = Role.Button, onClick = onAdd)
                 .semantics { contentDescription = if (isAddExpanded) "收起添加记录菜单" else "添加记录" },
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(24.dp).rotate(rotation), 2.2.dp)
+            AppIcon(AppGlyph.PLUS, AmberInk, Modifier.size(22.dp).rotate(rotation), 2.2.dp)
         }
     }
 }
@@ -439,9 +439,9 @@ private fun BottomItem(item: MainTab, isSelected: Boolean, onClick: () -> Unit, 
         verticalArrangement = Arrangement.Center,
     ) {
         NavGlyphIcon(item, tint, Modifier.size(22.dp), if (isSelected) 1.9f else 1.6f)
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(1.dp))
         Text(
-            item.label, color = tint, fontSize = 11.sp, letterSpacing = .3.sp,
+            item.label, color = tint, fontSize = 11.sp, lineHeight = 12.sp, letterSpacing = .3.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
         )
     }
