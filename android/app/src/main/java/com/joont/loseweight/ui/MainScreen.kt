@@ -608,7 +608,6 @@ private fun TodayScreen(
             NextMealCard(plan, entries, consumed, onFood)
         }
         Spacer(Modifier.height(9.dp))
-        MealOverviewCard(entries, onFood, onRecord)
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -666,49 +665,6 @@ private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
             if (tile.fraction > 0f) {
                 Box(Modifier.fillMaxWidth(tile.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(tile.color))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MealOverviewCard(entries: List<FoodEntryEntity>, onFood: (MealType) -> Unit, onRecord: () -> Unit) {
-    val grouped = entries.groupBy { it.mealType }
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 4.dp)) {
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("四餐概览", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Title, modifier = Modifier.weight(1f))
-            Row(
-                Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onRecord).padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("查看今日记录", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(3.dp))
-                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.9.dp)
-            }
-        }
-        MealType.entries.forEachIndexed { index, meal ->
-            val items = grouped[meal.name].orEmpty()
-            if (index > 0) HairlineDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(meal.label, color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Body, modifier = Modifier.width(40.dp))
-                Text(
-                    if (items.isEmpty()) "未记录" else "${items.size} 种",
-                    color = if (items.isEmpty()) Faint else Muted, style = AppText.Label, modifier = Modifier.weight(1f),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (items.isEmpty()) "—" else "${items.sumOf { it.kcal }} kcal",
-                    color = if (items.isEmpty()) Faint else InkSoft, style = AppText.Label, fontWeight = FontWeight.Medium,
-                )
-                Box(Modifier.size(48.dp).clickable { onFood(meal) }, contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.size(24.dp).clip(RoundedCornerShape(7.dp))
-                            .background(if (items.isEmpty()) SurfaceSoft else Amber.copy(alpha = .12f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppIcon(AppGlyph.PLUS, if (items.isEmpty()) Faint else Amber, Modifier.size(13.dp), 2.dp)
-                    }
-                }
             }
         }
     }
@@ -1004,8 +960,9 @@ private fun MealLedger(
                     Box(Modifier.size(3.dp).clip(CircleShape).background(Amber.copy(alpha = .55f)))
                     Spacer(Modifier.width(8.dp))
                     Text(e.nameSnapshot, color = InkSoft, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${e.kcal}", color = Muted, style = AppText.Caption)
+                    Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                        Text("${e.kcal}", color = Muted, style = AppText.Caption)
+                    }
                 }
             }
             if (managing) {
@@ -1038,7 +995,7 @@ private fun WaterSegments(water: Int, serving: Int, goal: Int) {
                     when {
                         filled -> MistStrong
                         partial -> MistStrong.copy(alpha = .45f)
-                        else -> Mist.copy(alpha = .6f)
+                        else -> MistStrong.copy(alpha = .15f)
                     },
                 ),
             )
