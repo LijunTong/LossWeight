@@ -39,6 +39,7 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,6 +139,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
     var showPlanSetup by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     var meSub by remember { mutableStateOf<MeSub?>(null) }
+    val saveableStates = rememberSaveableStateHolder()
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
@@ -333,11 +335,13 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                         },
                         label = "mainTab",
                     ) { currentTab ->
-                        when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
-                            MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                            MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete, onRecord = { tab = MainTab.RECORD })
-                            MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
+                        saveableStates.SaveableStateProvider(currentTab.name) {
+                            when (currentTab) {
+                                MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true })
+                                MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
+                                MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete, onRecord = { tab = MainTab.RECORD })
+                                MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
+                            }
                         }
                     }
                 }
