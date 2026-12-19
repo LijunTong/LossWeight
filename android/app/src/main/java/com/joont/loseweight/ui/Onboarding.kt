@@ -196,7 +196,7 @@ fun LoseWeightRoot(vm: LoseWeightViewModel) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         BrandWordmark(size = 48.dp)
                         Spacer(Modifier.height(14.dp))
-                        CircularProgressIndicator(color = Green700, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                        CircularProgressIndicator(color = Amber, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                     }
                 }
                 s.screeningResultOrNull?.status == ScreeningStatus.BLOCKED -> OnboardingRoot(vm)
@@ -226,7 +226,7 @@ private fun OnboardingScaffold(
         Canvas(Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(ApricotSoft.copy(alpha = .5f), ApricotSoft.copy(alpha = .15f), Color.Transparent),
+                    colors = listOf(Amber.copy(alpha = .10f), Amber.copy(alpha = .03f), Color.Transparent),
                     center = Offset(size.width * .92f, size.height * .03f),
                     radius = size.width * .65f,
                 ),
@@ -243,7 +243,7 @@ private fun OnboardingScaffold(
                     if (step != null) StepProgress(current = step, total = totalSteps, completed = completed)
                 }
                 Spacer(Modifier.height(26.dp))
-                Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 31.sp, lineHeight = 41.sp)
+                Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 30.sp, lineHeight = 40.sp, fontFamily = DisplayFont)
                 Spacer(Modifier.height(8.dp))
                 Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
                 Spacer(Modifier.height(22.dp))
@@ -272,8 +272,8 @@ private fun StepProgress(current: Int, total: Int, completed: Boolean = false) {
             val width by animateDpAsState(if (active) 21.dp else 7.dp, tween(260), label = "stepWidth")
             val color by animateColorAsState(
                 when {
-                    active -> Green700
-                    done -> if (completed) Green600 else Green100
+                    active -> Amber
+                    done -> if (completed) SageTint else Amber.copy(alpha = .40f)
                     else -> Line
                 },
                 tween(220), label = "stepColor",
@@ -347,8 +347,8 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                     Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { infoDoc = InfoDoc.PRIVACY }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看隐私政策", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-                    TextButton(onClick = { infoDoc = InfoDoc.NOTICE }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看用户须知", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                    TextButton(onClick = { infoDoc = InfoDoc.PRIVACY }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看隐私政策", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+                    TextButton(onClick = { infoDoc = InfoDoc.NOTICE }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看用户须知", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                 }
                 Spacer(Modifier.height(6.dp))
                 PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
@@ -359,9 +359,9 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    AppIcon(AppGlyph.IMPORT, Green800, Modifier.size(17.dp))
+                    AppIcon(AppGlyph.IMPORT, Amber, Modifier.size(17.dp))
                     Spacer(Modifier.width(7.dp))
-                    Text("已有备份？从文件恢复", color = Green800, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("已有备份？从文件恢复", color = Amber, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -401,8 +401,8 @@ fun InfoCard(title: String, body: String) {
         Modifier.fillMaxWidth().softShadow(shape, 3.dp).clip(shape).background(SurfaceSoft).padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.size(30.dp).clip(CircleShape).background(Green100), contentAlignment = Alignment.Center) {
-            AppIcon(AppGlyph.INFO, Green700, Modifier.size(17.dp), 1.7.dp)
+        Box(Modifier.size(30.dp).clip(CircleShape).background(Amber.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
+            AppIcon(AppGlyph.INFO, Amber, Modifier.size(17.dp), 1.7.dp)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -489,11 +489,11 @@ private fun BodyPage(
         } else if (canContinue) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(Green100), contentAlignment = Alignment.Center) {
-                    AppIcon(AppGlyph.CHECK, Green700, Modifier.size(14.dp), 2.2.dp)
+                Box(Modifier.size(24.dp).clip(CircleShape).background(SageTint.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                    AppIcon(AppGlyph.CHECK, SageTint, Modifier.size(14.dp), 2.2.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("目标在 12 周的温和范围内。", color = Green700, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("目标在 12 周的温和范围内。", color = SageTint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -517,7 +517,7 @@ private fun LifestylePage(
             SoftCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 shape = RoundedCornerShape(18.dp),
-                color = if (selected) Green50 else Paper,
+                color = if (selected) Amber.copy(alpha = .10f) else Paper,
                 onClick = { onActivity(level) },
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
             ) {
@@ -527,9 +527,9 @@ private fun LifestylePage(
                         Text(level.description, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                     Box(
-                        Modifier.size(22.dp).clip(CircleShape).background(if (selected) Green700 else SurfaceSink),
+                        Modifier.size(22.dp).clip(CircleShape).background(if (selected) Amber else SurfaceSink),
                         contentAlignment = Alignment.Center,
-                    ) { if (selected) AppIcon(AppGlyph.CHECK, Color.White, Modifier.size(14.dp), 2.2.dp) }
+                    ) { if (selected) AppIcon(AppGlyph.CHECK, AmberInk, Modifier.size(14.dp), 2.2.dp) }
                 }
             }
         }
@@ -540,11 +540,11 @@ private fun LifestylePage(
 private fun ScreeningCheck(checked: Boolean) {
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(24.dp).clip(shape).background(if (checked) Green700 else Paper)
+        Modifier.size(24.dp).clip(shape).background(if (checked) Amber else Paper)
             .then(if (checked) Modifier else Modifier.border(1.5.dp, Muted, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (checked) AppIcon(AppGlyph.CHECK, Color.White, Modifier.size(15.dp), 2.2.dp)
+        if (checked) AppIcon(AppGlyph.CHECK, AmberInk, Modifier.size(15.dp), 2.2.dp)
     }
 }
 
@@ -573,7 +573,7 @@ internal fun ScreeningPage(
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { onBlocked(null) },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-                ) { Text("我想重新核对回答", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+                ) { Text("我想重新核对回答", color = Amber, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             },
         ) {
             SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = ApricotSoft) {
@@ -666,7 +666,7 @@ internal fun ScreeningPage(
             SoftCard(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp),
                 shape = RoundedCornerShape(18.dp),
-                color = if (checked) Green50 else Paper,
+                color = if (checked) Amber.copy(alpha = .10f) else Paper,
                 onClick = { toggle(key) },
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             ) {
@@ -734,7 +734,7 @@ private fun PlanReadyPage(
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onBack),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
-                ) { Text("返回修改资料", color = Green700, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+                ) { Text("返回修改资料", color = Amber, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
             }
         },
     ) {
@@ -743,28 +743,29 @@ private fun PlanReadyPage(
                 val t = outcome.targets
                 Box(
                     Modifier.fillMaxWidth().softShadow(RoundedCornerShape(20.dp), 10.dp).clip(RoundedCornerShape(20.dp))
-                        .background(Brush.linearGradient(listOf(Green950, Green800, Color(0xFF236654)))),
+                        .background(Brush.linearGradient(listOf(Color(0xFF242015), SurfaceSoft)))
+                        .border(1.dp, Amber.copy(alpha = .30f), RoundedCornerShape(20.dp)),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            BrandWordmark(size = 24.dp, pale = true)
+                            BrandWordmark(size = 24.dp)
                             Spacer(Modifier.width(8.dp))
-                            Text("${if (name.isBlank()) "你" else name}的每日预算", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+                            Text("${if (name.isBlank()) "你" else name}的每日预算", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
                             Spacer(Modifier.weight(1f))
-                            TinyTag("温和缺口", Color.White.copy(alpha = .12f), Lime)
+                            TinyTag("温和缺口", Amber.copy(alpha = .14f), Amber)
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(verticalAlignment = Alignment.Bottom) {
-                            Text(formatKcal(t.kcal), color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                            Text(formatKcal(t.kcal), color = Ink, fontSize = 46.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, fontFamily = DisplayFont)
                             Spacer(Modifier.width(8.dp))
-                            Text("千卡 / 天", color = Color.White.copy(alpha = .68f), fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
+                            Text("千卡 / 天", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 9.dp))
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("蛋白质 ${t.proteinG} g  ·  碳水 ${t.carbsG} g  ·  脂肪 ${t.fatG} g", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
+                        Text("蛋白质 ${t.proteinG} g  ·  碳水 ${t.carbsG} g  ·  脂肪 ${t.fatG} g", color = InkSoft, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .12f)))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                         Spacer(Modifier.height(10.dp))
-                        Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Color.White.copy(alpha = .72f), fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
