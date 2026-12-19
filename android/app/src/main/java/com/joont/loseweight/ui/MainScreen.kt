@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -451,34 +452,30 @@ private fun NavGlyphIcon(
         }
         when (tab) {
             MainTab.TODAY -> {
-                drawPath(path(4.5f, 10.6f, 12f, 4.2f, 19.5f, 10.6f), tint, style = stroke)
-                drawPath(path(6f, 9.4f, 6f, 19.6f, 18f, 19.6f, 18f, 9.4f), tint, style = stroke)
-                drawRoundRect(
-                    tint, topLeft = Offset(u * 10f, u * 14.4f), size = Size(u * 4f, u * 5.2f),
-                    cornerRadius = CornerRadius(u * 1f, u * 1f), alpha = fillFraction,
-                )
                 drawPath(path(4.2f, 10.8f, 12f, 3.9f, 19.8f, 10.8f, 18.4f, 20f, 5.6f, 20f, close = true), tint, alpha = fillFraction)
                 drawRoundRect(
                     surface, topLeft = Offset(u * 10f, u * 14.4f), size = Size(u * 4f, u * 5.2f),
                     cornerRadius = CornerRadius(u * 1f, u * 1f), alpha = fillFraction,
                 )
+                drawPath(path(4.5f, 10.6f, 12f, 4.2f, 19.5f, 10.6f), tint, style = stroke)
+                drawPath(path(6f, 9.4f, 6f, 19.6f, 18f, 19.6f, 18f, 9.4f), tint, style = stroke)
+                drawPath(path(10f, 19.6f, 10f, 14.4f, 14f, 14.4f, 14f, 19.6f), tint, style = stroke)
             }
             MainTab.RECORD -> {
-                drawRoundRect(
-                    tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
-                    cornerRadius = CornerRadius(u * 3f, u * 3f), style = stroke,
-                )
-                drawCircle(tint, u * 1.1f, Offset(u * 9f, u * 9f))
-                drawCircle(tint, u * 1.1f, Offset(u * 9f, u * 13f))
-                drawLine(tint, Offset(u * 12f, u * 9f), Offset(u * 16f, u * 9f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 12f, u * 13f), Offset(u * 16f, u * 13f), stroke.width, StrokeCap.Round)
-                drawLine(tint, Offset(u * 8.5f, u * 17f), Offset(u * 14.5f, u * 17f), stroke.width, StrokeCap.Round)
+                val detailColor = lerp(tint, surface, fillFraction)
                 drawRoundRect(
                     tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
                     cornerRadius = CornerRadius(u * 3f, u * 3f), alpha = fillFraction,
                 )
-                drawLine(surface, Offset(u * 8.5f, u * 9f), Offset(u * 15.5f, u * 9f), u * 1.5f, StrokeCap.Round, alpha = fillFraction)
-                drawLine(surface, Offset(u * 8.5f, u * 13f), Offset(u * 15.5f, u * 13f), u * 1.5f, StrokeCap.Round, alpha = fillFraction)
+                drawRoundRect(
+                    tint, topLeft = Offset(u * 4.5f, u * 3.5f), size = Size(u * 15f, u * 17f),
+                    cornerRadius = CornerRadius(u * 3f, u * 3f), style = stroke,
+                )
+                drawCircle(detailColor, u * 1.1f, Offset(u * 9f, u * 9f))
+                drawCircle(detailColor, u * 1.1f, Offset(u * 9f, u * 13f))
+                drawLine(detailColor, Offset(u * 12f, u * 9f), Offset(u * 16f, u * 9f), stroke.width, StrokeCap.Round)
+                drawLine(detailColor, Offset(u * 12f, u * 13f), Offset(u * 16f, u * 13f), stroke.width, StrokeCap.Round)
+                drawLine(detailColor, Offset(u * 8.5f, u * 17f), Offset(u * 14.5f, u * 17f), stroke.width, StrokeCap.Round)
             }
             MainTab.TREND -> {
                 drawPath(path(4f, 18.5f, 9.4f, 13f, 12.9f, 16f, 20f, 8.2f), tint, style = stroke)
