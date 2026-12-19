@@ -608,51 +608,80 @@ private fun TodayScreen(
             NextMealCard(plan, entries, consumed, onFood)
         }
         Spacer(Modifier.height(9.dp))
-        MealProgressCard(entries, plan?.targetKcal)
+        DayRhythmCard(entries, onFood)
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun MealProgressCard(entries: List<FoodEntryEntity>, targetKcal: Int?) {
-    val grouped = entries.groupBy { it.mealType }
-    val meals = MealType.entries.map { meal -> meal to grouped[meal.name].orEmpty().sumOf { it.kcal } }
-    val tints = listOf(Amber, ApricotStrong, MistStrong, ButterInk)
-    val consumed = meals.sumOf { it.second }
-    val trackTotal = (targetKcal ?: consumed).coerceAtLeast(consumed).coerceAtLeast(1)
-    val remaining = (trackTotal - consumed).coerceAtLeast(0)
+private fun DayRhythmCard(entries: List<FoodEntryEntity>, onFood: (MealType) -> Unit) {
+    val hour = LocalTime.now().hour
+    val currentMeal = when (hour) {
+        in 5..9 -> MealType.BREAKFAST
+        in 10..14 -> MealType.LUNCH
+        in 15..20 -> MealType.DINNER
+        else -> MealType.SNACK
+    }
+    val recordedMeals = entries.map { it.mealType }.toSet()
+    val currentIndex = MealType.entries.indexOf(currentMeal)
+    val hint = when {
+        recordedMeals.size >= MealType.entries.size -> "四餐都记了，今天很完整。"
+        currentMeal.name !in recordedMeals -> "现在是${currentMeal.label}时间，要不要现在记一笔？"
+        else -> "今天已记 ${recordedMeals.size} 餐，剩下的按自己的节奏来。"
+    }
     SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("四餐进度", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Subtitle, modifier = Modifier.weight(1f))
-            Text(
-                if (targetKcal != null) "还可吃 ${formatKcal(remaining)} kcal" else "已记 ${formatKcal(consumed)} kcal",
-                color = Muted, style = AppText.Caption,
-            )
+            Text("今天的节奏", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Subtitle, modifier = Modifier.weight(1f))
+            Text("${currentMeal.label}时间", color = Muted, style = AppText.Caption)
         }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(SurfaceSoft)) {
-            meals.forEachIndexed { index, (_, kcal) ->
-                if (kcal > 0) Box(Modifier.weight(kcal.toFloat()).fillMaxHeight().background(tints[index]))
-            }
-            if (remaining > 0) Box(Modifier.weight(remaining.toFloat()).fillMaxHeight())
-        }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth()) {
-            meals.forEachIndexed { index, (meal, kcal) ->
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(tints[index]))
-                        Spacer(Modifier.width(5.dp))
-                        Text(meal.label, color = InkSoft, style = AppText.Caption)
+            MealType.entries.forEachIndexed { index, meal ->
+                val isRecorded = meal.name in recordedMeals
+                val isCurrent = meal == currentMeal
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { onFood(meal) }.padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape).then(
+                            when {
+                                isRecorded -> Modifier.background(Amber)
+                                isCurrent -> Modifier.border(1.5.dp, Amber, CircleShape)
+                                else -> Modifier.border(1.dp, Line, CircleShape)
+                            },
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isRecorded) {
+                            AppIcon(AppGlyph.CHECK, AmberInk, Modifier.size(14.dp), 2.4.dp)
+                        } else if (isCurrent) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Amber))
+                        }
                     }
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        meal.label,
+                        color = if (isRecorded || isCurrent) Ink else Muted,
+                        style = AppText.Caption,
+                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                     Spacer(Modifier.height(1.dp))
                     Text(
-                        if (kcal > 0) "${formatKcal(kcal)} kcal" else "未记",
-                        color = if (kcal > 0) Ink else Muted, style = AppText.Micro, maxLines = 1,
+                        when {
+                            isRecorded -> "已记"
+                            isCurrent -> "现在"
+                            index < currentIndex -> "没记"
+                            else -> "待记"
+                        },
+                        color = if (isCurrent) Amber else Muted,
+                        style = AppText.Micro,
                     )
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Text(hint, color = Muted, style = AppText.Caption)
     }
 }
 
