@@ -852,100 +852,65 @@ private fun RecordMetricsGrid(
 ) {
     val consumed = entries.sumOf { it.kcal }
     val exerciseMinutes = exercises.sumOf { it.durationMin }
-    val exerciseKcal = exercises.sumOf { it.kcalEstimated }
     val recordedWeight = s.weights.firstOrNull { it.epochDay == selectedEpochDay }?.weightKg
-    val previousWeight = s.weights.filter { it.epochDay < selectedEpochDay }.maxByOrNull { it.epochDay }?.weightKg
-    val weightDelta = if (recordedWeight != null && previousWeight != null) recordedWeight - previousWeight else null
     val target = plan?.targetKcal
-    val remainingKcal = target?.let { it - consumed }
     val waterGoal = s.prefs.waterGoalMl
-    val kcalFooter = remainingKcal?.let { remaining ->
-        if (remaining >= 0) "还可吃 ${formatKcal(remaining)} kcal" else "已超出 ${formatKcal(-remaining)} kcal"
-    }
-    val waterFooter = if (waterGoal <= 0) null else if (water < waterGoal) "还差 ${waterGoal - water} ml" else "已达标"
-    val exerciseFooter = if (exercises.isEmpty()) null else "$exerciseKcal kcal · 不回补"
-    val weightFooter = when {
-        recordedWeight == null -> null
-        weightDelta == null -> "首次记录"
-        weightDelta >= 0 -> "较上次 +${"%.1f".format(Locale.US, weightDelta)} kg"
-        else -> "较上次 −${"%.1f".format(Locale.US, -weightDelta)} kg"
-    }
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(0.dp)) {
-        Column {
-            Row(Modifier.fillMaxWidth()) {
-                RecordStatCell(
-                    "摄入", formatKcal(consumed), "kcal", Modifier.weight(1f),
-                    headerTrailing = if (target != null) "目标 ${formatKcal(target)}" else "仅记录",
-                    sub = kcalFooter,
-                    fraction = if (target != null && target > 0) consumed.toFloat() / target else null,
-                    tint = Amber,
-                )
-                Box(Modifier.width(1.dp).height(IntrinsicSize.Min).fillMaxHeight().background(Line))
-                RecordStatCell(
-                    "饮水", formatKcal(water), "ml", Modifier.weight(1f),
-                    headerTrailing = "目标 ${formatKcal(waterGoal)}",
-                    sub = waterFooter,
-                    fraction = if (waterGoal > 0) water.toFloat() / waterGoal else null,
-                    tint = MistStrong,
-                )
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-            Row(Modifier.fillMaxWidth()) {
-                RecordStatCell(
-                    "运动", "$exerciseMinutes", "分钟", Modifier.weight(1f),
-                    headerTrailing = if (isToday) "今天" else "当日",
-                    sub = exerciseFooter,
-                    fraction = null,
-                    tint = Amber,
-                )
-                Box(Modifier.width(1.dp).height(IntrinsicSize.Min).fillMaxHeight().background(Line))
-                RecordStatCell(
-                    "体重", recordedWeight?.let { "%.1f".format(Locale.US, it) } ?: "–", if (recordedWeight != null) "kg" else "", Modifier.weight(1f),
-                    headerTrailing = LocalDate.ofEpochDay(selectedEpochDay).let { "${it.monthValue}/${it.dayOfMonth}" },
-                    sub = weightFooter,
-                    fraction = null,
-                    tint = Amber,
-                )
-            }
-        }
-    }
+    RecordStatusBand(
+        consumed = consumed,
+        target = target,
+        water = water,
+        waterGoal = waterGoal,
+        exerciseMinutes = exerciseMinutes,
+        hasExercise = exercises.isNotEmpty(),
+        weightKg = recordedWeight,
+    )
 }
 
+private data class RecordStatusItem(val label: String, val value: String, val recorded: Boolean, val reached: Boolean)
+
+/** 记录状态带：空圈 = 还没记，琥珀勾 = 已记录，绿勾 = 已达标。 */
 @Composable
-private fun RecordStatCell(
-    label: String,
-    value: String,
-    unit: String,
-    modifier: Modifier = Modifier,
-    headerTrailing: String? = null,
-    footer: String? = null,
-    sub: String? = null,
-    fraction: Float? = null,
-    tint: Color = Amber,
+private fun RecordStatusBand(
+    consumed: Int,
+    target: Int?,
+    water: Int,
+    waterGoal: Int,
+    exerciseMinutes: Int,
+    hasExercise: Boolean,
+    weightKg: Double?,
 ) {
-    Column(modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = InkSoft, style = AppText.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            if (headerTrailing != null) {
-                Text(headerTrailing, color = Muted, style = AppText.Micro, maxLines = 1)
+    val items = listOf(
+        RecordStatusItem(
+            "饮食", if (target != null) "${formatKcal(consumed)} / ${formatKcal(target)}" else formatKcal(consumed),
+            recorded = consumed > 0, reached = target != null && consumed >= target,
+        ),
+        RecordStatusItem("饮水", "$water / $waterGoal", recorded = water > 0, reached = waterGoal > 0 && water >= waterGoal),
+        RecordStatusItem("运动", "$exerciseMinutes 分", recorded = hasExercise, reached = exerciseMinutes >= 30),
+        RecordStatusItem("体重", weightKg?.let { "%.1f".format(Locale.US, it) } ?: "未称", recorded = weightKg != null, reached = weightKg != null),
+    )
+    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper, contentPadding = PaddingValues(vertical = 13.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            items.forEachIndexed { index, item ->
+                if (index > 0) Box(Modifier.width(1.dp).height(40.dp).background(Line))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(22.dp).clip(CircleShape).then(
+                            when {
+                                item.reached -> Modifier.background(SageTint)
+                                item.recorded -> Modifier.background(Amber)
+                                else -> Modifier.border(1.5.dp, Line, CircleShape)
+                            },
+                        ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (item.recorded) AppIcon(AppGlyph.CHECK, if (item.reached) Bg else AmberInk, Modifier.size(13.dp), 2.4.dp)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(item.label, color = InkSoft, style = AppText.Micro, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(Modifier.height(1.dp))
+                    Text(item.value, color = if (item.recorded) Ink else Muted, style = AppText.Micro, maxLines = 1)
+                }
             }
-        }
-        Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            if (unit.isNotEmpty()) {
-                Text(unit, color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 3.dp, bottom = 5.dp))
-            }
-        }
-        if (fraction != null) {
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(tint.copy(alpha = .16f))) {
-                Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(tint))
-            }
-        }
-        if (sub != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(sub, color = Muted, style = AppText.Micro, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
