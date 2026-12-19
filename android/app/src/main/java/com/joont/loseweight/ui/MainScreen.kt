@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -709,76 +710,34 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                 TinyTag(stageLabel, Amber.copy(alpha = .14f), Amber)
             }
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    formatKcal(if (remaining >= 0) remaining else -remaining),
-                    color = Ink, fontFamily = DisplayFont, fontSize = 64.sp,
-                    lineHeight = 68.sp, fontWeight = FontWeight.Normal,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            formatKcal(if (remaining >= 0) remaining else -remaining),
+                            color = Ink, fontFamily = DisplayFont, fontSize = 56.sp,
+                            lineHeight = 60.sp, fontWeight = FontWeight.Normal,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 12.dp))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (remaining >= 0) "还能吃 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}"
+                        else "已超出 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
+                        color = Muted, style = AppText.Label,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                BudgetRing(MealType.entries.map { meal ->
+                    entries.filter { it.mealType == meal.name }.sumOf { it.kcal }.toFloat() / plan.targetKcal.coerceAtLeast(1)
+                })
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (remaining >= 0) "还能吃 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}"
-                else "已超出 · 已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
-                color = Muted, style = AppText.Label,
-            )
-            Spacer(Modifier.height(16.dp))
-            MealSegmentBar(plan, entries)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
                 MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
                 MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-            Spacer(Modifier.height(10.dp))
-            WeekIntakeBars(s, plan)
-        }
-    }
-}
-
-/** 本周七天摄入柱：今日高亮，没记录的那天画一条短线。 */
-@Composable
-private fun WeekIntakeBars(s: AppUiState, plan: PlanEntity) {
-    val weekStart = s.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val labels = listOf("一", "二", "三", "四", "五", "六", "日")
-    val days = (0..6).map { weekStart.plusDays(it.toLong()) }
-    val kcalByDay = days.map { d -> s.entries.filter { it.loggedEpochDay == d.toEpochDay() }.sumOf { it.kcal } }
-    val max = maxOf(kcalByDay.maxOrNull() ?: 0, plan.targetKcal).coerceAtLeast(1)
-    val todayEpoch = s.today.toEpochDay()
-    MiniBars(
-        bars = days.mapIndexed { i, d ->
-            MiniBar(
-                label = labels[i],
-                valueLabel = when {
-                    kcalByDay[i] > 0 -> formatKcal(kcalByDay[i])
-                    d.toEpochDay() <= todayEpoch -> "休"
-                    else -> ""
-                },
-                fraction = kcalByDay[i].toFloat() / max,
-                highlight = d == s.today,
-                rest = kcalByDay[i] == 0,
-            )
-        },
-        trackHeight = 44.dp,
-        barColor = Amber.copy(alpha = .55f),
-        restColor = Muted.copy(alpha = .30f),
-    )
-}
-
-@Composable
-private fun MealSegmentBar(plan: PlanEntity, entries: List<FoodEntryEntity>) {
-    val colors = listOf(Amber, ApricotStrong, MistStrong, ButterInk)
-    Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        MealType.entries.forEachIndexed { index, meal ->
-            val fraction = entries.filter { it.mealType == meal.name }.sumOf { it.kcal }.toFloat() / plan.targetKcal.coerceAtLeast(1)
-            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Line)) {
-                if (fraction > 0f) {
-                    Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(colors[index]))
-                }
             }
         }
     }
@@ -798,33 +757,40 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
         in 15..20 -> MealType.DINNER
         else -> MealType.SNACK
     }
-    val meta = listOfNotNull(
-        suggestion.estimatedKcal?.let { "约 ${it.first}–${it.last} kcal" },
-        suggestion.estimatedProteinG?.let { "蛋白 ${it.first}–${it.last} g" },
-    ).joinToString(" · ")
-    val pairingHint = suggestion.detail.substringBefore("。").trim()
-    val hintLine = listOfNotNull(pairingHint.takeIf { it.isNotEmpty() }?.plus("。"), meta.takeIf { it.isNotEmpty() }).joinToString(" ")
     SoftCard(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = Paper,
+        Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), color = Paper,
         onClick = { onFood(nextMeal) },
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(ApricotSoft), contentAlignment = Alignment.Center) {
                 Text(nextMeal.label.take(1), color = ApricotInk, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
-                Text("下一顿 · ${nextMeal.label}", color = Amber, style = AppText.Caption, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
-                Spacer(Modifier.height(2.dp))
                 Text(suggestion.title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (hintLine.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(hintLine, color = Muted, style = AppText.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+                Spacer(Modifier.height(3.dp))
+                Text(suggestion.detail, color = Muted, style = AppText.Caption, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(14.dp), 1.9.dp)
+        }
+    }
+}
+
+@Composable
+private fun BudgetRing(segments: List<Float>) {
+    val used = segments.sum().coerceIn(0f, 1f)
+    val percent = ((used * 100f) + .5f).toInt()
+    SegmentedRing(
+        fractions = segments,
+        colors = listOf(Amber, ApricotStrong, MistStrong, ButterInk),
+        modifier = Modifier.size(92.dp),
+        strokeWidth = 7.dp,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$percent%", color = Ink, fontFamily = DisplayFont, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Text("已用", color = Muted, style = AppText.Micro)
         }
     }
 }
