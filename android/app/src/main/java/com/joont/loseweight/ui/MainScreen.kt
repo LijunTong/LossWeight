@@ -686,7 +686,7 @@ private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(2.dp))
         Text(tile.value, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(5.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(SurfaceSoft)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
             if (tile.fraction > 0f) {
                 Box(Modifier.fillMaxWidth(tile.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(tile.color))
             }
@@ -732,9 +732,12 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                BudgetRing(MealType.entries.map { meal ->
-                    entries.filter { it.mealType == meal.name }.sumOf { it.kcal }.toFloat() / plan.targetKcal.coerceAtLeast(1)
-                })
+                BudgetRing(
+                    proteinG = entries.sumOf { it.proteinG },
+                    carbsG = entries.sumOf { it.carbsG },
+                    fatG = entries.sumOf { it.fatG },
+                    targetKcal = plan.targetKcal,
+                )
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -782,12 +785,18 @@ private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consu
 }
 
 @Composable
-private fun BudgetRing(segments: List<Float>) {
-    val used = segments.sum().coerceIn(0f, 1f)
+private fun BudgetRing(proteinG: Double, carbsG: Double, fatG: Double, targetKcal: Int) {
+    val target = targetKcal.coerceAtLeast(1).toFloat()
+    val proteinKcal = (proteinG * 4).toFloat()
+    val carbsKcal = (carbsG * 4).toFloat()
+    val fatKcal = (fatG * 9).toFloat()
+    val total = proteinKcal + carbsKcal + fatKcal
+    val used = (total / target).coerceIn(0f, 1f)
+    val scale = if (total > target) target / total else 1f
     val percent = ((used * 100f) + .5f).toInt()
     SegmentedRing(
-        fractions = segments,
-        colors = listOf(Amber, ApricotStrong, MistStrong, ButterInk),
+        fractions = listOf(proteinKcal * scale / target, carbsKcal * scale / target, fatKcal * scale / target),
+        colors = listOf(Protein, LimeStrong, Fat),
         modifier = Modifier.size(92.dp),
         strokeWidth = 7.dp,
     ) {
