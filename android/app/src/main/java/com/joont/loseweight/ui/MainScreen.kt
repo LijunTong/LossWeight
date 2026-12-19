@@ -1783,19 +1783,16 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 HairlineDivider()
                 InfoLinkRow("步数", AppGlyph.TREND, "只作为活动目标，不折成热量", trailingText = "${s.prefs.stepGoal} 步") { editingGoals = true }
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CompactGoalField("饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.weight(1f))
                     CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Box(
-                        Modifier.height(32.dp).clip(RoundedCornerShape(50)).background(Amber)
+                        Modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(Amber)
                             .clickable(role = Role.Button) {
                                 vm.saveGoals(waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl, stepGoal.toIntOrNull() ?: s.prefs.stepGoal)
                                 editingGoals = false
                             }
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("保存", color = AmberInk, style = AppText.Label, fontWeight = FontWeight.SemiBold) }
                 }
