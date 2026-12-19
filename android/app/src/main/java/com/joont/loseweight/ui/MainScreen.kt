@@ -1903,7 +1903,13 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             HairlineDivider()
             InfoLinkRow("用户须知", AppGlyph.SHIELD) { onInfo(InfoDoc.NOTICE) }
             HairlineDivider()
-            InfoLinkRow("版本与许可", AppGlyph.INFO, "当前版本 ${BuildConfig.VERSION_NAME}") { onInfo(InfoDoc.ABOUT) }
+            val newRelease = s.updateCheck.release
+            InfoLinkRow(
+                "版本与许可",
+                AppGlyph.INFO,
+                if (newRelease != null) "当前版本 ${BuildConfig.VERSION_NAME} · 可更新到 ${newRelease.version}" else "当前版本 ${BuildConfig.VERSION_NAME}",
+                trailingText = if (newRelease != null) "有更新" else null,
+            ) { onInfo(InfoDoc.ABOUT) }
         }
         Spacer(Modifier.height(26.dp))
     }
