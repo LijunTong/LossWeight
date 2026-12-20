@@ -22,4 +22,13 @@ class AiModelCatalogStoreTest {
         assertEquals(AiModelCatalog(), AiModelCatalogStore.decode(""))
         assertEquals(AiModelCatalog(), AiModelCatalogStore.decode("not-json"))
     }
+
+    @Test
+    fun `异常的全隐藏清单恢复第一个模型避免切换列表为空`() {
+        val raw = AiModelCatalogStore.encode(
+            AiModelCatalog(listOf(AiModelOption("model-a", hidden = true), AiModelOption("model-b", hidden = true))),
+        )
+        val decoded = AiModelCatalogStore.decode(raw)
+        assertEquals(listOf("model-a"), decoded.visible.map { it.id })
+    }
 }

@@ -269,10 +269,11 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch { repository.saveModelCatalog(updated) }
     }
 
-    fun hideModel(modelId: String) {
+    fun setModelVisible(modelId: String, visible: Boolean) {
         val state = _state.value
-        val updated = AiModelCatalogRules.hide(state.modelCatalog, modelId)
-        val selected = if (state.model == modelId) updated.visible.firstOrNull()?.id.orEmpty() else state.model
+        val updated = AiModelCatalogRules.setVisible(state.modelCatalog, modelId, visible)
+        if (updated == state.modelCatalog) return
+        val selected = if (!visible && state.model == modelId) updated.visible.firstOrNull()?.id.orEmpty() else state.model
         _state.update { it.copy(modelCatalog = updated, model = selected) }
         viewModelScope.launch {
             repository.saveModelCatalog(updated)
@@ -280,12 +281,6 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 persistConfiguration(state.providerId, state.baseUrl, selected, state.contextScope, null)
             }
         }
-    }
-
-    fun restoreHiddenModels() {
-        val updated = AiModelCatalogRules.restoreHidden(_state.value.modelCatalog)
-        _state.update { it.copy(modelCatalog = updated) }
-        viewModelScope.launch { repository.saveModelCatalog(updated) }
     }
 
     fun cancelStreaming() {

@@ -42,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,6 +78,7 @@ import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
+import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.Dimens
 import com.joont.loseweight.ui.theme.Danger
@@ -278,51 +282,33 @@ private fun AiSetupContent(
             }
             if (availableCatalog.options.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "模型显示 · ${availableCatalog.visible.size}",
-                        color = InkSoft,
-                        style = AppText.Label,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (availableCatalog.hiddenCount > 0) {
-                        CompactButton(
-                            "恢复已隐藏 ${availableCatalog.hiddenCount}",
-                            vm::restoreHiddenModels,
-                            compact = true,
-                        )
-                    }
-                }
+                Text(
+                    "切换列表中的模型 · ${availableCatalog.visible.size}/${availableCatalog.options.size}",
+                    color = InkSoft,
+                    style = AppText.Label,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(4.dp))
-                Text("删除只影响本机显示，不会删除服务商账号里的模型。", color = Muted, style = AppText.Caption)
-                if (availableModels.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    SoftCard(
-                        Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp),
-                    ) {
-                        availableModels.forEachIndexed { index, option ->
-                            AiManagedModelRow(
-                                option = option,
-                                selected = option.id == model,
-                                onSelect = {
-                                    model = option.id
-                                    vm.saveConfiguration(
-                                        providerId,
-                                        baseUrl,
-                                        option.id,
-                                        scope,
-                                        key.takeIf(String::isNotBlank),
-                                    )
-                                },
-                                onEdit = { editingModel = option },
-                                onDelete = { vm.hideModel(option.id) },
-                            )
-                            if (index != availableModels.lastIndex) {
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-                            }
+                Text("勾选的模型会出现在聊天输入框的切换列表里，至少保留一个。", color = Muted, style = AppText.Caption)
+                Spacer(Modifier.height(6.dp))
+                SoftCard(
+                    Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                ) {
+                    availableCatalog.options.forEachIndexed { index, option ->
+                        val shown = !option.hidden
+                        val canToggle = !shown || availableCatalog.visible.size > 1
+                        AiManagedModelRow(
+                            option = option,
+                            shown = shown,
+                            current = option.id == model,
+                            toggleEnabled = canToggle,
+                            onToggleShow = { vm.setModelVisible(option.id, !shown) },
+                            onEdit = { editingModel = option },
+                        )
+                        if (index != availableCatalog.options.lastIndex) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                         }
                     }
                 }
@@ -469,35 +455,51 @@ private fun AiModelDropdownField(
 @Composable
 private fun AiManagedModelRow(
     option: AiModelOption,
-    selected: Boolean,
-    onSelect: () -> Unit,
+    shown: Boolean,
+    current: Boolean,
+    toggleEnabled: Boolean,
+    onToggleShow: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onSelect)
+        Modifier.fillMaxWidth()
+            .clickable(enabled = toggleEnabled, role = Role.Checkbox, onClick = onToggleShow)
+            .semantics {
+                contentDescription = when {
+                    !toggleEnabled -> "${option.label} 已选中，切换列表至少保留一个模型"
+                    shown -> "从切换列表取消 ${option.label}"
+                    else -> "添加到切换列表 ${option.label}"
+                }
+            }
             .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(if (shown) Amber else Paper)
+                .border(1.dp, if (shown) Amber else Line, RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (shown) AppIcon(AppGlyph.CHECK, AmberInk, Modifier.size(15.dp), 2.2.dp)
+        }
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selected) {
-                    AppIcon(AppGlyph.CHECK, Amber, Modifier.size(15.dp), 2.dp)
-                    Spacer(Modifier.width(6.dp))
-                }
                 Text(
                     option.label,
-                    color = if (selected) Amber else Ink,
+                    color = Ink,
                     style = AppText.Body,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                 )
+                if (current) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("当前", color = Amber, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
+                }
             }
             if (option.label != option.id) {
                 Text(option.id, color = Muted, style = AppText.Caption, maxLines = 1)
             }
         }
         IconActionButton(AppGlyph.EDIT, "修改 ${option.label} 的名称", onEdit)
-        IconActionButton(AppGlyph.TRASH, "从本机列表移除 ${option.label}", onDelete)
     }
 }
 

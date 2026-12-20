@@ -16,7 +16,7 @@ object AiModelCatalogStore {
         if (raw.isBlank()) return AiModelCatalog()
         val items = runCatching { json.decodeFromString<List<ModelDto>>(raw) }.getOrNull().orEmpty()
         val seen = mutableSetOf<String>()
-        val options = items.take(500).mapNotNull { item ->
+        var options = items.take(500).mapNotNull { item ->
             val id = item.id.trim().take(200)
             if (id.isBlank() || !seen.add(id)) return@mapNotNull null
             AiModelOption(
@@ -24,6 +24,9 @@ object AiModelCatalogStore {
                 displayName = item.displayName.trim().take(80).ifBlank { id },
                 hidden = item.hidden,
             )
+        }
+        if (options.isNotEmpty() && options.all { it.hidden }) {
+            options = options.mapIndexed { index, option -> if (index == 0) option.copy(hidden = false) else option }
         }
         return AiModelCatalog(options)
     }

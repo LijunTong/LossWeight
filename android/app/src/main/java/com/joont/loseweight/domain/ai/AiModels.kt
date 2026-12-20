@@ -156,11 +156,10 @@ object AiModelCatalogRules {
         })
     }
 
-    fun hide(catalog: AiModelCatalog, id: String): AiModelCatalog =
-        catalog.copy(options = catalog.options.map { option ->
-            if (option.id == id) option.copy(hidden = true) else option
+    fun setVisible(catalog: AiModelCatalog, id: String, visible: Boolean): AiModelCatalog {
+        if (!visible && catalog.visible.none { it.id != id }) return catalog
+        return catalog.copy(options = catalog.options.map { option ->
+            if (option.id == id) option.copy(hidden = !visible) else option
         })
-
-    fun restoreHidden(catalog: AiModelCatalog): AiModelCatalog =
-        catalog.copy(options = catalog.options.map { it.copy(hidden = false) })
+    }
 }

@@ -22,17 +22,20 @@ class AiModelCatalogTest {
     }
 
     @Test
-    fun `模型可改名隐藏并恢复显示`() {
+    fun `模型可改名并从切换列表取消或恢复显示且至少保留一个`() {
         val initial = AiModelCatalog(listOf(AiModelOption("model-a"), AiModelOption("model-b")))
         val renamed = AiModelCatalogRules.rename(initial, "model-a", "快速模型")
         assertEquals("快速模型", renamed.visible.first().label)
 
-        val hidden = AiModelCatalogRules.hide(renamed, "model-b")
+        val hidden = AiModelCatalogRules.setVisible(renamed, "model-b", false)
         assertEquals(listOf("model-a"), hidden.visible.map { it.id })
         assertEquals(1, hidden.hiddenCount)
 
-        val restored = AiModelCatalogRules.restoreHidden(hidden)
-        assertEquals(listOf("model-a", "model-b"), restored.visible.map { it.id })
-        assertFalse(restored.options.any { it.hidden })
+        val preserved = AiModelCatalogRules.setVisible(hidden, "model-a", false)
+        assertEquals(listOf("model-a"), preserved.visible.map { it.id })
+
+        val shownAgain = AiModelCatalogRules.setVisible(hidden, "model-b", true)
+        assertEquals(listOf("model-a", "model-b"), shownAgain.visible.map { it.id })
+        assertFalse(shownAgain.options.any { it.hidden })
     }
 }
