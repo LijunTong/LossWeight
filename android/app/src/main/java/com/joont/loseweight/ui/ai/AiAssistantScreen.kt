@@ -4,15 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,10 +42,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -91,6 +98,7 @@ import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun AiAssistantScreen(
@@ -542,10 +550,23 @@ private fun AiChatContent(
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    val imeVisible = imeBottom > 0
+    val dismissInteraction = remember { MutableInteractionSource() }
     val streamItemVisible = state.sending
     val lastItemIndex = state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
-    LaunchedEffect(state.messages.size, streamItemVisible, state.streamingReply.length) {
-        if (lastItemIndex >= 0) listState.scrollToItem(lastItemIndex)
+    LaunchedEffect(state.messages.size, streamItemVisible, state.streamingReply.length, imeBottom) {
+        if (lastItemIndex >= 0) {
+            withFrameNanos { }
+            listState.scrollToItem(lastItemIndex)
+            withFrameNanos { }
+            val lastItem = listState.layoutInfo.visibleItemsInfo.lastOrNull { it.index == lastItemIndex }
+            val overflow = lastItem?.let {
+                it.offset + it.size - listState.layoutInfo.viewportEndOffset
+            } ?: 0
+            if (overflow > 0) listState.scrollBy(overflow.toFloat())
+        }
     }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         AiChatTopBar(onBack, onEditConfig)
@@ -558,7 +579,13 @@ private fun AiChatContent(
         state.lastActionMessage?.let {
             Text(it, color = Success, style = AppText.Caption, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).clickable(
+                interactionSource = dismissInteraction,
+                indication = null,
+                onClick = { focusManager.clearFocus() },
+            ),
+        ) {
             if (state.messages.isEmpty() && !state.sending) {
                 AiEmptyState()
             } else {
@@ -621,7 +648,15 @@ private fun AiAssistantCard(
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {
-                val gramsInputs = remember(entry.id) { mutableStateMapOf<Int, String>() }
+                val gramsInputs = remember(entry.id) {
+                    mutableStateMapOf<Int, String>().apply {
+                        envelope.drafts.forEachIndexed { index, draft ->
+                            if (draft is FoodDraft && draft.grams == null) {
+                                put(index, defaultFoodGrams(entry.text, draft))
+                            }
+                        }
+                    }
+                }
                 val preparedDrafts = envelope.drafts.mapIndexed { index, draft ->
                     if (draft is FoodDraft && draft.grams == null) {
                         val grams = gramsInputs[index]?.toDoubleOrNull()
@@ -654,7 +689,22 @@ private fun AiAssistantCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 if (entry.applied) {
-                    CompactButton("撤销本次 AI 记录", { vm.undoDraft(entry) }, fillWidth = true)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
+                        if (envelope.drafts.any { it is FoodDraft }) {
+                            CompactButton(
+                                "加入我的菜品",
+                                { vm.saveRecordedFoodsToMenu(envelope.copy(drafts = preparedDrafts)) },
+                                Modifier.weight(1f),
+                                filled = true,
+                                fillWidth = true,
+                            )
+                        }
+                        CompactButton("撤销", { vm.undoDraft(entry) }, compact = true)
+                    }
                 } else {
                     CompactButton(
                         if (missingGrams) "补充克数后确认" else "确认记录 ${envelope.drafts.size} 条",
@@ -744,6 +794,32 @@ private fun describeDraft(draft: AiRecordDraft): String = when (draft) {
     is WeightDraft -> "体重：${draft.kg} kg"
     is WaterDraft -> "饮水：${draft.ml} ml"
     is ExerciseDraft -> "运动：${draft.name} ${draft.durationMin} 分钟"
+}
+
+internal fun defaultFoodGrams(entryText: String, draft: FoodDraft): String {
+    val range = Regex("""(\d{2,4})\s*[-–—~～至到]\s*(\d{2,4})\s*(?:g|克)""", RegexOption.IGNORE_CASE)
+        .find(entryText)
+    if (range != null) {
+        val first = range.groupValues[1].toIntOrNull()
+        val second = range.groupValues[2].toIntOrNull()
+        if (first != null && second != null) {
+            return ((first + second) / 2.0).roundToInt().coerceIn(1, 2000).toString()
+        }
+    }
+    val single = Regex("""(?:约|大概|估算)?[^\d]{0,8}(\d{2,4})\s*(?:g|克)""", RegexOption.IGNORE_CASE)
+        .find(entryText)
+        ?.groupValues
+        ?.getOrNull(1)
+        ?.toIntOrNull()
+    if (single != null) return single.coerceIn(1, 2000).toString()
+    val name = draft.name
+    return when {
+        listOf("面", "粉", "汤").any { it in name } -> "300"
+        listOf("饭", "粥").any { it in name } -> "200"
+        "蛋" in name -> "60"
+        listOf("奶", "豆浆", "饮料", "咖啡").any { it in name } -> "250"
+        else -> "200"
+    }
 }
 
 private fun FoodWithPortions.toSnapshot() = LocalFoodSnapshot(

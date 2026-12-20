@@ -18,6 +18,7 @@ import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiModelCatalog
+import com.joont.loseweight.domain.ai.AiMenuItemRules
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
@@ -49,6 +50,11 @@ sealed interface AiApplyResult {
     data class Applied(val entryIds: List<String>) : AiApplyResult
     data object AlreadyApplied : AiApplyResult
     data class Rejected(val message: String) : AiApplyResult
+}
+
+sealed interface AiMenuSaveResult {
+    data class Added(val added: Int, val existing: Int) : AiMenuSaveResult
+    data class Rejected(val message: String) : AiMenuSaveResult
 }
 
 data class AiConfigSnapshot(
@@ -331,6 +337,45 @@ class AiRepository(
             },
         )
         null
+    }
+
+    suspend fun saveRecordedFoodsToMenu(envelope: AiEnvelope): AiMenuSaveResult = db.withTransaction {
+        if (envelope.kind != com.joont.loseweight.domain.ai.AiResponseKind.RECORD_DRAFTS) {
+            return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
+        }
+        val foods = envelope.drafts.filterIsInstance<FoodDraft>()
+        if (foods.isEmpty()) return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
+        var added = 0
+        var existing = 0
+        val now = System.currentTimeMillis()
+        for (draft in foods) {
+            val values = AiMenuItemRules.fromDraft(draft)
+                ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录缺少完整的克数或营养信息")
+            if (db.foodDao().findAvailableByName(values.name) != null) {
+                existing++
+                continue
+            }
+            val foodId = "ai_food_${UUID.randomUUID()}"
+            db.foodDao().upsertItems(
+                listOf(
+                    FoodItemEntity(
+                        foodId, values.name, "", "DISH",
+                        values.kcalPer100g, values.proteinPer100g, values.fatPer100g, values.carbsPer100g,
+                        false, false, "ai_estimate", "ai-record-v1", now, now,
+                    ),
+                ),
+            )
+            db.foodDao().upsertPortions(
+                listOf(
+                    FoodPortionEntity(
+                        "${foodId}_portion", foodId, "1 份",
+                        values.portionGrams, 0, true,
+                    ),
+                ),
+            )
+            added++
+        }
+        AiMenuSaveResult.Added(added, existing)
     }
 
     private fun parseDay(value: String?, today: LocalDate): LocalDate? =

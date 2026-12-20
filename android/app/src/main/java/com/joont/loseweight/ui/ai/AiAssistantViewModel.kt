@@ -3,6 +3,7 @@ package com.joont.loseweight.ui.ai
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
+import com.joont.loseweight.data.ai.AiMenuSaveResult
 import com.joont.loseweight.data.ai.AiRepository
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
@@ -380,6 +381,24 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             val error = repository.undoDraft(entry.id)
             _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+        }
+    }
+
+    fun saveRecordedFoodsToMenu(envelope: AiEnvelope) {
+        viewModelScope.launch {
+            when (val result = repository.saveRecordedFoodsToMenu(envelope)) {
+                is AiMenuSaveResult.Added -> _state.update {
+                    it.copy(
+                        lastActionMessage = when {
+                            result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
+                            result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
+                            else -> "已在你的菜品里"
+                        },
+                        error = null,
+                    )
+                }
+                is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
+            }
         }
     }
 
