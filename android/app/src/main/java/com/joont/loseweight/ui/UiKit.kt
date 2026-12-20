@@ -392,9 +392,15 @@ fun AppIcon(
 fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean = false) {
     // 品牌标始终是深松绿底 + 浅色字，不跟随主题，避免浅色模式下「肥」融进底色。
     val brandPine = Color(0xFF143E33)
+    val brandPineDeep = Color(0xFF0E2E25)
     val brandLime = Color(0xFFD8E8AB)
+    val brandLimeStrong = Color(0xFFC5DD88)
     val brandCream = Color(0xFFFFFDF7)
-    val bg = if (pale) Brush.linearGradient(listOf(Lime, LimeStrong)) else Brush.linearGradient(listOf(Color(0xFF1E5A4A), brandPine))
+    val bg = if (pale) {
+        Brush.linearGradient(listOf(brandLime, brandLimeStrong))
+    } else {
+        Brush.linearGradient(listOf(brandPine, brandPineDeep))
+    }
     Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
@@ -403,7 +409,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
                 fontSize = (size.value * .4f).sp,
                 lineHeight = (size.value * .88f).sp,
                 fontWeight = FontWeight(350),
-                color = if (pale) Green900 else brandLime,
+                color = if (pale) brandPineDeep else brandLime,
             )
             Text(
                 stringResource(R.string.splash_fei),
@@ -411,7 +417,7 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
                 fontSize = (size.value * .5f).sp,
                 lineHeight = (size.value * .88f).sp,
                 fontWeight = FontWeight(850),
-                color = if (pale) Green900 else brandCream,
+                color = if (pale) brandPineDeep else brandCream,
                 modifier = Modifier.graphicsLayer(scaleX = .86f),
             )
         }
@@ -441,7 +447,7 @@ fun SoftCard(
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Hairline, shape)
+    var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Line, shape)
     if (onClick != null) base = base.clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
@@ -522,8 +528,8 @@ fun SelectPill(
         modifier
             .defaultMinSize(minHeight = if (compact) 32.dp else Dimens.TouchMin)
             .clip(shape)
-            .background(if (selected) Color(0x24F5B05B) else Paper)
-            .border(1.dp, if (selected) Color(0x47F5B05B) else Line, shape)
+            .background(if (selected) AccentSoft else Paper)
+            .border(1.dp, if (selected) Amber.copy(alpha = .42f) else Line, shape)
             .selectable(selected = selected, role = role, onClick = onClick)
             .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
         contentAlignment = Alignment.Center,

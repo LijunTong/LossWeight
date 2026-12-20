@@ -78,7 +78,7 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
         modifier = Modifier.heightIn(min = 40.dp),
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (danger) Danger else Amber, contentColor = if (danger) Color.White else AmberInk,
+            containerColor = if (danger) Danger else Amber, contentColor = if (danger) BgDeep else AmberInk,
             disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -122,8 +122,8 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
 }
 
 @Composable
-private fun NoteBox(title: String, body: String, tint: Color = Sage.copy(alpha = .55f)) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint).border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+private fun NoteBox(title: String, body: String, tint: Color = SuccessSoft) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(tint).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Spacer(Modifier.height(2.dp))
         Text(body, color = InkSoft, fontSize = 12.sp, lineHeight = 18.sp)
@@ -437,7 +437,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                                 Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                             Box(Modifier.size(28.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
-                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) Color.White else Amber, Modifier.size(13.dp), 2.dp)
+                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) AmberInk else Amber, Modifier.size(13.dp), 2.dp)
                                             }
                                         }
                                     }

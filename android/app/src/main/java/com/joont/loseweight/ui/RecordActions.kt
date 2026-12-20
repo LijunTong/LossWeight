@@ -115,7 +115,7 @@ fun SwipeRevealDeleteRow(
         val base = if (elevated) modifier.softShadow(shape, 10.dp) else modifier
         Row(
             base.clip(shape).background(containerColor)
-                .then(if (elevated) Modifier.border(1.dp, Color.White.copy(alpha = .72f), shape) else Modifier),
+                .then(if (elevated) Modifier.border(1.dp, LineStrong, shape) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) { content() }
@@ -148,7 +148,7 @@ fun SwipeRevealDeleteRow(
     val base = if (elevated) modifier.softShadow(shape, 10.dp) else modifier
     Box(
         base.clip(shape).background(containerColor)
-            .then(if (elevated) Modifier.border(1.dp, Color.White.copy(alpha = .72f), shape) else Modifier),
+            .then(if (elevated) Modifier.border(1.dp, LineStrong, shape) else Modifier),
     ) {
         if (revealed) {
             Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {

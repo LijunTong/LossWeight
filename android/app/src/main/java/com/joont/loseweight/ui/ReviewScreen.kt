@@ -179,7 +179,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (selectedOffset == 0) "这期我们看了什么" else "那一周的行为", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text("只使用你的记录", color = Faint, fontSize = 10.5.sp)
+                            Text("只使用你的记录", color = Muted, fontSize = 10.5.sp)
                         }
                         Spacer(Modifier.height(4.dp))
                         if (selectedOffset == 0) {
@@ -273,12 +273,12 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         val positive = message.startsWith("已")
                         SoftCard(
                             Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp), color = if (positive) Sage else ApricotSoft, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            shape = RoundedCornerShape(18.dp), color = if (positive) SuccessSoft else WarmSoft, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
-                                AppIcon(if (positive) AppGlyph.CHECK else AppGlyph.INFO, if (positive) Amber else ApricotInk, Modifier.size(18.dp))
+                                AppIcon(if (positive) AppGlyph.CHECK else AppGlyph.INFO, if (positive) Success else WarmInk, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(message, color = if (positive) Green900 else ApricotInk, fontSize = 12.5.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
+                                Text(message, color = if (positive) Success else WarmInk, fontSize = 12.5.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -306,7 +306,7 @@ private fun ReviewStat(label: String, value: String, unit: String, sub: String, 
             }
         }
         Spacer(Modifier.height(2.dp))
-        Text(sub, color = Faint, fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 2)
+        Text(sub, color = Muted, fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 2)
     }
 }
 
@@ -323,9 +323,9 @@ private fun EvidenceLine(label: String, value: String) {
 private fun CompareBox(label: String, kcal: Int, suggested: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier.clip(shape).background(if (suggested) Green900 else Paper.copy(alpha = .78f)).padding(horizontal = 12.dp, vertical = 11.dp),
+        modifier.clip(shape).background(if (suggested) AccentSoft else Paper.copy(alpha = .78f)).padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
-            Text(label, color = Muted, fontSize = 10.5.sp)
+        Text(label, color = if (suggested) Amber else Muted, fontSize = 10.5.sp)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatKcal(kcal), color = if (suggested) Amber else Ink, fontFamily = UiFont, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(3.dp))

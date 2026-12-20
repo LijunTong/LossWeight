@@ -284,7 +284,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel) {
                     infoSnackbar,
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
                 ) { data ->
-                    Snackbar(data, containerColor = Green900, contentColor = Color.White, shape = RoundedCornerShape(16.dp))
+                    Snackbar(data, containerColor = BrandSurface, contentColor = OnBrand, shape = RoundedCornerShape(16.dp))
                 }
             }
         },
@@ -602,7 +602,7 @@ private fun WeekStrip(s: AppUiState, selectedEpochDay: Long, onSelect: (Long) ->
                 Text("一二三四五六日"[day.dayOfWeek.value - 1].toString(), style = AppText.Label, color = if (isSelected || isToday) Amber else Muted, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal)
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.size(width = 30.dp, height = 34.dp).clip(RoundedCornerShape(11.dp)).background(if (isSelected) Amber else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Text(day.dayOfMonth.toString(), style = AppText.Subtitle, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) Color.White else if (isToday) Amber else InkSoft)
+                    Text(day.dayOfMonth.toString(), style = AppText.Subtitle, fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) AmberInk else if (isToday) Amber else InkSoft)
                 }
                 Spacer(Modifier.height(3.dp))
                 Box(Modifier.size(3.dp).clip(CircleShape).background(if (logged) (if (isSelected) Lime else if (isToday) Amber else ApricotStrong) else Color.Transparent))
@@ -1329,10 +1329,11 @@ private fun TrendScreen(
                 val goal = s.profile?.currentWeightGoalKg
                 if (goal != null && goal.isFinite()) {
                     Spacer(Modifier.width(8.dp))
+                    val targetColor = ApricotStrong
                     Canvas(Modifier.width(12.dp).height(7.dp)) {
                         val y = size.height / 2
                         drawLine(
-                            ApricotStrong, Offset(0f, y), Offset(size.width, y), 1.4.dp.toPx(),
+                            targetColor, Offset(0f, y), Offset(size.width, y), 1.4.dp.toPx(),
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
                         )
                     }
@@ -1529,6 +1530,7 @@ private fun WeekMetricBlock(
     overMaxColor: Color? = null,
     todayIndex: Int = values.lastIndex,
 ) {
+    val targetColor = ApricotStrong
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
@@ -1577,7 +1579,7 @@ private fun WeekMetricBlock(
             Canvas(Modifier.fillMaxSize()) {
                 val y = size.height * (1f - (goalValue / scaleMax).coerceIn(0f, 1f))
                 drawLine(
-                    ApricotStrong, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
+                    targetColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
                 )
             }
@@ -1591,8 +1593,7 @@ private fun WeekMetricBlock(
                     label,
                     color = when {
                         index == todayIndex -> InkSoft
-                        index > todayIndex -> Faint.copy(alpha = .6f)
-                        else -> Faint
+                            else -> Muted
                     },
                     style = AppText.Micro,
                     textAlign = TextAlign.Center,
@@ -1738,7 +1739,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(37.dp).height(150.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 listOf(hi, (hi + lo) / 2, lo).forEach { v ->
-                    Text("%.1f".format(Locale.US, v), color = Faint, style = AppText.Caption)
+                    Text("%.1f".format(Locale.US, v), color = Muted, style = AppText.Caption)
                 }
             }
             val gridColor = Line
@@ -1764,7 +1765,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
                 if (targetWeightKg != null && targetWeightKg.isFinite()) {
                     val y = topPad + yOf(targetWeightKg) * drawH
                     drawLine(
-                        ApricotStrong.copy(alpha = .85f), Offset(0f, y), Offset(w, y), 1.4.dp.toPx(),
+                        dotColor.copy(alpha = .85f), Offset(0f, y), Offset(w, y), 1.4.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())),
                     )
                 }
@@ -1794,7 +1795,7 @@ private fun WeightChart(weights: List<WeightEntryEntity>, todayEpoch: Long, rang
             val startDate = LocalDate.ofEpochDay(startEpoch)
             val midDate = LocalDate.ofEpochDay((startEpoch + endEpoch) / 2)
             listOf("${startDate.monthValue}/${startDate.dayOfMonth}", "${midDate.monthValue}/${midDate.dayOfMonth}", "今天").forEach {
-                Text(it, color = Faint, style = AppText.Caption)
+                Text(it, color = Muted, style = AppText.Caption)
             }
         }
     }

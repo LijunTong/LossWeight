@@ -30,57 +30,63 @@ val InkSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.inkSof
 val Muted: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.muted
 val Faint: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.faint
 val Line: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.line
+val LineStrong: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.lineStrong
 val Hairline: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.hairline
 val CardShadow: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.cardShadow
 val Amber: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accent
 val AmberDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentDeep
 val AmberInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.onAccent
 val AccentSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentSoft
+val BrandSurface: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.brandSurface
+val OnBrand: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.onBrand
+val Success: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.success
+val SuccessSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.successSoft
+val Warning: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warning
+val WarningSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warningSoft
+val Danger: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.danger
+val DangerSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.dangerSoft
+val Info: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.info
+val InfoSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.infoSoft
+val InfoInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.infoInk
+val Warm: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warm
+val WarmSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warmSoft
+val WarmInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warmInk
+val Highlight: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlight
+val HighlightStrong: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlightStrong
+val HighlightInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlightInk
+val Protein: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.protein
+val ProteinDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.proteinDeep
+val Carbs: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.carbs
+val CarbsDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.carbsDeep
+val Fat: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.fat
+val FatDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.fatDeep
 
-// 品牌与数据色：暂不随主题变化，逐屏重做时再收敛。
+// 启动页保留固定品牌底色，不跟随用户选择的强调色。
 val Green950 = Color(0xFF0B1512)
 val Green900 = Color(0xFF122019)
-val Green800 = Color(0xFF1A2F27)
-val Green700 = Color(0xFF2E5145)
-val Green600 = Color(0xFF4F8574)
-val Green100 = Color(0xFF20352D)
-val Green50 = Color(0xFF19241F)
-val Lime = Color(0xFFD8E8AB)
-val LimeStrong = Color(0xFFC5DD88)
-val LimeInk = Color(0xFF263D22)
 
-val Apricot = Color(0xFFE58F6F)
-val ApricotStrong = Color(0xFFF0A176)
-val ApricotSoft = Color(0xFF3A241C)
-val ApricotInk = Color(0xFFF3C4A9)
-val Mist = Color(0xFF1E2E33)
-val MistStrong = Color(0xFF8FB8BF)
-val MistInk = Color(0xFFA9CDD3)
-val Butter = Color(0xFF3A3220)
-val ButterInk = Color(0xFFE8D49A)
-val Warning = Color(0xFFE0AE5E)
-val Danger = Color(0xFFE5806F)
-val DangerSoft = Color(0xFF3A211D)
-
-val Protein = Color(0xFF8FD0BC)
-val ProteinDeep = Color(0xFF5FA994)
-val Carbs = Color(0xFFB9CF82)
-val CarbsDeep = Color(0xFF8FA85A)
-val Fat = Color(0xFFEFA57D)
-val FatDeep = Color(0xFFC97A4E)
-
-val SageTint = Color(0xFFA8C6A0)
-val SageDeep = Color(0xFF7FA079)
-val Coral = Color(0xFFE58F6F)
-
-// 语义别名，供页面表达保持在同一套色彩里。
-val Pine = Green700
-val PineDeep = Green950
-val Leaf = Green600
-val Sage = SageTint
+// 兼容旧调用名，让它们统一落入新的语义令牌。
+val Green800: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentDeep
+val Green700: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accentDeep
+val Green600: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.accent
+val Lime: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlight
+val LimeStrong: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlightStrong
+val LimeInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.highlightInk
+val Apricot: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warm
+val ApricotStrong: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warm
+val ApricotSoft: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warmSoft
+val ApricotInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warmInk
+val Mist: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.infoSoft
+val MistStrong: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.info
+val MistInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.infoInk
+val Butter: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warningSoft
+val ButterInk: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warning
+val SageTint: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.success
+val SageDeep: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.success
+val Sage: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.success
 val Cream: Color @Composable @ReadOnlyComposable get() = Bg
-val Clay = FatDeep
-val Sun = Color(0xFFF5D887)
+val Clay: Color @Composable @ReadOnlyComposable get() = FatDeep
+val Sun: Color @Composable @ReadOnlyComposable get() = LwTheme.colors.warning
 
 val DisplayFont = FontFamily.Serif
 val UiFont = FontFamily.SansSerif
@@ -151,18 +157,18 @@ private fun lwColorScheme(c: LwColors, dark: Boolean): ColorScheme {
         )
     }
     return base.copy(
-        secondary = ApricotStrong,
+        secondary = c.warm,
         onSecondary = c.onAccent,
-        secondaryContainer = ApricotSoft,
-        onSecondaryContainer = ApricotInk,
-        tertiary = MistInk,
-        onTertiary = c.bg,
-        tertiaryContainer = Mist,
-        onTertiaryContainer = MistInk,
-        error = Danger,
-        onError = c.bgDeep,
-        errorContainer = DangerSoft,
-        onErrorContainer = Danger,
+        secondaryContainer = c.warmSoft,
+        onSecondaryContainer = c.warmInk,
+        tertiary = c.info,
+        onTertiary = if (dark) c.bgDeep else c.onAccent,
+        tertiaryContainer = c.infoSoft,
+        onTertiaryContainer = c.infoInk,
+        error = c.danger,
+        onError = if (dark) c.bgDeep else c.onAccent,
+        errorContainer = c.dangerSoft,
+        onErrorContainer = c.danger,
     )
 }
 
