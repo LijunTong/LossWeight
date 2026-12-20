@@ -37,6 +37,15 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `饮食草稿的小写餐次在解析时归一化`() {
+        val raw = """{"kind":"RECORD_DRAFTS","text":"识别到 1 条","drafts":[
+          {"type":"FOOD","meal":"lunch","name":"炸酱面","grams":300,"kcal":680,"proteinG":22,"fatG":28,"carbsG":90}
+        ]}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        assertEquals("LUNCH", (envelope.drafts.single() as FoodDraft).meal)
+    }
+
+    @Test
     fun `解析体重与饮水草稿`() {
         val raw = """{"kind":"RECORD_DRAFTS","text":"识别到 2 条","drafts":[
           {"type":"WEIGHT","date":"2026-12-20","kg":62.1},

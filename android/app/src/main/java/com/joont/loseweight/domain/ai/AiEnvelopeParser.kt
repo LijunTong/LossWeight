@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import com.joont.loseweight.domain.model.MealType
 
 object AiEnvelopeParser {
     private val json = Json { ignoreUnknownKeys = true }
@@ -60,7 +61,7 @@ object AiEnvelopeParser {
                     }
                     FoodDraft(
                         date = item.string("date"),
-                        meal = item.string("meal"),
+                        meal = item.string("meal")?.let { raw -> MealType.fromAiValue(raw)?.name ?: raw },
                         name = name,
                         grams = grams,
                         kcal = kcal,

@@ -178,7 +178,7 @@ internal fun AiComposer(
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = if (imeVisible) 0.dp else 8.dp)
+        Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = if (imeVisible) 6.dp else 8.dp)
             .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
             .padding(start = 14.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Bottom,

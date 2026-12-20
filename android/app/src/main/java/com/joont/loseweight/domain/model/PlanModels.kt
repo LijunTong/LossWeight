@@ -10,6 +10,21 @@ enum class MealType(val label: String) {
     LUNCH("午餐"),
     DINNER("晚餐"),
     SNACK("加餐"),
+    ;
+
+    companion object {
+        fun fromAiValue(value: String?): MealType? {
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            if (normalized.isBlank()) return null
+            return when (normalized) {
+                "breakfast", "早餐", "早饭", "早上" -> BREAKFAST
+                "lunch", "午餐", "午饭", "中午", "noon" -> LUNCH
+                "dinner", "supper", "晚餐", "晚饭", "晚上" -> DINNER
+                "snack", "加餐", "零食", "点心", "夜宵" -> SNACK
+                else -> entries.firstOrNull { it.name.equals(normalized, ignoreCase = true) || it.label == normalized }
+            }
+        }
+    }
 }
 
 enum class PlanStatus { ACTIVE, SUPERSEDED, COMPLETED, PAUSED }

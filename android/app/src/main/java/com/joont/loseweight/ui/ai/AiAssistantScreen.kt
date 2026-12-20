@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -620,17 +621,45 @@ private fun AiAssistantCard(
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {
+                val gramsInputs = remember(entry.id) { mutableStateMapOf<Int, String>() }
+                val preparedDrafts = envelope.drafts.mapIndexed { index, draft ->
+                    if (draft is FoodDraft && draft.grams == null) {
+                        val grams = gramsInputs[index]?.toDoubleOrNull()
+                        if (grams != null && grams > 0.0 && grams <= 2000.0) draft.copy(grams = grams) else draft
+                    } else {
+                        draft
+                    }
+                }
+                val missingGrams = preparedDrafts.any { it is FoodDraft && it.grams == null }
                 Spacer(Modifier.height(10.dp))
-                envelope.drafts.forEach { draft ->
-                    Text(describeDraft(draft), color = InkSoft, style = AppText.Label, modifier = Modifier.padding(vertical = 3.dp))
+                envelope.drafts.forEachIndexed { index, draft ->
+                    if (!entry.applied && draft is FoodDraft && draft.grams == null) {
+                        CompactField(
+                            "克数",
+                            gramsInputs[index].orEmpty(),
+                            { value -> gramsInputs[index] = value.filter { it.isDigit() || it == '.' }.take(7) },
+                            Modifier.fillMaxWidth(),
+                            placeholder = "例如 ${draft.name} 约 300 g",
+                            keyboardType = KeyboardType.Decimal,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    } else {
+                        Text(
+                            describeDraft(preparedDrafts[index]),
+                            color = InkSoft,
+                            style = AppText.Label,
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 if (entry.applied) {
                     CompactButton("撤销本次 AI 记录", { vm.undoDraft(entry) }, fillWidth = true)
                 } else {
                     CompactButton(
-                        "确认记录 ${envelope.drafts.size} 条",
-                        { vm.confirmDraft(entry, s.today) },
+                        if (missingGrams) "补充克数后确认" else "确认记录 ${envelope.drafts.size} 条",
+                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
+                        enabled = !missingGrams,
                         filled = true,
                         fillWidth = true,
                     )
