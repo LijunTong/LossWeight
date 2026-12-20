@@ -3,7 +3,6 @@ package com.joont.loseweight.ui.ai
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,6 +43,7 @@ import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.DishEstimateDraft
@@ -105,11 +106,24 @@ private fun AiSetupContent(
     onBack: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    var baseUrl by remember(state.baseUrl) { mutableStateOf(state.baseUrl.ifBlank { "https://api.example.com/v1" }) }
+    val initialProvider = remember(state.providerId, state.baseUrl) {
+        AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
+    }
+    var providerId by remember(state.providerId) { mutableStateOf(initialProvider.id) }
+    val provider = AiProviderPreset.fromId(providerId) ?: AiProviderPreset.CUSTOM
+    var baseUrl by remember(state.baseUrl, initialProvider.id) {
+        mutableStateOf(state.baseUrl.ifBlank { initialProvider.baseUrl })
+    }
     var model by remember(state.model) { mutableStateOf(state.model) }
     var key by remember { mutableStateOf("") }
     var scope by remember(state.contextScope) { mutableStateOf(state.contextScope) }
     var menu by remember { mutableStateOf(false) }
+    var providerMenu by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    val receiverChanged = providerId != state.providerId ||
+        baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
+    val hasUsableKey = key.isNotBlank() || (state.hasKey && !receiverChanged)
+    val availableModels = if (receiverChanged) emptyList() else state.models
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
             .padding(horizontal = 20.dp),
@@ -119,32 +133,106 @@ private fun AiSetupContent(
             Text("和 AI 一起记录", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "AI 使用你自己提供的 OpenAI-compatible 服务。Key 只在本机加密保存；对话和你勾选的健康摘要会发送给该服务商。",
+                "使用你自己的 OpenAI 兼容服务。Key 只在本机加密保存；对话和所选健康摘要会发送给下方显示的服务商与模型。",
                 color = Muted,
                 style = AppText.Body,
             )
             Spacer(Modifier.height(14.dp))
-            CompactField("服务地址", baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), keyboardType = KeyboardType.Uri)
+            Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth()) {
+                CompactButton(
+                    provider.displayName,
+                    { providerMenu = true },
+                    Modifier.fillMaxWidth(),
+                    filled = true,
+                    fillWidth = true,
+                )
+                DropdownMenu(
+                    expanded = providerMenu,
+                    onDismissRequest = { providerMenu = false },
+                    containerColor = Paper,
+                ) {
+                    AiProviderPreset.selectable.forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        option.displayName,
+                                        color = if (option == provider) Amber else Ink,
+                                        style = AppText.Body,
+                                        fontWeight = if (option == provider) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    Text(option.description, color = Muted, style = AppText.Caption, maxLines = 2)
+                                }
+                            },
+                            onClick = {
+                                if (providerId != option.id) {
+                                    providerId = option.id
+                                    if (option != AiProviderPreset.CUSTOM) baseUrl = option.baseUrl
+                                    model = ""
+                                }
+                                providerMenu = false
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(provider.description, color = Muted, style = AppText.Caption)
+            provider.usageNotice?.let { notice ->
+                Spacer(Modifier.height(6.dp))
+                Text(notice, color = Amber, style = AppText.Caption)
+            }
+            provider.keyUrl?.let { keyUrl ->
+                Spacer(Modifier.height(8.dp))
+                CompactButton(
+                    "打开 ${provider.displayName.substringBefore("（")} 获取 Key",
+                    { uriHandler.openUri(keyUrl) },
+                    fillWidth = true,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            CompactField(
+                "服务地址",
+                baseUrl,
+                { baseUrl = it },
+                Modifier.fillMaxWidth(),
+                placeholder = provider.baseUrl.ifBlank { "https://api.example.com/v1" },
+                keyboardType = KeyboardType.Uri,
+            )
             Spacer(Modifier.height(8.dp))
             CompactField(
                 "API Key",
                 key,
                 { key = it },
                 Modifier.fillMaxWidth(),
-                placeholder = if (state.hasKey) "已保存；留空则保持不变" else "粘贴 API Key",
+                placeholder = when {
+                    receiverChanged && state.hasKey -> "更换服务商或地址后，请重新输入 Key"
+                    state.hasKey -> "已保存；留空则保持不变"
+                    else -> "粘贴 API Key"
+                },
                 keyboardType = KeyboardType.Password,
             )
+            if (receiverChanged && state.hasKey) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "旧 Key 不会发送到新的服务地址，请为新接收方重新输入。",
+                    color = Amber,
+                    style = AppText.Caption,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(0.55f)) {
                     CompactField("模型", model, { model = it }, Modifier.fillMaxWidth(), placeholder = "模型 ID")
                 }
-                CompactButton("选择模型", { menu = true }, fillWidth = true)
+                CompactButton("选择模型", { menu = true }, Modifier.weight(0.45f), fillWidth = true)
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Paper) {
-                    if (state.models.isEmpty()) {
+                    if (availableModels.isEmpty()) {
                         DropdownMenuItem(text = { Text("先获取模型列表", color = Muted) }, onClick = { menu = false })
                     } else {
-                        state.models.forEach { id ->
+                        availableModels.forEach { id ->
                             DropdownMenuItem(
                                 text = { Text(id, color = if (id == model) Amber else Ink) },
                                 onClick = { model = id; menu = false },
@@ -158,26 +246,42 @@ private fun AiSetupContent(
                 CompactButton(
                     if (state.loadingModels) "正在获取…" else "获取模型列表",
                     {
-                        vm.saveConfiguration(baseUrl, model, scope, key.takeIf(String::isNotBlank))
-                        vm.refreshModels()
+                        vm.refreshModels(
+                            providerId,
+                            baseUrl,
+                            model,
+                            scope,
+                            key.takeIf(String::isNotBlank),
+                        )
                     },
                     Modifier.weight(1f),
-                    enabled = !state.loadingModels,
+                    enabled = !state.loadingModels && baseUrl.startsWith("https://") && hasUsableKey,
                     fillWidth = true,
                 )
                 CompactButton(
                     if (state.testing) "正在测试…" else "测试连接",
                     {
-                        vm.saveConfiguration(baseUrl, model, scope, key.takeIf(String::isNotBlank))
-                        vm.testConnection()
+                        vm.testConnection(
+                            providerId,
+                            baseUrl,
+                            model,
+                            scope,
+                            key.takeIf(String::isNotBlank),
+                        )
                     },
                     Modifier.weight(1f),
-                    enabled = model.isNotBlank() && (key.isNotBlank() || state.hasKey) && !state.testing,
+                    enabled = model.isNotBlank() && hasUsableKey && !state.testing,
                     fillWidth = true,
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Text("发送范围", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "这里不是选择接收方；接收方由上面的服务商和模型决定。筛查答案、自由备注、完整数据库和 API Key 永远不会发送。",
+                color = Muted,
+                style = AppText.Caption,
+            )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactButton(
@@ -188,13 +292,19 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
                 CompactButton(
-                    "详细摘要",
+                    "近 14 天摘要",
                     { scope = AiContextScope.DETAILED.name },
                     Modifier.weight(1f),
                     filled = scope == AiContextScope.DETAILED.name,
                     fillWidth = true,
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "标准摘要包含计划、体重和今日摄入；近 14 天摘要再增加日均摄入、蛋白质与运动汇总。",
+                color = Muted,
+                style = AppText.Caption,
+            )
             state.modelTestMessage?.let { message ->
                 Spacer(Modifier.height(10.dp))
                 Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
@@ -207,9 +317,15 @@ private fun AiSetupContent(
             PrimaryButton(
                 "保存并开始使用",
                 {
-                    vm.saveConfiguration(baseUrl, model, scope, key.takeIf(String::isNotBlank))
+                    vm.saveConfiguration(
+                        providerId,
+                        baseUrl,
+                        model,
+                        scope,
+                        key.takeIf(String::isNotBlank),
+                    )
                 },
-                enabled = baseUrl.startsWith("https://") && model.isNotBlank() && (key.isNotBlank() || state.hasKey),
+                enabled = baseUrl.startsWith("https://") && model.isNotBlank() && hasUsableKey,
                 trailingArrow = false,
             )
             Spacer(Modifier.height(8.dp))
@@ -233,13 +349,19 @@ private fun AiChatContent(
 ) {
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
+    val providerName = AiProviderPreset.fromId(state.providerId)?.displayName ?: "自定义"
+    val includedContext = if (state.contextScope == AiContextScope.DETAILED.name) {
+        "目标、体重、今日摄入、近 14 天汇总"
+    } else {
+        "目标、体重、今日摄入"
+    }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { DetailPageHeader("AI 助手", onBack) }
             CompactButton("设置", onEditConfig)
         }
         Text(
-            "已读取：目标、体重摘要、今日摄入 · ${state.model}",
+            "发送给 $providerName · ${state.model} · 本机摘要：$includedContext",
             color = Muted,
             style = AppText.Caption,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
@@ -439,7 +561,12 @@ private fun FoodWithPortions.toSnapshot() = LocalFoodSnapshot(
 private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthContextInput {
     val plan = s.planFor()
     val latest = s.weights.lastOrNull()
-    val consumed = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }.sumOf { it.kcal }
+    val todayEntries = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val start14 = s.today.minusDays(13).toEpochDay()
+    val recentEntries = s.entries.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
+    val recentDietDays = recentEntries.groupBy { it.loggedEpochDay }
+    val recentWeights = s.weights.filter { it.epochDay in s.today.minusDays(6).toEpochDay()..s.today.toEpochDay() }
+    val recentExercises = s.exercises.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
     return AiHealthContextInput(
         targetKcal = plan?.targetKcal,
         proteinG = plan?.proteinG,
@@ -447,13 +574,17 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
         carbsG = plan?.carbsG,
         currentWeightKg = latest?.weightKg,
         goalWeightKg = s.profile?.currentWeightGoalKg,
-        sevenDayChangeKg = null,
-        todayConsumedKcal = consumed,
-        todayProteinG = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }.sumOf { it.proteinG },
-        effectiveDietDays14 = null,
-        averageIntake14 = null,
-        averageProtein14 = null,
-        exerciseMinutes14 = null,
+        sevenDayChangeKg = if (recentWeights.size >= 2) recentWeights.last().weightKg - recentWeights.first().weightKg else null,
+        todayConsumedKcal = todayEntries.sumOf { it.kcal },
+        todayProteinG = todayEntries.sumOf { it.proteinG },
+        effectiveDietDays14 = recentDietDays.size.takeIf { it > 0 },
+        averageIntake14 = if (recentDietDays.isEmpty()) null else {
+            recentDietDays.values.sumOf { entries -> entries.sumOf { it.kcal } } / recentDietDays.size
+        },
+        averageProtein14 = if (recentDietDays.isEmpty()) null else {
+            recentDietDays.values.sumOf { entries -> entries.sumOf { it.proteinG } } / recentDietDays.size
+        },
+        exerciseMinutes14 = recentExercises.sumOf { it.durationMin }.takeIf { recentExercises.isNotEmpty() },
     )
 }
 

@@ -4,6 +4,8 @@ data class AiProviderConfig(
     val baseUrl: String,
     val model: String,
     val apiKey: String,
+    val modelsBaseUrl: String? = null,
+    val sessionId: String? = null,
 )
 
 data class AiChatMessage(val role: String, val content: String)
@@ -32,6 +34,7 @@ interface AiProvider {
         NETWORK,
         SERVER,
         INVALID_RESPONSE,
+        SUBSCRIPTION_REQUIRED,
     }
 
     suspend fun listModels(config: AiProviderConfig): AiModelsResult

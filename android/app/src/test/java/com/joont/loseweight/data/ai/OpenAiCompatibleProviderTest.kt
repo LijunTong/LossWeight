@@ -21,6 +21,8 @@ class OpenAiCompatibleProviderTest {
     private var body = ""
     private var lastAuthorization = ""
     private var lastBody = ""
+    private var lastSession = ""
+    private var lastUserAgent = ""
 
     @Before
     fun setUp() {
@@ -31,6 +33,19 @@ class OpenAiCompatibleProviderTest {
         }
         server.createContext("/v1/chat/completions") { exchange ->
             lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
+            respond(exchange)
+        }
+        server.createContext("/go/v1/models") { exchange ->
+            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            lastSession = exchange.requestHeaders.getFirst("x-opencode-session").orEmpty()
+            lastUserAgent = exchange.requestHeaders.getFirst("User-Agent").orEmpty()
+            respond(exchange)
+        }
+        server.createContext("/go/openai/v1/chat/completions") { exchange ->
+            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            lastSession = exchange.requestHeaders.getFirst("x-opencode-session").orEmpty()
+            lastUserAgent = exchange.requestHeaders.getFirst("User-Agent").orEmpty()
             lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
             respond(exchange)
         }
@@ -75,6 +90,35 @@ class OpenAiCompatibleProviderTest {
         assertEquals(AiConnectionTestResult.Success("model-a"), result)
         assertTrue(lastBody.contains("Reply with OK"))
         assertTrue(!lastBody.contains("体重") && !lastBody.contains("kcal"))
+    }
+
+    @Test
+    fun `OpenCode Go 使用独立模型地址与稳定会话头`() = runBlocking {
+        val config = AiProviderConfig(
+            baseUrl = "http://127.0.0.1:${server.address.port}/go/openai/v1",
+            model = "model-a",
+            apiKey = "test-key",
+            modelsBaseUrl = "http://127.0.0.1:${server.address.port}/go/v1",
+            sessionId = "ses_test",
+        )
+        body = """{"data":[{"id":"model-a"}]}"""
+        assertTrue(provider().listModels(config) is AiModelsResult.Success)
+        assertEquals("ses_test", lastSession)
+        assertEquals("LossWeight-Android", lastUserAgent)
+
+        body = """{"choices":[{"message":{"content":"{\"kind\":\"ANSWER\",\"text\":\"ok\"}"}}]}"""
+        assertTrue(provider().complete(config, listOf(AiChatMessage("user", "你好"))) is AiCompletionResult.Success)
+        assertEquals("ses_test", lastSession)
+    }
+
+    @Test
+    fun `订阅权益错误与普通认证错误分开提示`() = runBlocking {
+        status = 403
+        body = """{"type":"error","error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
+import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
@@ -39,6 +40,7 @@ data class AiChatEntry(
 )
 
 data class AiUiState(
+    val providerId: String = AiProviderPreset.CUSTOM.id,
     val baseUrl: String = "",
     val model: String = "",
     val contextScope: String = AiContextScope.STANDARD.name,
@@ -64,6 +66,11 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             val config = repository.config()
             _state.update {
                 it.copy(
+                    providerId = if (config.providerId == AiProviderPreset.CUSTOM.id && config.baseUrl.isNotBlank()) {
+                        AiProviderPreset.fromBaseUrl(config.baseUrl).id
+                    } else {
+                        AiProviderPreset.fromId(config.providerId)?.id ?: AiProviderPreset.CUSTOM.id
+                    },
                     baseUrl = config.baseUrl,
                     model = config.model,
                     contextScope = config.contextScope,
@@ -97,39 +104,32 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun updateInput(value: String) = _state.update { it.copy(input = value, error = null) }
 
-    fun saveConfiguration(baseUrl: String, model: String, contextScope: String, key: String? = null) {
+    fun saveConfiguration(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        key: String? = null,
+    ) {
         viewModelScope.launch {
-            val normalized = baseUrl.trim().trimEnd('/')
-            if (normalized.isNotBlank() && !normalized.startsWith("https://")) {
-                _state.update { it.copy(error = "服务地址需要以 https:// 开头") }
-                return@launch
-            }
-            if (!key.isNullOrBlank()) {
-                runCatching { repository.saveKey(key) }.onFailure {
-                    _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
-                    return@launch
-                }
-            }
-            val fingerprint = "${normalized}|${model.trim()}"
-            repository.saveConfiguration(normalized, model, contextScope, fingerprint)
-            _state.update {
-                it.copy(
-                    baseUrl = normalized,
-                    model = model.trim(),
-                    contextScope = contextScope,
-                    hasKey = repository.hasKey(),
-                    consentFingerprint = fingerprint,
-                    error = null,
-                    modelTestMessage = null,
-                )
-            }
+            persistConfiguration(providerId, baseUrl, model, contextScope, key)
         }
     }
 
-    fun refreshModels() {
+    fun refreshModels(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        key: String? = null,
+    ) {
         if (_state.value.loadingModels) return
         _state.update { it.copy(loadingModels = true, error = null, modelTestMessage = null) }
         viewModelScope.launch {
+            if (!persistConfiguration(providerId, baseUrl, model, contextScope, key)) {
+                _state.update { it.copy(loadingModels = false) }
+                return@launch
+            }
             when (val result = repository.loadModels()) {
                 is AiModelsResult.Success -> _state.update {
                     it.copy(loadingModels = false, models = result.models, error = null)
@@ -141,10 +141,20 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
     }
 
-    fun testConnection() {
+    fun testConnection(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        key: String? = null,
+    ) {
         if (_state.value.testing) return
         _state.update { it.copy(testing = true, error = null, modelTestMessage = null) }
         viewModelScope.launch {
+            if (!persistConfiguration(providerId, baseUrl, model, contextScope, key)) {
+                _state.update { it.copy(testing = false) }
+                return@launch
+            }
             when (val result = repository.testConnection()) {
                 is AiConnectionTestResult.Success -> _state.update {
                     it.copy(testing = false, modelTestMessage = "连接成功 · ${result.model}")
@@ -154,6 +164,58 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 }
             }
         }
+    }
+
+    private suspend fun persistConfiguration(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        key: String?,
+    ): Boolean {
+        val normalizedProvider = AiProviderPreset.fromId(providerId)?.id ?: AiProviderPreset.CUSTOM.id
+        val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+        val normalizedModel = model.trim()
+        if (normalizedBaseUrl.isBlank() || !normalizedBaseUrl.startsWith("https://")) {
+            _state.update { it.copy(error = "服务地址需要以 https:// 开头") }
+            return false
+        }
+        val previous = _state.value
+        val receiverChanged = normalizedProvider != previous.providerId ||
+            normalizedBaseUrl != previous.baseUrl.trimEnd('/')
+        if (receiverChanged && key.isNullOrBlank()) {
+            val message = if (previous.hasKey) "更换服务商或服务地址后，请重新输入 API Key" else "请先输入 API Key"
+            _state.update { it.copy(error = message) }
+            return false
+        }
+        if (!key.isNullOrBlank()) {
+            runCatching { repository.saveKey(key) }.onFailure {
+                _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
+                return false
+            }
+        }
+        val fingerprint = "$normalizedProvider|$normalizedBaseUrl|$normalizedModel"
+        repository.saveConfiguration(
+            providerId = normalizedProvider,
+            baseUrl = normalizedBaseUrl,
+            model = normalizedModel,
+            contextScope = contextScope,
+            consentFingerprint = fingerprint,
+        )
+        _state.update {
+            it.copy(
+                providerId = normalizedProvider,
+                baseUrl = normalizedBaseUrl,
+                model = normalizedModel,
+                contextScope = contextScope,
+                hasKey = repository.hasKey(),
+                consentFingerprint = fingerprint,
+                models = if (receiverChanged) emptyList() else it.models,
+                error = null,
+                modelTestMessage = null,
+            )
+        }
+        return true
     }
 
     fun clearKey() {
@@ -244,6 +306,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         AiProvider.ErrorKind.NETWORK -> "无法连接 AI 服务，请检查网络"
         AiProvider.ErrorKind.SERVER -> "AI 服务暂时不可用"
         AiProvider.ErrorKind.INVALID_RESPONSE -> "AI 返回格式无法识别"
+        AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED -> "这个 Key 没有可用的 OpenCode Go 订阅，或当前模型不在订阅范围内"
     }
 
     class Factory(private val repository: AiRepository) : androidx.lifecycle.ViewModelProvider.Factory {

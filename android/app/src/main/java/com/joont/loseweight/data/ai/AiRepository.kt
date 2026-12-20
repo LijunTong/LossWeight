@@ -21,6 +21,7 @@ import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.ExerciseDraft
@@ -47,6 +48,7 @@ sealed interface AiApplyResult {
 }
 
 data class AiConfigSnapshot(
+    val providerId: String,
     val baseUrl: String,
     val model: String,
     val contextScope: String,
@@ -76,6 +78,7 @@ class AiRepository(
     suspend fun config(): AiConfigSnapshot {
         val prefs = settings.current()
         return AiConfigSnapshot(
+            providerId = prefs.aiProvider,
             baseUrl = prefs.aiBaseUrl,
             model = prefs.aiModel,
             contextScope = prefs.aiContextScope,
@@ -91,11 +94,12 @@ class AiRepository(
     fun clearKey() = keyVault.clear()
 
     suspend fun saveConfiguration(
+        providerId: String,
         baseUrl: String,
         model: String,
         contextScope: String,
         consentFingerprint: String,
-    ) = settings.saveAiConfiguration(baseUrl, model, contextScope, consentFingerprint)
+    ) = settings.saveAiConfiguration(providerId, baseUrl, model, contextScope, consentFingerprint)
 
     suspend fun appendMessage(
         role: String,
@@ -122,22 +126,38 @@ class AiRepository(
     ): AiCompletionResult {
         val prefs = settings.current()
         val key = keyVault.readKey() ?: return AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH)
-        return provider.complete(
-            AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key),
-            messages,
-        )
+        return provider.complete(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages)
     }
 
     suspend fun loadModels(): AiModelsResult {
         val prefs = settings.current()
         val key = keyVault.readKey() ?: return AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
-        return provider.listModels(AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key))
+        return provider.listModels(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key))
     }
 
     suspend fun testConnection(): AiConnectionTestResult {
         val prefs = settings.current()
         val key = keyVault.readKey() ?: return AiConnectionTestResult.Failure(AiProvider.ErrorKind.CONFIG)
-        return provider.test(AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key))
+        return provider.test(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key))
+    }
+
+    private suspend fun providerConfig(
+        baseUrl: String,
+        providerId: String,
+        model: String,
+        key: String,
+    ): AiProviderConfig {
+        val preset = AiProviderPreset.fromId(providerId)
+        val usesPresetEndpoint = preset != null &&
+            preset != AiProviderPreset.CUSTOM &&
+            baseUrl.trimEnd('/') == preset.baseUrl.trimEnd('/')
+        return AiProviderConfig(
+            baseUrl = baseUrl,
+            model = model,
+            apiKey = key,
+            modelsBaseUrl = preset?.modelsBaseUrl?.takeIf { usesPresetEndpoint },
+            sessionId = if (usesPresetEndpoint && preset?.requiresSessionHeader == true) settings.aiSessionId() else null,
+        )
     }
 
     suspend fun applyDraft(messageId: String, envelope: AiEnvelope, today: LocalDate): AiApplyResult {

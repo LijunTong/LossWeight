@@ -108,18 +108,37 @@ AI 入口在未配置时仍然可点击，不以置灰按钮、隐藏入口或�
 
 引导页保留触发它的 `pending_action`：例如用户从搜索无结果进入，配置并测试成功后返回原来的菜品估算；若取消或选择手动，则回到来源表单，不丢失已经输入的搜索词。未配置时绝不发出网络请求。
 
-若已有 Base URL/Model 但缺少 Key，标题改为“还差 API Key”，不显示红色错误；若 Key 无效、过期或服务商返回 401/403，则在配置页/聊天页显示可恢复错误“API Key 未被服务商接受”，保留用户输入并提供“更新 API Key”和“先手动记录”，不自动重试。
+若已有 Base URL/Model 但缺少 Key，标题改为“还差 API Key”，不显示红色错误；若 Key 无效、过期或服务商返回 401，则在配置页/聊天页显示可恢复错误“API Key 未被服务商接受”，保留用户输入并提供“更新 API Key”和“先手动记录”，不自动重试。OpenCode Go 返回 `EntitlementError` 的 403 单独显示“没有可用订阅或当前模型不在订阅范围”，不与无效 Key 混为一谈。
 
 ### 第一版协议
 
 采用 OpenAI-compatible Chat Completions 配置：
 
+- 服务商预设 ID。
 - Base URL。
+- 模型列表地址覆盖（仅预置服务商需要时使用，普通服务商默认沿用 Base URL）。
 - Model。
 - API Key。
 - 连接测试。
 
-第一版只支持 HTTPS。连接测试只发送固定测试句，不携带任何健康信息。用户切换服务商或 Base URL 后，必须重新确认数据发送说明。
+第一版只支持 HTTPS。连接测试只发送固定测试句，不携带任何健康信息。用户切换服务商或 Base URL 后，必须重新确认数据发送说明；更换接收方时必须重新输入 Key，旧 Key 不得静默发往新地址。
+
+### 服务商预设
+
+配置页预置常用 OpenAI-compatible 服务商，减少用户查找服务地址和 Key 入口的成本。预设只包含公开的接入元数据，不包含任何 Key、价格判断或“最强模型”结论。
+
+| 预设 | OpenAI 兼容 Base URL | 其他关键配置 |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | 默认 `/models`、`/chat/completions` |
+| DeepSeek | `https://api.deepseek.com` | 默认 `/models`、`/chat/completions` |
+| OpenRouter | `https://openrouter.ai/api/v1` | 默认 `/models`、`/chat/completions` |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | 默认 `/models`、`/chat/completions` |
+| OpenCode Go（订阅） | `https://opencode.ai/inference/go/openai/v1` | 模型列表使用 `https://opencode.ai/inference/go/v1`；请求带稳定的 `x-opencode-session` |
+| 自定义 | 用户填写 | 默认 `/models`、`/chat/completions`，支持手动模型 ID |
+
+上述官方地址于 2026-12-20 核对。预设仍允许修改 Base URL、刷新模型列表和手动输入模型 ID；服务商调整接口或模型时，用户仍可回退到自定义配置。
+
+OpenCode Go 的官方说明将其定位为编码代理订阅，并要求客户端发送稳定会话头。本 App 的聊天属于非编码流量，可能受其使用政策或流量限制影响，因此预设名称和配置页必须显示“订阅”和用途提示，不宣传为普通通用聊天套餐。只有用户已有有效 Go、Go Plus 或 Go Teams 订阅时才可直接使用；App 不代购、不验证付款状态，也不自动降级到按量付费入口。
 
 ### 多模型服务的选择方式
 
@@ -158,24 +177,32 @@ AI 入口在未配置时仍然可点击，不以置灰按钮、隐藏入口或�
 
 - Key 使用 Android Keystore 支持的本地加密方案保存，不进入 DataStore、Room、备份、CSV、日志或聊天记录。
 - UI 只显示掩码末尾；允许替换和清除。
+- 切换服务商或 Base URL 时，旧 Key 不复用；保存前要求用户为新接收方重新输入 Key。
 - 清除 Key 后立即取消未完成请求并清除内存中的认证头。
 - 请求由手机直接发往用户配置的服务商，不经过自建代理。
 
 ## 数据发送与上下文
 
-每次请求使用本地 `AiContextBuilder` 生成最小摘要，默认包含：
+UI 标题为“随消息提供的本机健康摘要”，只表示除当前输入外附带多少本机信息，不表示选择接收方。每次请求使用本地 `AiContextBuilder` 生成最小摘要。
+
+“标准摘要”（默认）包含：
 
 - 当前计划目标：热量、蛋白质、脂肪、碳水。
 - 当前体重、目标体重、最近 7 日摘要。
-- 今日已摄入、剩余预算和主要宏量。
-- 最近 14 天有效饮食日、平均摄入、平均蛋白质和运动摘要。
+- 今日已摄入热量和蛋白质。
+
+“近 14 天摘要”在上述内容上再增加：
+
+- 最近 14 天有效饮食日数。
+- 日均摄入热量和日均蛋白质。
+- 最近 14 天运动分钟数。
 
 默认不发送：
 
 - 健康筛查逐题回答或命中原因。
 - 与当前问题无关的自由文本备注。
 - 完整历史数据库、腰围明细、全部聊天历史。
-- API Key、内部 ID、设备标识。
+- API Key、设备标识和业务内部 ID；仅 OpenCode Go 发送服务要求的随机匿名会话头，不复用设备标识。
 
 聊天页顶部显示“本轮已读取：…”并可点击查看和调整。详细模式由用户主动选择，不默认开启。请求前可显示最终将发送的摘要文本。
 
@@ -307,7 +334,7 @@ MVP 使用标准 Chat Completions 文本响应，要求模型返回单个 JSON e
 - `ai_message`：本地聊天与结构化草稿；不含 Key。
 - `recipe_component`：自定义菜品组成与来源。
 
-AI 服务商配置中的 Base URL、Model、上下文偏好和同意版本存 DataStore；Key 使用独立 Keystore 加密存储。
+AI 服务商配置中的服务商预设 ID、Base URL、Model、上下文偏好和同意版本存 DataStore；Key 使用独立 Keystore 加密存储。
 
 备份决策：
 

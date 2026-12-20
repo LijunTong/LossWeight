@@ -26,7 +26,8 @@ class OpenAiCompatibleProvider(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun listModels(config: AiProviderConfig): AiModelsResult = withContext(Dispatchers.IO) {
-        val endpoint = endpoint(config.baseUrl, "/models") ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
+        val endpoint = endpoint(config.modelsBaseUrl ?: config.baseUrl, "/models")
+            ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
         when (val raw = request(config, endpoint, method = "GET", body = null)) {
             is RawResult.Failure -> AiModelsResult.Failure(raw.kind)
             is RawResult.Success -> {
@@ -97,6 +98,9 @@ class OpenAiCompatibleProvider(
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
             connection.setRequestProperty("User-Agent", "LossWeight-Android")
+            config.sessionId?.takeIf(String::isNotBlank)?.let { sessionId ->
+                connection.setRequestProperty("x-opencode-session", sessionId)
+            }
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -104,19 +108,16 @@ class OpenAiCompatibleProvider(
             }
             currentCoroutineContext().ensureActive()
             val code = connection.responseCode
-            if (code !in 200..299) return RawResult.Failure(errorKind(code))
+            if (code !in 200..299) {
+                val errorBody = runCatching {
+                    connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { reader -> readLimited(reader, MAX_ERROR_CHARS) }
+                }.getOrNull()
+                return RawResult.Failure(errorKind(code, errorBody))
+            }
             val stream = connection.inputStream
             val text = stream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val chars = CharArray(4096)
-                val out = StringBuilder()
-                while (true) {
-                    val read = reader.read(chars)
-                    if (read < 0) break
-                    if (out.length + read > MAX_RESPONSE_CHARS) return RawResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
-                    out.append(chars, 0, read)
-                }
-                out.toString()
-            }
+                readLimited(reader, MAX_RESPONSE_CHARS)
+            } ?: return RawResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
             RawResult.Success(text)
         } catch (e: CancellationException) {
             throw e
@@ -127,12 +128,25 @@ class OpenAiCompatibleProvider(
         }
     }
 
-    private fun errorKind(code: Int): AiProvider.ErrorKind = when (code) {
-        401, 403 -> AiProvider.ErrorKind.AUTH
-        404 -> AiProvider.ErrorKind.NOT_FOUND
-        429 -> AiProvider.ErrorKind.RATE_LIMIT
-        in 500..599 -> AiProvider.ErrorKind.SERVER
+    private fun errorKind(code: Int, errorBody: String?): AiProvider.ErrorKind = when {
+        code == 403 && errorBody?.contains("EntitlementError") == true -> AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED
+        code == 401 || code == 403 -> AiProvider.ErrorKind.AUTH
+        code == 404 -> AiProvider.ErrorKind.NOT_FOUND
+        code == 429 -> AiProvider.ErrorKind.RATE_LIMIT
+        code in 500..599 -> AiProvider.ErrorKind.SERVER
         else -> AiProvider.ErrorKind.INVALID_RESPONSE
+    }
+
+    private fun readLimited(reader: java.io.Reader, limit: Int): String? {
+        val chars = CharArray(4096)
+        val out = StringBuilder()
+        while (true) {
+            val read = reader.read(chars)
+            if (read < 0) break
+            if (out.length + read > limit) return null
+            out.append(chars, 0, read)
+        }
+        return out.toString()
     }
 
     private fun endpoint(baseUrl: String, suffix: String): URL? {
@@ -161,5 +175,6 @@ class OpenAiCompatibleProvider(
 
     private companion object {
         const val MAX_RESPONSE_CHARS = 1_000_000
+        const val MAX_ERROR_CHARS = 8_192
     }
 }
