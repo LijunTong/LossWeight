@@ -1,7 +1,7 @@
 {
-  "version": "usda-fdc-2026.12.18-v2+combo100",
-  "count": 619,
-  "sha256": "5162f05d7fb77e7da5270f950eaa52c3b5f784700dcf0c3649cbd5ecf2b61ed9",
-  "source": "USDA FoodData Central: SR Legacy (2018-04) + FNDDS 2021-2023; public-domain U.S. Government data. 套餐由库内 USDA 条目按克数组合（本项目配方，非新来源）。Details: docs/data/food-library/README.md",
-  "license": "USDA FDC data: public domain (U.S. Government work, 17 U.S.C. 105). Recipe calculations & provenance: docs/data/food-library/"
+  "version": "ai-dishes-2026.12.20-v3",
+  "count": 647,
+  "sha256": "54415ce1d82ff49354b24cf1f091d40b657c2945ee2b4d5ae2c04a76d21fb691",
+  "source": "基础食材来自 USDA FoodData Central；CN_DISH 与 WEST_DISH 为项目按用户要求生成的 AI 估算，非权威检测数据。",
+  "license": "USDA FDC data: public domain. AI estimate dishes are project-generated estimates, not clinical references."
 }

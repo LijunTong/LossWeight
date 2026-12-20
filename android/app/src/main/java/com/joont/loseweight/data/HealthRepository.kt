@@ -61,6 +61,7 @@ data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel
     val id: String, val name: String, val aliases: List<String> = emptyList(), val category: String,
     val kcalPer100g: Double, val proteinPer100g: Double, val fatPer100g: Double, val carbsPer100g: Double,
     val portions: List<SeedPortion> = emptyList(),
+    val source: String? = null, val sourceVersion: String? = null,
 )
 @Serializable private data class SeedFoodsFile(val version: String, val items: List<SeedFood>)
 @Serializable private data class SeedManifest(val version: String, val count: Int, val sha256: String, val source: String, val license: String)
@@ -120,7 +121,9 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
                     id = item.id, name = item.name, aliases = item.aliases.joinToString("|"), category = item.category,
                     kcalPer100g = item.kcalPer100g, proteinPer100g = item.proteinPer100g,
                     fatPer100g = item.fatPer100g, carbsPer100g = item.carbsPer100g,
-                    isBuiltin = true, isArchived = false, source = manifest.source, sourceVersion = manifest.version,
+                    isBuiltin = true, isArchived = false,
+                    source = item.source ?: manifest.source,
+                    sourceVersion = item.sourceVersion ?: manifest.version,
                     createdAtMillis = existing[item.id]?.food?.createdAtMillis ?: now, updatedAtMillis = now,
                 )
             }

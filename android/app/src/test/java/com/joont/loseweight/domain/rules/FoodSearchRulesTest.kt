@@ -109,14 +109,15 @@ class FoodSearchRulesTest {
     }
 
     @Test
-    fun `无关键词时套餐排在普通食物前但收藏与常吃仍最前`() {
+    fun `无关键词时中餐西餐菜品排在普通食材前且标注AI估算`() {
         val list = listOf(
             FoodSearchCandidate("rice", "米饭", emptyList(), "GRAIN", false, 0, 0),
-            FoodSearchCandidate("combo", "套餐 · 午餐", emptyList(), "COMBO", false, 0, 0),
+            FoodSearchCandidate("dish", "番茄炒蛋", emptyList(), "CN_DISH", false, 0, 0),
             FoodSearchCandidate("fav", "收藏燕麦", emptyList(), "GRAIN", true, 0, 0),
         )
-        assertEquals(listOf("fav", "combo", "rice"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, null))
-        assertEquals(listOf("combo"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, "COMBO"))
-        assertEquals("套餐", FoodSearchRules.labelForCategory("COMBO"))
+        assertEquals(listOf("fav", "dish", "rice"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, null))
+        assertEquals(listOf("dish"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, "CN_DISH"))
+        assertEquals("中餐菜品（AI估算）", FoodSearchRules.labelForCategory("CN_DISH"))
+        assertEquals("西餐菜品（AI估算）", FoodSearchRules.labelForCategory("WEST_DISH"))
     }
 }

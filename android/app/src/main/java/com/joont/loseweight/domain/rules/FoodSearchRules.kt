@@ -17,7 +17,8 @@ data class FoodSearchCandidate(
 /** 食物库筛选与排序，纯 Kotlin 实现，供选择弹窗统一使用。 */
 object FoodSearchRules {
     val categoryLabels: List<Pair<String, String>> = listOf(
-        "COMBO" to "套餐",
+        "CN_DISH" to "中餐菜品（AI估算）",
+        "WEST_DISH" to "西餐菜品（AI估算）",
         "GRAIN" to "主食",
         "PROTEIN" to "蛋白质",
         "VEGETABLE" to "蔬菜",
@@ -55,7 +56,7 @@ object FoodSearchRules {
                 compareByDescending<FoodSearchCandidate> { if (it.isFavorite) 2 else if (it.usageCount > 0) 1 else 0 }
                     .thenByDescending { it.usageCount }
                     .thenByDescending { it.lastUsedMillis }
-                    .thenByDescending { if (needle.isEmpty() && it.category == "COMBO") 1 else 0 }
+                    .thenByDescending { if (needle.isEmpty() && it.category in setOf("CN_DISH", "WEST_DISH")) 1 else 0 }
                     .thenByDescending { if (meal == null) 0 else MealSuggestionRules.suggestionScore(meal, it.name, it.aliases, it.category) }
                     .thenByDescending { if (meal == null) 0 else MealSuggestionRules.commonFoodRank(meal, it.name, it.aliases, it.category) }
                     .thenByDescending { if (needle.isEmpty()) 0 else matchRank(it, needle) }

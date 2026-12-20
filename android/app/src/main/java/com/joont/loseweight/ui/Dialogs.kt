@@ -470,7 +470,8 @@ internal fun AddFoodDialog(
                                             Column(Modifier.weight(1f)) {
                                                 Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 Spacer(Modifier.height(2.dp))
-                                                Text("每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                val estimatePrefix = if (item.food.source == "ai_estimate") "AI估算 · " else ""
+                                                Text("$estimatePrefix 每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
                                             Box(Modifier.size(28.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
                                                 AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) AmberInk else Amber, Modifier.size(13.dp), 2.dp)
@@ -490,7 +491,7 @@ internal fun AddFoodDialog(
                             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text("营养值来自可追溯的 USDA FoodData Central 公开数据，部分菜品为配方估算值，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                                Text("基础食材来自 USDA；标注“AI估算”的菜品为模型粗略估算，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                             }
                         }
                     } else {
@@ -503,7 +504,7 @@ internal fun AddFoodDialog(
                                     }
                                     Spacer(Modifier.width(11.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        Text(if (chosen.food.source == "ai_estimate") "AI估算 · 每 100 g 营养参考" else "每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                                         Spacer(Modifier.height(2.dp))
                                         Text("${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                                     }

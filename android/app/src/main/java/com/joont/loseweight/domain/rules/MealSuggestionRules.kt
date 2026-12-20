@@ -11,8 +11,8 @@ data class MealFoodUsage(
 object MealSuggestionRules {
     private val CATEGORY_WEIGHTS: Map<MealType, Map<String, Int>> = mapOf(
         MealType.BREAKFAST to mapOf("DAIRY" to 2, "FRUIT" to 2, "GRAIN" to 2, "PROTEIN" to 1),
-        MealType.LUNCH to mapOf("GRAIN" to 2, "PROTEIN" to 2, "VEGETABLE" to 2, "DISH" to 2),
-        MealType.DINNER to mapOf("PROTEIN" to 2, "VEGETABLE" to 2, "DISH" to 2),
+        MealType.LUNCH to mapOf("GRAIN" to 2, "PROTEIN" to 2, "VEGETABLE" to 2, "DISH" to 2, "CN_DISH" to 2, "WEST_DISH" to 2),
+        MealType.DINNER to mapOf("PROTEIN" to 2, "VEGETABLE" to 2, "DISH" to 2, "CN_DISH" to 2, "WEST_DISH" to 2),
         MealType.SNACK to mapOf("FRUIT" to 2, "DAIRY" to 2, "SNACK" to 2),
     )
 
