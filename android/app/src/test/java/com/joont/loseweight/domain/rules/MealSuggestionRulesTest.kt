@@ -6,6 +6,7 @@ import com.joont.loseweight.domain.model.MealType.LUNCH
 import com.joont.loseweight.domain.model.MealType.SNACK
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MealSuggestionRulesTest {
@@ -52,6 +53,17 @@ class MealSuggestionRulesTest {
         assertEquals(0, MealSuggestionRules.suggestionScore(LUNCH, "牛奶", emptyList(), "DAIRY"))
         assertEquals(3, MealSuggestionRules.keywordBonus(BREAKFAST, "牛奶", emptyList(), "DAIRY"))
         assertEquals(0, MealSuggestionRules.keywordBonus(LUNCH, "牛奶", emptyList(), "DAIRY"))
+    }
+
+    @Test
+    fun `常见词排行在同分时优先牛奶而不是靠字母序`() {
+        assertEquals(5, MealSuggestionRules.suggestionScore(BREAKFAST, "牛奶", emptyList(), "DAIRY"))
+        assertEquals(5, MealSuggestionRules.suggestionScore(BREAKFAST, "酸奶", emptyList(), "DAIRY"))
+        assertTrue(
+            MealSuggestionRules.commonFoodRank(BREAKFAST, "牛奶", emptyList(), "DAIRY") >
+                MealSuggestionRules.commonFoodRank(BREAKFAST, "酸奶", emptyList(), "DAIRY"),
+        )
+        assertEquals(0, MealSuggestionRules.commonFoodRank(LUNCH, "牛奶", emptyList(), "DAIRY"))
     }
 
     @Test

@@ -57,6 +57,7 @@ object FoodSearchRules {
                     .thenByDescending { it.lastUsedMillis }
                     .thenByDescending { if (needle.isEmpty() && it.category == "COMBO") 1 else 0 }
                     .thenByDescending { if (meal == null) 0 else MealSuggestionRules.suggestionScore(meal, it.name, it.aliases, it.category) }
+                    .thenByDescending { if (meal == null) 0 else MealSuggestionRules.commonFoodRank(meal, it.name, it.aliases, it.category) }
                     .thenByDescending { if (needle.isEmpty()) 0 else matchRank(it, needle) }
                     .thenBy { it.name.lowercase() }
                     .thenBy { it.id },

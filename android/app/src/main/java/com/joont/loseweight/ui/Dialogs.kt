@@ -270,9 +270,13 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
         )
     }
     var label by remember { mutableStateOf<String?>(null) }
-    val usage = s.entries.mapNotNull { it.foodId }.groupingBy { it }.eachCount()
-    val lastUsed = s.entries.mapNotNull { entry -> entry.foodId?.let { it to entry.loggedAtMillis } }
-        .groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    val usage = remember(s.entries) {
+        s.entries.mapNotNull { it.foodId }.groupingBy { it }.eachCount()
+    }
+    val lastUsed = remember(s.entries) {
+        s.entries.mapNotNull { entry -> entry.foodId?.let { it to entry.loggedAtMillis } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    }
     val mealType = runCatching { MealType.valueOf(meal) }.getOrNull()
     val ordered = FoodSearchRules.filterAndSort(
         candidates = s.foods.map { item ->
@@ -394,6 +398,14 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                             CompactButton("自定义", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, compact = true)
                         }
                         Spacer(Modifier.height(8.dp))
+                        if (query.isBlank() && filter == FoodFilter.ALL && category == null && !multiSelect) {
+                            Text(
+                                "首屏按${mealType?.label ?: "这一餐"}常吃、收藏和常见搭配排序。",
+                                color = Muted,
+                                style = AppText.Caption,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
                         if (filtered.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Amber, Modifier.size(26.dp), 1.8.dp) }

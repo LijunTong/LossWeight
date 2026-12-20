@@ -226,13 +226,14 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
         return
     }
     val plan = s.planFor()
-    val entriesToday = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
-    val waterToday = s.water.filter { it.epochDay == s.today.toEpochDay() }.sumOf { it.amountMl }
-    val exercisesToday = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val todayEpochDay = s.today.toEpochDay()
+    val entriesToday = remember(s.entries, todayEpochDay) { s.entries.filter { it.loggedEpochDay == todayEpochDay } }
+    val waterToday = remember(s.water, todayEpochDay) { s.water.filter { it.epochDay == todayEpochDay }.sumOf { it.amountMl } }
+    val exercisesToday = remember(s.exercises, todayEpochDay) { s.exercises.filter { it.loggedEpochDay == todayEpochDay } }
     val selectedIsToday = selectedEpochDay == s.today.toEpochDay()
-    val selectedEntries = s.entries.filter { it.loggedEpochDay == selectedEpochDay }
-    val selectedWater = s.water.filter { it.epochDay == selectedEpochDay }.sumOf { it.amountMl }
-    val selectedExercises = s.exercises.filter { it.loggedEpochDay == selectedEpochDay }
+    val selectedEntries = remember(s.entries, selectedEpochDay) { s.entries.filter { it.loggedEpochDay == selectedEpochDay } }
+    val selectedWater = remember(s.water, selectedEpochDay) { s.water.filter { it.epochDay == selectedEpochDay }.sumOf { it.amountMl } }
+    val selectedExercises = remember(s.exercises, selectedEpochDay) { s.exercises.filter { it.loggedEpochDay == selectedEpochDay } }
     val openReview = { reviewFromTab = tab; showReview = true }
     fun requestFoodDelete(id: String) {
         val entry = s.entries.firstOrNull { it.id == id } ?: return
@@ -1388,7 +1389,7 @@ private fun TrendScreen(
                     Spacer(Modifier.height(2.dp))
                     Text("最近 $rangeDays 天 · $visibleCount 次称重", color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                TrendRangePicker(rangeDays) { rangeDays = it }
+                TrendRangePicker("体重范围", rangeDays) { rangeDays = it }
             }
             Spacer(Modifier.height(4.dp))
             AnimatedContent(
@@ -1444,9 +1445,15 @@ private fun TrendScreen(
         }
         Spacer(Modifier.height(12.dp))
         val chartEpochs = (todayEpoch - chartRangeDays + 1)..todayEpoch
-        val intakeByDay = s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
-        val burnByDay = s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
-        val waterByDay = s.water.groupBy { it.epochDay }.mapValues { (_, list) -> list.sumOf { it.amountMl } }
+        val intakeByDay = remember(s.entries, chartRangeDays, todayEpoch) {
+            s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
+        }
+        val burnByDay = remember(s.exercises, chartRangeDays, todayEpoch) {
+            s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
+        }
+        val waterByDay = remember(s.water, chartRangeDays, todayEpoch) {
+            s.water.groupBy { it.epochDay }.mapValues { (_, list) -> list.sumOf { it.amountMl } }
+        }
         val dayLabels = if (chartRangeDays <= 7) chartEpochs.map { epoch ->
             "一二三四五六日"[LocalDate.ofEpochDay(epoch).dayOfWeek.value - 1].toString()
         } else emptyList()
@@ -1457,9 +1464,13 @@ private fun TrendScreen(
         val waterGoalMl = s.prefs.waterGoalMl.toFloat()
         SoftCard(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("最近 $chartRangeDays 天", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    Text("行为记录", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(2.dp))
+                    Text("最近 $chartRangeDays 天 · 摄入 / 运动 / 饮水", color = Muted, style = AppText.Caption)
+                }
                 Spacer(Modifier.weight(1f))
-                TrendRangePicker(chartRangeDays) { chartRangeDays = it }
+                TrendRangePicker("行为记录范围", chartRangeDays) { chartRangeDays = it }
             }
             Spacer(Modifier.height(12.dp))
             WeekMetricBlock(
@@ -1787,14 +1798,17 @@ private fun GoalProgressCard(
 }
 
 @Composable
-private fun TrendRangePicker(selectedDays: Int, onSelect: (Int) -> Unit) {
+private fun TrendRangePicker(label: String, selectedDays: Int, onSelect: (Int) -> Unit) {
     Row {
         listOf(7, 30, 90).forEach { days ->
             val selected = days == selectedDays
             Box(
                 Modifier.width(48.dp).height(48.dp).clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Tab) { onSelect(days) }
-                    .semantics { this.selected = selected },
+                    .semantics {
+                        this.selected = selected
+                        contentDescription = "$label $days 天"
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

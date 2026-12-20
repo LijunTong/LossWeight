@@ -52,6 +52,15 @@ object MealSuggestionRules {
     fun suggestionScore(meal: MealType, name: String, aliases: List<String>, category: String): Int =
         categoryBonus(meal, category) + keywordBonus(meal, name, aliases, category)
 
+    /** 同餐次同分时，越靠前的常见词越优先；仅用于首屏推荐，不影响搜索命中。 */
+    fun commonFoodRank(meal: MealType, name: String, aliases: List<String>, category: String): Int {
+        if (keywordOwner(name, aliases, category) != meal) return 0
+        val haystack = (listOf(name) + aliases).map { it.trim().lowercase() }
+        val words = KEYWORDS[meal].orEmpty()
+        val index = words.indexOfFirst { word -> haystack.any { it.startsWith(word.lowercase()) } }
+        return if (index >= 0) words.size - index else 0
+    }
+
     fun mealForHour(hour: Int): MealType = when (hour) {
         in 5..9 -> MealType.BREAKFAST
         in 10..13 -> MealType.LUNCH

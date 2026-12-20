@@ -97,6 +97,18 @@ class FoodSearchRulesTest {
     }
 
     @Test
+    fun `同餐次同分无历史时常见词排行优先于名称排序`() {
+        val foods = listOf(
+            FoodSearchCandidate("yogurt", "酸奶", emptyList(), "DAIRY", false, 0, 0),
+            FoodSearchCandidate("milk", "牛奶", emptyList(), "DAIRY", false, 0, 0),
+        )
+        assertEquals(
+            listOf("milk", "yogurt"),
+            FoodSearchRules.filterAndSort(foods, "", FoodFilter.ALL, null, BREAKFAST),
+        )
+    }
+
+    @Test
     fun `无关键词时套餐排在普通食物前但收藏与常吃仍最前`() {
         val list = listOf(
             FoodSearchCandidate("rice", "米饭", emptyList(), "GRAIN", false, 0, 0),
