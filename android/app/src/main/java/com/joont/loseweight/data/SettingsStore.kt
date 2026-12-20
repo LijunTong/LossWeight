@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.joont.loseweight.domain.ai.AiContextScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -37,6 +38,10 @@ data class AppPreferences(
     val exerciseGoalMinutes: Int = 30,
     val themeMode: String = ThemeMode.SYSTEM,
     val themePalette: String = ThemePalette.AMBER,
+    val aiBaseUrl: String = "",
+    val aiModel: String = "",
+    val aiContextScope: String = AiContextScope.STANDARD.name,
+    val aiConsentFingerprint: String = "",
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
         "BREAKFAST" -> breakfastEnabled
@@ -115,6 +120,10 @@ class SettingsStore(private val context: Context) {
         val exerciseGoalMinutes = intPreferencesKey("exercise_goal_minutes")
         val themeMode = stringPreferencesKey("theme_mode")
         val themePalette = stringPreferencesKey("theme_palette")
+        val aiBaseUrl = stringPreferencesKey("ai_base_url")
+        val aiModel = stringPreferencesKey("ai_model")
+        val aiContextScope = stringPreferencesKey("ai_context_scope")
+        val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
     }
 
     val preferences: Flow<AppPreferences> = context.settingsDataStore.data
@@ -141,6 +150,10 @@ class SettingsStore(private val context: Context) {
                 exerciseGoalMinutes = (p[Keys.exerciseGoalMinutes] ?: defaults.exerciseGoalMinutes).coerceIn(5, 300),
                 themeMode = ThemeMode.sanitize(p[Keys.themeMode]),
                 themePalette = ThemePalette.sanitize(p[Keys.themePalette]),
+                aiBaseUrl = p[Keys.aiBaseUrl].orEmpty().take(500),
+                aiModel = p[Keys.aiModel].orEmpty().take(200),
+                aiContextScope = sanitizeContextScope(p[Keys.aiContextScope]),
+                aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
             )
     }
 
@@ -165,6 +178,12 @@ class SettingsStore(private val context: Context) {
     }
     suspend fun saveThemeMode(value: String) = edit { it[Keys.themeMode] = ThemeMode.sanitize(value) }
     suspend fun saveThemePalette(value: String) = edit { it[Keys.themePalette] = ThemePalette.sanitize(value) }
+    suspend fun saveAiConfiguration(baseUrl: String, model: String, contextScope: String, consentFingerprint: String) = edit {
+        it[Keys.aiBaseUrl] = baseUrl.trim().trimEnd('/').take(500)
+        it[Keys.aiModel] = model.trim().take(200)
+        it[Keys.aiContextScope] = sanitizeContextScope(contextScope)
+        it[Keys.aiConsentFingerprint] = consentFingerprint.trim().take(200)
+    }
     suspend fun replaceAll(value: AppPreferences) = edit {
         it.clear()
         it[Keys.displayName] = value.displayName.take(20)
@@ -186,7 +205,13 @@ class SettingsStore(private val context: Context) {
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
+        it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
+        it[Keys.aiModel] = value.aiModel.trim().take(200)
+        it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
+        it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
     }
+    private fun sanitizeContextScope(value: String?): String =
+        if (value == AiContextScope.DETAILED.name) AiContextScope.DETAILED.name else AiContextScope.STANDARD.name
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsDataStore.edit { block(it) }
     }
