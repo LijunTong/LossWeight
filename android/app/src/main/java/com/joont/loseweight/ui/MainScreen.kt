@@ -291,6 +291,7 @@ fun MainScreen(
     fun refreshContent() {
         if (isRefreshing) return
         isRefreshing = true
+        if (tab == MainTab.RECORD) selectedEpochDay = s.today.toEpochDay()
         vm.refreshToday()
         vm.refreshReviewDue()
         refreshScope.launch {

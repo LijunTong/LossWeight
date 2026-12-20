@@ -1,5 +1,7 @@
 package com.joont.loseweight.ui.ai
 
+import java.time.LocalDateTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -46,5 +48,18 @@ class AiConversationWindowTest {
         assertFalse(history.any { it.content == "u8" })
         assertEquals("u2", history.first().content)
         assertEquals("a7", history.last().content)
+    }
+
+    @Test
+    fun `聊天时间今天只显示时分而更早消息显示昨天或日期`() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        fun millis(year: Int, month: Int, day: Int, hour: Int, minute: Int) =
+            LocalDateTime.of(year, month, day, hour, minute).atZone(zone).toInstant().toEpochMilli()
+        val now = millis(2026, 12, 21, 12, 0)
+
+        assertEquals("09:05", formatAiMessageTimestamp(millis(2026, 12, 21, 9, 5), now, zone))
+        assertEquals("昨天 23:30", formatAiMessageTimestamp(millis(2026, 12, 20, 23, 30), now, zone))
+        assertEquals("12月19日 08:00", formatAiMessageTimestamp(millis(2026, 12, 19, 8, 0), now, zone))
+        assertEquals("2025年12月31日 08:00", formatAiMessageTimestamp(millis(2025, 12, 31, 8, 0), now, zone))
     }
 }

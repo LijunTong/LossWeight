@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -238,6 +239,7 @@ internal fun AiComposer(
     loadingModels: Boolean,
     onLoadModels: () -> Unit,
     onSelectModel: (String) -> Unit,
+    onFocusChanged: (Boolean) -> Unit,
 ) {
     val shape = RoundedCornerShape(22.dp)
     val focusManager = LocalFocusManager.current
@@ -261,7 +263,9 @@ internal fun AiComposer(
                     onSend()
                 }
             }),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp).padding(vertical = 13.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp)
+                .onFocusChanged { onFocusChanged(it.isFocused) }
+                .padding(vertical = 13.dp),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (input.isEmpty()) Text("和 AI 说说…", color = Muted, style = AppText.Body.copy(fontSize = 14.sp))

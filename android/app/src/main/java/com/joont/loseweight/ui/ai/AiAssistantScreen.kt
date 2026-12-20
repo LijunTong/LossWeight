@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -596,7 +597,8 @@ private fun AiChatContent(
     val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
     val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
-    LaunchedEffect(state.messages.lastOrNull()?.id, streamItemVisible, state.streamingReply.length, imeBottom) {
+    var composerFocused by remember { mutableStateOf(false) }
+    val scrollToLatest: suspend () -> Unit = {
         if (lastItemIndex >= 0) {
             withFrameNanos { }
             listState.scrollToItem(lastItemIndex)
@@ -607,6 +609,12 @@ private fun AiChatContent(
             } ?: 0
             if (overflow > 0) listState.scrollBy(overflow.toFloat())
         }
+    }
+    LaunchedEffect(state.messages.lastOrNull()?.id, streamItemVisible, state.streamingReply.length) {
+        scrollToLatest()
+    }
+    LaunchedEffect(composerFocused, imeBottom) {
+        if (composerFocused) scrollToLatest()
     }
     LaunchedEffect(state.lastActionMessage) {
         val message = state.lastActionMessage ?: return@LaunchedEffect
@@ -669,28 +677,38 @@ private fun AiChatContent(
                         }
                     }
                     items(state.messages, key = { it.id }) { entry ->
-                        if (entry.role == "user") {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
-                                Box(
-                                    Modifier.fillMaxWidth(.84f).clip(shape).background(AccentSoft)
-                                        .border(1.dp, Amber.copy(alpha = .16f), shape)
-                                        .padding(horizontal = 13.dp, vertical = 10.dp),
-                                ) {
-                                    Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
-                                }
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    formatAiMessageTimestamp(entry.createdAtMillis),
+                                    color = Muted,
+                                    style = AppText.Micro,
+                                )
                             }
-                        } else {
-                            AiAssistantCard(
-                                entry,
-                                s,
-                                foodSnapshots,
-                                localFoodIndex,
-                                applying = state.applyingDraftId == entry.id,
-                                undoing = state.undoingDraftId == entry.id,
-                                mutationBusy = mutationBusy,
-                                vm = vm,
-                            )
+                            Spacer(Modifier.height(4.dp))
+                            if (entry.role == "user") {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
+                                    Box(
+                                        Modifier.fillMaxWidth(.84f).clip(shape).background(AccentSoft)
+                                            .border(1.dp, Amber.copy(alpha = .16f), shape)
+                                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                                    ) {
+                                        Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                    }
+                                }
+                            } else {
+                                AiAssistantCard(
+                                    entry,
+                                    s,
+                                    foodSnapshots,
+                                    localFoodIndex,
+                                    applying = state.applyingDraftId == entry.id,
+                                    undoing = state.undoingDraftId == entry.id,
+                                    mutationBusy = mutationBusy,
+                                    vm = vm,
+                                )
+                            }
                         }
                     }
                     if (streamItemVisible) {
@@ -710,6 +728,7 @@ private fun AiChatContent(
             loadingModels = state.loadingModels,
             onLoadModels = vm::loadChatModels,
             onSelectModel = vm::selectChatModel,
+            onFocusChanged = { composerFocused = it },
         )
         }
         SnackbarHost(
@@ -760,6 +779,7 @@ private fun AiAssistantCard(
     mutationBusy: Boolean,
     vm: AiAssistantViewModel,
 ) {
+    var confirmUndo by remember(entry.id) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         AiMark(size = 28.dp)
         Spacer(Modifier.width(8.dp))
@@ -835,7 +855,12 @@ private fun AiAssistantCard(
                                 fillWidth = true,
                             )
                         }
-                        CompactButton(if (undoing) "正在撤销…" else "撤销", { vm.undoDraft(entry) }, compact = true, enabled = !mutationBusy)
+                        CompactButton(
+                            if (undoing) "正在撤销…" else "撤销",
+                            { confirmUndo = true },
+                            compact = true,
+                            enabled = !mutationBusy,
+                        )
                     }
                 } else {
                     CompactButton(
@@ -848,6 +873,17 @@ private fun AiAssistantCard(
                         enabled = !missingFields && !mutationBusy,
                         filled = true,
                         fillWidth = true,
+                    )
+                }
+                if (confirmUndo) {
+                    AiUndoConfirmDialog(
+                        drafts = preparedDrafts,
+                        includesMenu = entry.menuAdded,
+                        onDismiss = { confirmUndo = false },
+                        onConfirm = {
+                            confirmUndo = false
+                            vm.undoDraft(entry)
+                        },
                     )
                 }
             }
@@ -948,6 +984,42 @@ private fun AiAssistantCard(
             }
         }
     }
+}
+
+@Composable
+private fun AiUndoConfirmDialog(
+    drafts: List<AiRecordDraft>,
+    includesMenu: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Paper,
+        title = { Text("撤销这次 AI 记录？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("将撤销以下内容：", color = InkSoft, style = AppText.Body)
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    drafts.forEach { draft ->
+                        Text("• ${describeUndoDraft(draft)}", color = Ink, style = AppText.Body)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (includesMenu) "撤销后会同时移除本次加入的菜品，且无法恢复。" else "撤销后无法恢复。",
+                    color = Danger,
+                    style = AppText.Caption,
+                )
+            }
+        },
+        confirmButton = { DangerCompactButton("确认撤销", onConfirm) },
+        dismissButton = { CompactButton("先留着", onDismiss) },
+    )
 }
 
 @Composable
@@ -1148,6 +1220,17 @@ private fun describeDraft(draft: AiRecordDraft): String = when (draft) {
     is WeightDraft -> "体重：${draft.kg} kg"
     is WaterDraft -> "饮水：${draft.ml} ml"
     is ExerciseDraft -> "运动：${draft.name} ${draft.durationMin} 分钟"
+}
+
+private fun describeUndoDraft(draft: AiRecordDraft): String = when (draft) {
+    is FoodDraft -> {
+        val meal = MealType.fromAiValue(draft.meal)?.label?.let { "$it · " }.orEmpty()
+        val grams = draft.grams?.let { "${formatDraftNumber(it)} g" } ?: "份量未填"
+        "饮食：$meal${draft.name} · $grams"
+    }
+    is WeightDraft -> "体重：${formatDraftNumber(draft.kg)} kg"
+    is WaterDraft -> "饮水：${draft.ml} ml"
+    is ExerciseDraft -> "运动：${draft.name} · ${draft.durationMin} 分钟"
 }
 
 internal fun defaultFoodGrams(entryText: String, draft: FoodDraft): String {

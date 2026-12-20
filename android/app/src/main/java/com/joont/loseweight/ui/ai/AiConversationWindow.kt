@@ -1,6 +1,9 @@
 package com.joont.loseweight.ui.ai
 
 import com.joont.loseweight.domain.ai.AiChatMessage
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 internal fun mergeRecentConversationPage(
     current: List<AiChatEntry>,
@@ -37,5 +40,24 @@ internal fun aiRequestHistory(
         .toList()
         .takeLast(limit)
         .map { AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text) }
+
+internal fun formatAiMessageTimestamp(
+    createdAtMillis: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): String {
+    val created = Instant.ofEpochMilli(createdAtMillis).atZone(zoneId)
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+    val time = String.format(Locale.US, "%02d:%02d", created.hour, created.minute)
+    return when (created.toLocalDate()) {
+        today -> time
+        today.minusDays(1) -> "昨天 $time"
+        else -> if (created.year == today.year) {
+            "${created.monthValue}月${created.dayOfMonth}日 $time"
+        } else {
+            "${created.year}年${created.monthValue}月${created.dayOfMonth}日 $time"
+        }
+    }
+}
 
 private val conversationOrder = compareBy<AiChatEntry> { it.createdAtMillis }.thenBy { it.id }
