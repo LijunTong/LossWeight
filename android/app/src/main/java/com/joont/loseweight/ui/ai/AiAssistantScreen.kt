@@ -1,6 +1,5 @@
 package com.joont.loseweight.ui.ai
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +33,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -92,12 +93,14 @@ import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.Bg
+import com.joont.loseweight.ui.theme.BrandSurface
 import com.joont.loseweight.ui.theme.Dimens
 import com.joont.loseweight.ui.theme.Danger
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
 import com.joont.loseweight.ui.theme.Line
 import com.joont.loseweight.ui.theme.Muted
+import com.joont.loseweight.ui.theme.OnBrand
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
 import java.time.LocalDate
@@ -555,7 +558,7 @@ private fun AiChatContent(
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val listState = rememberLazyListState()
-    val context = LocalContext.current
+    val actionSnackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     val imeVisible = imeBottom > 0
@@ -576,10 +579,11 @@ private fun AiChatContent(
     }
     LaunchedEffect(state.lastActionMessage) {
         val message = state.lastActionMessage ?: return@LaunchedEffect
-        Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        actionSnackbar.showSnackbar(message)
         vm.consumeLastActionMessage()
     }
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         AiChatTopBar(
             onBack = onBack,
             onSettings = onEditConfig,
@@ -645,6 +649,18 @@ private fun AiChatContent(
             onLoadModels = vm::loadChatModels,
             onSelectModel = vm::selectChatModel,
         )
+        }
+        SnackbarHost(
+            actionSnackbar,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
+        ) { data ->
+            Snackbar(
+                data,
+                containerColor = BrandSurface,
+                contentColor = OnBrand,
+                shape = RoundedCornerShape(16.dp),
+            )
+        }
     }
     if (confirmClearChat) {
         AlertDialog(
