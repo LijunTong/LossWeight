@@ -965,7 +965,13 @@ private fun exerciseGlyph(id: String): AppGlyph = when (id) {
 }
 
 @Composable
-internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+internal fun StepsDialog(
+    s: AppUiState,
+    day: LocalDate,
+    onDismiss: () -> Unit,
+    onRequestAutoSteps: () -> Unit,
+    onSave: (Int) -> Unit,
+) {
     var text by remember(day) { mutableStateOf(s.steps.firstOrNull { it.epochDay == day.toEpochDay() }?.steps?.toString().orEmpty()) }
     val value = text.toIntOrNull()
     val valid = value != null && value in 0..200000
@@ -977,13 +983,27 @@ internal fun StepsDialog(s: AppUiState, day: LocalDate, onDismiss: () -> Unit, o
                 NumberField("步数（0–200000）", text, { text = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(9.dp))
                 NoteBox(
-                    if (s.stepAuto) "自动读取中，可手动覆盖" else "手动记录步数",
-                    if (s.stepAuto) {
-                        "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回摄入预算。"
-                    } else {
-                        "当前设备不支持自动计步或未获得权限，可手动填写；步数不会加回摄入预算。"
+                    when {
+                        s.stepAuto -> "自动读取中，可手动覆盖"
+                        s.stepSensorAvailable -> "手动填写或开启自动计步"
+                        else -> "手动记录步数"
+                    },
+                    when {
+                        s.stepAuto -> "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回摄入预算。"
+                        s.stepSensorAvailable -> "可以直接填写今天的步数；也可以在本机读取设备计步，原始数据不上传。步数不会加回摄入预算。"
+                        else -> "当前设备不支持自动计步，可以手动填写；步数不会加回摄入预算。"
                     },
                 )
+                if (s.stepSensorAvailable && !s.stepAuto) {
+                    Spacer(Modifier.height(10.dp))
+                    CompactButton(
+                        "开启自动计步",
+                        onRequestAutoSteps,
+                        leadingGlyph = AppGlyph.WALK,
+                        filled = true,
+                        fillWidth = true,
+                    )
+                }
             }
         },
         confirmButton = { ConfirmButton("保存步数", enabled = valid) { value?.let(onSave); onDismiss() } },

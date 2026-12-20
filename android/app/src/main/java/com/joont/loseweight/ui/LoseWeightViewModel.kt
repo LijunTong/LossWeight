@@ -179,7 +179,13 @@ class LoseWeightViewModel(
     /** MainActivity 在 ACTIVITY_RECOGNITION 权限结果回调里调用；授予后开始自动计步。 */
     fun onStepPermissionResult(granted: Boolean) {
         val auto = granted && stepSensorSource.isAvailable
-        _state.update { it.copy(stepAuto = auto) }
+        _state.update {
+            it.copy(
+                stepAuto = auto,
+                message = if (granted) it.message else "未开启自动计步，仍可手动填写步数。",
+                canUndoWater = false,
+            )
+        }
         if (auto) startStepSync()
     }
 

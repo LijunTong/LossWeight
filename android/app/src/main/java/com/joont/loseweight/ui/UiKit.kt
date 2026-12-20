@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
@@ -436,18 +437,33 @@ fun RootPageHeader(
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    if (largeText) {
+        Column(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
             Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(subtitle, color = Muted, style = AppText.Label)
             }
+            if (action != null) {
+                Spacer(Modifier.height(8.dp))
+                action()
+            }
         }
-        action?.invoke()
+    } else {
+        Row(
+            modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
+                if (subtitle != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(subtitle, color = Muted, style = AppText.Label)
+                }
+            }
+            action?.invoke()
+        }
     }
 }
 
@@ -589,6 +605,12 @@ fun SelectPill(
 ) {
     val shape = RoundedCornerShape(if (compact) 9.dp else 12.dp)
     val contentColor = if (selected) Amber else InkSoft
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    val visualHeight = when {
+        compact && largeText -> Dimens.TouchMin
+        compact -> Dimens.CompactPillHeight
+        else -> Dimens.TouchMin
+    }
     Box(
         modifier
             .defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
@@ -596,7 +618,7 @@ fun SelectPill(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(if (compact) Dimens.CompactPillHeight else Dimens.TouchMin)
+            Modifier.height(visualHeight)
                 .clip(shape)
                 .background(if (selected) AccentSoft else Paper)
                 .border(1.dp, if (selected) Amber.copy(alpha = .42f) else Line, shape)
@@ -630,10 +652,16 @@ fun CompactButton(
     compact: Boolean = false,
 ) {
     val shape = AppShapes.Compact
+    val largeText = LocalDensity.current.fontScale >= 1.4f
     val background = when { !enabled -> SurfaceSink; filled -> Amber.copy(alpha = .13f); else -> Paper }
     val contentColor = when { !enabled -> Faint; filled -> Amber; else -> InkSoft }
     val borderColor = when { !enabled -> Hairline; filled -> Amber.copy(alpha = .32f); else -> Line }
-    val pillHeight = if (compact) Dimens.CompactPillHeight else Dimens.CompactHeight
+    val pillHeight = when {
+        compact && largeText -> Dimens.TouchMin
+        compact -> Dimens.CompactPillHeight
+        largeText -> Dimens.TouchMin
+        else -> Dimens.CompactHeight
+    }
     Box(
         modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
             .noRippleClickable(enabled = enabled, role = Role.Button, onClick = onClick),

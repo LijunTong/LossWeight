@@ -188,7 +188,7 @@ internal data class ScreeningDraft(
 )
 
 @Composable
-fun LoseWeightRoot(vm: LoseWeightViewModel) {
+fun LoseWeightRoot(vm: LoseWeightViewModel, onRequestStepPermission: () -> Unit = {}) {
     val s by vm.state.collectAsState()
     ProvideVm(vm) {
         Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
@@ -202,7 +202,7 @@ fun LoseWeightRoot(vm: LoseWeightViewModel) {
                 }
                 s.screeningResultOrNull?.status == ScreeningStatus.BLOCKED -> OnboardingRoot(vm)
                 s.needsOnboarding -> OnboardingRoot(vm)
-                else -> MainScreen(s, vm)
+                else -> MainScreen(s, vm, onRequestStepPermission)
             }
         }
     }

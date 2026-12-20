@@ -65,15 +65,17 @@ class MainActivity : ComponentActivity() {
                 if (showSplash) {
                     SplashScreen(
                         reduceMotion = reduceMotion,
-                        onFinished = {
-                            showSplash = false
+                        onFinished = { showSplash = false },
+                    )
+                } else {
+                    LoseWeightRoot(
+                        vm = viewModel,
+                        onRequestStepPermission = {
                             if (app.container.stepSensorSource.isAvailable && !app.container.stepSensorSource.hasPermission()) {
                                 requestStepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                             }
                         },
                     )
-                } else {
-                    LoseWeightRoot(viewModel)
                 }
             }
         }
