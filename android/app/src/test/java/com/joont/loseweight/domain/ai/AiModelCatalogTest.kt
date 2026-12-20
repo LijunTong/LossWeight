@@ -7,6 +7,13 @@ import org.junit.Test
 
 class AiModelCatalogTest {
     @Test
+    fun `首次获取模型默认只勾选第一项`() {
+        val catalog = AiModelCatalogRules.merge(listOf("model-a", "model-b", "model-c"), AiModelCatalog())
+        assertEquals(listOf("model-a"), catalog.visible.map { it.id })
+        assertEquals(listOf("model-b", "model-c"), catalog.options.filter { it.hidden }.map { it.id })
+    }
+
+    @Test
     fun `刷新模型保留名称与隐藏状态并添加新模型`() {
         val current = AiModelCatalog(
             listOf(

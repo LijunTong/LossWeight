@@ -136,13 +136,14 @@ object AiModelCatalogRules {
             .filter(String::isNotBlank)
             .distinct()
             .take(500)
+        val firstLoad = current.options.isEmpty()
         val fetchedSet = ids.toSet()
-        val fetched = ids.map { id ->
+        val fetched = ids.mapIndexed { index, id ->
             val old = existing[id]
             AiModelOption(
                 id = id,
                 displayName = old?.displayName?.takeIf(String::isNotBlank) ?: id,
-                hidden = old?.hidden ?: false,
+                hidden = old?.hidden ?: (firstLoad && index != 0),
             )
         }
         val retainedHidden = current.options.filter { it.hidden && it.id !in fetchedSet }
