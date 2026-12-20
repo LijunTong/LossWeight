@@ -19,7 +19,7 @@ import java.time.format.DateTimeParseException
 /** 只认本应用 v1 JSON；先做大小、编码、白名单、校验和与字段检查，任何失败都不触碰现有数据。 */
 object BackupCodec {
     const val FORMAT = "loseweight-backup"
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
     const val MAX_BYTES = 50 * 1024 * 1024
     private const val FILE_FORMAT_ERROR = "这不是可识别的「减肥」完整备份文件。"
     private const val DIGEST_ERROR = "备份完整性校验失败，文件可能损坏或被修改，未导入。"
@@ -60,7 +60,7 @@ object BackupCodec {
             val root = json.parseToJsonElement(text) as? JsonObject ?: return BackupParseResult.Failure(FILE_FORMAT_ERROR)
             if ((root["format"] as? JsonPrimitive)?.content != FORMAT) return BackupParseResult.Failure(FILE_FORMAT_ERROR)
             val schema = (root["schemaVersion"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return BackupParseResult.Failure(FILE_FORMAT_ERROR)
-            if (schema != SCHEMA_VERSION) return BackupParseResult.Failure("备份版本不受支持（需要备份版本 $SCHEMA_VERSION），请使用匹配的应用版本，未导入。")
+            if (schema !in 1..SCHEMA_VERSION) return BackupParseResult.Failure("备份版本不受支持（支持版本 1–$SCHEMA_VERSION），请使用匹配的应用版本，未导入。")
             val payloadElement = root["payload"] ?: return BackupParseResult.Failure(FILE_FORMAT_ERROR)
             val integrity = root["integrity"] as? JsonObject ?: return BackupParseResult.Failure(DIGEST_ERROR)
             val algorithm = (integrity["algorithm"] as? JsonPrimitive)?.content
@@ -71,7 +71,7 @@ object BackupCodec {
                 return BackupParseResult.Failure(DIGEST_ERROR)
             }
             val envelope = json.decodeFromJsonElement(BackupEnvelope.serializer(), root)
-            if (envelope.format != FORMAT || envelope.schemaVersion != SCHEMA_VERSION) return BackupParseResult.Failure(FILE_FORMAT_ERROR)
+            if (envelope.format != FORMAT || envelope.schemaVersion !in 1..SCHEMA_VERSION) return BackupParseResult.Failure(FILE_FORMAT_ERROR)
             if (envelope.appVersion.isBlank() || envelope.appVersion.length > 64) return BackupParseResult.Failure(FILE_FORMAT_ERROR)
             try {
                 Instant.parse(envelope.exportedAt)

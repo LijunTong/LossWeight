@@ -237,6 +237,35 @@ data class WaterEntryEntity(
     @ColumnInfo(name = "logged_at_millis") val loggedAtMillis: Long,
 )
 
+@Serializable
+@Entity(tableName = "ai_message", indices = [Index("conversation_id"), Index("created_at_millis")])
+data class AiMessageEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "conversation_id") val conversationId: String,
+    val role: String,
+    val text: String,
+    @ColumnInfo(name = "structured_json") val structuredJson: String?,
+    @ColumnInfo(name = "applied_at_millis") val appliedAtMillis: Long? = null,
+    @ColumnInfo(name = "applied_entry_ids_json") val appliedEntryIdsJson: String? = null,
+    @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
+)
+
+@Serializable
+@Entity(
+    tableName = "recipe_component",
+    indices = [Index("dish_food_id"), Index("ingredient_food_id")],
+)
+data class RecipeComponentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "dish_food_id") val dishFoodId: String,
+    @ColumnInfo(name = "ingredient_food_id") val ingredientFoodId: String?,
+    @ColumnInfo(name = "name_snapshot") val nameSnapshot: String,
+    val grams: Double,
+    val source: String,
+    @ColumnInfo(name = "source_version") val sourceVersion: String?,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int,
+)
+
 @Entity(tableName = "meta")
 data class MetaEntity(
     @PrimaryKey val key: String,

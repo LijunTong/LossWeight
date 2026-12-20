@@ -23,8 +23,10 @@ import androidx.room.RoomDatabase
         WaistEntryEntity::class,
         WaterEntryEntity::class,
         MetaEntity::class,
+        AiMessageEntity::class,
+        RecipeComponentEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,12 +42,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bodyMetricDao(): BodyMetricDao
     abstract fun metaDao(): MetaDao
     abstract fun backupDao(): BackupDao
+    abstract fun aiMessageDao(): AiMessageDao
+    abstract fun recipeComponentDao(): RecipeComponentDao
 
     companion object {
         const val DATABASE_NAME = "loseweight.db"
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
+                .addMigrations(MIGRATION_1_2)
                 .build()
     }
 }

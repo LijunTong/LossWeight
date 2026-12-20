@@ -83,6 +83,14 @@ object BackupValidator {
         p.favoriteFoods.forEach { fav ->
             if (fav.foodId.isBlank() || fav.foodId.length > 100 || !favoriteIds.add(fav.foodId) || !validTime(fav.createdAtMillis)) return RECORD_INVALID
         }
+        val recipeIds = HashSet<String>()
+        p.recipeComponents.forEach { component ->
+            if (component.id.isBlank() || component.id.length > 100 || !recipeIds.add(component.id)) return RECORD_INVALID
+            if (component.dishFoodId !in customFoodIds || component.nameSnapshot.isBlank() || component.nameSnapshot.length > 200) return RECORD_INVALID
+            if (!component.grams.isFinite() || component.grams !in 0.1..100_000.0 || component.sortOrder < 0) return RECORD_INVALID
+            if (component.source !in setOf("LOCAL_DATABASE", "LOCAL_COMPOSITION", "AI_ESTIMATE")) return RECORD_INVALID
+            if ((component.ingredientFoodId?.length ?: 0) > 100 || (component.sourceVersion?.length ?: 0) > 200) return RECORD_INVALID
+        }
 
         val mealNames = MealType.entries.map { it.name }
         val entryIds = HashSet<String>()

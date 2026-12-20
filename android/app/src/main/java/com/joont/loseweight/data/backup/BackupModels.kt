@@ -10,6 +10,7 @@ import com.joont.loseweight.data.local.FoodItemEntity
 import com.joont.loseweight.data.local.FoodPortionEntity
 import com.joont.loseweight.data.local.PlanAdjustmentEntity
 import com.joont.loseweight.data.local.PlanEntity
+import com.joont.loseweight.data.local.RecipeComponentEntity
 import com.joont.loseweight.data.local.ScreeningStateEntity
 import com.joont.loseweight.data.local.UserProfileEntity
 import com.joont.loseweight.data.local.WaistEntryEntity
@@ -28,6 +29,7 @@ data class BackupPayload(
     val favoriteFoods: List<FavoriteFoodEntity> = emptyList(),
     val customFoods: List<FoodItemEntity> = emptyList(),
     val customPortions: List<FoodPortionEntity> = emptyList(),
+    val recipeComponents: List<RecipeComponentEntity> = emptyList(),
     val foodEntries: List<FoodEntryEntity> = emptyList(),
     val exerciseEntries: List<ExerciseEntryEntity> = emptyList(),
     val dailySteps: List<DailyStepsEntity> = emptyList(),

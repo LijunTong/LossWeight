@@ -10,6 +10,7 @@ interface BackupDao {
     @Query("SELECT * FROM plan_adjustment ORDER BY created_at_millis, id") suspend fun allAdjustments(): List<PlanAdjustmentEntity>
     @Query("SELECT * FROM food_item WHERE is_builtin = 0 ORDER BY id") suspend fun customFoods(): List<FoodItemEntity>
     @Query("SELECT p.* FROM food_portion p INNER JOIN food_item f ON f.id = p.food_id WHERE f.is_builtin = 0 ORDER BY p.food_id, p.sort_order, p.id") suspend fun customPortions(): List<FoodPortionEntity>
+    @Query("SELECT * FROM recipe_component ORDER BY dish_food_id, sort_order, id") suspend fun allRecipeComponents(): List<RecipeComponentEntity>
     @Query("SELECT * FROM favorite_food ORDER BY created_at_millis, food_id") suspend fun allFavorites(): List<FavoriteFoodEntity>
     @Query("SELECT * FROM food_entry ORDER BY logged_at_millis, id") suspend fun allFoodEntries(): List<FoodEntryEntity>
     @Query("SELECT * FROM exercise_entry ORDER BY logged_at_millis, id") suspend fun allExerciseEntries(): List<ExerciseEntryEntity>
@@ -18,6 +19,7 @@ interface BackupDao {
     @Query("DELETE FROM favorite_food") suspend fun clearFavorites()
     @Query("DELETE FROM food_entry") suspend fun clearFoodEntries()
     @Query("DELETE FROM food_portion WHERE food_id IN (SELECT id FROM food_item WHERE is_builtin = 0)") suspend fun clearCustomPortions()
+    @Query("DELETE FROM recipe_component") suspend fun clearRecipeComponents()
     @Query("DELETE FROM food_item WHERE is_builtin = 0") suspend fun clearCustomFoods()
     @Query("DELETE FROM exercise_entry") suspend fun clearExerciseEntries()
     @Query("DELETE FROM daily_steps") suspend fun clearSteps()

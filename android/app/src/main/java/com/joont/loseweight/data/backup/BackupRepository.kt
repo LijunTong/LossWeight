@@ -23,6 +23,7 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
             profile = profileDao.get(), screening = screeningDao.get(), consent = consentDao.get(),
             plans = db.backupDao().allPlans(), planAdjustments = db.backupDao().allAdjustments(),
             favoriteFoods = db.backupDao().allFavorites(), customFoods = db.backupDao().customFoods(), customPortions = db.backupDao().customPortions(),
+            recipeComponents = db.backupDao().allRecipeComponents(),
             foodEntries = db.backupDao().allFoodEntries(), exerciseEntries = db.backupDao().allExerciseEntries(),
             dailySteps = db.bodyMetricDao().getAllSteps(), weightEntries = db.weightDao().getAll(),
             waistEntries = db.backupDao().allWaistEntries(), waterEntries = db.bodyMetricDao().getAllWater(),
@@ -118,7 +119,7 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
 
     private suspend fun replaceUserTables(p: BackupPayload) {
         val backup = db.backupDao()
-        backup.clearFavorites(); backup.clearFoodEntries(); backup.clearCustomPortions(); backup.clearCustomFoods()
+        backup.clearFavorites(); backup.clearFoodEntries(); backup.clearRecipeComponents(); backup.clearCustomPortions(); backup.clearCustomFoods()
         backup.clearExerciseEntries(); backup.clearSteps(); backup.clearWeight(); backup.clearWaist(); backup.clearWater()
         backup.clearPlanAdjustments(); backup.clearPlans(); backup.clearScreening(); backup.clearConsent(); backup.clearProfile()
         p.profile?.let { db.profileDao().save(it) }
@@ -128,6 +129,7 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
         p.planAdjustments.forEach { db.planAdjustmentDao().save(it) }
         if (p.customFoods.isNotEmpty()) db.foodDao().upsertItems(p.customFoods)
         if (p.customPortions.isNotEmpty()) db.foodDao().upsertPortions(p.customPortions)
+        if (p.recipeComponents.isNotEmpty()) db.recipeComponentDao().upsertAll(p.recipeComponents)
         p.favoriteFoods.forEach { db.foodDao().addFavorite(it) }
         p.foodEntries.forEach { db.foodEntryDao().upsert(it) }
         p.exerciseEntries.forEach { db.exerciseDao().upsert(it) }

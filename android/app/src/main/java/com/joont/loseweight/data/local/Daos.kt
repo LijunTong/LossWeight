@@ -304,3 +304,46 @@ interface MetaDao {
     @Query("SELECT * FROM meta")
     suspend fun getAll(): List<MetaEntity>
 }
+
+@Dao
+interface AiMessageDao {
+    @Query("SELECT * FROM ai_message WHERE conversation_id = :conversationId ORDER BY created_at_millis ASC, id ASC")
+    fun observeConversation(conversationId: String): Flow<List<AiMessageEntity>>
+
+    @Query("SELECT * FROM ai_message WHERE conversation_id = :conversationId ORDER BY created_at_millis ASC, id ASC")
+    suspend fun getConversation(conversationId: String): List<AiMessageEntity>
+
+    @Upsert suspend fun upsert(message: AiMessageEntity)
+
+    @Query("SELECT * FROM ai_message WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): AiMessageEntity?
+
+    @Query(
+        "UPDATE ai_message SET applied_at_millis = :appliedAtMillis, applied_entry_ids_json = :entryIdsJson " +
+            "WHERE id = :id AND applied_at_millis IS NULL",
+    )
+    suspend fun markApplied(id: String, appliedAtMillis: Long, entryIdsJson: String): Int
+
+    @Query("DELETE FROM ai_message")
+    suspend fun clearAll()
+}
+
+@Dao
+interface RecipeComponentDao {
+    @Query("SELECT * FROM recipe_component WHERE dish_food_id = :dishFoodId ORDER BY sort_order ASC, id ASC")
+    suspend fun getForDish(dishFoodId: String): List<RecipeComponentEntity>
+
+    @Query("SELECT * FROM recipe_component WHERE dish_food_id = :dishFoodId ORDER BY sort_order ASC, id ASC")
+    fun observeForDish(dishFoodId: String): Flow<List<RecipeComponentEntity>>
+
+    @Upsert suspend fun upsertAll(items: List<RecipeComponentEntity>)
+
+    @Query("DELETE FROM recipe_component WHERE dish_food_id = :dishFoodId")
+    suspend fun clearForDish(dishFoodId: String)
+
+    @Query("SELECT * FROM recipe_component ORDER BY dish_food_id, sort_order, id")
+    suspend fun getAll(): List<RecipeComponentEntity>
+
+    @Query("DELETE FROM recipe_component")
+    suspend fun clearAll()
+}
