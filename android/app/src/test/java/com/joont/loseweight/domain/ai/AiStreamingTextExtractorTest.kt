@@ -20,11 +20,29 @@ class AiStreamingTextExtractorTest {
     }
 
     @Test
-    fun `纯文本回复按原样流式输出`() {
+    fun `非协议纯文本不直接流式展示等待最终安全处理`() {
         val extractor = AiStreamingTextExtractor()
-        assertEquals("今天", extractor.accept("今天"))
-        assertEquals("不错", extractor.accept("不错"))
-        assertEquals("今天不错", extractor.visibleText)
+        assertEquals("", extractor.accept("今天"))
+        assertEquals("", extractor.accept("不错"))
+        assertEquals("", extractor.visibleText)
+    }
+
+    @Test
+    fun `数组和围栏 JSON 都只显示可读文本不泄露外壳`() {
+        val arrayExtractor = AiStreamingTextExtractor()
+        assertEquals("", arrayExtractor.accept("[{\"kind\":\"ANSWER\","))
+        assertEquals("可读回答", arrayExtractor.accept("\"text\":\"可读回答\"}"))
+
+        val fencedExtractor = AiStreamingTextExtractor()
+        assertEquals("", fencedExtractor.accept("```json\n{\"kind\":\"ANSWER\","))
+        assertEquals("围栏文本", fencedExtractor.accept("\"text\":\"围栏文本\"}\n```"))
+    }
+
+    @Test
+    fun `text 字段内部如果仍是 JSON 也不流式泄露`() {
+        val extractor = AiStreamingTextExtractor()
+        assertEquals("", extractor.accept("{\"kind\":\"ANSWER\",\"text\":\"{\\\"foo\\\":1}\"}"))
+        assertEquals("", extractor.visibleText)
     }
 
     @Test

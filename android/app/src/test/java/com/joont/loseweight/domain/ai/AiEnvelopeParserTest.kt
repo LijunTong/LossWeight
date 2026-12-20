@@ -29,7 +29,9 @@ class AiEnvelopeParserTest {
             ]}
             ```
         """.trimIndent()
-        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        val result = AiEnvelopeParser.parse(raw)
+        assertTrue(result.toString(), result is AiParseResult.Success)
+        val envelope = (result as AiParseResult.Success).envelope
         val food = envelope.drafts.single() as FoodDraft
         assertEquals("LUNCH", food.meal)
         assertEquals("炸酱面", food.name)
@@ -62,6 +64,22 @@ class AiEnvelopeParserTest {
         assertEquals(null, weight.date)
         assertEquals(235.0, food.grams!!, 0.0)
         assertEquals(null, water.date)
+    }
+
+    @Test
+    fun `兼容真机记录中的 items 营养与顶层克数`() {
+        val raw = """{"kind":"RECORD_DRAFTS","text":"我按小半包估了这份泡面","drafts":[
+          {"type":"FOOD","meal":"SNACK","items":[
+            {"name":"泡面(含少量汤)","grams":150,"kcal":300,"proteinG":6,"fatG":12,"carbsG":40}
+          ],"grams":150,"kcal":300,"proteinG":6,"fatG":12,"carbsG":40,"assumptions":["约半包"]}
+        ]}"""
+        val result = AiEnvelopeParser.parse(raw)
+        assertTrue(result.toString(), result is AiParseResult.Success)
+        val envelope = (result as AiParseResult.Success).envelope
+        val food = envelope.drafts.single() as FoodDraft
+        assertEquals("我按小半包估了这份泡面", envelope.text)
+        assertEquals(150.0, food.grams!!, 0.0)
+        assertEquals(300.0, food.kcal!!, 0.0)
     }
 
     @Test

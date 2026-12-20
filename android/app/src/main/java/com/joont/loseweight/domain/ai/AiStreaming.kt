@@ -29,13 +29,28 @@ class AiStreamingTextExtractor {
     }
 
     private fun extractVisible(rawText: String): String {
-        val firstContent = rawText.indexOfFirst { !it.isWhitespace() }
-        if (firstContent < 0) return ""
-        if (rawText[firstContent] != '{') return rawText.substring(firstContent)
-        return decodeField(rawText, "text")?.takeIf(String::isNotBlank)
+        val trimmed = rawText.trimStart()
+        if (trimmed.isEmpty()) return ""
+        val payload = when {
+            trimmed.startsWith("{") || trimmed.startsWith("[") -> trimmed
+            trimmed.startsWith("```") -> trimmed.substringAfter('\n', "").substringBefore("```").trimStart()
+            else -> return ""
+        }
+        if (!payload.startsWith("{") && !payload.startsWith("[")) return ""
+        val extracted = decodeField(rawText, "text")?.takeIf(String::isNotBlank)
             ?: decodeField(rawText, "content")?.takeIf(String::isNotBlank)
             ?: decodeField(rawText, "clarification")
             ?: ""
+        val trimmedText = extracted.trimStart()
+        return if (
+            trimmedText.startsWith("{") ||
+            trimmedText.startsWith("[") ||
+            trimmedText.startsWith("```")
+        ) {
+            ""
+        } else {
+            extracted
+        }
     }
 
     private fun decodeField(rawText: String, field: String): String? {

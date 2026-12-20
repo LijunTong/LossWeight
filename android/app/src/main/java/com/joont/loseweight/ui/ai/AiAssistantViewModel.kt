@@ -21,6 +21,7 @@ import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.AiScopeGuard
+import com.joont.loseweight.domain.ai.AiSafeDisplayText
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
 import com.joont.loseweight.domain.ai.DishResolution
@@ -101,7 +102,12 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                             AiChatEntry(
                                 id = entity.id,
                                 role = entity.role,
-                                text = envelope?.text?.takeIf(String::isNotBlank) ?: entity.text,
+                                text = if (entity.role == "assistant") {
+                                    envelope?.text?.takeIf(String::isNotBlank)
+                                        ?: AiSafeDisplayText.fromRaw(entity.text)
+                                } else {
+                                    entity.text
+                                },
                                 rawContent = entity.structuredJson,
                                 envelope = envelope,
                                 applied = entity.appliedAtMillis != null,
@@ -345,8 +351,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 val content = completedContent
                 if (content != null) {
                     val parsed = AiEnvelopeParser.parse(content)
-                    val display = (parsed as? AiParseResult.Success)?.envelope?.text ?: content
-                    repository.appendMessage("assistant", display, content)
+                    val success = parsed as? AiParseResult.Success
+                    val display = success?.envelope?.text?.let(AiSafeDisplayText::fromRaw)
+                        ?: AiSafeDisplayText.fromRaw(content)
+                    repository.appendMessage(
+                        role = "assistant",
+                        text = display,
+                        structuredJson = content.takeIf { success != null },
+                    )
                     _state.update { it.copy(sending = false, streamingReply = "", error = null) }
                 } else {
                     val partial = _state.value.streamingReply

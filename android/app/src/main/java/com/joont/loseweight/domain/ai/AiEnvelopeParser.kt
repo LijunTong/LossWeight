@@ -44,19 +44,27 @@ object AiEnvelopeParser {
             val item = element as? JsonObject ?: return AiParseResult.Failure("记录草稿格式错误")
             when (item.string("type")?.uppercase()) {
                 "FOOD" -> {
-                    val name = item.string("name")?.trim().orEmpty()
+                    val nestedItems = item.itemObjects()
+                    val name = item.string("name")?.trim().orEmpty().ifBlank {
+                        val names = nestedItems.mapNotNull { it.string("name")?.trim()?.takeIf(String::isNotBlank) }
+                        when (names.size) {
+                            0 -> ""
+                            1 -> names.first()
+                            else -> "${names.first()}等${names.size}种"
+                        }
+                    }
                     if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
                     val grams = item.number("grams") ?: item.itemGrams()
                     if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
-                    val kcal = item.number("kcal")
+                    val kcal = item.nutritionNumber("kcal")
                     if (kcal != null && kcal !in 0.0..5000.0) return AiParseResult.Failure("热量超出范围")
-                    val protein = item.number("proteinG")?.also {
+                    val protein = item.nutritionNumber("proteinG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("蛋白质超出范围")
                     }
-                    val fat = item.number("fatG")?.also {
+                    val fat = item.nutritionNumber("fatG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("脂肪超出范围")
                     }
-                    val carbs = item.number("carbsG")?.also {
+                    val carbs = item.nutritionNumber("carbsG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("碳水超出范围")
                     }
                     FoodDraft(
@@ -174,12 +182,20 @@ object AiEnvelopeParser {
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
     private fun JsonObject.itemGrams(): Double? {
-        val items = this["items"] as? JsonArray ?: return null
-        val grams = items.mapNotNull { element ->
-            val item = element as? JsonObject ?: return@mapNotNull null
+        val items = itemObjects()
+        val grams = items.mapNotNull { item ->
             item.number("amountGrams") ?: item.number("grams")
         }
         return grams.takeIf { it.isNotEmpty() }?.sum()
+    }
+    private fun JsonObject.itemObjects(): List<JsonObject> =
+        (this["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    private fun JsonObject.nutritionNumber(key: String): Double? {
+        number(key)?.let { return it }
+        val items = itemObjects()
+        if (items.size == 1) return items.first().number(key)
+        val values = items.map { it.number(key) }
+        return if (values.isNotEmpty() && values.all { it != null }) values.sumOf { it ?: 0.0 } else null
     }
     private fun JsonObject.normalizeDate(): String? {
         val value = string("date")?.trim() ?: return null
