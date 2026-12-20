@@ -66,7 +66,7 @@ import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
-import com.joont.loseweight.domain.ai.AiLocalFoodMatcher
+import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
 import com.joont.loseweight.domain.ai.AiProviderPreset
@@ -559,6 +559,7 @@ private fun AiChatContent(
     var confirmClearChat by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
+    val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
     val actionSnackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
@@ -566,6 +567,7 @@ private fun AiChatContent(
     val imeVisible = imeBottom > 0
     val dismissInteraction = remember { MutableInteractionSource() }
     val streamItemVisible = state.sending
+    val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null
     val lastItemIndex = state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
     LaunchedEffect(state.messages.size, streamItemVisible, state.streamingReply.length, imeBottom) {
         if (lastItemIndex >= 0) {
@@ -630,7 +632,16 @@ private fun AiChatContent(
                                 }
                             }
                         } else {
-                            AiAssistantCard(entry, s, foodSnapshots, vm)
+                            AiAssistantCard(
+                                entry,
+                                s,
+                                foodSnapshots,
+                                localFoodIndex,
+                                applying = state.applyingDraftId == entry.id,
+                                undoing = state.undoingDraftId == entry.id,
+                                mutationBusy = mutationBusy,
+                                vm = vm,
+                            )
                         }
                     }
                     if (streamItemVisible) {
@@ -694,6 +705,10 @@ private fun AiAssistantCard(
     entry: AiChatEntry,
     s: com.joont.loseweight.ui.AppUiState,
     foods: List<LocalFoodSnapshot>,
+    localFoodIndex: AiLocalFoodIndex,
+    applying: Boolean,
+    undoing: Boolean,
+    mutationBusy: Boolean,
     vm: AiAssistantViewModel,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -705,11 +720,16 @@ private fun AiAssistantCard(
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {
+                val localMatches = remember(entry.id, localFoodIndex) {
+                    envelope.drafts.map { draft ->
+                        if (draft is FoodDraft) localFoodIndex.match(draft.name) else null
+                    }
+                }
                 val editedDrafts = remember(entry.id) {
                     mutableStateListOf<AiRecordDraft>().apply {
-                        addAll(envelope.drafts.map { draft ->
+                        addAll(envelope.drafts.mapIndexed { index, draft ->
                             if (draft is FoodDraft && draft.grams == null) {
-                                val local = AiLocalFoodMatcher.match(draft.name, foods)
+                                val local = localMatches[index]
                                 draft.copy(
                                     grams = local?.defaultPortionGrams
                                         ?: defaultFoodGrams(entry.text, draft).toDoubleOrNull(),
@@ -720,9 +740,9 @@ private fun AiAssistantCard(
                         })
                     }
                 }
-                val preparedDrafts = editedDrafts.map { draft ->
+                val preparedDrafts = editedDrafts.mapIndexed { index, draft ->
                     if (draft is FoodDraft && draft.matchedFoodId.isNullOrBlank()) {
-                        AiLocalFoodMatcher.match(draft.name, foods)?.let { local ->
+                        localMatches[index]?.let { local ->
                             draft.copy(matchedFoodId = local.id)
                         } ?: draft
                     } else {
@@ -741,7 +761,7 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    AiDraftEditorList(editedDrafts, foods) { index, draft ->
+                    AiDraftEditorList(editedDrafts, localMatches) { index, draft ->
                         editedDrafts[index] = draft
                     }
                 }
@@ -762,17 +782,21 @@ private fun AiAssistantCard(
                                 modifier = Modifier.weight(1f),
                                 leadingGlyph = if (entry.menuAdded) AppGlyph.CHECK else null,
                                 filled = !entry.menuAdded,
-                                enabled = !entry.menuAdded,
+                                enabled = !entry.menuAdded && !mutationBusy,
                                 fillWidth = true,
                             )
                         }
-                        CompactButton("撤销", { vm.undoDraft(entry) }, compact = true)
+                        CompactButton(if (undoing) "正在撤销…" else "撤销", { vm.undoDraft(entry) }, compact = true, enabled = !mutationBusy)
                     }
                 } else {
                     CompactButton(
-                        if (missingFields) "补全内容后确认" else "确认记录 ${editedDrafts.size} 条",
+                        when {
+                            applying -> "正在保存 ${editedDrafts.size} 条…"
+                            missingFields -> "补全内容后确认"
+                            else -> "确认记录 ${editedDrafts.size} 条"
+                        },
                         { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
-                        enabled = !missingFields,
+                        enabled = !missingFields && !mutationBusy,
                         filled = true,
                         fillWidth = true,
                     )
@@ -833,12 +857,12 @@ private fun AiAssistantCard(
 @Composable
 private fun AiDraftEditorList(
     drafts: List<AiRecordDraft>,
-    foods: List<LocalFoodSnapshot>,
+    localMatches: List<LocalFoodSnapshot?>,
     onChange: (Int, AiRecordDraft) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         drafts.forEachIndexed { index, draft ->
-            AiDraftEditorRow(draft, foods, onChange = { onChange(index, it) })
+            AiDraftEditorRow(draft, localMatches.getOrNull(index), onChange = { onChange(index, it) })
         }
     }
 }
@@ -846,7 +870,7 @@ private fun AiDraftEditorList(
 @Composable
 private fun AiDraftEditorRow(
     draft: AiRecordDraft,
-    foods: List<LocalFoodSnapshot>,
+    localFood: LocalFoodSnapshot?,
     onChange: (AiRecordDraft) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -859,7 +883,6 @@ private fun AiDraftEditorRow(
                 var gramsText by remember { mutableStateOf(draft.grams?.let(::formatDraftNumber).orEmpty()) }
                 var mealMenu by remember { mutableStateOf(false) }
                 val meal = MealType.fromAiValue(draft.meal)
-                val localFood = AiLocalFoodMatcher.match(draft.name, foods)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppIcon(AppGlyph.MEAL, Amber, Modifier.size(18.dp), 1.8.dp)
                     Spacer(Modifier.width(8.dp))

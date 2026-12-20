@@ -9,7 +9,6 @@ import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodItemEntity
 import com.joont.loseweight.data.local.FoodPortionEntity
-import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.data.local.RecipeComponentEntity
 import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
@@ -19,7 +18,7 @@ import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
-import com.joont.loseweight.domain.ai.AiLocalFoodMatcher
+import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiMenuItemRules
 import com.joont.loseweight.domain.ai.AiModelsResult
@@ -42,7 +41,6 @@ import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -198,10 +196,16 @@ class AiRepository(
         return db.withTransaction {
             val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction AiApplyResult.Rejected("草稿已不存在")
             if (message.appliedAtMillis != null) return@withTransaction AiApplyResult.AlreadyApplied
-            val localFoods = db.foodDao().getAvailable().map { it.toAiSnapshot() }
+            val localFoods = db.foodDao().getAllAvailableItems().map { it.toAiSnapshot() }
+            val localIndex = AiLocalFoodIndex(localFoods)
             val foodIds = mutableListOf<String>()
             val waterIds = mutableListOf<String>()
             val exerciseIds = mutableListOf<String>()
+            val foodEntries = mutableListOf<FoodEntryEntity>()
+            val waterEntries = mutableListOf<WaterEntryEntity>()
+            val exerciseEntries = mutableListOf<ExerciseEntryEntity>()
+            var exerciseWeight: Double? = null
+            var exerciseWeightLoaded = false
             var weightId: String? = null
             var previousWeight: WeightEntryEntity? = null
             val now = System.currentTimeMillis()
@@ -214,7 +218,7 @@ class AiRepository(
                         val grams = draft.grams ?: return@withTransaction AiApplyResult.Rejected("食物克数缺失")
                         if (!NutritionCalculator.isValidGrams(grams)) return@withTransaction AiApplyResult.Rejected("食物克数超出范围")
                         val local = draft.matchedFoodId?.let { id -> localFoods.firstOrNull { it.id == id } }
-                            ?: AiLocalFoodMatcher.match(draft.name, localFoods)
+                            ?: localIndex.match(draft.name)
                         val nutrition = if (local != null) {
                             NutritionCalculator.forEntry(
                                 local.kcalPer100g, local.proteinPer100g, local.fatPer100g, local.carbsPer100g, grams,
@@ -232,20 +236,19 @@ class AiRepository(
                             )
                         }
                         val id = UUID.randomUUID().toString()
-                        db.foodEntryDao().upsert(
+                        foodEntries +=
                             FoodEntryEntity(
                                 id, day.toEpochDay(), meal, local?.id, local?.name ?: draft.name, grams,
                                 nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG,
                                 null, "AI 记录", now, now, now,
-                            ),
-                        )
+                            )
                         foodIds += id
                     }
                     is WaterDraft -> {
                         val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("饮水日期无效")
                         if (draft.ml !in 50..1000) return@withTransaction AiApplyResult.Rejected("饮水量超出范围")
                         val id = UUID.randomUUID().toString()
-                        db.bodyMetricDao().insertWater(WaterEntryEntity(id, day.toEpochDay(), draft.ml, now))
+                        waterEntries += WaterEntryEntity(id, day.toEpochDay(), draft.ml, now)
                         waterIds += id
                     }
                     is WeightDraft -> {
@@ -265,14 +268,18 @@ class AiRepository(
                     is ExerciseDraft -> {
                         val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("运动日期无效")
                         val type = draft.typeId?.let { db.exerciseDao().getType(it) }
-                            ?: db.exerciseCatalogName(draft.name)
+                            ?: db.exerciseDao().findTypeByName(draft.name)
                             ?: return@withTransaction AiApplyResult.Rejected("未找到运动类型")
-                        val weight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
+                        if (!exerciseWeightLoaded) {
+                            exerciseWeight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
+                            exerciseWeightLoaded = true
+                        }
+                        val weight = exerciseWeight
                         val manual = draft.manualKcal
                         if (manual == null && weight == null) return@withTransaction AiApplyResult.Rejected("运动缺少体重或手动消耗")
                         val kcal = manual ?: ExerciseCalculator.estimateKcal(type.met, weight ?: 0.0, draft.durationMin)
                         val id = UUID.randomUUID().toString()
-                        db.exerciseDao().upsert(
+                        exerciseEntries +=
                             ExerciseEntryEntity(
                                 id, day.toEpochDay(), type.id, type.name, draft.durationMin,
                                 draft.intensity?.uppercase()?.takeIf { it in ExerciseIntensity.entries.map(ExerciseIntensity::name) }
@@ -280,12 +287,14 @@ class AiRepository(
                                 if (manual != null) 0.0 else type.met,
                                 if (manual != null) 0.0 else weight ?: 0.0,
                                 kcal, type.id == "strength", draft.note?.take(200), now, now, now,
-                            ),
-                        )
+                            )
                         exerciseIds += id
                     }
                 }
             }
+            if (foodEntries.isNotEmpty()) db.foodEntryDao().upsertAll(foodEntries)
+            if (waterEntries.isNotEmpty()) db.bodyMetricDao().insertWaterAll(waterEntries)
+            if (exerciseEntries.isNotEmpty()) db.exerciseDao().upsertAll(exerciseEntries)
             val journal = UndoJournal(foodIds, waterIds, exerciseIds, weightId, previousWeight)
             val ids = foodIds + waterIds + exerciseIds + listOfNotNull(weightId)
             if (db.aiMessageDao().markApplied(messageId, now, json.encodeToString(journal)) != 1) {
@@ -306,11 +315,9 @@ class AiRepository(
         val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction "没有找到这份 AI 记录"
         val journal = message.appliedEntryIdsJson?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
             ?: return@withTransaction "这份记录没有可撤销内容"
-        journal.foodIds.forEach { db.foodEntryDao().deleteById(it) }
-        journal.waterIds.forEach { id ->
-            db.bodyMetricDao().getAllWater().firstOrNull { it.id == id }?.let { db.bodyMetricDao().deleteWater(it) }
-        }
-        journal.exerciseIds.forEach { db.exerciseDao().deleteById(it) }
+        if (journal.foodIds.isNotEmpty()) db.foodEntryDao().deleteByIds(journal.foodIds)
+        if (journal.waterIds.isNotEmpty()) db.bodyMetricDao().deleteWaterByIds(journal.waterIds)
+        if (journal.exerciseIds.isNotEmpty()) db.exerciseDao().deleteByIds(journal.exerciseIds)
         journal.weightId?.let { id ->
             if (journal.previousWeight != null) db.weightDao().upsert(journal.previousWeight)
             else db.weightDao().deleteById(id)
@@ -416,23 +423,17 @@ class AiRepository(
     private fun decodeJournal(raw: String?): UndoJournal? =
         raw?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
 
-    private fun FoodWithPortions.toAiSnapshot(): LocalFoodSnapshot {
-        val portion = portions.firstOrNull { it.isDefault } ?: portions.firstOrNull()
+    private fun FoodItemEntity.toAiSnapshot(): LocalFoodSnapshot {
         return LocalFoodSnapshot(
-            id = food.id,
-            name = food.name,
-            kcalPer100g = food.kcalPer100g,
-            proteinPer100g = food.proteinPer100g,
-            fatPer100g = food.fatPer100g,
-            carbsPer100g = food.carbsPer100g,
-            aliases = food.aliases.split("|").map(String::trim).filter(String::isNotBlank),
-            defaultPortionLabel = portion?.label,
-            defaultPortionGrams = portion?.grams,
+            id = id,
+            name = name,
+            kcalPer100g = kcalPer100g,
+            proteinPer100g = proteinPer100g,
+            fatPer100g = fatPer100g,
+            carbsPer100g = carbsPer100g,
+            aliases = aliases.split("|").map(String::trim).filter(String::isNotBlank),
         )
     }
-
-    private suspend fun AppDatabase.exerciseCatalogName(name: String) =
-        exerciseDao().observeCatalog().first().firstOrNull { it.name == name }
 
     companion object {
         const val CONVERSATION_ID = "default"

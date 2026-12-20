@@ -28,4 +28,11 @@ class AiLocalFoodMatcherTest {
         assertNull(AiLocalFoodMatcher.match("自制神秘酱", listOf(instantNoodles)))
         assertNull(AiLocalFoodMatcher.match("面", listOf(instantNoodles)))
     }
+
+    @Test
+    fun `预构建索引重复匹配结果与直接匹配一致`() {
+        val index = AiLocalFoodIndex(listOf(instantNoodles))
+        assertEquals("ai_cn_093", index.match("泡面(含少量汤)")?.id)
+        assertNull(index.match("自制神秘酱"))
+    }
 }

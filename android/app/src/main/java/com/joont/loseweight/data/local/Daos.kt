@@ -117,6 +117,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_item")
     suspend fun getAllItems(): List<FoodItemEntity>
 
+    @Query("SELECT * FROM food_item WHERE is_archived = 0")
+    suspend fun getAllAvailableItems(): List<FoodItemEntity>
+
     @Query("SELECT * FROM food_item WHERE id = :id")
     suspend fun getItem(id: String): FoodItemEntity?
 
@@ -197,6 +200,9 @@ interface FoodEntryDao {
     @Query("DELETE FROM food_entry WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("DELETE FROM food_entry WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
     @Query("SELECT * FROM food_entry WHERE logged_epoch_day BETWEEN :startDay AND :endDay ORDER BY logged_epoch_day, logged_at_millis")
     suspend fun getRange(startDay: Long, endDay: Long): List<FoodEntryEntity>
 }
@@ -212,6 +218,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise_catalog WHERE id = :id")
     suspend fun getType(id: String): ExerciseCatalogEntity?
 
+    @Query("SELECT * FROM exercise_catalog WHERE name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun findTypeByName(name: String): ExerciseCatalogEntity?
+
     @Upsert
     suspend fun upsertCatalog(items: List<ExerciseCatalogEntity>)
 
@@ -224,11 +233,17 @@ interface ExerciseDao {
     @Upsert
     suspend fun upsert(entry: ExerciseEntryEntity)
 
+    @Upsert
+    suspend fun upsertAll(entries: List<ExerciseEntryEntity>)
+
     @Query("SELECT * FROM exercise_entry WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ExerciseEntryEntity?
 
     @Query("DELETE FROM exercise_entry WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM exercise_entry WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }
 
 @Dao
@@ -281,8 +296,14 @@ interface BodyMetricDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertWater(entry: WaterEntryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertWaterAll(entries: List<WaterEntryEntity>)
+
     @Delete
     suspend fun deleteWater(entry: WaterEntryEntity)
+
+    @Query("DELETE FROM water_entry WHERE id IN (:ids)")
+    suspend fun deleteWaterByIds(ids: List<String>)
 
     @Query("SELECT * FROM water_entry ORDER BY logged_at_millis")
     suspend fun getAllWater(): List<WaterEntryEntity>

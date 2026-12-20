@@ -63,14 +63,19 @@ data class AiUiState(
     val input: String = "",
     val sending: Boolean = false,
     val streamingReply: String = "",
+    val applyingDraftId: String? = null,
+    val undoingDraftId: String? = null,
     val error: String? = null,
     val lastActionMessage: String? = null,
 )
 
 class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
+    private data class CachedEntry(val signature: String, val entry: AiChatEntry)
+
     private val _state = MutableStateFlow(AiUiState())
     val state: StateFlow<AiUiState> = _state
     private var sendJob: Job? = null
+    private val entryCache = mutableMapOf<String, CachedEntry>()
 
     init {
         viewModelScope.launch {
@@ -93,26 +98,42 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
         viewModelScope.launch {
             repository.messages.collect { entities ->
+                val liveIds = entities.map { it.id }.toSet()
+                entryCache.keys.retainAll(liveIds)
                 _state.update {
                     it.copy(
                         messages = entities.map { entity ->
-                            val envelope = entity.structuredJson?.let { raw ->
-                                (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
+                            val signature = listOf(
+                                entity.role,
+                                entity.text,
+                                entity.structuredJson.orEmpty(),
+                                entity.appliedAtMillis?.toString().orEmpty(),
+                                entity.appliedEntryIdsJson.orEmpty(),
+                            ).joinToString("|")
+                            val cached = entryCache[entity.id]
+                            if (cached?.signature == signature) {
+                                cached.entry
+                            } else {
+                                val envelope = entity.structuredJson?.let { raw ->
+                                    (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
+                                }
+                                val entry = AiChatEntry(
+                                    id = entity.id,
+                                    role = entity.role,
+                                    text = if (entity.role == "assistant") {
+                                        envelope?.text?.takeIf(String::isNotBlank)
+                                            ?: AiSafeDisplayText.fromRaw(entity.text)
+                                    } else {
+                                        entity.text
+                                    },
+                                    rawContent = entity.structuredJson,
+                                    envelope = envelope,
+                                    applied = entity.appliedAtMillis != null,
+                                    menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
+                                )
+                                entryCache[entity.id] = CachedEntry(signature, entry)
+                                entry
                             }
-                            AiChatEntry(
-                                id = entity.id,
-                                role = entity.role,
-                                text = if (entity.role == "assistant") {
-                                    envelope?.text?.takeIf(String::isNotBlank)
-                                        ?: AiSafeDisplayText.fromRaw(entity.text)
-                                } else {
-                                    entity.text
-                                },
-                                rawContent = entity.structuredJson,
-                                envelope = envelope,
-                                applied = entity.appliedAtMillis != null,
-                                menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
-                            )
                         },
                     )
                 }
@@ -386,19 +407,31 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     fun confirmDraft(entry: AiChatEntry, today: LocalDate, edited: AiEnvelope? = null) {
         val envelope = edited ?: entry.envelope ?: return
         if (envelope.kind != AiResponseKind.RECORD_DRAFTS) return
+        if (_state.value.applyingDraftId != null || _state.value.undoingDraftId != null) return
+        _state.update { it.copy(applyingDraftId = entry.id, error = null) }
         viewModelScope.launch {
-            when (val result = repository.applyDraft(entry.id, envelope, today)) {
-                is AiApplyResult.Applied -> _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
-                AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
-                is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
+            try {
+                when (val result = repository.applyDraft(entry.id, envelope, today)) {
+                    is AiApplyResult.Applied -> _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
+                    AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
+                    is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
+                }
+            } finally {
+                _state.update { it.copy(applyingDraftId = null) }
             }
         }
     }
 
     fun undoDraft(entry: AiChatEntry) {
+        if (_state.value.applyingDraftId != null || _state.value.undoingDraftId != null) return
+        _state.update { it.copy(undoingDraftId = entry.id, error = null) }
         viewModelScope.launch {
-            val error = repository.undoDraft(entry.id)
-            _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+            try {
+                val error = repository.undoDraft(entry.id)
+                _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+            } finally {
+                _state.update { it.copy(undoingDraftId = null) }
+            }
         }
     }
 
