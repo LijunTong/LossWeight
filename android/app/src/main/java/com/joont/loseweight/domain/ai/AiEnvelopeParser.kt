@@ -30,6 +30,7 @@ object AiEnvelopeParser {
                 if (safety.isBlank()) AiParseResult.Failure("安全边界缺少原因")
                 else AiParseResult.Success(AiEnvelope(kind, text, safety = safety))
             }
+            AiResponseKind.OUT_OF_SCOPE -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.RECORD_DRAFTS -> parseDrafts(root, text)
             AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
         }

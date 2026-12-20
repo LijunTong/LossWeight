@@ -6,6 +6,7 @@ enum class AiResponseKind {
     RECORD_DRAFTS,
     DISH_ESTIMATE,
     SAFETY_BOUNDARY,
+    OUT_OF_SCOPE,
 }
 
 data class AiEnvelope(

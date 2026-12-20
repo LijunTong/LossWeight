@@ -17,6 +17,7 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiResponseKind
+import com.joont.loseweight.domain.ai.AiScopeGuard
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
 import com.joont.loseweight.domain.ai.DishResolution
@@ -269,6 +270,15 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         if (text.isBlank() || state.sending) return
         if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
             _state.update { it.copy(error = "请先完成 AI 服务配置") }
+            return
+        }
+        AiScopeGuard.rejectionFor(text)?.let { rejection ->
+            _state.update { it.copy(input = "", error = null, lastActionMessage = null) }
+            viewModelScope.launch {
+                val now = System.currentTimeMillis()
+                repository.appendMessage("user", text, nowMillis = now)
+                repository.appendMessage("assistant", rejection, nowMillis = now + 1)
+            }
             return
         }
         _state.update {

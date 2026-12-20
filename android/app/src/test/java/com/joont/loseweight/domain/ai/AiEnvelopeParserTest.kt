@@ -101,4 +101,12 @@ class AiEnvelopeParserTest {
         assertEquals(AiResponseKind.SAFETY_BOUNDARY, envelope.kind)
         assertNotNull(envelope.safety)
     }
+
+    @Test
+    fun `范围外回复解析为独立类型`() {
+        val raw = """{"kind":"OUT_OF_SCOPE","text":"只能聊饮食、体重和运动。","content":"ignored"}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        assertEquals(AiResponseKind.OUT_OF_SCOPE, envelope.kind)
+        assertEquals("只能聊饮食、体重和运动。", envelope.text)
+    }
 }

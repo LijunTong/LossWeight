@@ -90,17 +90,21 @@ fun AiAssistantScreen(
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsState()
+    val configComplete = state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()
     var editingConfig by remember { mutableStateOf(state.baseUrl.isBlank() || state.model.isBlank() || !state.hasKey) }
-    BackHandler(onBack = onBack)
-    if (editingConfig || !state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
+    val leaveConfig = {
+        if (configComplete) editingConfig = false else onBack()
+    }
+    BackHandler {
+        if (editingConfig) leaveConfig() else onBack()
+    }
+    if (editingConfig || !configComplete) {
         AiSetupContent(
             state,
             vm,
-            onBack,
+            onBack = leaveConfig,
             onSaved = { editingConfig = false },
-            onCancel = {
-                if (state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()) editingConfig = false else onBack()
-            },
+            onCancel = onBack,
         )
     } else {
         AiChatContent(s, state, vm, onBack, onEditConfig = { editingConfig = true })
