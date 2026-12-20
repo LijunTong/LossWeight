@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
 import com.joont.loseweight.data.ai.AiMenuSaveResult
 import com.joont.loseweight.data.ai.AiRepository
+import com.joont.loseweight.data.local.AiMessageEntity
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiContextBuilder
@@ -42,6 +43,7 @@ data class AiChatEntry(
     val id: String,
     val role: String,
     val text: String,
+    val createdAtMillis: Long,
     val rawContent: String? = null,
     val envelope: AiEnvelope? = null,
     val applied: Boolean = false,
@@ -60,21 +62,26 @@ data class AiUiState(
     val testing: Boolean = false,
     val modelTestMessage: String? = null,
     val messages: List<AiChatEntry> = emptyList(),
+    val hasEarlierMessages: Boolean = false,
+    val loadingEarlierMessages: Boolean = false,
     val input: String = "",
     val sending: Boolean = false,
     val streamingReply: String = "",
     val applyingDraftId: String? = null,
     val undoingDraftId: String? = null,
     val error: String? = null,
+    val canRetry: Boolean = false,
     val lastActionMessage: String? = null,
 )
 
 class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     private data class CachedEntry(val signature: String, val entry: AiChatEntry)
+    private data class RetryRequest(val text: String, val userMessageId: String)
 
     private val _state = MutableStateFlow(AiUiState())
     val state: StateFlow<AiUiState> = _state
     private var sendJob: Job? = null
+    private var retryRequest: RetryRequest? = null
     private val entryCache = mutableMapOf<String, CachedEntry>()
 
     init {
@@ -98,50 +105,73 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
         viewModelScope.launch {
             repository.messages.collect { entities ->
-                val liveIds = entities.map { it.id }.toSet()
-                entryCache.keys.retainAll(liveIds)
-                _state.update {
-                    it.copy(
-                        messages = entities.map { entity ->
-                            val signature = listOf(
-                                entity.role,
-                                entity.text,
-                                entity.structuredJson.orEmpty(),
-                                entity.appliedAtMillis?.toString().orEmpty(),
-                                entity.appliedEntryIdsJson.orEmpty(),
-                            ).joinToString("|")
-                            val cached = entryCache[entity.id]
-                            if (cached?.signature == signature) {
-                                cached.entry
-                            } else {
-                                val envelope = entity.structuredJson?.let { raw ->
-                                    (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
-                                }
-                                val entry = AiChatEntry(
-                                    id = entity.id,
-                                    role = entity.role,
-                                    text = if (entity.role == "assistant") {
-                                        envelope?.text?.takeIf(String::isNotBlank)
-                                            ?: AiSafeDisplayText.fromRaw(entity.text)
-                                    } else {
-                                        entity.text
-                                    },
-                                    rawContent = entity.structuredJson,
-                                    envelope = envelope,
-                                    applied = entity.appliedAtMillis != null,
-                                    menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
-                                )
-                                entryCache[entity.id] = CachedEntry(signature, entry)
-                                entry
-                            }
-                        },
-                    )
+                if (entities.isEmpty()) {
+                    entryCache.clear()
+                    _state.update {
+                        it.copy(messages = emptyList(), hasEarlierMessages = false, loadingEarlierMessages = false)
+                    }
+                } else {
+                    val recent = decodeEntries(entities)
+                    val merged = mergeRecentConversationPage(_state.value.messages, recent)
+                    val oldest = merged.first()
+                    val hasEarlier = repository.hasMessagesBefore(oldest.createdAtMillis, oldest.id)
+                    _state.update {
+                        it.copy(
+                            messages = merged,
+                            hasEarlierMessages = hasEarlier,
+                            loadingEarlierMessages = false,
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun updateInput(value: String) = _state.update { it.copy(input = value, error = null) }
+    private fun decodeEntries(entities: List<AiMessageEntity>): List<AiChatEntry> = entities.map(::decodeEntry)
+
+    private fun decodeEntry(entity: AiMessageEntity): AiChatEntry {
+        val signature = listOf(
+            entity.role,
+            entity.text,
+            entity.structuredJson.orEmpty(),
+            entity.appliedAtMillis?.toString().orEmpty(),
+            entity.appliedEntryIdsJson.orEmpty(),
+        ).joinToString("|")
+        val cached = entryCache[entity.id]
+        if (cached?.signature == signature) return cached.entry
+        val envelope = entity.structuredJson?.let { raw ->
+            (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
+        }
+        val entry = AiChatEntry(
+            id = entity.id,
+            role = entity.role,
+            text = if (entity.role == "assistant") {
+                envelope?.text?.takeIf(String::isNotBlank)
+                    ?: AiSafeDisplayText.fromRaw(entity.text)
+            } else {
+                entity.text
+            },
+            createdAtMillis = entity.createdAtMillis,
+            rawContent = entity.structuredJson,
+            envelope = envelope,
+            applied = entity.appliedAtMillis != null,
+            menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
+        )
+        entryCache[entity.id] = CachedEntry(signature, entry)
+        return entry
+    }
+
+    private suspend fun refreshEntry(id: String) {
+        val refreshed = repository.messageById(id)?.let(::decodeEntry) ?: return
+        _state.update { state ->
+            state.copy(messages = state.messages.map { if (it.id == id) refreshed else it })
+        }
+    }
+
+    fun updateInput(value: String) {
+        retryRequest = null
+        _state.update { it.copy(input = value, error = null, canRetry = false) }
+    }
 
     fun saveConfiguration(
         providerId: String,
@@ -255,6 +285,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             contextScope = contextScope,
             consentFingerprint = fingerprint,
         )
+        retryRequest = null
         _state.update {
             it.copy(
                 providerId = normalizedProvider,
@@ -265,6 +296,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 consentFingerprint = fingerprint,
                 modelCatalog = if (receiverChanged) AiModelCatalog() else it.modelCatalog,
                 error = null,
+                canRetry = false,
                 modelTestMessage = null,
             )
         }
@@ -273,13 +305,66 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun clearKey() {
         repository.clearKey()
-        _state.update { it.copy(hasKey = false, modelCatalog = AiModelCatalog(), modelTestMessage = null) }
+        retryRequest = null
+        _state.update {
+            it.copy(
+                hasKey = false,
+                modelCatalog = AiModelCatalog(),
+                modelTestMessage = null,
+                error = null,
+                canRetry = false,
+            )
+        }
     }
 
     fun clearChat() {
         sendJob?.cancel()
-        _state.update { it.copy(sending = false, streamingReply = "", error = null, lastActionMessage = null) }
+        retryRequest = null
+        entryCache.clear()
+        _state.update {
+            it.copy(
+                messages = emptyList(),
+                hasEarlierMessages = false,
+                loadingEarlierMessages = false,
+                sending = false,
+                streamingReply = "",
+                error = null,
+                canRetry = false,
+                lastActionMessage = null,
+            )
+        }
         viewModelScope.launch { repository.clearMessages() }
+    }
+
+    fun loadEarlierMessages() {
+        val state = _state.value
+        if (state.loadingEarlierMessages || !state.hasEarlierMessages) return
+        val cursor = state.messages.firstOrNull() ?: return
+        _state.update { it.copy(loadingEarlierMessages = true) }
+        viewModelScope.launch {
+            try {
+                val older = decodeEntries(repository.messagesBefore(cursor.createdAtMillis, cursor.id))
+                val merged = mergeEarlierConversationPage(_state.value.messages, older)
+                val oldest = merged.firstOrNull()
+                val hasEarlier = oldest != null && repository.hasMessagesBefore(oldest.createdAtMillis, oldest.id)
+                _state.update {
+                    it.copy(
+                        messages = merged,
+                        hasEarlierMessages = hasEarlier,
+                        loadingEarlierMessages = false,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        loadingEarlierMessages = false,
+                        error = "更早的聊天记录加载失败，请重试",
+                    )
+                }
+            }
+        }
     }
 
     fun loadChatModels() {
@@ -319,7 +404,10 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         sendJob?.cancel()
     }
 
-    fun dismissBanner() = _state.update { it.copy(error = null, lastActionMessage = null) }
+    fun dismissBanner() {
+        retryRequest = null
+        _state.update { it.copy(error = null, canRetry = false, lastActionMessage = null) }
+    }
 
     fun consumeLastActionMessage() = _state.update { it.copy(lastActionMessage = null) }
 
@@ -328,11 +416,12 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         val text = state.input.trim()
         if (text.isBlank() || state.sending) return
         if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
-            _state.update { it.copy(error = "请先完成 AI 服务配置") }
+            _state.update { it.copy(error = "请先完成 AI 服务配置", canRetry = false) }
             return
         }
         AiScopeGuard.rejectionFor(text)?.let { rejection ->
-            _state.update { it.copy(input = "", error = null, lastActionMessage = null) }
+            retryRequest = null
+            _state.update { it.copy(input = "", error = null, canRetry = false, lastActionMessage = null) }
             viewModelScope.launch {
                 val now = System.currentTimeMillis()
                 repository.appendMessage("user", text, nowMillis = now)
@@ -340,67 +429,141 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             }
             return
         }
+        val history = aiRequestHistory(state.messages)
+        retryRequest = null
         _state.update {
-            it.copy(input = "", sending = true, streamingReply = "", error = null, lastActionMessage = null)
+            it.copy(
+                input = "",
+                sending = true,
+                streamingReply = "",
+                error = null,
+                canRetry = false,
+                lastActionMessage = null,
+            )
         }
-        sendJob = viewModelScope.launch {
-            try {
-                repository.appendMessage("user", text)
-                val scope = if (state.contextScope == AiContextScope.DETAILED.name) AiContextScope.DETAILED else AiContextScope.STANDARD
-                val snapshot = AiContextBuilder.build(contextInput, scope)
-                val history = state.messages.takeLast(6).map {
-                    AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text)
-                }
-                val messages = listOf(
-                    AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
-                ) + history + AiChatMessage("user", text)
-                val extractor = AiStreamingTextExtractor()
-                var completedContent: String? = null
-                var failure: AiProvider.ErrorKind? = null
-                repository.stream(messages).collect { event ->
-                    when (event) {
-                        is AiStreamEvent.Delta -> {
-                            val visibleDelta = extractor.accept(event.text)
-                            if (visibleDelta.isNotEmpty()) {
-                                _state.update { it.copy(streamingReply = it.streamingReply + visibleDelta) }
-                            }
-                        }
-                        is AiStreamEvent.Completed -> completedContent = event.content
-                        is AiStreamEvent.Failure -> failure = event.kind
-                    }
-                }
-                val content = completedContent
-                if (content != null) {
-                    val parsed = AiEnvelopeParser.parse(content)
-                    val success = parsed as? AiParseResult.Success
-                    val display = success?.envelope?.text?.let(AiSafeDisplayText::fromRaw)
-                        ?: AiSafeDisplayText.fromRaw(content)
-                    repository.appendMessage(
-                        role = "assistant",
-                        text = display,
-                        structuredJson = content.takeIf { success != null },
-                    )
-                    _state.update { it.copy(sending = false, streamingReply = "", error = null) }
-                } else {
-                    val partial = _state.value.streamingReply
-                    if (partial.isNotBlank()) repository.appendMessage("assistant", partial)
-                    _state.update {
-                        it.copy(
-                            sending = false,
-                            streamingReply = "",
-                            input = if (partial.isBlank()) text else "",
-                            error = messageFor(failure ?: AiProvider.ErrorKind.INVALID_RESPONSE),
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                _state.update {
-                    it.copy(sending = false, streamingReply = "", lastActionMessage = "已停止生成", error = null)
-                }
-                throw e
-            } finally {
-                sendJob = null
+        sendJob = launchStreaming(text, contextInput, history, existingUserMessageId = null)
+    }
+
+    fun retryLastSend(contextInput: AiHealthContextInput) {
+        val request = retryRequest ?: return
+        val state = _state.value
+        if (state.sending) return
+        if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
+            retryRequest = null
+            _state.update { it.copy(error = "请先完成 AI 服务配置", canRetry = false) }
+            return
+        }
+        val history = aiRequestHistory(state.messages, excludedIds = setOf(request.userMessageId))
+        retryRequest = null
+        _state.update {
+            it.copy(
+                input = "",
+                sending = true,
+                streamingReply = "",
+                error = null,
+                canRetry = false,
+                lastActionMessage = null,
+            )
+        }
+        sendJob = launchStreaming(request.text, contextInput, history, existingUserMessageId = request.userMessageId)
+    }
+
+    private fun launchStreaming(
+        text: String,
+        contextInput: AiHealthContextInput,
+        history: List<AiChatMessage>,
+        existingUserMessageId: String?,
+    ): Job = viewModelScope.launch {
+        var userMessageId = existingUserMessageId
+        try {
+            if (userMessageId == null) userMessageId = repository.appendMessage("user", text).id
+            val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
+                AiContextScope.DETAILED
+            } else {
+                AiContextScope.STANDARD
             }
+            val snapshot = AiContextBuilder.build(contextInput, scope)
+            val messages = listOf(
+                AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
+            ) + history + AiChatMessage("user", text)
+            val extractor = AiStreamingTextExtractor()
+            var completedContent: String? = null
+            var failure: AiProvider.ErrorKind? = null
+            repository.stream(messages).collect { event ->
+                when (event) {
+                    is AiStreamEvent.Delta -> {
+                        val visibleDelta = extractor.accept(event.text)
+                        if (visibleDelta.isNotEmpty()) {
+                            _state.update { it.copy(streamingReply = it.streamingReply + visibleDelta) }
+                        }
+                    }
+                    is AiStreamEvent.Completed -> completedContent = event.content
+                    is AiStreamEvent.Failure -> failure = event.kind
+                }
+            }
+            val content = completedContent
+            if (content != null) {
+                val parsed = AiEnvelopeParser.parse(content)
+                val success = parsed as? AiParseResult.Success
+                val display = success?.envelope?.text?.let(AiSafeDisplayText::fromRaw)
+                    ?: AiSafeDisplayText.fromRaw(content)
+                repository.appendMessage(
+                    role = "assistant",
+                    text = display,
+                    structuredJson = content.takeIf { success != null },
+                )
+                retryRequest = null
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        streamingReply = "",
+                        error = null,
+                        canRetry = false,
+                    )
+                }
+            } else {
+                val partial = _state.value.streamingReply
+                val kind = failure ?: AiProvider.ErrorKind.INVALID_RESPONSE
+                val messageId = userMessageId
+                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId) else null
+                val canRetry = retryRequest != null
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        streamingReply = "",
+                        input = if (partial.isBlank()) text else "",
+                        error = messageFor(kind),
+                        canRetry = canRetry,
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            retryRequest = null
+            _state.update {
+                it.copy(
+                    sending = false,
+                    streamingReply = "",
+                    lastActionMessage = "已停止生成",
+                    error = null,
+                    canRetry = false,
+                )
+            }
+            throw e
+        } catch (_: Exception) {
+            val messageId = userMessageId
+            val canRetry = messageId != null
+            retryRequest = messageId?.let { RetryRequest(text, it) }
+            _state.update {
+                it.copy(
+                    sending = false,
+                    streamingReply = "",
+                    input = text,
+                    error = messageFor(AiProvider.ErrorKind.NETWORK),
+                    canRetry = canRetry,
+                )
+            }
+        } finally {
+            sendJob = null
         }
     }
 
@@ -412,7 +575,10 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 when (val result = repository.applyDraft(entry.id, envelope, today)) {
-                    is AiApplyResult.Applied -> _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
+                    is AiApplyResult.Applied -> {
+                        refreshEntry(entry.id)
+                        _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
+                    }
                     AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
                     is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
                 }
@@ -428,6 +594,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 val error = repository.undoDraft(entry.id)
+                if (error == null) refreshEntry(entry.id)
                 _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
             } finally {
                 _state.update { it.copy(undoingDraftId = null) }
@@ -438,16 +605,19 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     fun saveRecordedFoodsToMenu(entryId: String, envelope: AiEnvelope) {
         viewModelScope.launch {
             when (val result = repository.saveRecordedFoodsToMenu(entryId, envelope)) {
-                is AiMenuSaveResult.Added -> _state.update {
-                    it.copy(
-                        lastActionMessage = when {
-                            result.alreadyAdded -> "已在你的菜品里"
-                            result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
-                            result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
-                            else -> "已在你的菜品里"
-                        },
-                        error = null,
-                    )
+                is AiMenuSaveResult.Added -> {
+                    refreshEntry(entryId)
+                    _state.update {
+                        it.copy(
+                            lastActionMessage = when {
+                                result.alreadyAdded -> "已在你的菜品里"
+                                result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
+                                result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
+                                else -> "已在你的菜品里"
+                            },
+                            error = null,
+                        )
+                    }
                 }
                 is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
             }
@@ -480,6 +650,19 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         AiProvider.ErrorKind.SERVER -> "AI 服务暂时不可用"
         AiProvider.ErrorKind.INVALID_RESPONSE -> "AI 返回格式无法识别"
         AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED -> "这个 Key 没有可用的 OpenCode Go 订阅，或当前模型不在订阅范围内"
+    }
+
+    private fun AiProvider.ErrorKind.isRetryable(): Boolean = when (this) {
+        AiProvider.ErrorKind.RATE_LIMIT,
+        AiProvider.ErrorKind.NETWORK,
+        AiProvider.ErrorKind.SERVER,
+        AiProvider.ErrorKind.INVALID_RESPONSE,
+        -> true
+        AiProvider.ErrorKind.CONFIG,
+        AiProvider.ErrorKind.AUTH,
+        AiProvider.ErrorKind.NOT_FOUND,
+        AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED,
+        -> false
     }
 
     class Factory(private val repository: AiRepository) : androidx.lifecycle.ViewModelProvider.Factory {

@@ -49,8 +49,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -75,6 +77,8 @@ import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.SurfaceSink
 import com.joont.loseweight.domain.ai.AiModelOption
+import com.joont.loseweight.domain.ai.AiMarkdownFormatter
+import com.joont.loseweight.domain.ai.AiMarkdownStyle
 
 @Composable
 internal fun AiChatTopBar(
@@ -158,17 +162,49 @@ internal fun AiStreamingCard(text: String) {
             if (text.isBlank()) {
                 AiTypingDots()
             } else {
-                Text(
-                    buildAnnotatedString {
-                        append(text)
-                        withStyle(SpanStyle(color = Amber)) { append(" ▍") }
-                    },
+                AiMarkdownText(
+                    text,
                     color = Ink,
                     style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                    appendCursor = true,
                 )
             }
         }
     }
+}
+
+@Composable
+internal fun AiMarkdownText(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    appendCursor: Boolean = false,
+) {
+    val formatted = remember(text) { AiMarkdownFormatter.format(text) }
+    val codeBackground = SurfaceSink
+    val cursorColor = Amber
+    val annotated = remember(formatted, appendCursor, codeBackground, cursorColor) {
+        buildAnnotatedString {
+            append(formatted.text)
+            formatted.spans.forEach { span ->
+                addStyle(
+                    SpanStyle(
+                        fontWeight = if (AiMarkdownStyle.BOLD in span.styles) FontWeight.Bold else null,
+                        fontStyle = if (AiMarkdownStyle.ITALIC in span.styles) FontStyle.Italic else null,
+                        fontFamily = if (AiMarkdownStyle.CODE in span.styles) FontFamily.Monospace else null,
+                        background = if (AiMarkdownStyle.CODE in span.styles) codeBackground else androidx.compose.ui.graphics.Color.Unspecified,
+                    ),
+                    span.start.coerceIn(0, formatted.text.length),
+                    span.end.coerceIn(0, formatted.text.length),
+                )
+            }
+            if (appendCursor) {
+                withStyle(SpanStyle(color = cursorColor)) { append(" ▍") }
+            }
+        }
+    }
+    Text(annotated, color = color, style = style, modifier = modifier)
 }
 
 @Composable

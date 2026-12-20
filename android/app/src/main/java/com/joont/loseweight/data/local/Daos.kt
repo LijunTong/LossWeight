@@ -332,11 +332,34 @@ interface MetaDao {
 
 @Dao
 interface AiMessageDao {
-    @Query("SELECT * FROM ai_message WHERE conversation_id = :conversationId ORDER BY created_at_millis ASC, id ASC")
-    fun observeConversation(conversationId: String): Flow<List<AiMessageEntity>>
+    @Query(
+        "SELECT * FROM (" +
+            "SELECT * FROM ai_message WHERE conversation_id = :conversationId " +
+            "ORDER BY created_at_millis DESC, id DESC LIMIT :limit" +
+            ") ORDER BY created_at_millis ASC, id ASC",
+    )
+    fun observeRecentConversation(conversationId: String, limit: Int): Flow<List<AiMessageEntity>>
 
     @Query("SELECT * FROM ai_message WHERE conversation_id = :conversationId ORDER BY created_at_millis ASC, id ASC")
     suspend fun getConversation(conversationId: String): List<AiMessageEntity>
+
+    @Query(
+        "SELECT * FROM ai_message WHERE conversation_id = :conversationId AND " +
+            "(created_at_millis < :beforeMillis OR (created_at_millis = :beforeMillis AND id < :beforeId)) " +
+            "ORDER BY created_at_millis DESC, id DESC LIMIT :limit",
+    )
+    suspend fun getConversationBefore(
+        conversationId: String,
+        beforeMillis: Long,
+        beforeId: String,
+        limit: Int,
+    ): List<AiMessageEntity>
+
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM ai_message WHERE conversation_id = :conversationId AND " +
+            "(created_at_millis < :beforeMillis OR (created_at_millis = :beforeMillis AND id < :beforeId)))",
+    )
+    suspend fun hasConversationBefore(conversationId: String, beforeMillis: Long, beforeId: String): Boolean
 
     @Upsert suspend fun upsert(message: AiMessageEntity)
 

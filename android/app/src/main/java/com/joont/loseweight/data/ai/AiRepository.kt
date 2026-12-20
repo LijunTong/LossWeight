@@ -70,15 +70,29 @@ data class AiConfigSnapshot(
 )
 
 @Serializable
-private data class UndoJournal(
+internal data class AiWeightUndo(
+    val id: String,
+    val previousWeight: WeightEntryEntity? = null,
+)
+
+@Serializable
+internal data class UndoJournal(
     val foodIds: List<String> = emptyList(),
     val waterIds: List<String> = emptyList(),
     val exerciseIds: List<String> = emptyList(),
+    val weights: List<AiWeightUndo> = emptyList(),
     val weightId: String? = null,
     val previousWeight: WeightEntryEntity? = null,
     val menuFoodIds: List<String> = emptyList(),
     val menuLinked: Boolean = false,
 )
+
+internal fun UndoJournal.weightUndosForUndo(): List<AiWeightUndo> {
+    val recorded = weights.ifEmpty {
+        listOfNotNull(weightId?.let { AiWeightUndo(it, previousWeight) })
+    }
+    return recorded.asReversed()
+}
 
 class AiRepository(
     private val db: AppDatabase,
@@ -88,7 +102,16 @@ class AiRepository(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    val messages: Flow<List<AiMessageEntity>> = db.aiMessageDao().observeConversation(CONVERSATION_ID)
+    val messages: Flow<List<AiMessageEntity>> =
+        db.aiMessageDao().observeRecentConversation(CONVERSATION_ID, CONVERSATION_PAGE_SIZE)
+
+    suspend fun messagesBefore(createdAtMillis: Long, id: String, limit: Int = CONVERSATION_PAGE_SIZE): List<AiMessageEntity> =
+        db.aiMessageDao().getConversationBefore(CONVERSATION_ID, createdAtMillis, id, limit).asReversed()
+
+    suspend fun hasMessagesBefore(createdAtMillis: Long, id: String): Boolean =
+        db.aiMessageDao().hasConversationBefore(CONVERSATION_ID, createdAtMillis, id)
+
+    suspend fun messageById(id: String): AiMessageEntity? = db.aiMessageDao().getById(id)
 
     suspend fun config(): AiConfigSnapshot {
         val prefs = settings.current()
@@ -206,8 +229,7 @@ class AiRepository(
             val exerciseEntries = mutableListOf<ExerciseEntryEntity>()
             var exerciseWeight: Double? = null
             var exerciseWeightLoaded = false
-            var weightId: String? = null
-            var previousWeight: WeightEntryEntity? = null
+            val weightUndos = mutableListOf<AiWeightUndo>()
             val now = System.currentTimeMillis()
             for (draft in envelope.drafts) {
                 when (draft) {
@@ -255,7 +277,6 @@ class AiRepository(
                         val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("体重日期无效")
                         if (!draft.kg.isFinite() || draft.kg !in 20.0..300.0) return@withTransaction AiApplyResult.Rejected("体重超出范围")
                         val existing = db.weightDao().getByDay(day.toEpochDay())
-                        if (existing != null) previousWeight = existing
                         val id = existing?.id ?: UUID.randomUUID().toString()
                         db.weightDao().upsert(
                             WeightEntryEntity(
@@ -263,7 +284,7 @@ class AiRepository(
                                 existing?.createdAtMillis ?: now, now,
                             ),
                         )
-                        weightId = id
+                        weightUndos += AiWeightUndo(id, existing)
                     }
                     is ExerciseDraft -> {
                         val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("运动日期无效")
@@ -295,8 +316,13 @@ class AiRepository(
             if (foodEntries.isNotEmpty()) db.foodEntryDao().upsertAll(foodEntries)
             if (waterEntries.isNotEmpty()) db.bodyMetricDao().insertWaterAll(waterEntries)
             if (exerciseEntries.isNotEmpty()) db.exerciseDao().upsertAll(exerciseEntries)
-            val journal = UndoJournal(foodIds, waterIds, exerciseIds, weightId, previousWeight)
-            val ids = foodIds + waterIds + exerciseIds + listOfNotNull(weightId)
+            val journal = UndoJournal(
+                foodIds = foodIds,
+                waterIds = waterIds,
+                exerciseIds = exerciseIds,
+                weights = weightUndos,
+            )
+            val ids = foodIds + waterIds + exerciseIds + weightUndos.map { it.id }
             if (db.aiMessageDao().markApplied(messageId, now, json.encodeToString(journal)) != 1) {
                 return@withTransaction AiApplyResult.AlreadyApplied
             }
@@ -318,9 +344,9 @@ class AiRepository(
         if (journal.foodIds.isNotEmpty()) db.foodEntryDao().deleteByIds(journal.foodIds)
         if (journal.waterIds.isNotEmpty()) db.bodyMetricDao().deleteWaterByIds(journal.waterIds)
         if (journal.exerciseIds.isNotEmpty()) db.exerciseDao().deleteByIds(journal.exerciseIds)
-        journal.weightId?.let { id ->
-            if (journal.previousWeight != null) db.weightDao().upsert(journal.previousWeight)
-            else db.weightDao().deleteById(id)
+        journal.weightUndosForUndo().forEach { undo ->
+            if (undo.previousWeight != null) db.weightDao().upsert(undo.previousWeight)
+            else db.weightDao().deleteById(undo.id)
         }
         if (journal.menuFoodIds.isNotEmpty()) db.foodDao().deleteItems(journal.menuFoodIds)
         db.aiMessageDao().upsert(message.copy(appliedAtMillis = null, appliedEntryIdsJson = null))
@@ -437,6 +463,7 @@ class AiRepository(
 
     companion object {
         const val CONVERSATION_ID = "default"
+        const val CONVERSATION_PAGE_SIZE = 40
         val SYSTEM_PROMPT = """
 你是「减肥」应用里的 AI 助手。只返回一个 JSON 对象，不要 Markdown。顶层说明字段必须命名为 text，不要使用 content。允许 kind:
 ANSWER、CLARIFICATION、RECORD_DRAFTS、DISH_ESTIMATE、SAFETY_BOUNDARY、OUT_OF_SCOPE。

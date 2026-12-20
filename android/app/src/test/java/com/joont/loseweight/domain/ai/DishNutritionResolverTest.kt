@@ -2,6 +2,7 @@ package com.joont.loseweight.domain.ai
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +104,31 @@ class DishNutritionResolverTest {
             components = listOf(RecipeComponentDraft("面条", 100.0, matchedFoodId = "noodles")),
         )
         assertTrue(DishNutritionResolver.resolve(zero, foods) is DishResolutionResult.Rejected)
+    }
+
+    @Test
+    fun `菜品份量可缩放且营养与范围同步变化`() {
+        val draft = DishEstimateDraft(
+            name = "炸酱面",
+            servingLabel = "1 碗",
+            servingGrams = 370.0,
+            totalGrams = 370.0,
+            components = listOf(
+                RecipeComponentDraft("面条", 220.0, matchedFoodId = "noodles"),
+                RecipeComponentDraft("肉酱", 150.0, matchedFoodId = "sauce"),
+            ),
+        )
+        val base = (DishNutritionResolver.resolve(draft, foods) as DishResolutionResult.Success).resolution
+
+        val scaled = DishNutritionResolver.scale(base, 555.0)!!
+
+        assertEquals("自定义份量", scaled.servingLabel)
+        assertEquals(555.0, scaled.servingGrams, 0.0)
+        assertEquals(912, scaled.total.kcal)
+        assertEquals(43.5, scaled.total.proteinG, 0.0)
+        assertEquals(555.0, scaled.totalGrams, 0.0)
+        assertEquals(1.5, scaled.kcalMin / base.kcalMin, 0.0)
+        assertNull(DishNutritionResolver.scale(base, 0.0))
+        assertNull(DishNutritionResolver.scale(base, 2001.0))
     }
 }

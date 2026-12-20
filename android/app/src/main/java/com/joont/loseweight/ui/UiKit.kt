@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -800,6 +801,8 @@ fun CompactField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
     Row(
@@ -813,6 +816,7 @@ fun CompactField(
             onValueChange = onValueChange,
             textStyle = TextStyle(color = Ink, fontSize = 15.sp),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            visualTransformation = visualTransformation,
             cursorBrush = SolidColor(Amber),
             singleLine = true,
             modifier = Modifier.weight(1f),
@@ -823,6 +827,10 @@ fun CompactField(
                 }
             },
         )
+        trailingContent?.let {
+            Spacer(Modifier.width(4.dp))
+            it()
+        }
     }
 }
 

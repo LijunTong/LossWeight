@@ -4,6 +4,7 @@ import com.joont.loseweight.domain.model.NutritionSnapshot
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.abs
 
 enum class NutritionSource {
     LOCAL_DATABASE,
@@ -128,6 +129,44 @@ object DishNutritionResolver {
                 requiresEstimateConfirmation = hasAi,
                 assumptions = draft.assumptions,
             ),
+        )
+    }
+
+    fun scale(resolution: DishResolution, servingGrams: Double): DishResolution? {
+        if (!servingGrams.isFinite() || servingGrams !in 1.0..2000.0) return null
+        if (abs(servingGrams - resolution.servingGrams) < 0.05) return resolution
+        val factor = servingGrams / resolution.servingGrams
+        val components = resolution.components.map { component ->
+            val grams = NutritionCalculator.round1(component.grams * factor).coerceAtLeast(0.1)
+            val kcalPer100g = component.nutrition.kcal * 100.0 / component.grams
+            val proteinPer100g = component.nutrition.proteinG * 100.0 / component.grams
+            val fatPer100g = component.nutrition.fatG * 100.0 / component.grams
+            val carbsPer100g = component.nutrition.carbsG * 100.0 / component.grams
+            component.copy(
+                grams = grams,
+                nutrition = NutritionCalculator.forEntry(
+                    kcalPer100g,
+                    proteinPer100g,
+                    fatPer100g,
+                    carbsPer100g,
+                    grams,
+                ),
+            )
+        }
+        val total = NutritionSnapshot(
+            kcal = components.sumOf { it.nutrition.kcal },
+            proteinG = NutritionCalculator.sumMacroG(components.map { it.nutrition.proteinG }),
+            fatG = NutritionCalculator.sumMacroG(components.map { it.nutrition.fatG }),
+            carbsG = NutritionCalculator.sumMacroG(components.map { it.nutrition.carbsG }),
+        )
+        return resolution.copy(
+            servingLabel = "自定义份量",
+            servingGrams = NutritionCalculator.round1(servingGrams),
+            totalGrams = NutritionCalculator.round1(resolution.totalGrams * factor),
+            components = components,
+            total = total,
+            kcalMin = resolution.kcalMin * factor,
+            kcalMax = resolution.kcalMax * factor,
         )
     }
 
