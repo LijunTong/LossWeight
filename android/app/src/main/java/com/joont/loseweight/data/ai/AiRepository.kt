@@ -9,6 +9,7 @@ import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodItemEntity
 import com.joont.loseweight.data.local.FoodPortionEntity
+import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.data.local.RecipeComponentEntity
 import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
@@ -18,6 +19,7 @@ import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
+import com.joont.loseweight.domain.ai.AiLocalFoodMatcher
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiMenuItemRules
 import com.joont.loseweight.domain.ai.AiModelsResult
@@ -30,6 +32,7 @@ import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.ExerciseDraft
 import com.joont.loseweight.domain.ai.FoodDraft
+import com.joont.loseweight.domain.ai.LocalFoodSnapshot
 import com.joont.loseweight.domain.ai.NutritionSource
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
@@ -195,6 +198,7 @@ class AiRepository(
         return db.withTransaction {
             val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction AiApplyResult.Rejected("草稿已不存在")
             if (message.appliedAtMillis != null) return@withTransaction AiApplyResult.AlreadyApplied
+            val localFoods = db.foodDao().getAvailable().map { it.toAiSnapshot() }
             val foodIds = mutableListOf<String>()
             val waterIds = mutableListOf<String>()
             val exerciseIds = mutableListOf<String>()
@@ -209,7 +213,8 @@ class AiRepository(
                             ?: return@withTransaction AiApplyResult.Rejected("食物餐次无效")
                         val grams = draft.grams ?: return@withTransaction AiApplyResult.Rejected("食物克数缺失")
                         if (!NutritionCalculator.isValidGrams(grams)) return@withTransaction AiApplyResult.Rejected("食物克数超出范围")
-                        val local = draft.matchedFoodId?.let { db.foodDao().getItem(it) }?.takeIf { !it.isArchived }
+                        val local = draft.matchedFoodId?.let { id -> localFoods.firstOrNull { it.id == id } }
+                            ?: AiLocalFoodMatcher.match(draft.name, localFoods)
                         val nutrition = if (local != null) {
                             NutritionCalculator.forEntry(
                                 local.kcalPer100g, local.proteinPer100g, local.fatPer100g, local.carbsPer100g, grams,
@@ -361,7 +366,7 @@ class AiRepository(
         if (message.appliedAtMillis == null) return@withTransaction AiMenuSaveResult.Rejected("请先确认记录")
         val journal = decodeJournal(message.appliedEntryIdsJson) ?: UndoJournal()
         if (journal.menuLinked) return@withTransaction AiMenuSaveResult.Added(0, 0, alreadyAdded = true)
-        val foods = envelope.drafts.filterIsInstance<FoodDraft>()
+        val foods = envelope.drafts.filterIsInstance<FoodDraft>().filter { it.matchedFoodId.isNullOrBlank() }
         if (foods.isEmpty()) return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
         var added = 0
         var existing = 0
@@ -410,6 +415,21 @@ class AiRepository(
 
     private fun decodeJournal(raw: String?): UndoJournal? =
         raw?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
+
+    private fun FoodWithPortions.toAiSnapshot(): LocalFoodSnapshot {
+        val portion = portions.firstOrNull { it.isDefault } ?: portions.firstOrNull()
+        return LocalFoodSnapshot(
+            id = food.id,
+            name = food.name,
+            kcalPer100g = food.kcalPer100g,
+            proteinPer100g = food.proteinPer100g,
+            fatPer100g = food.fatPer100g,
+            carbsPer100g = food.carbsPer100g,
+            aliases = food.aliases.split("|").map(String::trim).filter(String::isNotBlank),
+            defaultPortionLabel = portion?.label,
+            defaultPortionGrams = portion?.grams,
+        )
+    }
 
     private suspend fun AppDatabase.exerciseCatalogName(name: String) =
         exerciseDao().observeCatalog().first().firstOrNull { it.name == name }

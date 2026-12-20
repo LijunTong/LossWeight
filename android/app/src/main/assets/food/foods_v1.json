@@ -1,5 +1,5 @@
 {
-  "version": "ai-dishes-2026.12.20-v3",
+  "version": "ai-dishes-2026.12.20-v4",
   "items": [
     {
       "id": "cn_grain_rice_white_cooked",
@@ -13105,18 +13105,22 @@
     },
     {
       "id": "ai_cn_093",
-      "name": "凉拌豆腐",
-      "aliases": [],
+      "name": "泡面（方便面）",
+      "aliases": [
+        "泡面",
+        "方便面",
+        "即食面"
+      ],
       "category": "CN_DISH",
-      "kcalPer100g": 90,
-      "proteinPer100g": 4,
+      "kcalPer100g": 120,
+      "proteinPer100g": 5,
       "fatPer100g": 5,
-      "carbsPer100g": 8,
+      "carbsPer100g": 15,
       "portions": [
         {
           "id": "ai_cn_093__p1",
-          "label": "1份",
-          "grams": 200,
+          "label": "1桶",
+          "grams": 450,
           "sortOrder": 0,
           "isDefault": true
         }

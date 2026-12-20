@@ -18,6 +18,9 @@ data class LocalFoodSnapshot(
     val proteinPer100g: Double,
     val fatPer100g: Double,
     val carbsPer100g: Double,
+    val aliases: List<String> = emptyList(),
+    val defaultPortionLabel: String? = null,
+    val defaultPortionGrams: Double? = null,
 )
 
 data class ResolvedRecipeComponent(

@@ -66,6 +66,7 @@ import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiLocalFoodMatcher
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
 import com.joont.loseweight.domain.ai.AiProviderPreset
@@ -80,6 +81,7 @@ import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.MealSuggestionRules
+import com.joont.loseweight.domain.rules.NutritionCalculator
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
@@ -707,14 +709,27 @@ private fun AiAssistantCard(
                     mutableStateListOf<AiRecordDraft>().apply {
                         addAll(envelope.drafts.map { draft ->
                             if (draft is FoodDraft && draft.grams == null) {
-                                draft.copy(grams = defaultFoodGrams(entry.text, draft).toDoubleOrNull())
+                                val local = AiLocalFoodMatcher.match(draft.name, foods)
+                                draft.copy(
+                                    grams = local?.defaultPortionGrams
+                                        ?: defaultFoodGrams(entry.text, draft).toDoubleOrNull(),
+                                )
                             } else {
                                 draft
                             }
                         })
                     }
                 }
-                val missingFields = editedDrafts.any { !it.isReadyToApply() }
+                val preparedDrafts = editedDrafts.map { draft ->
+                    if (draft is FoodDraft && draft.matchedFoodId.isNullOrBlank()) {
+                        AiLocalFoodMatcher.match(draft.name, foods)?.let { local ->
+                            draft.copy(matchedFoodId = local.id)
+                        } ?: draft
+                    } else {
+                        draft
+                    }
+                }
+                val missingFields = preparedDrafts.any { !it.isReadyToApply() }
                 Spacer(Modifier.height(10.dp))
                 if (entry.applied) {
                     editedDrafts.forEach { draft ->
@@ -726,7 +741,7 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    AiDraftEditorList(editedDrafts) { index, draft ->
+                    AiDraftEditorList(editedDrafts, foods) { index, draft ->
                         editedDrafts[index] = draft
                     }
                 }
@@ -737,10 +752,13 @@ private fun AiAssistantCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {
-                        if (envelope.drafts.any { it is FoodDraft }) {
+                        val hasUnmatchedFood = preparedDrafts.filterIsInstance<FoodDraft>().any {
+                            it.matchedFoodId.isNullOrBlank()
+                        }
+                        if (hasUnmatchedFood) {
                             CompactButton(
                                 text = if (entry.menuAdded) "已加入我的菜品" else "加入我的菜品",
-                                onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = editedDrafts.toList())) },
+                                onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = preparedDrafts)) },
                                 modifier = Modifier.weight(1f),
                                 leadingGlyph = if (entry.menuAdded) AppGlyph.CHECK else null,
                                 filled = !entry.menuAdded,
@@ -753,7 +771,7 @@ private fun AiAssistantCard(
                 } else {
                     CompactButton(
                         if (missingFields) "补全内容后确认" else "确认记录 ${editedDrafts.size} 条",
-                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = editedDrafts.toList())) },
+                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
                         enabled = !missingFields,
                         filled = true,
                         fillWidth = true,
@@ -815,11 +833,12 @@ private fun AiAssistantCard(
 @Composable
 private fun AiDraftEditorList(
     drafts: List<AiRecordDraft>,
+    foods: List<LocalFoodSnapshot>,
     onChange: (Int, AiRecordDraft) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         drafts.forEachIndexed { index, draft ->
-            AiDraftEditorRow(draft, onChange = { onChange(index, it) })
+            AiDraftEditorRow(draft, foods, onChange = { onChange(index, it) })
         }
     }
 }
@@ -827,6 +846,7 @@ private fun AiDraftEditorList(
 @Composable
 private fun AiDraftEditorRow(
     draft: AiRecordDraft,
+    foods: List<LocalFoodSnapshot>,
     onChange: (AiRecordDraft) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -839,11 +859,16 @@ private fun AiDraftEditorRow(
                 var gramsText by remember { mutableStateOf(draft.grams?.let(::formatDraftNumber).orEmpty()) }
                 var mealMenu by remember { mutableStateOf(false) }
                 val meal = MealType.fromAiValue(draft.meal)
+                val localFood = AiLocalFoodMatcher.match(draft.name, foods)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppIcon(AppGlyph.MEAL, Amber, Modifier.size(18.dp), 1.8.dp)
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("饮食", color = Muted, style = AppText.Caption)
+                        Text(
+                            if (localFood != null) "饮食 · 本机数据库" else "饮食 · AI估算",
+                            color = if (localFood != null) Success else Muted,
+                            style = AppText.Caption,
+                        )
                         Text(draft.name, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Box {
@@ -872,12 +897,23 @@ private fun AiDraftEditorRow(
                     placeholder = "估算克数",
                     keyboardType = KeyboardType.Decimal,
                 )
-                val nutrition = listOfNotNull(
-                    draft.kcal?.let { "${it.roundToInt()} kcal" },
-                    draft.proteinG?.let { "蛋白 ${formatDraftNumber(it)} g" },
-                    draft.fatG?.let { "脂肪 ${formatDraftNumber(it)} g" },
-                    draft.carbsG?.let { "碳水 ${formatDraftNumber(it)} g" },
-                ).joinToString(" · ")
+                val localNutrition = localFood?.let { food ->
+                    draft.grams?.takeIf { it in 1.0..2000.0 }?.let { grams ->
+                        NutritionCalculator.forEntry(
+                            food.kcalPer100g, food.proteinPer100g, food.fatPer100g, food.carbsPer100g, grams,
+                        )
+                    }
+                }
+                val nutrition = if (localNutrition != null) {
+                    "本机数据 · ${localNutrition.kcal} kcal · 蛋白 ${formatDraftNumber(localNutrition.proteinG)} g · 脂肪 ${formatDraftNumber(localNutrition.fatG)} g · 碳水 ${formatDraftNumber(localNutrition.carbsG)} g"
+                } else {
+                    listOfNotNull(
+                        draft.kcal?.let { "${it.roundToInt()} kcal" },
+                        draft.proteinG?.let { "蛋白 ${formatDraftNumber(it)} g" },
+                        draft.fatG?.let { "脂肪 ${formatDraftNumber(it)} g" },
+                        draft.carbsG?.let { "碳水 ${formatDraftNumber(it)} g" },
+                    ).joinToString(" · ")
+                }
                 if (nutrition.isNotBlank()) {
                     Text(nutrition, color = Muted, style = AppText.Caption)
                 }
@@ -1026,6 +1062,9 @@ private fun FoodWithPortions.toSnapshot() = LocalFoodSnapshot(
     proteinPer100g = food.proteinPer100g,
     fatPer100g = food.fatPer100g,
     carbsPer100g = food.carbsPer100g,
+    aliases = food.aliases.split("|").map(String::trim).filter(String::isNotBlank),
+    defaultPortionLabel = (portions.firstOrNull { it.isDefault } ?: portions.firstOrNull())?.label,
+    defaultPortionGrams = (portions.firstOrNull { it.isDefault } ?: portions.firstOrNull())?.grams,
 )
 
 @Composable
