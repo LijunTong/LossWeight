@@ -1,0 +1,107 @@
+package com.joont.loseweight.data.ai
+
+import com.joont.loseweight.domain.ai.AiChatMessage
+import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiCompletionResult
+import com.joont.loseweight.domain.ai.AiModelsResult
+import com.joont.loseweight.domain.ai.AiProvider
+import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.net.InetSocketAddress
+
+class OpenAiCompatibleProviderTest {
+    private lateinit var server: HttpServer
+    private var status = 200
+    private var body = ""
+    private var lastAuthorization = ""
+    private var lastBody = ""
+
+    @Before
+    fun setUp() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/models") { exchange ->
+            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            respond(exchange)
+        }
+        server.createContext("/v1/chat/completions") { exchange ->
+            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+            lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
+            respond(exchange)
+        }
+        server.start()
+    }
+
+    @After
+    fun tearDown() {
+        server.stop(0)
+    }
+
+    @Test
+    fun `生产环境拒绝 HTTP 和用户信息 URL`() = runBlocking {
+        val provider = OpenAiCompatibleProvider()
+        val config = AiProviderConfig("http://example.com/v1", "model", "key")
+        assertEquals(AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG), provider.listModels(config))
+        val userInfo = AiProviderConfig("https://user:pass@example.com/v1", "model", "key")
+        assertEquals(AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG), provider.complete(userInfo, emptyList()))
+    }
+
+    @Test
+    fun `模型列表携带认证头并解析名称`() = runBlocking {
+        body = """{"data":[{"id":"model-a"},{"id":"model-b"}]}"""
+        val result = provider().listModels(config()) as AiModelsResult.Success
+        assertEquals(listOf("model-a", "model-b"), result.models)
+        assertEquals("Bearer test-key", lastAuthorization)
+    }
+
+    @Test
+    fun `聊天请求返回文本且不重试`() = runBlocking {
+        body = """{"choices":[{"message":{"content":"{\"kind\":\"ANSWER\",\"text\":\"ok\"}"}}]}"""
+        val result = provider().complete(config(), listOf(AiChatMessage("user", "你好")))
+        val success = result as AiCompletionResult.Success
+        assertTrue(success.content.contains("ANSWER"))
+        assertTrue(lastBody.contains("\"model\":\"model-a\""))
+    }
+
+    @Test
+    fun `固定连接测试不携带健康上下文`() = runBlocking {
+        body = """{"choices":[{"message":{"content":"OK"}}]}"""
+        val result = provider().test(config())
+        assertEquals(AiConnectionTestResult.Success("model-a"), result)
+        assertTrue(lastBody.contains("Reply with OK"))
+        assertTrue(!lastBody.contains("体重") && !lastBody.contains("kcal"))
+    }
+
+    @Test
+    fun `认证与限流和服务器错误映射稳定`() = runBlocking {
+        status = 401; body = "{}"
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+        status = 429; body = "{}"
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.RATE_LIMIT),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+        status = 500; body = "{}"
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.SERVER),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    private fun provider() = OpenAiCompatibleProvider(allowHttpForTests = true)
+    private fun config() = AiProviderConfig("http://127.0.0.1:${server.address.port}/v1", "model-a", "test-key")
+
+    private fun respond(exchange: com.sun.net.httpserver.HttpExchange) {
+        val bytes = body.toByteArray()
+        exchange.sendResponseHeaders(status, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
+}

@@ -1,0 +1,165 @@
+package com.joont.loseweight.data.ai
+
+import com.joont.loseweight.domain.ai.AiChatMessage
+import com.joont.loseweight.domain.ai.AiCompletionResult
+import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiModelsResult
+import com.joont.loseweight.domain.ai.AiProvider
+import com.joont.loseweight.domain.ai.AiProviderConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+
+class OpenAiCompatibleProvider(
+    private val allowHttpForTests: Boolean = false,
+    private val connectTimeoutMs: Int = 8_000,
+    private val readTimeoutMs: Int = 30_000,
+) : AiProvider {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override suspend fun listModels(config: AiProviderConfig): AiModelsResult = withContext(Dispatchers.IO) {
+        val endpoint = endpoint(config.baseUrl, "/models") ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
+        when (val raw = request(config, endpoint, method = "GET", body = null)) {
+            is RawResult.Failure -> AiModelsResult.Failure(raw.kind)
+            is RawResult.Success -> {
+                val dto = runCatching { json.decodeFromString<ModelsDto>(raw.body) }.getOrNull()
+                    ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                val models = dto.data.mapNotNull { it.id?.takeIf(String::isNotBlank) }.distinct()
+                AiModelsResult.Success(models)
+            }
+        }
+    }
+
+    override suspend fun complete(
+        config: AiProviderConfig,
+        messages: List<AiChatMessage>,
+    ): AiCompletionResult = withContext(Dispatchers.IO) {
+        val endpoint = endpoint(config.baseUrl, "/chat/completions") ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
+        if (config.model.isBlank()) return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
+        val payload = json.encodeToString(
+            ChatRequest(
+                model = config.model,
+                messages = messages.map { ChatMessageDto(it.role, it.content) },
+                temperature = 0.2,
+            ),
+        )
+        when (val raw = request(config, endpoint, method = "POST", body = payload)) {
+            is RawResult.Failure -> AiCompletionResult.Failure(raw.kind)
+            is RawResult.Success -> {
+                val dto = runCatching { json.decodeFromString<ChatResponseDto>(raw.body) }.getOrNull()
+                    ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                if (content.isBlank()) AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                else AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
+            }
+        }
+    }
+
+    override suspend fun test(config: AiProviderConfig): AiConnectionTestResult =
+        when (
+            val result = complete(
+                config,
+                listOf(AiChatMessage("user", "Reply with OK. Do not include anything else.")),
+            )
+        ) {
+            is AiCompletionResult.Success -> AiConnectionTestResult.Success(result.model)
+            is AiCompletionResult.Failure -> AiConnectionTestResult.Failure(result.kind)
+        }
+
+    private sealed interface RawResult {
+        data class Success(val body: String) : RawResult
+        data class Failure(val kind: AiProvider.ErrorKind) : RawResult
+    }
+
+    private suspend fun request(
+        config: AiProviderConfig,
+        endpoint: URL,
+        method: String,
+        body: String?,
+    ): RawResult {
+        var connection: HttpURLConnection? = null
+        return try {
+            currentCoroutineContext().ensureActive()
+            if (config.apiKey.isBlank()) return RawResult.Failure(AiProvider.ErrorKind.CONFIG)
+            connection = endpoint.openConnection() as HttpURLConnection
+            connection.requestMethod = method
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            connection.setRequestProperty("User-Agent", "LossWeight-Android")
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            currentCoroutineContext().ensureActive()
+            val code = connection.responseCode
+            if (code !in 200..299) return RawResult.Failure(errorKind(code))
+            val stream = connection.inputStream
+            val text = stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val chars = CharArray(4096)
+                val out = StringBuilder()
+                while (true) {
+                    val read = reader.read(chars)
+                    if (read < 0) break
+                    if (out.length + read > MAX_RESPONSE_CHARS) return RawResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    out.append(chars, 0, read)
+                }
+                out.toString()
+            }
+            RawResult.Success(text)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            RawResult.Failure(AiProvider.ErrorKind.NETWORK)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun errorKind(code: Int): AiProvider.ErrorKind = when (code) {
+        401, 403 -> AiProvider.ErrorKind.AUTH
+        404 -> AiProvider.ErrorKind.NOT_FOUND
+        429 -> AiProvider.ErrorKind.RATE_LIMIT
+        in 500..599 -> AiProvider.ErrorKind.SERVER
+        else -> AiProvider.ErrorKind.INVALID_RESPONSE
+    }
+
+    private fun endpoint(baseUrl: String, suffix: String): URL? {
+        val trimmed = baseUrl.trim().trimEnd('/')
+        if (trimmed.isBlank()) return null
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
+        if (uri.userInfo != null || uri.fragment != null || uri.host.isNullOrBlank()) return null
+        if (uri.scheme != "https" && !(allowHttpForTests && uri.scheme == "http")) return null
+        return runCatching { URL(trimmed + suffix) }.getOrNull()
+    }
+
+    @Serializable private data class ModelsDto(val data: List<ModelDto> = emptyList())
+    @Serializable private data class ModelDto(val id: String? = null)
+    @Serializable private data class ChatMessageDto(val role: String, val content: String)
+    @Serializable private data class ChatRequest(
+        val model: String,
+        val messages: List<ChatMessageDto>,
+        val temperature: Double,
+    )
+    @Serializable private data class ChatResponseDto(
+        val model: String? = null,
+        val choices: List<ChoiceDto> = emptyList(),
+    )
+    @Serializable private data class ChoiceDto(val message: MessageDto? = null)
+    @Serializable private data class MessageDto(val content: String? = null)
+
+    private companion object {
+        const val MAX_RESPONSE_CHARS = 1_000_000
+    }
+}
