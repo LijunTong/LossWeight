@@ -763,46 +763,49 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
         else -> "第 $week 周"
     }
     val remaining = plan.targetKcal - consumed
-    Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("今日预算", color = Muted, style = AppText.Label, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
-                Spacer(Modifier.weight(1f))
-                TinyTag(stageLabel, Amber.copy(alpha = .14f), Amber)
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            formatKcal(if (remaining >= 0) remaining else -remaining),
-                            color = Ink, fontFamily = DisplayFont, fontSize = 56.sp,
-                            lineHeight = 60.sp, fontWeight = FontWeight.Normal,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 12.dp))
-                    }
-                    Spacer(Modifier.height(4.dp))
+    SoftCard(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = Paper,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("今日预算", color = Muted, style = AppText.Label, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
+            Spacer(Modifier.weight(1f))
+            TinyTag(stageLabel, Amber.copy(alpha = .14f), Amber)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        "已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}" +
-                            if (remaining < 0) " · 已超出 ${formatKcal(-remaining)}" else "",
-                        color = Muted, style = AppText.Label,
+                        formatKcal(if (remaining >= 0) remaining else -remaining),
+                        color = Ink, fontFamily = DisplayFont, fontSize = 56.sp,
+                        lineHeight = 60.sp, fontWeight = FontWeight.Normal,
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 12.dp))
                 }
-                Spacer(Modifier.width(12.dp))
-                BudgetRing(
-                    proteinG = entries.sumOf { it.proteinG },
-                    carbsG = entries.sumOf { it.carbsG },
-                    fatG = entries.sumOf { it.fatG },
-                    targetKcal = plan.targetKcal,
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}" +
+                        if (remaining < 0) " · 已超出 ${formatKcal(-remaining)}" else "",
+                    color = Muted, style = AppText.Label,
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
-                MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
-                MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
-            }
+            Spacer(Modifier.width(12.dp))
+            BudgetRing(
+                proteinG = entries.sumOf { it.proteinG },
+                carbsG = entries.sumOf { it.carbsG },
+                fatG = entries.sumOf { it.fatG },
+                targetKcal = plan.targetKcal,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
+            MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
+            MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
         }
     }
 }
@@ -1156,7 +1159,7 @@ private fun RecordScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("记录", style = MaterialTheme.typography.headlineMedium, color = Ink)
+                Text("记录", style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text("${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}", color = Muted, style = AppText.Label)
             }
@@ -2396,7 +2399,7 @@ private fun MeRecordCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(AccentSoft, Amber.copy(alpha = .55f)))),
+                Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Amber),
                 contentAlignment = Alignment.Center,
             ) {
                 val initial = s.prefs.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
