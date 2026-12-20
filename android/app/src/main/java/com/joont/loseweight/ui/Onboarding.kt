@@ -73,6 +73,7 @@ import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.ScreeningRules
 import com.joont.loseweight.domain.rules.ScreeningStatus
 import com.joont.loseweight.ui.theme.*
+import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -188,7 +189,11 @@ internal data class ScreeningDraft(
 )
 
 @Composable
-fun LoseWeightRoot(vm: LoseWeightViewModel, onRequestStepPermission: () -> Unit = {}) {
+fun LoseWeightRoot(
+    vm: LoseWeightViewModel,
+    aiVm: AiAssistantViewModel,
+    onRequestStepPermission: () -> Unit = {},
+) {
     val s by vm.state.collectAsState()
     ProvideVm(vm) {
         Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
@@ -202,7 +207,7 @@ fun LoseWeightRoot(vm: LoseWeightViewModel, onRequestStepPermission: () -> Unit 
                 }
                 s.screeningResultOrNull?.status == ScreeningStatus.BLOCKED -> OnboardingRoot(vm)
                 s.needsOnboarding -> OnboardingRoot(vm)
-                else -> MainScreen(s, vm, onRequestStepPermission)
+                else -> MainScreen(s, vm, aiVm, onRequestStepPermission)
             }
         }
     }

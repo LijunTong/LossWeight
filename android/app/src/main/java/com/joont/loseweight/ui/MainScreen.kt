@@ -95,6 +95,8 @@ import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.ui.theme.*
+import com.joont.loseweight.ui.ai.AiAssistantScreen
+import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -127,7 +129,12 @@ private enum class MeSub(val title: String) {
 }
 
 @Composable
-fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: () -> Unit = {}) {
+fun MainScreen(
+    s: AppUiState,
+    vm: LoseWeightViewModel,
+    aiVm: AiAssistantViewModel,
+    onRequestStepPermission: () -> Unit = {},
+) {
     var tab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
     var showRecordMenu by rememberSaveable { mutableStateOf(false) }
@@ -148,6 +155,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
+    var showAi by rememberSaveable { mutableStateOf(false) }
     val infoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
@@ -167,6 +175,10 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
     // 每次启动在后台查一次更新；有结果时在主页面上方提示，点「去看看」进版本页。
     LaunchedEffect(Unit) { vm.checkForUpdate() }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
+    if (showAi) {
+        AiAssistantScreen(s, aiVm) { showAi = false }
+        return
+    }
     if (showPlanSetup) {
         Box(Modifier.fillMaxSize()) {
             OnboardingRoot(vm, onFinished = { showPlanSetup = false })
@@ -351,7 +363,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
                     ) { currentTab ->
                         saveableStates.SaveableStateProvider(currentTab.name) {
                             when (currentTab) {
-                                MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true })
+                                MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true }, onAi = { showAi = true })
                                 MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                                 MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete, onRecord = { tab = MainTab.RECORD })
                                 MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
@@ -364,6 +376,7 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
                 visible = showRecordMenu,
                 onDismiss = { showRecordMenu = false },
                 onFood = { showRecordMenu = false; foodMeal = null; showFood = true },
+                onAi = { showRecordMenu = false; showAi = true },
                 onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
                 onWeight = { showRecordMenu = false; weightDialogDay = s.today },
                 onExercise = { showRecordMenu = false; showExercise = true },
@@ -399,7 +412,17 @@ fun MainScreen(s: AppUiState, vm: LoseWeightViewModel, onRequestStepPermission: 
             containerColor = Paper,
         )
     }
-    if (showFood) AddFoodDialog(s, vm, s.today, initialMeal = foodMeal) { showFood = false; foodMeal = null }
+    if (showFood) AddFoodDialog(
+        s,
+        vm,
+        s.today,
+        initialMeal = foodMeal,
+        onDismiss = { showFood = false; foodMeal = null },
+        onAiEstimate = { prompt ->
+            aiVm.updateInput(prompt)
+            showAi = true
+        },
+    )
     editingFood?.let { entry -> EditFoodLogDialog(s, entry, vm) { editingFood = null } }
     weightDialogDay?.let { day -> WeightDialog(s, vm, day) { weightDialogDay = null } }
     if (showExercise) ExerciseDialog(s, vm, s.today) { showExercise = false }
@@ -567,21 +590,28 @@ private fun NavGlyphIcon(
 }
 
 @Composable
-private fun GreetingHeader(name: String, today: LocalDate) {
+private fun GreetingHeader(name: String, today: LocalDate, onAi: () -> Unit) {
     val greeting = when (LocalTime.now().hour) { in 5..10 -> "早上好"; in 11..17 -> "下午好"; else -> "晚上好" }
     val weekday = "一二三四五六日"[today.dayOfWeek.value - 1]
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp)) {
-        Text(
-            "${today.monthValue} 月 ${today.dayOfMonth} 日 · 周$weekday",
-            color = Muted, style = AppText.Label,
-            fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (name.isBlank()) greeting else "$greeting，$name",
-            color = Ink, fontFamily = DisplayFont, fontSize = 26.sp, lineHeight = 31.sp,
-            fontWeight = FontWeight.Medium,
-        )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${today.monthValue} 月 ${today.dayOfMonth} 日 · 周$weekday",
+                color = Muted, style = AppText.Label,
+                fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (name.isBlank()) greeting else "$greeting，$name",
+                color = Ink, fontFamily = DisplayFont, fontSize = 26.sp, lineHeight = 31.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        CompactButton("问 AI", onAi)
     }
 }
 
@@ -625,11 +655,12 @@ private fun TodayScreen(
     onRecord: () -> Unit,
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
+    onAi: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
-        GreetingHeader(name, s.today)
+        GreetingHeader(name, s.today, onAi)
         if (plan == null) {
             SoftCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

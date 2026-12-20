@@ -249,7 +249,14 @@ private fun toneForFood(name: String): FoodTone = when {
 }
 
 @Composable
-internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate, initialMeal: MealType? = null, onDismiss: () -> Unit) {
+internal fun AddFoodDialog(
+    s: AppUiState,
+    vm: LoseWeightViewModel,
+    day: LocalDate,
+    initialMeal: MealType? = null,
+    onDismiss: () -> Unit,
+    onAiEstimate: (String) -> Unit = {},
+) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(FoodFilter.ALL) }
     var category by remember { mutableStateOf<String?>(null) }
@@ -421,6 +428,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                                 Text(if (filter != FoodFilter.ALL) "切换类别或筛选试试，也可以记一个自定义食物。" else "试试更短的词，或记一个自定义食物。", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(14.dp))
                                 CompactButton("记一个自定义食物", { creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, filled = true)
+                                if (query.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    CompactButton(
+                                        "AI 帮我估算这道菜",
+                                        {
+                                            val dishName = query.trim()
+                                            onDismiss()
+                                            onAiEstimate("帮我估算这道菜：$dishName")
+                                        },
+                                        fillWidth = true,
+                                    )
+                                }
                             }
                         } else {
                             var visibleCount by remember(query, filter, category) { mutableStateOf(20) }

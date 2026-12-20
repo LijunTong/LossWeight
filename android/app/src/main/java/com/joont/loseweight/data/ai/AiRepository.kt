@@ -1,0 +1,315 @@
+package com.joont.loseweight.data.ai
+
+import androidx.room.withTransaction
+import com.joont.loseweight.data.HealthRepository
+import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.local.AiMessageEntity
+import com.joont.loseweight.data.local.AppDatabase
+import com.joont.loseweight.data.local.ExerciseEntryEntity
+import com.joont.loseweight.data.local.FoodEntryEntity
+import com.joont.loseweight.data.local.FoodItemEntity
+import com.joont.loseweight.data.local.FoodPortionEntity
+import com.joont.loseweight.data.local.RecipeComponentEntity
+import com.joont.loseweight.data.local.WaterEntryEntity
+import com.joont.loseweight.data.local.WeightEntryEntity
+import com.joont.loseweight.domain.ai.AiChatMessage
+import com.joont.loseweight.domain.ai.AiCompletionResult
+import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiEnvelope
+import com.joont.loseweight.domain.ai.AiEnvelopeParser
+import com.joont.loseweight.domain.ai.AiModelsResult
+import com.joont.loseweight.domain.ai.AiParseResult
+import com.joont.loseweight.domain.ai.AiProvider
+import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.joont.loseweight.domain.ai.DishResolution
+import com.joont.loseweight.domain.ai.DishResolutionResult
+import com.joont.loseweight.domain.ai.ExerciseDraft
+import com.joont.loseweight.domain.ai.FoodDraft
+import com.joont.loseweight.domain.ai.NutritionSource
+import com.joont.loseweight.domain.ai.WaterDraft
+import com.joont.loseweight.domain.ai.WeightDraft
+import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.rules.ExerciseCalculator
+import com.joont.loseweight.domain.rules.NutritionCalculator
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import java.util.UUID
+
+sealed interface AiApplyResult {
+    data class Applied(val entryIds: List<String>) : AiApplyResult
+    data object AlreadyApplied : AiApplyResult
+    data class Rejected(val message: String) : AiApplyResult
+}
+
+data class AiConfigSnapshot(
+    val baseUrl: String,
+    val model: String,
+    val contextScope: String,
+    val hasKey: Boolean,
+    val consentFingerprint: String,
+)
+
+@Serializable
+private data class UndoJournal(
+    val foodIds: List<String> = emptyList(),
+    val waterIds: List<String> = emptyList(),
+    val exerciseIds: List<String> = emptyList(),
+    val weightId: String? = null,
+    val previousWeight: WeightEntryEntity? = null,
+)
+
+class AiRepository(
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+    private val keyVault: AiKeyVault,
+    private val provider: AiProvider,
+) {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val messages: Flow<List<AiMessageEntity>> = db.aiMessageDao().observeConversation(CONVERSATION_ID)
+
+    suspend fun config(): AiConfigSnapshot {
+        val prefs = settings.current()
+        return AiConfigSnapshot(
+            baseUrl = prefs.aiBaseUrl,
+            model = prefs.aiModel,
+            contextScope = prefs.aiContextScope,
+            hasKey = keyVault.hasKey(),
+            consentFingerprint = prefs.aiConsentFingerprint,
+        )
+    }
+
+    fun hasKey(): Boolean = keyVault.hasKey()
+
+    fun saveKey(value: String) = keyVault.saveKey(value)
+
+    fun clearKey() = keyVault.clear()
+
+    suspend fun saveConfiguration(
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        consentFingerprint: String,
+    ) = settings.saveAiConfiguration(baseUrl, model, contextScope, consentFingerprint)
+
+    suspend fun appendMessage(
+        role: String,
+        text: String,
+        structuredJson: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): AiMessageEntity {
+        val message = AiMessageEntity(
+            id = UUID.randomUUID().toString(),
+            conversationId = CONVERSATION_ID,
+            role = role,
+            text = text,
+            structuredJson = structuredJson,
+            createdAtMillis = nowMillis,
+        )
+        db.aiMessageDao().upsert(message)
+        return message
+    }
+
+    suspend fun clearMessages() = db.aiMessageDao().clearAll()
+
+    suspend fun complete(
+        messages: List<AiChatMessage>,
+    ): AiCompletionResult {
+        val prefs = settings.current()
+        val key = keyVault.readKey() ?: return AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH)
+        return provider.complete(
+            AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key),
+            messages,
+        )
+    }
+
+    suspend fun loadModels(): AiModelsResult {
+        val prefs = settings.current()
+        val key = keyVault.readKey() ?: return AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
+        return provider.listModels(AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key))
+    }
+
+    suspend fun testConnection(): AiConnectionTestResult {
+        val prefs = settings.current()
+        val key = keyVault.readKey() ?: return AiConnectionTestResult.Failure(AiProvider.ErrorKind.CONFIG)
+        return provider.test(AiProviderConfig(prefs.aiBaseUrl, prefs.aiModel, key))
+    }
+
+    suspend fun applyDraft(messageId: String, envelope: AiEnvelope, today: LocalDate): AiApplyResult {
+        if (envelope.kind != com.joont.loseweight.domain.ai.AiResponseKind.RECORD_DRAFTS || envelope.drafts.isEmpty()) {
+            return AiApplyResult.Rejected("没有可记录的草稿")
+        }
+        return db.withTransaction {
+            val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction AiApplyResult.Rejected("草稿已不存在")
+            if (message.appliedAtMillis != null) return@withTransaction AiApplyResult.AlreadyApplied
+            val foodIds = mutableListOf<String>()
+            val waterIds = mutableListOf<String>()
+            val exerciseIds = mutableListOf<String>()
+            var weightId: String? = null
+            var previousWeight: WeightEntryEntity? = null
+            val now = System.currentTimeMillis()
+            for (draft in envelope.drafts) {
+                when (draft) {
+                    is FoodDraft -> {
+                        val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("食物日期无效")
+                        val meal = draft.meal?.takeIf { value -> MealType.entries.any { it.name == value } }
+                            ?: return@withTransaction AiApplyResult.Rejected("食物餐次无效")
+                        val grams = draft.grams ?: return@withTransaction AiApplyResult.Rejected("食物克数缺失")
+                        if (!NutritionCalculator.isValidGrams(grams)) return@withTransaction AiApplyResult.Rejected("食物克数超出范围")
+                        val local = draft.matchedFoodId?.let { db.foodDao().getItem(it) }?.takeIf { !it.isArchived }
+                        val nutrition = if (local != null) {
+                            NutritionCalculator.forEntry(
+                                local.kcalPer100g, local.proteinPer100g, local.fatPer100g, local.carbsPer100g, grams,
+                            )
+                        } else {
+                            val kcal = draft.kcal ?: return@withTransaction AiApplyResult.Rejected("未匹配食物缺少热量")
+                            val protein = draft.proteinG ?: return@withTransaction AiApplyResult.Rejected("未匹配食物缺少蛋白质")
+                            val fat = draft.fatG ?: return@withTransaction AiApplyResult.Rejected("未匹配食物缺少脂肪")
+                            val carbs = draft.carbsG ?: return@withTransaction AiApplyResult.Rejected("未匹配食物缺少碳水")
+                            if (listOf(kcal, protein, fat, carbs).any { !it.isFinite() || it < 0.0 }) {
+                                return@withTransaction AiApplyResult.Rejected("食物营养值无效")
+                            }
+                            com.joont.loseweight.domain.model.NutritionSnapshot(
+                                kcal = kcal.toInt(), proteinG = protein, fatG = fat, carbsG = carbs,
+                            )
+                        }
+                        val id = UUID.randomUUID().toString()
+                        db.foodEntryDao().upsert(
+                            FoodEntryEntity(
+                                id, day.toEpochDay(), meal, local?.id, local?.name ?: draft.name, grams,
+                                nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG,
+                                null, "AI 记录", now, now, now,
+                            ),
+                        )
+                        foodIds += id
+                    }
+                    is WaterDraft -> {
+                        val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("饮水日期无效")
+                        if (draft.ml !in 50..1000) return@withTransaction AiApplyResult.Rejected("饮水量超出范围")
+                        val id = UUID.randomUUID().toString()
+                        db.bodyMetricDao().insertWater(WaterEntryEntity(id, day.toEpochDay(), draft.ml, now))
+                        waterIds += id
+                    }
+                    is WeightDraft -> {
+                        val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("体重日期无效")
+                        if (!draft.kg.isFinite() || draft.kg !in 20.0..300.0) return@withTransaction AiApplyResult.Rejected("体重超出范围")
+                        val existing = db.weightDao().getByDay(day.toEpochDay())
+                        if (existing != null) previousWeight = existing
+                        val id = existing?.id ?: UUID.randomUUID().toString()
+                        db.weightDao().upsert(
+                            WeightEntryEntity(
+                                id, day.toEpochDay(), NutritionCalculator.round1(draft.kg), now, draft.note?.take(200),
+                                existing?.createdAtMillis ?: now, now,
+                            ),
+                        )
+                        weightId = id
+                    }
+                    is ExerciseDraft -> {
+                        val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("运动日期无效")
+                        val type = draft.typeId?.let { db.exerciseDao().getType(it) }
+                            ?: db.exerciseCatalogName(draft.name)
+                            ?: return@withTransaction AiApplyResult.Rejected("未找到运动类型")
+                        val weight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
+                        val manual = draft.manualKcal
+                        if (manual == null && weight == null) return@withTransaction AiApplyResult.Rejected("运动缺少体重或手动消耗")
+                        val kcal = manual ?: ExerciseCalculator.estimateKcal(type.met, weight ?: 0.0, draft.durationMin)
+                        val id = UUID.randomUUID().toString()
+                        db.exerciseDao().upsert(
+                            ExerciseEntryEntity(
+                                id, day.toEpochDay(), type.id, type.name, draft.durationMin,
+                                draft.intensity?.uppercase()?.takeIf { it in ExerciseIntensity.entries.map(ExerciseIntensity::name) }
+                                    ?: ExerciseIntensity.MODERATE.name,
+                                if (manual != null) 0.0 else type.met,
+                                if (manual != null) 0.0 else weight ?: 0.0,
+                                kcal, type.id == "strength", draft.note?.take(200), now, now, now,
+                            ),
+                        )
+                        exerciseIds += id
+                    }
+                }
+            }
+            val journal = UndoJournal(foodIds, waterIds, exerciseIds, weightId, previousWeight)
+            val ids = foodIds + waterIds + exerciseIds + listOfNotNull(weightId)
+            if (db.aiMessageDao().markApplied(messageId, now, json.encodeToString(journal)) != 1) {
+                return@withTransaction AiApplyResult.AlreadyApplied
+            }
+            AiApplyResult.Applied(ids)
+        }
+    }
+
+    suspend fun undoDraft(messageId: String): String? = db.withTransaction {
+        val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction "没有找到这份 AI 记录"
+        val journal = message.appliedEntryIdsJson?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
+            ?: return@withTransaction "这份记录没有可撤销内容"
+        journal.foodIds.forEach { db.foodEntryDao().deleteById(it) }
+        journal.waterIds.forEach { id ->
+            db.bodyMetricDao().getAllWater().firstOrNull { it.id == id }?.let { db.bodyMetricDao().deleteWater(it) }
+        }
+        journal.exerciseIds.forEach { db.exerciseDao().deleteById(it) }
+        journal.weightId?.let { id ->
+            if (journal.previousWeight != null) db.weightDao().upsert(journal.previousWeight)
+            else db.weightDao().deleteById(id)
+        }
+        db.aiMessageDao().upsert(message.copy(appliedAtMillis = null, appliedEntryIdsJson = null))
+        null
+    }
+
+    suspend fun saveCustomDish(resolution: DishResolution): String? = db.withTransaction {
+        val now = System.currentTimeMillis()
+        val dishId = "ai_dish_${UUID.randomUUID()}"
+        val name = resolution.dishName.trim()
+        if (name.isBlank()) return@withTransaction "菜品名称为空"
+        db.foodDao().upsertItems(
+            listOf(
+                FoodItemEntity(
+                    dishId, name, "", "DISH",
+                    resolution.per100g.kcal.toDouble(), resolution.per100g.proteinG, resolution.per100g.fatG, resolution.per100g.carbsG,
+                    false, false, "ai_estimate", "ai-recipe-v1", now, now,
+                ),
+            ),
+        )
+        db.foodDao().upsertPortions(
+            listOf(
+                FoodPortionEntity(
+                    "${dishId}_portion", dishId,
+                    resolution.servingLabel ?: "1 份", resolution.servingGrams.coerceIn(1.0, 2000.0),
+                    0, true,
+                ),
+            ),
+        )
+        db.recipeComponentDao().clearForDish(dishId)
+        db.recipeComponentDao().upsertAll(
+            resolution.components.mapIndexed { index, component ->
+                RecipeComponentEntity(
+                    "${dishId}_component_$index", dishId, component.foodId, component.name, component.grams,
+                    component.source.name, "ai-recipe-v1", index,
+                )
+            },
+        )
+        null
+    }
+
+    private fun parseDay(value: String?, today: LocalDate): LocalDate? =
+        if (value.isNullOrBlank()) today else runCatching { LocalDate.parse(value) }.getOrNull()
+
+    private suspend fun AppDatabase.exerciseCatalogName(name: String) =
+        exerciseDao().observeCatalog().first().firstOrNull { it.name == name }
+
+    companion object {
+        const val CONVERSATION_ID = "default"
+        val SYSTEM_PROMPT = """
+你是「减肥」应用里的 AI 助手。只返回一个 JSON 对象，不要 Markdown。允许 kind:
+ANSWER、CLARIFICATION、RECORD_DRAFTS、DISH_ESTIMATE、SAFETY_BOUNDARY。
+普通回答用 ANSWER；需要澄清用 CLARIFICATION，clarification 写一个问题。
+识别记录用 RECORD_DRAFTS，drafts 支持 FOOD/WEIGHT/WATER/EXERCISE。
+估算菜品用 DISH_ESTIMATE，dish 包含 name、servingLabel、servingGrams、totalGrams、components、kcalMin、kcalMax、proteinG、fatG、carbsG、assumptions、confidence。
+菜品优先拆成常见食材，不要过度精确，不要编造包装标签。医疗诊断、药物、极端节食或进食障碍风险用 SAFETY_BOUNDARY。
+你不能直接改数据库或计划。
+""".trimIndent()
+    }
+}

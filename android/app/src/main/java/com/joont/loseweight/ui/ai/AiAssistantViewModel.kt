@@ -1,0 +1,253 @@
+package com.joont.loseweight.ui.ai
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.joont.loseweight.data.ai.AiApplyResult
+import com.joont.loseweight.data.ai.AiRepository
+import com.joont.loseweight.domain.ai.AiChatMessage
+import com.joont.loseweight.domain.ai.AiCompletionResult
+import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiContextBuilder
+import com.joont.loseweight.domain.ai.AiContextSnapshot
+import com.joont.loseweight.domain.ai.AiContextScope
+import com.joont.loseweight.domain.ai.AiEnvelope
+import com.joont.loseweight.domain.ai.AiEnvelopeParser
+import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiModelsResult
+import com.joont.loseweight.domain.ai.AiParseResult
+import com.joont.loseweight.domain.ai.AiProvider
+import com.joont.loseweight.domain.ai.AiResponseKind
+import com.joont.loseweight.domain.ai.DishResolution
+import com.joont.loseweight.domain.ai.DishResolutionResult
+import com.joont.loseweight.domain.ai.DishNutritionResolver
+import com.joont.loseweight.domain.ai.LocalFoodSnapshot
+import com.joont.loseweight.domain.ai.AiRecordDraft
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.util.Locale
+
+data class AiChatEntry(
+    val id: String,
+    val role: String,
+    val text: String,
+    val rawContent: String? = null,
+    val envelope: AiEnvelope? = null,
+    val applied: Boolean = false,
+)
+
+data class AiUiState(
+    val baseUrl: String = "",
+    val model: String = "",
+    val contextScope: String = AiContextScope.STANDARD.name,
+    val hasKey: Boolean = false,
+    val consentFingerprint: String = "",
+    val models: List<String> = emptyList(),
+    val loadingModels: Boolean = false,
+    val testing: Boolean = false,
+    val modelTestMessage: String? = null,
+    val messages: List<AiChatEntry> = emptyList(),
+    val input: String = "",
+    val sending: Boolean = false,
+    val error: String? = null,
+    val lastActionMessage: String? = null,
+)
+
+class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
+    private val _state = MutableStateFlow(AiUiState())
+    val state: StateFlow<AiUiState> = _state
+
+    init {
+        viewModelScope.launch {
+            val config = repository.config()
+            _state.update {
+                it.copy(
+                    baseUrl = config.baseUrl,
+                    model = config.model,
+                    contextScope = config.contextScope,
+                    hasKey = config.hasKey,
+                    consentFingerprint = config.consentFingerprint,
+                )
+            }
+        }
+        viewModelScope.launch {
+            repository.messages.collect { entities ->
+                _state.update {
+                    it.copy(
+                        messages = entities.map { entity ->
+                            val envelope = entity.structuredJson?.let { raw ->
+                                (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
+                            }
+                            AiChatEntry(
+                                id = entity.id,
+                                role = entity.role,
+                                text = envelope?.text?.takeIf(String::isNotBlank) ?: entity.text,
+                                rawContent = entity.structuredJson,
+                                envelope = envelope,
+                                applied = entity.appliedAtMillis != null,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateInput(value: String) = _state.update { it.copy(input = value, error = null) }
+
+    fun saveConfiguration(baseUrl: String, model: String, contextScope: String, key: String? = null) {
+        viewModelScope.launch {
+            val normalized = baseUrl.trim().trimEnd('/')
+            if (normalized.isNotBlank() && !normalized.startsWith("https://")) {
+                _state.update { it.copy(error = "服务地址需要以 https:// 开头") }
+                return@launch
+            }
+            if (!key.isNullOrBlank()) {
+                runCatching { repository.saveKey(key) }.onFailure {
+                    _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
+                    return@launch
+                }
+            }
+            val fingerprint = "${normalized}|${model.trim()}"
+            repository.saveConfiguration(normalized, model, contextScope, fingerprint)
+            _state.update {
+                it.copy(
+                    baseUrl = normalized,
+                    model = model.trim(),
+                    contextScope = contextScope,
+                    hasKey = repository.hasKey(),
+                    consentFingerprint = fingerprint,
+                    error = null,
+                    modelTestMessage = null,
+                )
+            }
+        }
+    }
+
+    fun refreshModels() {
+        if (_state.value.loadingModels) return
+        _state.update { it.copy(loadingModels = true, error = null, modelTestMessage = null) }
+        viewModelScope.launch {
+            when (val result = repository.loadModels()) {
+                is AiModelsResult.Success -> _state.update {
+                    it.copy(loadingModels = false, models = result.models, error = null)
+                }
+                is AiModelsResult.Failure -> _state.update {
+                    it.copy(loadingModels = false, error = messageFor(result.kind))
+                }
+            }
+        }
+    }
+
+    fun testConnection() {
+        if (_state.value.testing) return
+        _state.update { it.copy(testing = true, error = null, modelTestMessage = null) }
+        viewModelScope.launch {
+            when (val result = repository.testConnection()) {
+                is AiConnectionTestResult.Success -> _state.update {
+                    it.copy(testing = false, modelTestMessage = "连接成功 · ${result.model}")
+                }
+                is AiConnectionTestResult.Failure -> _state.update {
+                    it.copy(testing = false, error = messageFor(result.kind))
+                }
+            }
+        }
+    }
+
+    fun clearKey() {
+        repository.clearKey()
+        _state.update { it.copy(hasKey = false, models = emptyList(), modelTestMessage = null) }
+    }
+
+    fun clearChat() {
+        viewModelScope.launch { repository.clearMessages() }
+    }
+
+    fun dismissBanner() = _state.update { it.copy(error = null, lastActionMessage = null) }
+
+    fun send(contextInput: AiHealthContextInput) {
+        val state = _state.value
+        val text = state.input.trim()
+        if (text.isBlank() || state.sending) return
+        if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
+            _state.update { it.copy(error = "请先完成 AI 服务配置") }
+            return
+        }
+        _state.update { it.copy(input = "", sending = true, error = null, lastActionMessage = null) }
+        viewModelScope.launch {
+            repository.appendMessage("user", text)
+            val scope = if (state.contextScope == AiContextScope.DETAILED.name) AiContextScope.DETAILED else AiContextScope.STANDARD
+            val snapshot = AiContextBuilder.build(contextInput, scope)
+            val history = state.messages.takeLast(6).map {
+                AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text)
+            }
+            val messages = listOf(
+                AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
+            ) + history + AiChatMessage("user", text)
+            when (val result = repository.complete(messages)) {
+                is AiCompletionResult.Success -> {
+                    val parsed = AiEnvelopeParser.parse(result.content)
+                    val display = (parsed as? AiParseResult.Success)?.envelope?.text ?: result.content
+                    repository.appendMessage("assistant", display, result.content)
+                    _state.update { it.copy(sending = false, error = null) }
+                }
+                is AiCompletionResult.Failure -> _state.update {
+                    it.copy(sending = false, input = text, error = messageFor(result.kind))
+                }
+            }
+        }
+    }
+
+    fun confirmDraft(entry: AiChatEntry, today: LocalDate, edited: AiEnvelope? = null) {
+        val envelope = edited ?: entry.envelope ?: return
+        if (envelope.kind != AiResponseKind.RECORD_DRAFTS) return
+        viewModelScope.launch {
+            when (val result = repository.applyDraft(entry.id, envelope, today)) {
+                is AiApplyResult.Applied -> _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
+                AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
+                is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
+            }
+        }
+    }
+
+    fun undoDraft(entry: AiChatEntry) {
+        viewModelScope.launch {
+            val error = repository.undoDraft(entry.id)
+            _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+        }
+    }
+
+    fun saveDish(resolution: DishResolution, onSaved: () -> Unit = {}) {
+        viewModelScope.launch {
+            val error = repository.saveCustomDish(resolution)
+            if (error == null) {
+                _state.update { it.copy(lastActionMessage = "已保存为我的菜品") }
+                onSaved()
+            } else {
+                _state.update { it.copy(error = error) }
+            }
+        }
+    }
+
+    fun resolveDish(entry: AiChatEntry, foods: List<LocalFoodSnapshot>, existing: LocalFoodSnapshot? = null): DishResolution? {
+        val dish = entry.envelope?.dish ?: return null
+        return (DishNutritionResolver.resolve(dish, foods, existing) as? DishResolutionResult.Success)?.resolution
+    }
+
+    private fun messageFor(kind: AiProvider.ErrorKind): String = when (kind) {
+        AiProvider.ErrorKind.CONFIG -> "服务配置不完整，请检查服务地址和 API Key"
+        AiProvider.ErrorKind.AUTH -> "API Key 未被服务商接受，请更新 Key"
+        AiProvider.ErrorKind.RATE_LIMIT -> "服务商暂时限流，请稍后再试"
+        AiProvider.ErrorKind.NOT_FOUND -> "没有找到当前模型或接口"
+        AiProvider.ErrorKind.NETWORK -> "无法连接 AI 服务，请检查网络"
+        AiProvider.ErrorKind.SERVER -> "AI 服务暂时不可用"
+        AiProvider.ErrorKind.INVALID_RESPONSE -> "AI 返回格式无法识别"
+    }
+
+    class Factory(private val repository: AiRepository) : androidx.lifecycle.ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = AiAssistantViewModel(repository) as T
+    }
+}

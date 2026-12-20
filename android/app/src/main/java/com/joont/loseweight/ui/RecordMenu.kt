@@ -53,6 +53,7 @@ internal fun RecordQuickMenu(
     visible: Boolean,
     onDismiss: () -> Unit,
     onFood: () -> Unit,
+    onAi: () -> Unit,
     onWater: () -> Unit,
     onWeight: () -> Unit,
     onExercise: () -> Unit,
@@ -74,7 +75,7 @@ internal fun RecordQuickMenu(
             enter = slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(160)),
             exit = slideOutVertically(tween(170)) { it / 3 } + fadeOut(tween(120)),
         ) {
-            RecordQuickPanel(onFood = onFood, onWater = onWater, onWeight = onWeight, onExercise = onExercise)
+            RecordQuickPanel(onFood = onFood, onAi = onAi, onWater = onWater, onWeight = onWeight, onExercise = onExercise)
         }
     }
 }
@@ -82,6 +83,7 @@ internal fun RecordQuickMenu(
 @Composable
 private fun RecordQuickPanel(
     onFood: () -> Unit,
+    onAi: () -> Unit,
     onWater: () -> Unit,
     onWeight: () -> Unit,
     onExercise: () -> Unit,
@@ -97,6 +99,7 @@ private fun RecordQuickPanel(
     ) {
         Text("想记点什么？", color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 30.sp)
         Spacer(Modifier.height(10.dp))
+        RecordMenuRow("和 AI 说说", "记一餐或聊进度", AppGlyph.INFO, onAi)
         RecordMenuRow("饮食", "记一餐", AppGlyph.MEAL, onFood)
         RecordMenuRow("喝水", "记一杯", AppGlyph.DROP, onWater)
         RecordMenuRow("体重", "称一称", AppGlyph.SCALE, onWeight)

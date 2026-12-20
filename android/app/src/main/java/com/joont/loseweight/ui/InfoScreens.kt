@@ -93,7 +93,7 @@ fun InfoScreen(
         InfoDoc.ABOUT -> listOf(
             "本地数据" to "食物库版本：usda-fdc-2026.12.18-v2+combo100（619 条可直接记录的条目：519 条食物 + 100 条套餐；食物源自 USDA FoodData Central 公开数据，含按食材计算的配方菜品，套餐由库内条目按克数组合）；运动 MET 值为估算。配方菜品的用油、熟重与营养值为估算假设，尚未经营养专业人员复核，正式发布前仍需完成临床/营养复核，这项依赖不因本地功能补齐而自动满足。",
             "开源组件" to "应用使用 Kotlin、Kotlinx Coroutines/Serialization、AndroidX（含 Compose、Room、DataStore、WorkManager、Navigation）等开源组件，其许可与版权归各自项目所有；分发时应随安装包保留对应许可声明。本应用不包含广告、统计或云端 SDK。",
-            "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒和后台更新下载；经你授权后申请活动识别权限，仅在本机读取设备计步传感器估算当天步数，不上传；拒绝后仍可手动填写步数。检查更新需要网络权限，仅用于读取并在你确认后下载 GitHub 公开发布的安装包，下载完成后由你点按通知或按钮安装，不会上传健康数据。系统云备份与调试备份已关闭。",
+            "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒和后台更新下载；经你授权后申请活动识别权限，仅在本机读取设备计步传感器估算当天步数，不上传；拒绝后仍可手动填写步数。检查更新只读取并下载 GitHub 公开发布的安装包。AI 助手由你自行配置服务商、模型和 API Key；只有你主动发送、测试或确认估算时，才把当前对话和所选健康摘要直接发送给该服务商。API Key 使用本机 Keystore 加密保存，不进入备份、CSV 或聊天记录；AI 请求不经过本应用自建服务器。系统云备份与调试备份已关闭。",
         )
     }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.PageHorizontal)) {

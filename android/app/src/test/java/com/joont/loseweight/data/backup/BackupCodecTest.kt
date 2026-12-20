@@ -48,7 +48,7 @@ class BackupCodecTest {
     }
 
     @Test fun unsupportedSchemaIsRejectedBeforeImport() {
-        val changed = encode().replace("\"schemaVersion\":1", "\"schemaVersion\":2")
+        val changed = encode().replace("\"schemaVersion\":2", "\"schemaVersion\":3")
         val result = BackupCodec.decode(changed)
         assertTrue(result is BackupParseResult.Failure)
         assertTrue((result as BackupParseResult.Failure).message.contains("版本不受支持"))

@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.joont.loseweight.data.ThemeMode
 import com.joont.loseweight.ui.LoseWeightRoot
 import com.joont.loseweight.ui.LoseWeightViewModel
+import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import com.joont.loseweight.ui.SplashScreen
 import com.joont.loseweight.ui.theme.Green900
 import com.joont.loseweight.ui.theme.DarkLwColors
@@ -31,6 +32,7 @@ import com.joont.loseweight.ui.theme.LoseWeightTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var viewModel: LoseWeightViewModel
+    private lateinit var aiViewModel: AiAssistantViewModel
     private val requestStepPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.onStepPermissionResult(granted)
     }
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
         }
         val app = application as LoseWeightApp
         viewModel = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController, app.container.stepSensorSource))[LoseWeightViewModel::class.java]
+        aiViewModel = ViewModelProvider(this, AiAssistantViewModel.Factory(app.container.aiRepository))[AiAssistantViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
             contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     LoseWeightRoot(
                         vm = viewModel,
+                        aiVm = aiViewModel,
                         onRequestStepPermission = {
                             if (app.container.stepSensorSource.isAvailable && !app.container.stepSensorSource.hasPermission()) {
                                 requestStepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
