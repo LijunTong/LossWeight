@@ -598,6 +598,7 @@ private fun AiChatContent(
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
     val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
     var composerFocused by remember { mutableStateOf(false) }
+    var draftEditorFocused by remember { mutableStateOf(false) }
     val scrollToLatest: suspend () -> Unit = {
         if (lastItemIndex >= 0) {
             withFrameNanos { }
@@ -678,7 +679,10 @@ private fun AiChatContent(
                     }
                     items(state.messages, key = { it.id }) { entry ->
                         Column(Modifier.fillMaxWidth()) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxWidth(),
+                                contentAlignment = if (entry.role == "user") Alignment.CenterEnd else Alignment.CenterStart,
+                            ) {
                                 Text(
                                     formatAiMessageTimestamp(entry.createdAtMillis),
                                     color = Muted,
@@ -706,6 +710,7 @@ private fun AiChatContent(
                                     applying = state.applyingDraftId == entry.id,
                                     undoing = state.undoingDraftId == entry.id,
                                     mutationBusy = mutationBusy,
+                                    onDraftFocusChanged = { draftEditorFocused = it },
                                     vm = vm,
                                 )
                             }
@@ -717,19 +722,21 @@ private fun AiChatContent(
                 }
             }
         }
-        AiComposer(
-            input = state.input,
-            onInputChange = vm::updateInput,
-            sending = state.sending,
-            onSend = { vm.send(contextInput) },
-            onStop = vm::cancelStreaming,
-            model = state.model,
-            models = state.modelCatalog.visible,
-            loadingModels = state.loadingModels,
-            onLoadModels = vm::loadChatModels,
-            onSelectModel = vm::selectChatModel,
-            onFocusChanged = { composerFocused = it },
-        )
+        if (!draftEditorFocused) {
+            AiComposer(
+                input = state.input,
+                onInputChange = vm::updateInput,
+                sending = state.sending,
+                onSend = { vm.send(contextInput) },
+                onStop = vm::cancelStreaming,
+                model = state.model,
+                models = state.modelCatalog.visible,
+                loadingModels = state.loadingModels,
+                onLoadModels = vm::loadChatModels,
+                onSelectModel = vm::selectChatModel,
+                onFocusChanged = { composerFocused = it },
+            )
+        }
         }
         SnackbarHost(
             actionSnackbar,
@@ -777,6 +784,7 @@ private fun AiAssistantCard(
     applying: Boolean,
     undoing: Boolean,
     mutationBusy: Boolean,
+    onDraftFocusChanged: (Boolean) -> Unit,
     vm: AiAssistantViewModel,
 ) {
     var confirmUndo by remember(entry.id) { mutableStateOf(false) }
@@ -830,7 +838,7 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    AiDraftEditorList(editedDrafts, localMatches) { index, draft ->
+                    AiDraftEditorList(editedDrafts, localMatches, onDraftFocusChanged) { index, draft ->
                         editedDrafts[index] = draft
                     }
                 }
@@ -939,6 +947,7 @@ private fun AiAssistantCard(
                             Modifier.weight(.58f),
                             placeholder = "1–2000 g",
                             keyboardType = KeyboardType.Decimal,
+                            onFocusChanged = onDraftFocusChanged,
                         )
                     }
                     Spacer(Modifier.height(4.dp))
@@ -1026,11 +1035,17 @@ private fun AiUndoConfirmDialog(
 private fun AiDraftEditorList(
     drafts: List<AiRecordDraft>,
     localMatches: List<LocalFoodSnapshot?>,
+    onDraftFocusChanged: (Boolean) -> Unit,
     onChange: (Int, AiRecordDraft) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         drafts.forEachIndexed { index, draft ->
-            AiDraftEditorRow(draft, localMatches.getOrNull(index), onChange = { onChange(index, it) })
+            AiDraftEditorRow(
+                draft,
+                localMatches.getOrNull(index),
+                onDraftFocusChanged,
+                onChange = { onChange(index, it) },
+            )
         }
     }
 }
@@ -1039,6 +1054,7 @@ private fun AiDraftEditorList(
 private fun AiDraftEditorRow(
     draft: AiRecordDraft,
     localFood: LocalFoodSnapshot?,
+    onDraftFocusChanged: (Boolean) -> Unit,
     onChange: (AiRecordDraft) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -1087,6 +1103,7 @@ private fun AiDraftEditorRow(
                     Modifier.fillMaxWidth(),
                     placeholder = "估算克数",
                     keyboardType = KeyboardType.Decimal,
+                    onFocusChanged = onDraftFocusChanged,
                 )
                 val localNutrition = localFood?.let { food ->
                     draft.grams?.takeIf { it in 1.0..2000.0 }?.let { grams ->
@@ -1126,6 +1143,7 @@ private fun AiDraftEditorRow(
                     Modifier.fillMaxWidth(),
                     placeholder = "公斤",
                     keyboardType = KeyboardType.Decimal,
+                    onFocusChanged = onDraftFocusChanged,
                 )
             }
             is WaterDraft -> {
@@ -1145,6 +1163,7 @@ private fun AiDraftEditorRow(
                     Modifier.fillMaxWidth(),
                     placeholder = "毫升",
                     keyboardType = KeyboardType.Number,
+                    onFocusChanged = onDraftFocusChanged,
                 )
             }
             is ExerciseDraft -> {
@@ -1167,6 +1186,7 @@ private fun AiDraftEditorRow(
                     Modifier.fillMaxWidth(),
                     placeholder = "时长",
                     keyboardType = KeyboardType.Number,
+                    onFocusChanged = onDraftFocusChanged,
                 )
             }
         }
