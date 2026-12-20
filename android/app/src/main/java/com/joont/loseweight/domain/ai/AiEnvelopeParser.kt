@@ -1,0 +1,175 @@
+package com.joont.loseweight.domain.ai
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+
+object AiEnvelopeParser {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun parse(raw: String): AiParseResult {
+        val payload = stripFence(raw.trim())
+        val root = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+            ?: return AiParseResult.Failure("AI 返回的不是有效 JSON")
+        val kind = root.string("kind")?.toEnumOrNull<AiResponseKind>()
+            ?: return AiParseResult.Failure("未知的 AI 返回类型")
+        val text = root.string("text")?.trim().orEmpty()
+        if (text.isBlank()) return AiParseResult.Failure("AI 返回缺少说明文字")
+        return when (kind) {
+            AiResponseKind.ANSWER -> AiParseResult.Success(AiEnvelope(kind, text))
+            AiResponseKind.CLARIFICATION -> {
+                val question = root.string("clarification")?.trim().orEmpty()
+                if (question.isBlank()) AiParseResult.Failure("澄清问题为空")
+                else AiParseResult.Success(AiEnvelope(kind, text, clarification = question))
+            }
+            AiResponseKind.SAFETY_BOUNDARY -> {
+                val safety = root.string("safety")?.trim().orEmpty()
+                if (safety.isBlank()) AiParseResult.Failure("安全边界缺少原因")
+                else AiParseResult.Success(AiEnvelope(kind, text, safety = safety))
+            }
+            AiResponseKind.RECORD_DRAFTS -> parseDrafts(root, text)
+            AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
+        }
+    }
+
+    private fun parseDrafts(root: JsonObject, text: String): AiParseResult {
+        val array = root["drafts"] as? JsonArray ?: return AiParseResult.Failure("缺少记录草稿")
+        if (array.isEmpty()) return AiParseResult.Failure("记录草稿为空")
+        val drafts = array.map { element ->
+            val item = element as? JsonObject ?: return AiParseResult.Failure("记录草稿格式错误")
+            when (item.string("type")?.uppercase()) {
+                "FOOD" -> {
+                    val name = item.string("name")?.trim().orEmpty()
+                    if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
+                    val grams = item.number("grams")
+                    if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
+                    val kcal = item.number("kcal")
+                    if (kcal != null && kcal !in 0.0..5000.0) return AiParseResult.Failure("热量超出范围")
+                    val protein = item.number("proteinG")?.also {
+                        if (it !in 0.0..1000.0) return AiParseResult.Failure("蛋白质超出范围")
+                    }
+                    val fat = item.number("fatG")?.also {
+                        if (it !in 0.0..1000.0) return AiParseResult.Failure("脂肪超出范围")
+                    }
+                    val carbs = item.number("carbsG")?.also {
+                        if (it !in 0.0..1000.0) return AiParseResult.Failure("碳水超出范围")
+                    }
+                    FoodDraft(
+                        date = item.string("date"),
+                        meal = item.string("meal"),
+                        name = name,
+                        grams = grams,
+                        kcal = kcal,
+                        proteinG = protein,
+                        fatG = fat,
+                        carbsG = carbs,
+                        matchedFoodId = item.string("matchedFoodId"),
+                        assumptions = item.strings("assumptions"),
+                    )
+                }
+                "WEIGHT" -> {
+                    val kg = item.number("kg") ?: return AiParseResult.Failure("体重缺失")
+                    if (kg !in 20.0..300.0) return AiParseResult.Failure("体重超出范围")
+                    WeightDraft(item.string("date"), kg, item.string("note"))
+                }
+                "WATER" -> {
+                    val ml = item.int("ml") ?: return AiParseResult.Failure("饮水量缺失")
+                    if (ml !in 50..1000) return AiParseResult.Failure("饮水量超出范围")
+                    WaterDraft(item.string("date"), ml)
+                }
+                "EXERCISE" -> {
+                    val name = item.string("name")?.trim().orEmpty()
+                    val duration = item.int("durationMin") ?: return AiParseResult.Failure("运动时长缺失")
+                    if (name.isBlank() || duration !in 1..1440) return AiParseResult.Failure("运动草稿无效")
+                    val manual = item.int("manualKcal")
+                    if (manual != null && manual !in 1..3000) return AiParseResult.Failure("运动消耗超出范围")
+                    ExerciseDraft(
+                        date = item.string("date"),
+                        typeId = item.string("typeId"),
+                        name = name,
+                        durationMin = duration,
+                        intensity = item.string("intensity"),
+                        manualKcal = manual,
+                        note = item.string("note"),
+                    )
+                }
+                else -> return AiParseResult.Failure("未知记录草稿类型")
+            }
+        }
+        return AiParseResult.Success(AiEnvelope(AiResponseKind.RECORD_DRAFTS, text, drafts = drafts))
+    }
+
+    private fun parseDish(root: JsonObject, text: String): AiParseResult {
+        val dish = root["dish"] as? JsonObject ?: return AiParseResult.Failure("缺少菜品草稿")
+        val name = dish.string("name")?.trim().orEmpty()
+        if (name.isBlank()) return AiParseResult.Failure("菜品名称为空")
+        val componentArray = dish["components"] as? JsonArray ?: JsonArray(emptyList())
+        if (componentArray.isEmpty()) return AiParseResult.Failure("缺少菜品组成")
+        val components = componentArray.map { element ->
+            val item = element as? JsonObject ?: return AiParseResult.Failure("菜品组成格式错误")
+            val componentName = item.string("name")?.trim().orEmpty()
+            if (componentName.isBlank()) return AiParseResult.Failure("配料名称为空")
+            val grams = item.number("grams")
+            if (grams != null && grams !in 0.1..5000.0) return AiParseResult.Failure("配料克数超出范围")
+            listOf("estimatedKcalPer100g", "estimatedProteinPer100g", "estimatedFatPer100g", "estimatedCarbsPer100g")
+                .forEach { field ->
+                    val value = item.number(field)
+                    if (value != null && value !in 0.0..1000.0) return AiParseResult.Failure("配料营养超出范围")
+                }
+            RecipeComponentDraft(
+                name = componentName,
+                grams = grams,
+                matchedFoodId = item.string("matchedFoodId"),
+                estimatedKcalPer100g = item.number("estimatedKcalPer100g"),
+                estimatedProteinPer100g = item.number("estimatedProteinPer100g"),
+                estimatedFatPer100g = item.number("estimatedFatPer100g"),
+                estimatedCarbsPer100g = item.number("estimatedCarbsPer100g"),
+            )
+        }
+        val min = dish.number("kcalMin")
+        val max = dish.number("kcalMax")
+        if (min != null && min !in 0.0..5000.0) return AiParseResult.Failure("热量下限超出范围")
+        if (max != null && max !in 0.0..5000.0) return AiParseResult.Failure("热量上限超出范围")
+        if (min != null && max != null && min > max) return AiParseResult.Failure("热量范围顺序错误")
+        return AiParseResult.Success(
+            AiEnvelope(
+                AiResponseKind.DISH_ESTIMATE,
+                text,
+                dish = DishEstimateDraft(
+                    name = name,
+                    meal = dish.string("meal"),
+                    servingLabel = dish.string("servingLabel"),
+                    servingGrams = dish.number("servingGrams"),
+                    totalGrams = dish.number("totalGrams"),
+                    components = components,
+                    kcalMin = min,
+                    kcalMax = max,
+                    proteinG = dish.number("proteinG"),
+                    fatG = dish.number("fatG"),
+                    carbsG = dish.number("carbsG"),
+                    assumptions = dish.strings("assumptions"),
+                    confidence = dish.string("confidence")?.uppercase() ?: "LOW",
+                    followUpQuestion = dish.string("followUpQuestion"),
+                ),
+            ),
+        )
+    }
+
+    private fun stripFence(text: String): String {
+        if (!text.startsWith("```")) return text
+        val firstNewline = text.indexOf('\n')
+        val lastFence = text.lastIndexOf("```")
+        return if (firstNewline >= 0 && lastFence > firstNewline) text.substring(firstNewline + 1, lastFence).trim() else text
+    }
+
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+    private fun JsonObject.strings(key: String): List<String> =
+        (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+
+    private inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? = enumValues<T>().firstOrNull { it.name == uppercase() }
+}

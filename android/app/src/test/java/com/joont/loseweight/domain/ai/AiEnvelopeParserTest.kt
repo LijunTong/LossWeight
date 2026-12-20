@@ -1,0 +1,98 @@
+package com.joont.loseweight.domain.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AiEnvelopeParserTest {
+    @Test
+    fun `解析普通回答`() {
+        val result = AiEnvelopeParser.parse("""{"kind":"ANSWER","text":"最近节奏很稳。"}""")
+        val envelope = (result as AiParseResult.Success).envelope
+        assertEquals(AiResponseKind.ANSWER, envelope.kind)
+        assertEquals("最近节奏很稳。", envelope.text)
+    }
+
+    @Test
+    fun `解析围栏 JSON 中的饮食草稿`() {
+        val raw = """
+            ```json
+            {"kind":"RECORD_DRAFTS","text":"识别到 1 条","drafts":[
+              {"type":"FOOD","meal":"LUNCH","name":"炸酱面","grams":450,"kcal":620,"proteinG":24,"fatG":22,"carbsG":78}
+            ]}
+            ```
+        """.trimIndent()
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        val food = envelope.drafts.single() as FoodDraft
+        assertEquals("LUNCH", food.meal)
+        assertEquals("炸酱面", food.name)
+        assertEquals(620.0, food.kcal!!, 0.0)
+    }
+
+    @Test
+    fun `解析体重与饮水草稿`() {
+        val raw = """{"kind":"RECORD_DRAFTS","text":"识别到 2 条","drafts":[
+          {"type":"WEIGHT","date":"2026-12-20","kg":62.1},
+          {"type":"WATER","date":"2026-12-20","ml":250}
+        ]}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        assertEquals(62.1, (envelope.drafts[0] as WeightDraft).kg, 0.0)
+        assertEquals(250, (envelope.drafts[1] as WaterDraft).ml)
+    }
+
+    @Test
+    fun `解析菜品估算并保留假设`() {
+        val raw = """{"kind":"DISH_ESTIMATE","text":"按标准碗估算","dish":{
+          "name":"炸酱面","servingLabel":"1 标准碗","servingGrams":450,"totalGrams":450,
+          "components":[
+            {"name":"面条","grams":220,"matchedFoodId":"noodles"},
+            {"name":"肉酱","grams":150},
+            {"name":"黄瓜","grams":50}
+          ],
+          "kcalMin":540,"kcalMax":720,"proteinG":24,"fatG":22,"carbsG":78,
+          "assumptions":["家常油量"],"confidence":"MEDIUM","followUpQuestion":null
+        }}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        val dish = envelope.dish!!
+        assertEquals("炸酱面", dish.name)
+        assertEquals(3, dish.components.size)
+        assertEquals("noodles", dish.components.first().matchedFoodId)
+        assertEquals(540.0, dish.kcalMin!!, 0.0)
+    }
+
+    @Test
+    fun `非 JSON 未知动作和缺失字段均拒绝`() {
+        assertTrue(AiEnvelopeParser.parse("就是一句话") is AiParseResult.Failure)
+        assertTrue(AiEnvelopeParser.parse("""{"kind":"DELETE_ALL","text":"x"}""") is AiParseResult.Failure)
+        assertTrue(AiEnvelopeParser.parse("""{"kind":"RECORD_DRAFTS","drafts":[]}""") is AiParseResult.Failure)
+        assertTrue(AiEnvelopeParser.parse("""{"kind":"DISH_ESTIMATE","text":"x","dish":{"name":"面"}}""") is AiParseResult.Failure)
+    }
+
+    @Test
+    fun `负数越界和非有限数值拒绝`() {
+        assertTrue(
+            AiEnvelopeParser.parse(
+                """{"kind":"RECORD_DRAFTS","text":"x","drafts":[{"type":"FOOD","name":"面","grams":-1}]}""",
+            ) is AiParseResult.Failure,
+        )
+        assertTrue(
+            AiEnvelopeParser.parse(
+                """{"kind":"RECORD_DRAFTS","text":"x","drafts":[{"type":"WEIGHT","kg":999}]}""",
+            ) is AiParseResult.Failure,
+        )
+        assertTrue(
+            AiEnvelopeParser.parse(
+                """{"kind":"DISH_ESTIMATE","text":"x","dish":{"name":"面","kcalMin":10,"kcalMax":5}}""",
+            ) is AiParseResult.Failure,
+        )
+    }
+
+    @Test
+    fun `安全边界回答可辨识`() {
+        val raw = """{"kind":"SAFETY_BOUNDARY","text":"这件事需要专业人士帮助。","safety":"MEDICAL"}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        assertEquals(AiResponseKind.SAFETY_BOUNDARY, envelope.kind)
+        assertNotNull(envelope.safety)
+    }
+}
