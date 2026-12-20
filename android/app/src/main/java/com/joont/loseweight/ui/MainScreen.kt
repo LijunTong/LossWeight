@@ -1413,7 +1413,16 @@ private fun TrendScreen(
         RootPageHeader(
             "趋势",
             subtitle = "有没有在变，一眼看清",
-            action = { CompactButton("记体重", onWeight, leadingGlyph = AppGlyph.SCALE) },
+            action = {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onWeight)
+                        .semantics { contentDescription = "记体重" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(AppGlyph.SCALE, Amber, Modifier.size(28.dp), 1.9.dp)
+                }
+            },
         )
         val profile = s.profile
         val goalKg = profile?.currentWeightGoalKg
@@ -1508,7 +1517,7 @@ private fun TrendScreen(
                 Column(Modifier.weight(1f)) {
                     Text("行为记录", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(2.dp))
-                    Text("最近 $chartRangeDays 天 · 摄入 / 运动 / 饮水", color = Muted, style = AppText.Caption)
+                    Text("最近 $chartRangeDays 天", color = Muted, style = AppText.Caption)
                 }
                 Spacer(Modifier.weight(1f))
                 TrendRangePicker("行为记录范围", chartRangeDays) { chartRangeDays = it }
