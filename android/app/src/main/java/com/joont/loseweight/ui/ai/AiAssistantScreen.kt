@@ -1,5 +1,6 @@
 package com.joont.loseweight.ui.ai
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -81,6 +84,7 @@ import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
+import com.joont.loseweight.ui.DangerCompactButton
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.SoftCard
@@ -547,9 +551,11 @@ private fun AiChatContent(
     onBack: () -> Unit,
     onEditConfig: () -> Unit,
 ) {
+    var confirmClearChat by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val listState = rememberLazyListState()
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     val imeVisible = imeBottom > 0
@@ -568,16 +574,26 @@ private fun AiChatContent(
             if (overflow > 0) listState.scrollBy(overflow.toFloat())
         }
     }
+    LaunchedEffect(state.lastActionMessage) {
+        val message = state.lastActionMessage ?: return@LaunchedEffect
+        Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        vm.consumeLastActionMessage()
+    }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        AiChatTopBar(onBack, onEditConfig)
+        AiChatTopBar(
+            onBack = onBack,
+            onSettings = onEditConfig,
+            onClearChat = if (state.messages.isNotEmpty() || state.sending) {
+                { confirmClearChat = true }
+            } else {
+                null
+            },
+        )
         state.error?.let {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(it, color = Danger, style = AppText.Caption, modifier = Modifier.weight(1f))
                 CompactButton("知道了", vm::dismissBanner)
             }
-        }
-        state.lastActionMessage?.let {
-            Text(it, color = Success, style = AppText.Caption, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
         Box(
             Modifier.fillMaxWidth().weight(1f).clickable(
@@ -630,6 +646,29 @@ private fun AiChatContent(
             onSelectModel = vm::selectChatModel,
         )
     }
+    if (confirmClearChat) {
+        AlertDialog(
+            onDismissRequest = { confirmClearChat = false },
+            containerColor = Paper,
+            title = { Text("清空聊天记录？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "只删除这台手机里的 AI 对话，不影响饮食、体重等健康记录和我的菜品。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                DangerCompactButton("确认清空", {
+                    confirmClearChat = false
+                    vm.clearChat()
+                })
+            },
+            dismissButton = {
+                CompactButton("取消", { confirmClearChat = false })
+            },
+        )
+    }
 }
 
 @Composable
@@ -648,43 +687,31 @@ private fun AiAssistantCard(
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {
-                val gramsInputs = remember(entry.id) {
-                    mutableStateMapOf<Int, String>().apply {
-                        envelope.drafts.forEachIndexed { index, draft ->
+                val editedDrafts = remember(entry.id) {
+                    mutableStateListOf<AiRecordDraft>().apply {
+                        addAll(envelope.drafts.map { draft ->
                             if (draft is FoodDraft && draft.grams == null) {
-                                put(index, defaultFoodGrams(entry.text, draft))
+                                draft.copy(grams = defaultFoodGrams(entry.text, draft).toDoubleOrNull())
+                            } else {
+                                draft
                             }
-                        }
+                        })
                     }
                 }
-                val preparedDrafts = envelope.drafts.mapIndexed { index, draft ->
-                    if (draft is FoodDraft && draft.grams == null) {
-                        val grams = gramsInputs[index]?.toDoubleOrNull()
-                        if (grams != null && grams > 0.0 && grams <= 2000.0) draft.copy(grams = grams) else draft
-                    } else {
-                        draft
-                    }
-                }
-                val missingGrams = preparedDrafts.any { it is FoodDraft && it.grams == null }
+                val missingFields = editedDrafts.any { !it.isReadyToApply() }
                 Spacer(Modifier.height(10.dp))
-                envelope.drafts.forEachIndexed { index, draft ->
-                    if (!entry.applied && draft is FoodDraft && draft.grams == null) {
-                        CompactField(
-                            "克数",
-                            gramsInputs[index].orEmpty(),
-                            { value -> gramsInputs[index] = value.filter { it.isDigit() || it == '.' }.take(7) },
-                            Modifier.fillMaxWidth(),
-                            placeholder = "例如 ${draft.name} 约 300 g",
-                            keyboardType = KeyboardType.Decimal,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                    } else {
+                if (entry.applied) {
+                    editedDrafts.forEach { draft ->
                         Text(
-                            describeDraft(preparedDrafts[index]),
+                            describeDraft(draft),
                             color = InkSoft,
                             style = AppText.Label,
                             modifier = Modifier.padding(vertical = 3.dp),
                         )
+                    }
+                } else {
+                    AiDraftEditorList(editedDrafts) { index, draft ->
+                        editedDrafts[index] = draft
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -696,10 +723,12 @@ private fun AiAssistantCard(
                     ) {
                         if (envelope.drafts.any { it is FoodDraft }) {
                             CompactButton(
-                                "加入我的菜品",
-                                { vm.saveRecordedFoodsToMenu(envelope.copy(drafts = preparedDrafts)) },
-                                Modifier.weight(1f),
-                                filled = true,
+                                text = if (entry.menuAdded) "已加入我的菜品" else "加入我的菜品",
+                                onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = editedDrafts.toList())) },
+                                modifier = Modifier.weight(1f),
+                                leadingGlyph = if (entry.menuAdded) AppGlyph.CHECK else null,
+                                filled = !entry.menuAdded,
+                                enabled = !entry.menuAdded,
                                 fillWidth = true,
                             )
                         }
@@ -707,9 +736,9 @@ private fun AiAssistantCard(
                     }
                 } else {
                     CompactButton(
-                        if (missingGrams) "补充克数后确认" else "确认记录 ${envelope.drafts.size} 条",
-                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
-                        enabled = !missingGrams,
+                        if (missingFields) "补全内容后确认" else "确认记录 ${editedDrafts.size} 条",
+                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = editedDrafts.toList())) },
+                        enabled = !missingFields,
                         filled = true,
                         fillWidth = true,
                     )
@@ -766,6 +795,158 @@ private fun AiAssistantCard(
         }
     }
 }
+
+@Composable
+private fun AiDraftEditorList(
+    drafts: List<AiRecordDraft>,
+    onChange: (Int, AiRecordDraft) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        drafts.forEachIndexed { index, draft ->
+            AiDraftEditorRow(draft, onChange = { onChange(index, it) })
+        }
+    }
+}
+
+@Composable
+private fun AiDraftEditorRow(
+    draft: AiRecordDraft,
+    onChange: (AiRecordDraft) -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Bg).border(1.dp, Line, shape).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        when (draft) {
+            is FoodDraft -> {
+                var gramsText by remember { mutableStateOf(draft.grams?.let(::formatDraftNumber).orEmpty()) }
+                var mealMenu by remember { mutableStateOf(false) }
+                val meal = MealType.fromAiValue(draft.meal)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(AppGlyph.MEAL, Amber, Modifier.size(18.dp), 1.8.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("饮食", color = Muted, style = AppText.Caption)
+                        Text(draft.name, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Box {
+                        CompactButton(meal?.label ?: "餐次", { mealMenu = true }, compact = true)
+                        DropdownMenu(expanded = mealMenu, onDismissRequest = { mealMenu = false }, containerColor = Paper) {
+                            MealType.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label, color = if (option == meal) Amber else Ink, style = AppText.Body) },
+                                    onClick = {
+                                        mealMenu = false
+                                        onChange(draft.copy(meal = option.name))
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                CompactField(
+                    "克数",
+                    gramsText,
+                    { value ->
+                        gramsText = value.filter { it.isDigit() || it == '.' }.take(7)
+                        onChange(draft.copy(grams = gramsText.toDoubleOrNull()))
+                    },
+                    Modifier.fillMaxWidth(),
+                    placeholder = "估算克数",
+                    keyboardType = KeyboardType.Decimal,
+                )
+                val nutrition = listOfNotNull(
+                    draft.kcal?.let { "${it.roundToInt()} kcal" },
+                    draft.proteinG?.let { "蛋白 ${formatDraftNumber(it)} g" },
+                    draft.fatG?.let { "脂肪 ${formatDraftNumber(it)} g" },
+                    draft.carbsG?.let { "碳水 ${formatDraftNumber(it)} g" },
+                ).joinToString(" · ")
+                if (nutrition.isNotBlank()) {
+                    Text(nutrition, color = Muted, style = AppText.Caption)
+                }
+            }
+            is WeightDraft -> {
+                var valueText by remember { mutableStateOf(formatDraftNumber(draft.kg)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(AppGlyph.SCALE, Amber, Modifier.size(18.dp), 1.8.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("体重", color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold)
+                }
+                CompactField(
+                    "kg",
+                    valueText,
+                    { value ->
+                        valueText = value.filter { it.isDigit() || it == '.' }.take(6)
+                        onChange(draft.copy(kg = valueText.toDoubleOrNull() ?: 0.0))
+                    },
+                    Modifier.fillMaxWidth(),
+                    placeholder = "公斤",
+                    keyboardType = KeyboardType.Decimal,
+                )
+            }
+            is WaterDraft -> {
+                var valueText by remember { mutableStateOf(draft.ml.toString()) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(AppGlyph.DROP, Amber, Modifier.size(18.dp), 1.8.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("饮水", color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold)
+                }
+                CompactField(
+                    "ml",
+                    valueText,
+                    { value ->
+                        valueText = value.filter(Char::isDigit).take(4)
+                        onChange(draft.copy(ml = valueText.toIntOrNull() ?: 0))
+                    },
+                    Modifier.fillMaxWidth(),
+                    placeholder = "毫升",
+                    keyboardType = KeyboardType.Number,
+                )
+            }
+            is ExerciseDraft -> {
+                var valueText by remember { mutableStateOf(draft.durationMin.toString()) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(AppGlyph.EXERCISE, Amber, Modifier.size(18.dp), 1.8.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("运动", color = Muted, style = AppText.Caption)
+                        Text(draft.name, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                CompactField(
+                    "分钟",
+                    valueText,
+                    { value ->
+                        valueText = value.filter(Char::isDigit).take(4)
+                        onChange(draft.copy(durationMin = valueText.toIntOrNull() ?: 0))
+                    },
+                    Modifier.fillMaxWidth(),
+                    placeholder = "时长",
+                    keyboardType = KeyboardType.Number,
+                )
+            }
+        }
+    }
+}
+
+private fun AiRecordDraft.isReadyToApply(): Boolean = when (this) {
+    is FoodDraft -> {
+        val localMatch = !matchedFoodId.isNullOrBlank()
+        MealType.fromAiValue(meal) != null &&
+            grams != null && grams in 1.0..2000.0 &&
+            (localMatch || listOfNotNull(kcal, proteinG, fatG, carbsG).let { values ->
+                values.size == 4 && values.all { it.isFinite() && it >= 0.0 }
+            })
+    }
+    is WeightDraft -> kg.isFinite() && kg in 20.0..300.0
+    is WaterDraft -> ml in 50..1000
+    is ExerciseDraft -> name.isNotBlank() && durationMin in 1..1440 &&
+        (manualKcal == null || manualKcal in 1..3000)
+}
+
+private fun formatDraftNumber(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)
 
 private fun DishResolution.toFoodDraft(today: LocalDate): AiEnvelope {
     val resolution = this

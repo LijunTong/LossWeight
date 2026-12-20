@@ -129,6 +129,9 @@ interface FoodDao {
     @Upsert
     suspend fun upsertPortions(portions: List<FoodPortionEntity>)
 
+    @Query("DELETE FROM food_item WHERE id IN (:foodIds)")
+    suspend fun deleteItems(foodIds: List<String>)
+
     @Query("DELETE FROM food_portion WHERE food_id IN (:foodIds)")
     suspend fun deletePortions(foodIds: List<String>)
 

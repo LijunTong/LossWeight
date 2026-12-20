@@ -16,6 +16,7 @@ import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
+import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiMenuItemRules
@@ -53,7 +54,7 @@ sealed interface AiApplyResult {
 }
 
 sealed interface AiMenuSaveResult {
-    data class Added(val added: Int, val existing: Int) : AiMenuSaveResult
+    data class Added(val added: Int, val existing: Int, val alreadyAdded: Boolean = false) : AiMenuSaveResult
     data class Rejected(val message: String) : AiMenuSaveResult
 }
 
@@ -74,6 +75,8 @@ private data class UndoJournal(
     val exerciseIds: List<String> = emptyList(),
     val weightId: String? = null,
     val previousWeight: WeightEntryEntity? = null,
+    val menuFoodIds: List<String> = emptyList(),
+    val menuLinked: Boolean = false,
 )
 
 class AiRepository(
@@ -283,6 +286,13 @@ class AiRepository(
             if (db.aiMessageDao().markApplied(messageId, now, json.encodeToString(journal)) != 1) {
                 return@withTransaction AiApplyResult.AlreadyApplied
             }
+            db.aiMessageDao().upsert(
+                message.copy(
+                    structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(envelope),
+                    appliedAtMillis = now,
+                    appliedEntryIdsJson = json.encodeToString(journal),
+                ),
+            )
             AiApplyResult.Applied(ids)
         }
     }
@@ -300,9 +310,13 @@ class AiRepository(
             if (journal.previousWeight != null) db.weightDao().upsert(journal.previousWeight)
             else db.weightDao().deleteById(id)
         }
+        if (journal.menuFoodIds.isNotEmpty()) db.foodDao().deleteItems(journal.menuFoodIds)
         db.aiMessageDao().upsert(message.copy(appliedAtMillis = null, appliedEntryIdsJson = null))
         null
     }
+
+    fun menuAddedFor(appliedEntryIdsJson: String?): Boolean =
+        decodeJournal(appliedEntryIdsJson)?.menuLinked == true
 
     suspend fun saveCustomDish(resolution: DishResolution): String? = db.withTransaction {
         val now = System.currentTimeMillis()
@@ -339,14 +353,19 @@ class AiRepository(
         null
     }
 
-    suspend fun saveRecordedFoodsToMenu(envelope: AiEnvelope): AiMenuSaveResult = db.withTransaction {
+    suspend fun saveRecordedFoodsToMenu(messageId: String, envelope: AiEnvelope): AiMenuSaveResult = db.withTransaction {
         if (envelope.kind != com.joont.loseweight.domain.ai.AiResponseKind.RECORD_DRAFTS) {
             return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
         }
+        val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录已不存在")
+        if (message.appliedAtMillis == null) return@withTransaction AiMenuSaveResult.Rejected("请先确认记录")
+        val journal = decodeJournal(message.appliedEntryIdsJson) ?: UndoJournal()
+        if (journal.menuLinked) return@withTransaction AiMenuSaveResult.Added(0, 0, alreadyAdded = true)
         val foods = envelope.drafts.filterIsInstance<FoodDraft>()
         if (foods.isEmpty()) return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
         var added = 0
         var existing = 0
+        val createdIds = mutableListOf<String>()
         val now = System.currentTimeMillis()
         for (draft in foods) {
             val values = AiMenuItemRules.fromDraft(draft)
@@ -374,12 +393,23 @@ class AiRepository(
                 ),
             )
             added++
+            createdIds += foodId
         }
+        db.aiMessageDao().upsert(
+            message.copy(
+                appliedEntryIdsJson = json.encodeToString(
+                    journal.copy(menuFoodIds = journal.menuFoodIds + createdIds, menuLinked = true),
+                ),
+            ),
+        )
         AiMenuSaveResult.Added(added, existing)
     }
 
     private fun parseDay(value: String?, today: LocalDate): LocalDate? =
         if (value.isNullOrBlank()) today else runCatching { LocalDate.parse(value) }.getOrNull()
+
+    private fun decodeJournal(raw: String?): UndoJournal? =
+        raw?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
 
     private suspend fun AppDatabase.exerciseCatalogName(name: String) =
         exerciseDao().observeCatalog().first().firstOrNull { it.name == name }

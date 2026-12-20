@@ -66,6 +66,7 @@ import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.DisplayFont
+import com.joont.loseweight.ui.theme.Danger
 import com.joont.loseweight.ui.theme.Faint
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
@@ -79,7 +80,9 @@ import com.joont.loseweight.domain.ai.AiModelOption
 internal fun AiChatTopBar(
     onBack: () -> Unit,
     onSettings: (() -> Unit)? = null,
+    onClearChat: (() -> Unit)? = null,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -90,8 +93,34 @@ internal fun AiChatTopBar(
         Spacer(Modifier.width(9.dp))
         Text("AI 助手", color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
-        if (onSettings != null) {
-            IconActionButton(AppGlyph.DOTS, "AI 设置", onSettings, tint = InkSoft)
+        if (onSettings != null || onClearChat != null) {
+            Box {
+                IconActionButton(AppGlyph.DOTS, "更多操作", { menuExpanded = true }, tint = InkSoft)
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = Paper,
+                ) {
+                    if (onClearChat != null) {
+                        DropdownMenuItem(
+                            text = { Text("清空聊天记录", color = Danger, style = AppText.Body) },
+                            onClick = {
+                                menuExpanded = false
+                                onClearChat()
+                            },
+                        )
+                    }
+                    if (onSettings != null) {
+                        DropdownMenuItem(
+                            text = { Text("AI 设置", color = Ink, style = AppText.Body) },
+                            onClick = {
+                                menuExpanded = false
+                                onSettings()
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

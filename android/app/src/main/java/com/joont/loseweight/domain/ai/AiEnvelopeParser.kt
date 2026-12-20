@@ -46,7 +46,7 @@ object AiEnvelopeParser {
                 "FOOD" -> {
                     val name = item.string("name")?.trim().orEmpty()
                     if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
-                    val grams = item.number("grams")
+                    val grams = item.number("grams") ?: item.itemGrams()
                     if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
                     val kcal = item.number("kcal")
                     if (kcal != null && kcal !in 0.0..5000.0) return AiParseResult.Failure("热量超出范围")
@@ -60,7 +60,7 @@ object AiEnvelopeParser {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("碳水超出范围")
                     }
                     FoodDraft(
-                        date = item.string("date"),
+                        date = item.normalizeDate(),
                         meal = item.string("meal")?.let { raw -> MealType.fromAiValue(raw)?.name ?: raw },
                         name = name,
                         grams = grams,
@@ -73,14 +73,15 @@ object AiEnvelopeParser {
                     )
                 }
                 "WEIGHT" -> {
-                    val kg = item.number("kg") ?: return AiParseResult.Failure("体重缺失")
+                    val kg = item.number("kg") ?: item.number("valueKg") ?: item.number("weightKg")
+                        ?: return AiParseResult.Failure("体重缺失")
                     if (kg !in 20.0..300.0) return AiParseResult.Failure("体重超出范围")
-                    WeightDraft(item.string("date"), kg, item.string("note"))
+                    WeightDraft(item.normalizeDate(), kg, item.string("note"))
                 }
                 "WATER" -> {
                     val ml = item.int("ml") ?: return AiParseResult.Failure("饮水量缺失")
                     if (ml !in 50..1000) return AiParseResult.Failure("饮水量超出范围")
-                    WaterDraft(item.string("date"), ml)
+                    WaterDraft(item.normalizeDate(), ml)
                 }
                 "EXERCISE" -> {
                     val name = item.string("name")?.trim().orEmpty()
@@ -89,7 +90,7 @@ object AiEnvelopeParser {
                     val manual = item.int("manualKcal")
                     if (manual != null && manual !in 1..3000) return AiParseResult.Failure("运动消耗超出范围")
                     ExerciseDraft(
-                        date = item.string("date"),
+                        date = item.normalizeDate(),
                         typeId = item.string("typeId"),
                         name = name,
                         durationMin = duration,
@@ -172,6 +173,21 @@ object AiEnvelopeParser {
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+    private fun JsonObject.itemGrams(): Double? {
+        val items = this["items"] as? JsonArray ?: return null
+        val grams = items.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            item.number("amountGrams") ?: item.number("grams")
+        }
+        return grams.takeIf { it.isNotEmpty() }?.sum()
+    }
+    private fun JsonObject.normalizeDate(): String? {
+        val value = string("date")?.trim() ?: return null
+        return when (value.lowercase()) {
+            "today", "今天", "今日", "now", "当天" -> null
+            else -> value
+        }
+    }
 
     private inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? = enumValues<T>().firstOrNull { it.name == uppercase() }
 }

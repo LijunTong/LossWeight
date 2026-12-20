@@ -44,6 +44,7 @@ data class AiChatEntry(
     val rawContent: String? = null,
     val envelope: AiEnvelope? = null,
     val applied: Boolean = false,
+    val menuAdded: Boolean = false,
 )
 
 data class AiUiState(
@@ -104,6 +105,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                                 rawContent = entity.structuredJson,
                                 envelope = envelope,
                                 applied = entity.appliedAtMillis != null,
+                                menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
                             )
                         },
                     )
@@ -248,6 +250,8 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     }
 
     fun clearChat() {
+        sendJob?.cancel()
+        _state.update { it.copy(sending = false, streamingReply = "", error = null, lastActionMessage = null) }
         viewModelScope.launch { repository.clearMessages() }
     }
 
@@ -289,6 +293,8 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     }
 
     fun dismissBanner() = _state.update { it.copy(error = null, lastActionMessage = null) }
+
+    fun consumeLastActionMessage() = _state.update { it.copy(lastActionMessage = null) }
 
     fun send(contextInput: AiHealthContextInput) {
         val state = _state.value
@@ -384,12 +390,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
     }
 
-    fun saveRecordedFoodsToMenu(envelope: AiEnvelope) {
+    fun saveRecordedFoodsToMenu(entryId: String, envelope: AiEnvelope) {
         viewModelScope.launch {
-            when (val result = repository.saveRecordedFoodsToMenu(envelope)) {
+            when (val result = repository.saveRecordedFoodsToMenu(entryId, envelope)) {
                 is AiMenuSaveResult.Added -> _state.update {
                     it.copy(
                         lastActionMessage = when {
+                            result.alreadyAdded -> "已在你的菜品里"
                             result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
                             result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
                             else -> "已在你的菜品里"

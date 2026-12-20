@@ -46,6 +46,25 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `兼容模型别名日期与配料克数汇总`() {
+        val raw = """{"kind":"RECORD_DRAFTS","text":"我帮你记了三条待确认记录","drafts":[
+          {"type":"WEIGHT","valueKg":71,"date":"today"},
+          {"type":"FOOD","meal":"LUNCH","name":"汉堡包","items":[
+            {"name":"面包","amountGrams":90},{"name":"肉饼","amountGrams":100},{"name":"配菜","amountGrams":45}
+          ],"kcal":550,"proteinG":25,"fatG":24,"carbsG":45},
+          {"type":"WATER","date":"今天","ml":250}
+        ]}"""
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        val weight = envelope.drafts[0] as WeightDraft
+        val food = envelope.drafts[1] as FoodDraft
+        val water = envelope.drafts[2] as WaterDraft
+        assertEquals(71.0, weight.kg, 0.0)
+        assertEquals(null, weight.date)
+        assertEquals(235.0, food.grams!!, 0.0)
+        assertEquals(null, water.date)
+    }
+
+    @Test
     fun `解析体重与饮水草稿`() {
         val raw = """{"kind":"RECORD_DRAFTS","text":"识别到 2 条","drafts":[
           {"type":"WEIGHT","date":"2026-12-20","kg":62.1},
