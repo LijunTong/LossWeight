@@ -270,12 +270,11 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
         )
     }
     var label by remember { mutableStateOf<String?>(null) }
-    val usage = remember(s.entries) {
-        s.entries.mapNotNull { it.foodId }.groupingBy { it }.eachCount()
+    val usage = remember(s.foodUsage) {
+        s.foodUsage.associate { it.foodId to it.usageCount }
     }
-    val lastUsed = remember(s.entries) {
-        s.entries.mapNotNull { entry -> entry.foodId?.let { it to entry.loggedAtMillis } }
-            .groupBy({ it.first }, { it.second }).mapValues { it.value.maxOrNull() ?: 0L }
+    val lastUsed = remember(s.foodUsage) {
+        s.foodUsage.associate { it.foodId to it.lastUsedMillis }
     }
     val mealType = runCatching { MealType.valueOf(meal) }.getOrNull()
     val ordered = FoodSearchRules.filterAndSort(

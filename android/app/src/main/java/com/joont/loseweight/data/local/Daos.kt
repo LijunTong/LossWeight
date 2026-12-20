@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import com.joont.loseweight.domain.model.FoodUsageSummary
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -160,6 +161,12 @@ interface FoodEntryDao {
 
     @Query("SELECT COUNT(*) FROM food_entry")
     suspend fun count(): Int
+
+    @Query(
+        "SELECT food_id AS foodId, COUNT(*) AS usageCount, MAX(logged_at_millis) AS lastUsedMillis " +
+            "FROM food_entry WHERE food_id IS NOT NULL GROUP BY food_id",
+    )
+    fun observeUsageSummary(): Flow<List<FoodUsageSummary>>
 
     @Upsert
     suspend fun upsert(entry: FoodEntryEntity)

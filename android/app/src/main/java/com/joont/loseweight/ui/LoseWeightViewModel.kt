@@ -28,6 +28,7 @@ import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.model.FoodUsageSummary
 import com.joont.loseweight.domain.model.PlanInput
 import com.joont.loseweight.domain.review.AdjustmentProposal
 import com.joont.loseweight.domain.review.ReviewAdvice
@@ -81,6 +82,7 @@ data class AppUiState(
     val adjustments: List<PlanAdjustmentEntity> = emptyList(),
     val foods: List<FoodWithPortions> = emptyList(),
     val favorites: Set<String> = emptySet(),
+    val foodUsage: List<FoodUsageSummary> = emptyList(),
     val entries: List<FoodEntryEntity> = emptyList(),
     val exercises: List<ExerciseEntryEntity> = emptyList(),
     val catalog: List<ExerciseCatalogEntity> = emptyList(),
@@ -140,6 +142,7 @@ class LoseWeightViewModel(
             launch { repo.adjustmentsFlow.collect { v -> _state.update { it.copy(adjustments = v) } } }
             launch { repo.foodsFlow.collect { v -> _state.update { it.copy(foods = v) } } }
             launch { repo.favoritesFlow.collect { v -> _state.update { it.copy(favorites = v.map { f -> f.foodId }.toSet()) } } }
+            launch { repo.foodUsageFlow.collect { v -> _state.update { it.copy(foodUsage = v) } } }
             launch { repo.entriesFlow.collect { v -> _state.update { it.copy(entries = v) } } }
             launch { repo.exercisesFlow.collect { v -> _state.update { it.copy(exercises = v) } } }
             launch { repo.catalogFlow.collect { v -> _state.update { it.copy(catalog = v) } } }
