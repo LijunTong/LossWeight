@@ -1,7 +1,7 @@
 {
-  "version": "ai-dishes-2026.12.20-v4",
-  "count": 647,
-  "sha256": "a84b62877c6e16efdb1ba65cc632b59639df7353a8f2fd2a624e5a22c22ac5dd",
-  "source": "基础食材来自 USDA FoodData Central；CN_DISH 与 WEST_DISH 为项目按用户要求生成的 AI 估算，非权威检测数据。",
-  "license": "USDA FDC data: public domain. AI estimate dishes are project-generated estimates, not clinical references."
+  "version": "ai-dishes-only-2026.12.20-v5",
+  "count": 200,
+  "sha256": "b6e4996c4ab727c066dfffb32067d6a18049b3130093b6c747563bc3436b4b5f",
+  "source": "全部内置菜品均为项目按用户要求生成的中餐/西餐 AI 估算，非权威检测数据。",
+  "license": "AI estimate dishes are project-generated rough estimates, not clinical references."
 }

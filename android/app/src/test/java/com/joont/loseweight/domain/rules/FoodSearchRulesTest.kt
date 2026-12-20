@@ -43,8 +43,10 @@ class FoodSearchRulesTest {
 
     @Test
     fun `中文类别有可读名称`() {
-        assertEquals("主食", FoodSearchRules.labelForCategory("GRAIN"))
+        assertEquals("中餐菜品（AI估算）", FoodSearchRules.labelForCategory("CN_DISH"))
+        assertEquals("我的菜品", FoodSearchRules.labelForCategory("DISH"))
         assertEquals("其他", FoodSearchRules.labelForCategory("UNKNOWN"))
+        assertEquals("其他", FoodSearchRules.labelForCategory("GRAIN"))
     }
 
     @Test

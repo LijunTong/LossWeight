@@ -114,6 +114,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_item WHERE is_archived = 0 ORDER BY name COLLATE NOCASE")
     suspend fun getAvailable(): List<FoodWithPortions>
 
+    @Query("SELECT * FROM food_item")
+    suspend fun getAllItems(): List<FoodItemEntity>
+
     @Query("SELECT * FROM food_item WHERE id = :id")
     suspend fun getItem(id: String): FoodItemEntity?
 
@@ -147,8 +150,6 @@ interface FoodDao {
     @Query("DELETE FROM favorite_food WHERE food_id = :foodId")
     suspend fun removeFavorite(foodId: String)
 
-    @Query("UPDATE food_item SET is_archived = 1, updated_at_millis = :updatedAtMillis WHERE id IN (:ids) AND is_builtin = 1")
-    suspend fun archiveBuiltins(ids: List<String>, updatedAtMillis: Long)
 }
 
 @Dao

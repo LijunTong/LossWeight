@@ -19,15 +19,8 @@ object FoodSearchRules {
     val categoryLabels: List<Pair<String, String>> = listOf(
         "CN_DISH" to "中餐菜品（AI估算）",
         "WEST_DISH" to "西餐菜品（AI估算）",
-        "GRAIN" to "主食",
-        "PROTEIN" to "蛋白质",
-        "VEGETABLE" to "蔬菜",
-        "FRUIT" to "水果",
-        "DAIRY" to "奶类",
-        "BEVERAGE" to "饮品",
-        "DISH" to "菜肴",
-        "SNACK" to "点心",
-        "OTHER" to "其他",
+        "DISH" to "我的菜品",
+        "OTHER" to "自定义",
     )
 
     fun labelForCategory(category: String): String = categoryLabels.firstOrNull { it.first == category }?.second ?: "其他"

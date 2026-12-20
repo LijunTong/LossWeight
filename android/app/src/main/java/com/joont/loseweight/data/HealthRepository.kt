@@ -114,7 +114,7 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         if (metaDao.get(SEED_VERSION_KEY) == manifest.version) return
         val now = System.currentTimeMillis()
         db.withTransaction {
-            val existing = db.foodDao().getAvailable().associateBy { it.food.id }
+            val existingRows = db.foodDao().getAllItems().associateBy { it.id }
             val incomingIds = foods.items.map { it.id }.toSet()
             val entities = foods.items.map { item ->
                 FoodItemEntity(
@@ -124,7 +124,7 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
                     isBuiltin = true, isArchived = false,
                     source = item.source ?: manifest.source,
                     sourceVersion = item.sourceVersion ?: manifest.version,
-                    createdAtMillis = existing[item.id]?.food?.createdAtMillis ?: now, updatedAtMillis = now,
+                    createdAtMillis = existingRows[item.id]?.createdAtMillis ?: now, updatedAtMillis = now,
                 )
             }
             db.foodDao().upsertItems(entities)
@@ -133,8 +133,10 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
             db.foodDao().upsertPortions(foods.items.flatMap { item ->
                 item.portions.map { p -> FoodPortionEntity(p.id, item.id, p.label, p.grams, p.sortOrder, p.isDefault) }
             })
-            val removedBuiltinIds = existing.keys.filter { it !in incomingIds && existing[it]?.food?.isBuiltin == true }
-            if (removedBuiltinIds.isNotEmpty()) db.foodDao().archiveBuiltins(removedBuiltinIds, now)
+            val removedBuiltinIds = existingRows.values
+                .filter { it.isBuiltin && it.id !in incomingIds }
+                .map { it.id }
+            if (removedBuiltinIds.isNotEmpty()) db.foodDao().deleteItems(removedBuiltinIds)
             metaDao.put(MetaEntity(SEED_VERSION_KEY, manifest.version))
             metaDao.put(MetaEntity("seed_food_sha256", manifest.sha256))
             metaDao.put(MetaEntity("seed_food_count", manifest.count.toString()))

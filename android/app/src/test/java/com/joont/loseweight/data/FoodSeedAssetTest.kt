@@ -20,18 +20,16 @@ class FoodSeedAssetTest {
     private val manifestFile = File(foodsFile.parentFile, "manifest.json")
 
     @Test
-    fun `新种子库仅保留基础食材与两百条AI估算菜品`() {
+    fun `新种子库仅保留两百条中餐西餐AI估算菜品`() {
         val manifest = Json.parseToJsonElement(manifestFile.readText()).jsonObject
         val root = Json.parseToJsonElement(foodsFile.readText()).jsonObject
         val items = root["items"]!!.jsonArray
         assertEquals(manifest["count"]!!.jsonPrimitive.int, items.size)
-        assertEquals(647, items.size)
+        assertEquals(200, items.size)
         val categories = items.groupingBy { it.jsonObject["category"]!!.jsonPrimitive.content }.eachCount()
-        assertEquals(447, categories.filterKeys { it != "CN_DISH" && it != "WEST_DISH" }.values.sum())
+        assertEquals(setOf("CN_DISH", "WEST_DISH"), categories.keys)
         assertEquals(100, categories["CN_DISH"])
         assertEquals(100, categories["WEST_DISH"])
-        assertEquals(null, categories["DISH"])
-        assertEquals(null, categories["COMBO"])
         items.filter { it.jsonObject["category"]!!.jsonPrimitive.content in setOf("CN_DISH", "WEST_DISH") }
             .forEach { item ->
                 assertEquals("ai_estimate", item.jsonObject["source"]!!.jsonPrimitive.content)
