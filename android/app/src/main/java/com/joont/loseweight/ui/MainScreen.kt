@@ -1946,7 +1946,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             onReview = onReview,
             onPlanDetail = { onSub(MeSub.PLAN) },
             onEditName = { editName = true },
-            onEditProfile = { editProfile = true },
             onRedoScreening = onRedoScreening,
         )
         Spacer(Modifier.height(14.dp))
@@ -1992,6 +1991,19 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     }
                 }
                 Spacer(Modifier.height(10.dp))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            MeCardHeader("档案与筛查")
+            if (profile != null) {
+                InfoLinkRow("调整身体档案", AppGlyph.SCALE, "更新身高、当前体重、目标与活动量") {
+                    editProfile = true
+                }
+                HairlineDivider()
+            }
+            InfoLinkRow("重新健康筛查", AppGlyph.SHIELD, "身体状态或用药情况变化时更新") {
+                onRedoScreening()
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -2503,7 +2515,6 @@ private fun MeRecordCard(
     onReview: () -> Unit,
     onPlanDetail: () -> Unit,
     onEditName: () -> Unit,
-    onEditProfile: () -> Unit,
     onRedoScreening: () -> Unit,
 ) {
     val profile = s.profile
@@ -2523,7 +2534,7 @@ private fun MeRecordCard(
         s.steps.forEach { if (it.epochDay in weekStart..todayEpoch) add(it.epochDay) }
     }.size
     val weekExerciseCount = s.exercises.count { it.loggedEpochDay in weekStart..todayEpoch }
-    SoftCard(Modifier.fillMaxWidth()) {
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Hero) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClick = onEditName)
@@ -2531,75 +2542,95 @@ private fun MeRecordCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Amber),
+                Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Amber),
                 contentAlignment = Alignment.Center,
             ) {
                 val initial = s.prefs.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
                 Text(initial, color = AmberInk, fontFamily = DisplayFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        s.prefs.displayName.ifBlank { "我的记录" },
-                        color = Ink, style = AppText.Title, fontFamily = DisplayFont, fontWeight = FontWeight.Medium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
+                Text(
+                    s.prefs.displayName.ifBlank { "我的记录" },
+                    color = Ink, style = AppText.Emphasis, fontFamily = DisplayFont, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     if (profile == null) "只记录，不生成减脂计划"
-                    else "${profile.ageYears} 岁 · ${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
+                    else "${profile.heightCm.toTrimmed()} cm · 目标 ${profile.currentWeightGoalKg.toTrimmed()} kg",
                     color = Muted, style = AppText.Caption,
                 )
             }
-            if (planWeek != null) {
-                Spacer(Modifier.width(4.dp))
-                TinyTag("第 $planWeek 周", AccentSoft, Amber)
-            }
+            Spacer(Modifier.width(6.dp))
+            AppIcon(AppGlyph.EDIT, Muted, Modifier.size(16.dp), 1.8.dp)
         }
         Spacer(Modifier.height(12.dp))
         if (plan != null && planDay != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                MeStat("计划", "$planDay", "/ 84 天", Modifier.weight(1f))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SurfaceSoft)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("当前体重", color = Muted, style = AppText.Caption)
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            latest?.let { "%.1f".format(Locale.US, it.weightKg) } ?: "—",
+                            color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 27.sp, fontWeight = FontWeight.Medium,
+                        )
+                        if (latest != null) {
+                            Text("kg", color = Muted, style = AppText.Caption, modifier = Modifier.padding(start = 3.dp, bottom = 3.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        when {
+                            goalProgress == null -> "目标 ${profile?.currentWeightGoalKg?.toTrimmed() ?: "未设置"} kg"
+                            goalProgress.isReached -> "体重目标已达成"
+                            else -> "距目标 ${"%.1f".format(Locale.US, goalProgress.remainingKg)} kg"
+                        },
+                        color = Muted,
+                        style = AppText.Caption,
+                        maxLines = 2,
+                    )
+                }
                 VerticalHairline()
-                MeStat("体重", latest?.let { "%.1f".format(Locale.US, it.weightKg) } ?: "–", "kg", Modifier.weight(1f))
-                VerticalHairline()
-                MeStat("本周记录", "$weekTrackedDays", "天", Modifier.weight(1f))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("本周记录", color = Muted, style = AppText.Caption)
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            "$weekTrackedDays",
+                            color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 27.sp, fontWeight = FontWeight.Medium,
+                        )
+                        Text("天", color = Muted, style = AppText.Caption, modifier = Modifier.padding(start = 3.dp, bottom = 3.dp))
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text("运动 $weekExerciseCount 次", color = Muted, style = AppText.Caption)
+                }
             }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Line)) {
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("12 周计划", color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(
+                    "第 ${planWeek ?: 1} 周 · 还剩 ${84 - planDay} 天",
+                    color = Muted,
+                    style = AppText.Caption,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Line)) {
                 Box(
                     Modifier.fillMaxWidth((planDay / 84f).coerceIn(0f, 1f)).fillMaxHeight()
                         .clip(RoundedCornerShape(50)).background(Amber),
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("还剩 ${84 - planDay} 天", color = Muted, style = AppText.Caption, modifier = Modifier.weight(1f))
-                Text(
-                    when {
-                        goalProgress == null -> "目标 ${profile?.currentWeightGoalKg?.toTrimmed() ?: "未设置"} kg"
-                        goalProgress.isReached -> "体重目标已达成"
-                        else -> "已减 ${"%.1f".format(Locale.US, goalProgress.lostKg)} · 还需 ${"%.1f".format(Locale.US, goalProgress.remainingKg)} kg"
-                    },
-                    color = Muted, style = AppText.Caption,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true, fillWidth = true)
                 CompactButton("本周回顾", onReview, Modifier.weight(1f), fillWidth = true)
-            }
-            var showMore by remember { mutableStateOf(false) }
-            TextButton(onClick = { showMore = !showMore }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showMore) "收起" else "更多设置", color = Muted, style = AppText.Label, fontWeight = FontWeight.Medium)
-            }
-            if (showMore) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
-                    CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
-                }
-                Spacer(Modifier.height(8.dp))
             }
         } else {
             SoftCard(
@@ -2615,13 +2646,6 @@ private fun MeRecordCard(
             }
             Spacer(Modifier.height(10.dp))
             PrimaryButton(if (profile == null) "重新筛查" else "开始本周回顾", if (profile == null) onRedoScreening else onReview)
-        }
-        if (profile != null && plan == null) {
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactButton("调整档案", onEditProfile, Modifier.weight(1f), fillWidth = true)
-                CompactButton("重新筛查", onRedoScreening, Modifier.weight(1f), fillWidth = true)
-            }
         }
     }
 }
@@ -2650,20 +2674,8 @@ private fun CompactGoalField(label: String, value: String, onValue: (String) -> 
 }
 
 @Composable
-private fun MeStat(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = Muted, style = AppText.Micro)
-        Spacer(Modifier.height(2.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
-            Text(unit, color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
-        }
-    }
-}
-
-@Composable
 private fun VerticalHairline() {
-    Box(Modifier.width(1.dp).height(28.dp).background(Line.copy(alpha = .7f)))
+    Box(Modifier.width(1.dp).height(44.dp).background(Line.copy(alpha = .7f)))
 }
 
 @Composable
