@@ -71,13 +71,13 @@ enum class AppGlyph {
  * 主页面与二级页面统一从这里取，避免各处零散写死小字号。
  */
 object AppText {
-    val Micro = TextStyle(fontSize = 10.5.sp, lineHeight = 13.sp)      // 单位、极小注记
-    val Caption = TextStyle(fontSize = 11.sp, lineHeight = 15.sp)      // 说明文字
-    val Label = TextStyle(fontSize = 11.5.sp, lineHeight = 16.sp)      // 标签、元信息
-    val Body = TextStyle(fontSize = 12.5.sp, lineHeight = 18.sp)       // 正文
-    val Subtitle = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp)   // 小标题、导航
+    val Micro = TextStyle(fontSize = 11.sp, lineHeight = 14.sp)        // 单位、极小注记
+    val Caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)      // 说明文字
+    val Label = TextStyle(fontSize = 12.sp, lineHeight = 17.sp)        // 标签、元信息
+    val Body = TextStyle(fontSize = 13.sp, lineHeight = 19.sp)         // 正文
+    val Subtitle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)     // 小标题、导航
     val Title = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)        // 区块标题
-    val Emphasis = TextStyle(fontSize = 16.5.sp, lineHeight = 22.sp)   // 强调数值
+    val Emphasis = TextStyle(fontSize = 17.sp, lineHeight = 23.sp)     // 强调数值
 }
 
 @Composable
@@ -428,9 +428,32 @@ fun BrandWordmark(modifier: Modifier = Modifier, size: Dp = 36.dp, pale: Boolean
 fun Modifier.softShadow(shape: RoundedCornerShape, elevation: Dp = 8.dp): Modifier =
     this.shadow(elevation = elevation, shape = shape, clip = false, ambientColor = CardShadow, spotColor = CardShadow)
 
-/** 二级页统一头部：圆底返回按钮 + 页面标题。各页只负责左右留白。 */
+/** 一级页面统一头部：页面标题、可选说明和轻量右侧操作。 */
 @Composable
-fun PageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun RootPageHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, color = Muted, style = AppText.Label)
+            }
+        }
+        action?.invoke()
+    }
+}
+
+/** 二级页面统一头部：48dp 圆形返回键 + 页面标题。 */
+@Composable
+fun DetailPageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink)
         Spacer(Modifier.width(12.dp))
@@ -438,13 +461,43 @@ fun PageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
+/** 引导流程统一头部：品牌/进度位 + 步骤标题与说明。 */
+@Composable
+fun FlowPageHeader(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            leading()
+            Spacer(Modifier.weight(1f))
+            trailing?.invoke()
+        }
+        Spacer(Modifier.height(26.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineLarge,
+            color = Ink,
+            fontSize = 30.sp,
+            lineHeight = 40.sp,
+            fontFamily = DisplayFont,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+        Spacer(Modifier.height(22.dp))
+    }
+}
+
 @Composable
 fun SoftCard(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    shape: RoundedCornerShape = AppShapes.Card,
     color: Color = Paper,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    contentPadding: PaddingValues = AppCardPadding.Standard,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var base = modifier.softShadow(shape).clip(shape).background(color).border(1.dp, Line, shape)
@@ -511,6 +564,18 @@ fun SecondaryButton(
 }
 
 @Composable
+fun DetailActionFooter(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Column(modifier.fillMaxWidth().padding(top = 20.dp)) {
+        PrimaryButton(text, onClick, enabled = enabled)
+    }
+}
+
+@Composable
 fun SelectPill(
     label: String,
     selected: Boolean,
@@ -526,15 +591,19 @@ fun SelectPill(
     val contentColor = if (selected) Amber else InkSoft
     Box(
         modifier
-            .defaultMinSize(minHeight = if (compact) 32.dp else Dimens.TouchMin)
-            .clip(shape)
-            .background(if (selected) AccentSoft else Paper)
-            .border(1.dp, if (selected) Amber.copy(alpha = .42f) else Line, shape)
-            .selectable(selected = selected, role = role, onClick = onClick)
-            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 4.dp else 10.dp),
+            .defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .selectable(selected = selected, role = role, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.height(if (compact) Dimens.CompactPillHeight else Dimens.TouchMin)
+                .clip(shape)
+                .background(if (selected) AccentSoft else Paper)
+                .border(1.dp, if (selected) Amber.copy(alpha = .42f) else Line, shape)
+                .padding(horizontal = if (compact) 10.dp else 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
             if (leadingGlyph != null) {
                 AppIcon(leadingGlyph, if (selected) Amber else leadingTint, Modifier.size(if (compact) 15.dp else 18.dp), isFilled = leadingFilled)
                 Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
@@ -564,9 +633,9 @@ fun CompactButton(
     val background = when { !enabled -> SurfaceSink; filled -> Amber.copy(alpha = .13f); else -> Paper }
     val contentColor = when { !enabled -> Faint; filled -> Amber; else -> InkSoft }
     val borderColor = when { !enabled -> Hairline; filled -> Amber.copy(alpha = .32f); else -> Line }
-    val pillHeight = if (compact) 32.dp else Dimens.CompactHeight
+    val pillHeight = if (compact) Dimens.CompactPillHeight else Dimens.CompactHeight
     Box(
-        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = if (compact) 32.dp else Dimens.TouchMin)
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
             .noRippleClickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -670,7 +739,7 @@ fun CompactField(
 ) {
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier.height(44.dp).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
+        modifier.height(Dimens.FieldHeight).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
@@ -703,7 +772,7 @@ fun CompactSearchField(
 ) {
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier.height(42.dp).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
+        modifier.height(Dimens.SearchHeight).clip(shape).background(Paper).border(1.dp, Line, shape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(AppGlyph.SEARCH, Muted, Modifier.size(16.dp), 1.8.dp)
@@ -724,7 +793,12 @@ fun CompactSearchField(
         )
         if (value.isNotEmpty()) {
             Spacer(Modifier.width(6.dp))
-            AppIcon(AppGlyph.CLOSE, Muted, Modifier.size(15.dp).clickable(role = Role.Button) { onValueChange("") }, 1.9.dp)
+            Box(
+                Modifier.size(Dimens.TouchMin).clickable(role = Role.Button) { onValueChange("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(AppGlyph.CLOSE, Muted, Modifier.size(15.dp), 1.9.dp)
+            }
         }
     }
 }

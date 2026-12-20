@@ -75,7 +75,7 @@ private fun DialogTitle(label: String, title: String) {
 private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     Button(
         onClick = onClick, enabled = enabled,
-        modifier = Modifier.heightIn(min = 40.dp),
+        modifier = Modifier.heightIn(min = Dimens.StandardActionHeight),
         shape = AppShapes.Control,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (danger) Danger else Amber, contentColor = if (danger) BgDeep else AmberInk,
@@ -88,7 +88,7 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
 @Composable
 private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp),
+        onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.StandardActionHeight),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
     ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
 }
@@ -300,7 +300,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.93f), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp) {
-                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -352,13 +352,18 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                             Box {
                                 val filterShape = RoundedCornerShape(10.dp)
                                 Box(
-                                    Modifier.size(42.dp).clip(filterShape)
-                                        .background(if (category != null) AccentSoft else Paper)
-                                        .border(1.dp, if (category != null) Amber.copy(alpha = .45f) else Line, filterShape)
+                                    Modifier.size(Dimens.TouchMin)
                                         .clickable(role = Role.Button) { categoryMenu = true },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    AppIcon(AppGlyph.FILTER, if (category != null) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
+                                    Box(
+                                        Modifier.size(42.dp).clip(filterShape)
+                                            .background(if (category != null) AccentSoft else Paper)
+                                            .border(1.dp, if (category != null) Amber.copy(alpha = .45f) else Line, filterShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        AppIcon(AppGlyph.FILTER, if (category != null) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
+                                    }
                                 }
                                 DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, containerColor = Paper) {
                                     DropdownMenuItem(
@@ -459,7 +464,7 @@ internal fun AddFoodDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDat
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val tone = toneForFood(chosen.food.name)
                                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
@@ -586,7 +591,7 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWe
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(.84f),
                 shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp,
             ) {
-                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
+                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,7 +612,7 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWe
                         PrimaryButton("关闭", onDismiss, trailingArrow = false)
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(15.dp)) {
+                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val tone = toneForFood(source.name)
                                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {

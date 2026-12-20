@@ -1,6 +1,7 @@
 package com.joont.loseweight.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +98,11 @@ object Dimens {
     val TouchMin = 48.dp
     val Icon = 24.dp
     val ButtonHeight = 52.dp
+    val StandardActionHeight = TouchMin
     val CompactHeight = 36.dp
+    val CompactPillHeight = 32.dp
+    val FieldHeight = TouchMin
+    val SearchHeight = TouchMin
     val ActionIcon = 20.dp
     val IconButton = 48.dp
     val FloatingNavHeight = 56.dp
@@ -113,8 +118,25 @@ object Dimens {
 object AppShapes {
     val Control = RoundedCornerShape(12.dp)
     val Compact = RoundedCornerShape(9.dp)
+    val Card = RoundedCornerShape(20.dp)
+    val CardInset = RoundedCornerShape(16.dp)
+    val CardCompact = RoundedCornerShape(14.dp)
     val FloatingNav = RoundedCornerShape(18.dp)
     val FloatingNavIndicator = RoundedCornerShape(12.dp)
+}
+
+object AppCardPadding {
+    val Hero = PaddingValues(18.dp)
+    val Standard = PaddingValues(16.dp)
+    val Group = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+    val Inset = PaddingValues(12.dp)
+}
+
+object AppSpacing {
+    val PageHorizontal = 20.dp
+    val FlowHorizontal = 22.dp
+    val Section = 12.dp
+    val DetailBottom = 24.dp
 }
 
 @Composable

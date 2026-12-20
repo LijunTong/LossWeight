@@ -84,7 +84,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            PageHeader("本周回顾", onClose, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
+            DetailPageHeader("本周回顾", onClose, Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = 8.dp))
             if (session == null || advice == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (s.reviewBusy) {
@@ -107,11 +107,11 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                 val copy = heroCopy(session, advice, selectedOffset > 0)
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 30.dp)) {
                     Box(
-                        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        Modifier.padding(horizontal = AppSpacing.PageHorizontal).fillMaxWidth().clip(RoundedCornerShape(20.dp))
                             .background(Brush.linearGradient(listOf(AccentSoft, SurfaceSoft))),
                     ) {
                         Box(Modifier.align(Alignment.TopEnd).offset(42.dp, (-58).dp).size(176.dp).clip(CircleShape).background(Amber.copy(alpha = .05f)))
-                        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 21.dp)) {
+                        Column(Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 22.dp, bottom = 21.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(copy.kicker, color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .7.sp, modifier = Modifier.weight(1f))
                                 val end = if (selectedOffset == 0) s.today else s.today.minusWeeks(selectedOffset.toLong())
@@ -126,7 +126,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                     }
 
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp),
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(0 to "本周", 1 to "上周", 2 to "2 周前", 3 to "3 周前").forEach { (offset, label) ->
@@ -153,7 +153,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                     val requiredProtein = ceil(statsEffective * if (selectedOffset == 0) 0.60 else 0.60).toInt()
                     Spacer(Modifier.height(12.dp))
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = AppSpacing.PageHorizontal),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ReviewStat(
@@ -174,7 +174,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                     }
 
                     SoftCard(
-                        Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
+                        Modifier.padding(horizontal = AppSpacing.PageHorizontal, vertical = 12.dp).fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 8.dp),
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +215,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         val proposal = advice.proposal
                         val cardShape = RoundedCornerShape(20.dp)
                         Column(
-                            Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(cardShape)
+                            Modifier.padding(horizontal = AppSpacing.PageHorizontal).fillMaxWidth().clip(cardShape)
                                 .background(Brush.linearGradient(listOf(AccentSoft.copy(alpha = .55f), Paper)))
                                 .padding(start = 17.dp, end = 17.dp, top = 17.dp, bottom = 17.dp),
                         ) {
@@ -272,7 +272,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         Spacer(Modifier.height(12.dp))
                         val positive = message.startsWith("已")
                         SoftCard(
-                            Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
+                            Modifier.padding(horizontal = AppSpacing.PageHorizontal).fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp), color = if (positive) SuccessSoft else WarmSoft, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
@@ -285,7 +285,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
 
                     if (selectedOffset == 0 && advice.code != RuleCode.TOO_EARLY && (session.status != "PROPOSED" || advice.proposal == null || session.recordId == null)) {
                         Spacer(Modifier.height(16.dp))
-                        PrimaryButton(if (session.status == "ACCEPTED" || session.status == "SKIPPED" || session.status == "MANUAL") "完成，回到今日" else "知道了", { onClose() }, modifier = Modifier.padding(horizontal = 20.dp))
+                        PrimaryButton(if (session.status == "ACCEPTED" || session.status == "SKIPPED" || session.status == "MANUAL") "完成，回到今日" else "知道了", { onClose() }, modifier = Modifier.padding(horizontal = AppSpacing.PageHorizontal))
                     }
                 }
             }

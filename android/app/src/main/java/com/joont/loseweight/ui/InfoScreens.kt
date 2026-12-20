@@ -42,6 +42,8 @@ import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.update.UpdateWorkState
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AmberInk
+import com.joont.loseweight.ui.theme.AppShapes
+import com.joont.loseweight.ui.theme.AppSpacing
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.Green700
 import com.joont.loseweight.ui.theme.Ink
@@ -94,15 +96,15 @@ fun InfoScreen(
             "隐私与权限" to "仅按需申请通知权限用于你主动开启的本地提醒和后台更新下载；经你授权后申请活动识别权限，仅在本机读取设备计步传感器估算当天步数，不上传；拒绝后仍可手动填写步数。检查更新需要网络权限，仅用于读取并在你确认后下载 GitHub 公开发布的安装包，下载完成后由你点按通知或按钮安装，不会上传健康数据。系统云备份与调试备份已关闭。",
         )
     }
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        PageHeader(doc.title, onBack)
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.PageHorizontal)) {
+        DetailPageHeader(doc.title, onBack)
         Spacer(Modifier.height(12.dp))
         if (doc == InfoDoc.ABOUT) {
             UpdateVersionCard(updateCheck, updateWork, onCheckUpdate, onDownloadUpdate, onCancelDownload, onInstallUpdate)
             Spacer(Modifier.height(10.dp))
         }
         sections.forEach { (heading, body) ->
-            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = AppShapes.CardInset) {
                 Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Spacer(Modifier.height(5.dp))
                 Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp)
@@ -123,7 +125,7 @@ private fun UpdateVersionCard(
 ) {
     val idle = !updateCheck.checking && updateCheck.release == null && !updateCheck.upToDate && !updateCheck.failed &&
         !updateWork.enqueued && updateWork.localPath == null
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Paper, contentPadding = PaddingValues(16.dp)) {
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("应用版本", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)

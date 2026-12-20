@@ -237,23 +237,19 @@ private fun OnboardingScaffold(
             )
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.FlowHorizontal)) {
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BrandMark()
-                    Spacer(Modifier.weight(1f))
-                    if (step != null) StepProgress(current = step, total = totalSteps, completed = completed)
-                }
-                Spacer(Modifier.height(26.dp))
-                Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink, fontSize = 30.sp, lineHeight = 40.sp, fontFamily = DisplayFont)
-                Spacer(Modifier.height(8.dp))
-                Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
-                Spacer(Modifier.height(22.dp))
+                FlowPageHeader(
+                    title = title,
+                    subtitle = subtitle,
+                    leading = { BrandMark() },
+                    trailing = step?.let { current -> { StepProgress(current = current, total = totalSteps, completed = completed) } },
+                )
                 content()
                 Spacer(Modifier.height(24.dp))
             }
             if (footer != null) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) { footer() }
+                Column(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.FlowHorizontal).padding(bottom = 16.dp)) { footer() }
             }
         }
     }
@@ -486,12 +482,17 @@ private fun AgeField(age: String, onAge: (String) -> Unit) {
 @Composable
 private fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape)
+        Modifier.size(Dimens.TouchMin)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (symbol == "+") "增加一岁" else "减少一岁" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
