@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
 import com.joont.loseweight.data.ai.AiRepository
 import com.joont.loseweight.domain.ai.AiChatMessage
-import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiContextBuilder
 import com.joont.loseweight.domain.ai.AiContextSnapshot
@@ -18,6 +17,8 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiResponseKind
+import com.joont.loseweight.domain.ai.AiStreamEvent
+import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.DishNutritionResolver
@@ -26,6 +27,8 @@ import com.joont.loseweight.domain.ai.AiRecordDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
@@ -53,6 +56,7 @@ data class AiUiState(
     val messages: List<AiChatEntry> = emptyList(),
     val input: String = "",
     val sending: Boolean = false,
+    val streamingReply: String = "",
     val error: String? = null,
     val lastActionMessage: String? = null,
 )
@@ -60,6 +64,7 @@ data class AiUiState(
 class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     private val _state = MutableStateFlow(AiUiState())
     val state: StateFlow<AiUiState> = _state
+    private var sendJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -239,6 +244,23 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch { repository.clearMessages() }
     }
 
+    fun loadChatModels() {
+        val state = _state.value
+        refreshModels(state.providerId, state.baseUrl, state.model, state.contextScope)
+    }
+
+    fun selectChatModel(model: String) {
+        if (model.isBlank()) return
+        val state = _state.value
+        viewModelScope.launch {
+            persistConfiguration(state.providerId, state.baseUrl, model, state.contextScope, null)
+        }
+    }
+
+    fun cancelStreaming() {
+        sendJob?.cancel()
+    }
+
     fun dismissBanner() = _state.update { it.copy(error = null, lastActionMessage = null) }
 
     fun send(contextInput: AiHealthContextInput) {
@@ -249,27 +271,60 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             _state.update { it.copy(error = "请先完成 AI 服务配置") }
             return
         }
-        _state.update { it.copy(input = "", sending = true, error = null, lastActionMessage = null) }
-        viewModelScope.launch {
-            repository.appendMessage("user", text)
-            val scope = if (state.contextScope == AiContextScope.DETAILED.name) AiContextScope.DETAILED else AiContextScope.STANDARD
-            val snapshot = AiContextBuilder.build(contextInput, scope)
-            val history = state.messages.takeLast(6).map {
-                AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text)
-            }
-            val messages = listOf(
-                AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
-            ) + history + AiChatMessage("user", text)
-            when (val result = repository.complete(messages)) {
-                is AiCompletionResult.Success -> {
-                    val parsed = AiEnvelopeParser.parse(result.content)
-                    val display = (parsed as? AiParseResult.Success)?.envelope?.text ?: result.content
-                    repository.appendMessage("assistant", display, result.content)
-                    _state.update { it.copy(sending = false, error = null) }
+        _state.update {
+            it.copy(input = "", sending = true, streamingReply = "", error = null, lastActionMessage = null)
+        }
+        sendJob = viewModelScope.launch {
+            try {
+                repository.appendMessage("user", text)
+                val scope = if (state.contextScope == AiContextScope.DETAILED.name) AiContextScope.DETAILED else AiContextScope.STANDARD
+                val snapshot = AiContextBuilder.build(contextInput, scope)
+                val history = state.messages.takeLast(6).map {
+                    AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text)
                 }
-                is AiCompletionResult.Failure -> _state.update {
-                    it.copy(sending = false, input = text, error = messageFor(result.kind))
+                val messages = listOf(
+                    AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
+                ) + history + AiChatMessage("user", text)
+                val extractor = AiStreamingTextExtractor()
+                var completedContent: String? = null
+                var failure: AiProvider.ErrorKind? = null
+                repository.stream(messages).collect { event ->
+                    when (event) {
+                        is AiStreamEvent.Delta -> {
+                            val visibleDelta = extractor.accept(event.text)
+                            if (visibleDelta.isNotEmpty()) {
+                                _state.update { it.copy(streamingReply = it.streamingReply + visibleDelta) }
+                            }
+                        }
+                        is AiStreamEvent.Completed -> completedContent = event.content
+                        is AiStreamEvent.Failure -> failure = event.kind
+                    }
                 }
+                val content = completedContent
+                if (content != null) {
+                    val parsed = AiEnvelopeParser.parse(content)
+                    val display = (parsed as? AiParseResult.Success)?.envelope?.text ?: content
+                    repository.appendMessage("assistant", display, content)
+                    _state.update { it.copy(sending = false, streamingReply = "", error = null) }
+                } else {
+                    val partial = _state.value.streamingReply
+                    if (partial.isNotBlank()) repository.appendMessage("assistant", partial)
+                    _state.update {
+                        it.copy(
+                            sending = false,
+                            streamingReply = "",
+                            input = if (partial.isBlank()) text else "",
+                            error = messageFor(failure ?: AiProvider.ErrorKind.INVALID_RESPONSE),
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                _state.update {
+                    it.copy(sending = false, streamingReply = "", lastActionMessage = "已停止生成", error = null)
+                }
+                throw e
+            } finally {
+                sendJob = null
             }
         }
     }

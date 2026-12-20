@@ -15,6 +15,12 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `普通回答兼容 content 字段`() {
+        val envelope = (AiEnvelopeParser.parse("""{"kind":"ANSWER","content":"兼容别名。"}""") as AiParseResult.Success).envelope
+        assertEquals("兼容别名。", envelope.text)
+    }
+
+    @Test
     fun `解析围栏 JSON 中的饮食草稿`() {
         val raw = """
             ```json

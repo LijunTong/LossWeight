@@ -22,6 +22,7 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
 import com.joont.loseweight.domain.ai.AiProviderPreset
+import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.ExerciseDraft
@@ -34,7 +35,9 @@ import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -127,6 +130,16 @@ class AiRepository(
         val prefs = settings.current()
         val key = keyVault.readKey() ?: return AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH)
         return provider.complete(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages)
+    }
+
+    fun stream(messages: List<AiChatMessage>): Flow<AiStreamEvent> = flow {
+        val prefs = settings.current()
+        val key = keyVault.readKey()
+        if (key == null) {
+            emit(AiStreamEvent.Failure(AiProvider.ErrorKind.AUTH))
+            return@flow
+        }
+        emitAll(provider.stream(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages))
     }
 
     suspend fun loadModels(): AiModelsResult {
@@ -323,7 +336,7 @@ class AiRepository(
     companion object {
         const val CONVERSATION_ID = "default"
         val SYSTEM_PROMPT = """
-你是「减肥」应用里的 AI 助手。只返回一个 JSON 对象，不要 Markdown。允许 kind:
+你是「减肥」应用里的 AI 助手。只返回一个 JSON 对象，不要 Markdown。顶层说明字段必须命名为 text，不要使用 content。允许 kind:
 ANSWER、CLARIFICATION、RECORD_DRAFTS、DISH_ESTIMATE、SAFETY_BOUNDARY。
 普通回答用 ANSWER；需要澄清用 CLARIFICATION，clarification 写一个问题。
 识别记录用 RECORD_DRAFTS，drafts 支持 FOOD/WEIGHT/WATER/EXERCISE。

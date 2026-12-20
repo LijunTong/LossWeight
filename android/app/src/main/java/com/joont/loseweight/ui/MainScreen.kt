@@ -97,6 +97,7 @@ import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.ui.theme.*
 import com.joont.loseweight.ui.ai.AiAssistantScreen
 import com.joont.loseweight.ui.ai.AiAssistantViewModel
+import com.joont.loseweight.ui.ai.AiMark
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -611,7 +612,14 @@ private fun GreetingHeader(name: String, today: LocalDate, onAi: () -> Unit) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        CompactButton("问 AI", onAi)
+        Box(
+            Modifier.size(48.dp).softShadow(CircleShape, 10.dp).clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onAi)
+                .semantics { contentDescription = "问 AI" },
+            contentAlignment = Alignment.Center,
+        ) {
+            AiMark(size = 40.dp, highlighted = true)
+        }
     }
 }
 

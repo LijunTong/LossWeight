@@ -6,10 +6,14 @@ import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.joont.loseweight.domain.ai.AiStreamEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -63,6 +67,103 @@ class OpenAiCompatibleProvider(
             }
         }
     }
+
+    override fun stream(
+        config: AiProviderConfig,
+        messages: List<AiChatMessage>,
+    ): Flow<AiStreamEvent> = flow {
+        val endpoint = endpoint(config.baseUrl, "/chat/completions")
+        if (endpoint == null || config.model.isBlank() || config.apiKey.isBlank()) {
+            emit(AiStreamEvent.Failure(AiProvider.ErrorKind.CONFIG))
+            return@flow
+        }
+        val payload = json.encodeToString(
+            ChatRequest(
+                model = config.model,
+                messages = messages.map { ChatMessageDto(it.role, it.content) },
+                temperature = 0.2,
+                stream = true,
+            ),
+        )
+        var connection: HttpURLConnection? = null
+        try {
+            currentCoroutineContext().ensureActive()
+            connection = endpoint.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = connectTimeoutMs
+            connection.readTimeout = readTimeoutMs
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("Accept", "text/event-stream")
+            connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            connection.setRequestProperty("User-Agent", "LossWeight-Android")
+            config.sessionId?.takeIf(String::isNotBlank)?.let { sessionId ->
+                connection.setRequestProperty("x-opencode-session", sessionId)
+            }
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            currentCoroutineContext().ensureActive()
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val errorBody = runCatching {
+                    connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { reader -> readLimited(reader, MAX_ERROR_CHARS) }
+                }.getOrNull()
+                emit(AiStreamEvent.Failure(errorKind(code, errorBody)))
+                return@flow
+            }
+            val contentType = connection.contentType.orEmpty()
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                if (contentType.contains("text/event-stream", ignoreCase = true)) {
+                    val content = StringBuilder()
+                    var responseModel = config.model
+                    var overflow = false
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val line = reader.readLine() ?: break
+                        val trimmed = line.trimStart()
+                        if (!trimmed.startsWith("data:")) continue
+                        val data = trimmed.removePrefix("data:").trim()
+                        if (data.isBlank()) continue
+                        if (data == "[DONE]") break
+                        val chunk = runCatching { json.decodeFromString<StreamChunkDto>(data) }.getOrNull() ?: continue
+                        responseModel = chunk.model?.takeIf(String::isNotBlank) ?: responseModel
+                        val piece = chunk.choices.firstOrNull()?.delta?.content.orEmpty()
+                        if (piece.isEmpty()) continue
+                        if (content.length + piece.length > MAX_RESPONSE_CHARS) {
+                            overflow = true
+                            break
+                        }
+                        content.append(piece)
+                        emit(AiStreamEvent.Delta(piece))
+                    }
+                    if (overflow || content.isBlank()) {
+                        emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                    } else {
+                        emit(AiStreamEvent.Completed(content.toString(), responseModel))
+                    }
+                } else {
+                    val rawText = readLimited(reader, MAX_RESPONSE_CHARS)
+                        ?: return@use emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                    val dto = runCatching { json.decodeFromString<ChatResponseDto>(rawText) }.getOrNull()
+                        ?: return@use emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                    val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                    if (content.isBlank()) {
+                        emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                    } else {
+                        val responseModel = dto.model?.takeIf(String::isNotBlank) ?: config.model
+                        emit(AiStreamEvent.Delta(content))
+                        emit(AiStreamEvent.Completed(content, responseModel))
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emit(AiStreamEvent.Failure(AiProvider.ErrorKind.NETWORK))
+        } finally {
+            connection?.disconnect()
+        }
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun test(config: AiProviderConfig): AiConnectionTestResult =
         when (
@@ -165,6 +266,7 @@ class OpenAiCompatibleProvider(
         val model: String,
         val messages: List<ChatMessageDto>,
         val temperature: Double,
+        val stream: Boolean? = null,
     )
     @Serializable private data class ChatResponseDto(
         val model: String? = null,
@@ -172,6 +274,12 @@ class OpenAiCompatibleProvider(
     )
     @Serializable private data class ChoiceDto(val message: MessageDto? = null)
     @Serializable private data class MessageDto(val content: String? = null)
+    @Serializable private data class StreamChunkDto(
+        val model: String? = null,
+        val choices: List<StreamChoiceDto> = emptyList(),
+    )
+    @Serializable private data class StreamChoiceDto(val delta: StreamDeltaDto? = null)
+    @Serializable private data class StreamDeltaDto(val content: String? = null)
 
     private companion object {
         const val MAX_RESPONSE_CHARS = 1_000_000

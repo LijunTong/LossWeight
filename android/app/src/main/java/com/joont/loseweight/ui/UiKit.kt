@@ -62,7 +62,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class AppGlyph {
-    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEARCH, DROP, SCALE,
+    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, OPEN_EXTERNAL, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
 }
@@ -128,6 +128,27 @@ fun AppIcon(
                 }
                 line(.17f, .83f, .65f, .34f)
             }
+            AppGlyph.AI -> {
+                val main = Path().apply {
+                    moveTo(w * .42f, h * .06f)
+                    cubicTo(w * .45f, h * .30f, w * .55f, h * .40f, w * .84f, h * .45f)
+                    cubicTo(w * .55f, h * .50f, w * .45f, h * .60f, w * .42f, h * .88f)
+                    cubicTo(w * .39f, h * .60f, w * .29f, h * .50f, w * .06f, h * .45f)
+                    cubicTo(w * .29f, h * .40f, w * .39f, h * .30f, w * .42f, h * .06f)
+                    close()
+                }
+                if (isFilled) drawPath(main, tint) else drawPath(main, tint, style = stroke)
+                val small = Path().apply {
+                    moveTo(w * .78f, h * .10f)
+                    cubicTo(w * .80f, h * .18f, w * .83f, h * .21f, w * .90f, h * .23f)
+                    cubicTo(w * .83f, h * .25f, w * .80f, h * .28f, w * .78f, h * .36f)
+                    cubicTo(w * .76f, h * .28f, w * .73f, h * .25f, w * .66f, h * .23f)
+                    cubicTo(w * .73f, h * .21f, w * .76f, h * .18f, w * .78f, h * .10f)
+                    close()
+                }
+                drawPath(small, tint)
+                drawCircle(tint, w * .07f, at(.78f, .78f))
+            }
             AppGlyph.PLUS -> { line(.5f, .18f, .5f, .82f); line(.18f, .5f, .82f, .5f) }
             AppGlyph.ARROW_RIGHT -> {
                 line(.16f, .5f, .84f, .5f)
@@ -142,6 +163,13 @@ fun AppIcon(
             }
             AppGlyph.CHEVRON_DOWN -> {
                 path { moveTo(w * .22f, h * .38f); lineTo(w * .5f, h * .64f); lineTo(w * .78f, h * .38f) }
+            }
+            AppGlyph.SEND -> {
+                line(.5f, .84f, .5f, .18f)
+                path { moveTo(w * .27f, h * .41f); lineTo(w * .5f, h * .18f); lineTo(w * .73f, h * .41f) }
+            }
+            AppGlyph.STOP -> {
+                drawRoundRect(tint, at(.25f, .25f), Size(w * .5f, h * .5f), CornerRadius(w * .12f))
             }
             AppGlyph.SEARCH -> {
                 drawCircle(tint, w * .25f, at(.43f, .43f), style = stroke)

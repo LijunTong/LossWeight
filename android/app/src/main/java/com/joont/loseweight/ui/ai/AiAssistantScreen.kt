@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -29,6 +30,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,14 +66,11 @@ import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
-import com.joont.loseweight.ui.DetailPageHeader
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
-import com.joont.loseweight.ui.theme.AppCardPadding
-import com.joont.loseweight.ui.theme.AppShapes
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.Dimens
 import com.joont.loseweight.ui.theme.Danger
@@ -135,11 +134,10 @@ private fun AiSetupContent(
     val hasUsableKey = key.isNotBlank() || (state.hasKey && !receiverChanged)
     val availableModels = if (receiverChanged) emptyList() else state.models
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-            .padding(horizontal = 20.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
     ) {
-        DetailPageHeader("AI 助手", onBack)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        AiChatTopBar(onBack = onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
@@ -395,26 +393,14 @@ private fun AiChatContent(
 ) {
     val contextInput = rememberAiContext(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
-    val providerName = AiProviderPreset.fromId(state.providerId)?.displayName ?: "自定义"
-    val includedContext = if (state.contextScope == AiContextScope.DETAILED.name) {
-        "目标、体重、今日摄入、近 14 天汇总"
-    } else {
-        "目标、体重、今日摄入"
+    val listState = rememberLazyListState()
+    val streamItemVisible = state.sending
+    val lastItemIndex = state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
+    LaunchedEffect(state.messages.size, streamItemVisible, state.streamingReply.length) {
+        if (lastItemIndex >= 0) listState.scrollToItem(lastItemIndex)
     }
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { DetailPageHeader("AI 助手", onBack) }
-            CompactButton("设置", onEditConfig)
-        }
-        Text(
-            "发送给 $providerName · ${state.model} · 本机摘要：$includedContext",
-            color = Muted,
-            style = AppText.Caption,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-        )
-        if (state.sending) {
-            Text("正在思考…", color = Amber, style = AppText.Label, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
-        }
+        AiChatTopBar(onBack, onEditConfig)
         state.error?.let {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(it, color = Danger, style = AppText.Caption, modifier = Modifier.weight(1f))
@@ -422,67 +408,52 @@ private fun AiChatContent(
             }
         }
         state.lastActionMessage?.let {
-            Text(it, color = Success, style = AppText.Body, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+            Text(it, color = Success, style = AppText.Caption, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (state.messages.isEmpty()) {
-                item {
-                    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Standard) {
-                        Text("可以和 AI 说", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        listOf(
-                            "总结我最近 7 天",
-                            "下一顿怎么吃",
-                            "中午吃了一碗炸酱面、一个煎蛋",
-                            "我今天 62.1 kg",
-                        ).forEach { suggestion ->
-                            Text(
-                                "· $suggestion",
-                                color = InkSoft,
-                                style = AppText.Body,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            if (state.messages.isEmpty() && !state.sending) {
+                AiEmptyState()
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(state.messages, key = { it.id }) { entry ->
+                        if (entry.role == "user") {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
+                                Box(
+                                    Modifier.fillMaxWidth(.84f).clip(shape).background(AccentSoft)
+                                        .border(1.dp, Amber.copy(alpha = .16f), shape)
+                                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                                ) {
+                                    Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                }
+                            }
+                        } else {
+                            AiAssistantCard(entry, s, foodSnapshots, vm)
                         }
                     }
-                }
-            }
-            items(state.messages, key = { it.id }) { entry ->
-                if (entry.role == "user") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        SoftCard(
-                            Modifier.fillMaxWidth(.82f),
-                            shape = RoundedCornerShape(16.dp),
-                            color = AccentSoft,
-                            contentPadding = PaddingValues(12.dp),
-                        ) { Text(entry.text, color = Ink, style = AppText.Body) }
+                    if (streamItemVisible) {
+                        item(key = "streaming") { AiStreamingCard(state.streamingReply) }
                     }
-                } else {
-                    AiAssistantCard(entry, s, foodSnapshots, vm)
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CompactField(
-                "和 AI 说说",
-                state.input,
-                vm::updateInput,
-                Modifier.weight(1f),
-                placeholder = "比如：午饭吃了一碗炸酱面",
-            )
-            CompactButton(
-                if (state.sending) "等待" else "发送",
-                { vm.send(contextInput) },
-                enabled = !state.sending && state.input.isNotBlank(),
-            )
-        }
+        AiComposer(
+            input = state.input,
+            onInputChange = vm::updateInput,
+            sending = state.sending,
+            onSend = { vm.send(contextInput) },
+            onStop = vm::cancelStreaming,
+            model = state.model,
+            models = state.models,
+            loadingModels = state.loadingModels,
+            onLoadModels = vm::loadChatModels,
+            onSelectModel = vm::selectChatModel,
+        )
     }
 }
 
@@ -493,10 +464,14 @@ private fun AiAssistantCard(
     foods: List<LocalFoodSnapshot>,
     vm: AiAssistantViewModel,
 ) {
-    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Standard) {
-        Text(entry.text, color = Ink, style = AppText.Body)
-        val envelope = entry.envelope ?: return@SoftCard
-        when (envelope.kind) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        AiMark(size = 28.dp)
+        Spacer(Modifier.width(8.dp))
+        val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+        SoftCard(Modifier.weight(1f), shape = shape, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
+            Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+            val envelope = entry.envelope ?: return@SoftCard
+            when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {
                 Spacer(Modifier.height(10.dp))
                 envelope.drafts.forEach { draft ->
@@ -561,6 +536,7 @@ private fun AiAssistantCard(
                 }
             }
             else -> Unit
+            }
         }
     }
 }

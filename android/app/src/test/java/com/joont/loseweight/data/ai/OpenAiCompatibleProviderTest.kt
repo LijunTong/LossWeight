@@ -6,7 +6,9 @@ import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,6 +25,7 @@ class OpenAiCompatibleProviderTest {
     private var lastBody = ""
     private var lastSession = ""
     private var lastUserAgent = ""
+    private var streamBody: String? = null
 
     @Before
     fun setUp() {
@@ -81,6 +84,27 @@ class OpenAiCompatibleProviderTest {
         val success = result as AiCompletionResult.Success
         assertTrue(success.content.contains("ANSWER"))
         assertTrue(lastBody.contains("\"model\":\"model-a\""))
+    }
+
+    @Test
+    fun `流式聊天按 SSE 增量返回并最终完成`() = runBlocking {
+        streamBody = listOf(
+            """data: {"model":"model-a","choices":[{"delta":{"content":"你好"}}]}""",
+            """data: {"model":"model-a","choices":[{"delta":{"content":"，今天"}}]}""",
+            """data: {"model":"model-a","choices":[{"delta":{"content":"也要好好吃饭"}}]}""",
+            "data: [DONE]",
+            "",
+        ).joinToString("\n")
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+        assertEquals(
+            listOf("你好", "，今天", "也要好好吃饭"),
+            events.filterIsInstance<AiStreamEvent.Delta>().map { it.text },
+        )
+        assertEquals(
+            AiStreamEvent.Completed("你好，今天也要好好吃饭", "model-a"),
+            events.last(),
+        )
+        assertTrue(lastBody.contains("\"stream\":true"))
     }
 
     @Test
@@ -144,7 +168,9 @@ class OpenAiCompatibleProviderTest {
     private fun config() = AiProviderConfig("http://127.0.0.1:${server.address.port}/v1", "model-a", "test-key")
 
     private fun respond(exchange: com.sun.net.httpserver.HttpExchange) {
-        val bytes = body.toByteArray()
+        val response = streamBody ?: body
+        if (streamBody != null) exchange.responseHeaders.add("Content-Type", "text/event-stream; charset=utf-8")
+        val bytes = response.toByteArray()
         exchange.sendResponseHeaders(status, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }

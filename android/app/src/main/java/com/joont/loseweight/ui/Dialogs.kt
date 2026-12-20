@@ -437,6 +437,7 @@ internal fun AddFoodDialog(
                                             onDismiss()
                                             onAiEstimate("帮我估算这道菜：$dishName")
                                         },
+                                        leadingGlyph = AppGlyph.AI,
                                         fillWidth = true,
                                     )
                                 }

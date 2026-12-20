@@ -16,7 +16,7 @@ object AiEnvelopeParser {
             ?: return AiParseResult.Failure("AI 返回的不是有效 JSON")
         val kind = root.string("kind")?.toEnumOrNull<AiResponseKind>()
             ?: return AiParseResult.Failure("未知的 AI 返回类型")
-        val text = root.string("text")?.trim().orEmpty()
+        val text = (root.string("text") ?: root.string("content"))?.trim().orEmpty()
         if (text.isBlank()) return AiParseResult.Failure("AI 返回缺少说明文字")
         return when (kind) {
             AiResponseKind.ANSWER -> AiParseResult.Success(AiEnvelope(kind, text))

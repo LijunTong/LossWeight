@@ -1,5 +1,7 @@
 package com.joont.loseweight.domain.ai
 
+import kotlinx.coroutines.flow.Flow
+
 data class AiProviderConfig(
     val baseUrl: String,
     val model: String,
@@ -39,5 +41,6 @@ interface AiProvider {
 
     suspend fun listModels(config: AiProviderConfig): AiModelsResult
     suspend fun complete(config: AiProviderConfig, messages: List<AiChatMessage>): AiCompletionResult
+    fun stream(config: AiProviderConfig, messages: List<AiChatMessage>): Flow<AiStreamEvent>
     suspend fun test(config: AiProviderConfig): AiConnectionTestResult
 }

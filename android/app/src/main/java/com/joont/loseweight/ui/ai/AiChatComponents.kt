@@ -1,0 +1,323 @@
+package com.joont.loseweight.ui.ai
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.joont.loseweight.ui.AppGlyph
+import com.joont.loseweight.ui.AppIcon
+import com.joont.loseweight.ui.AppText
+import com.joont.loseweight.ui.IconCircleButton
+import com.joont.loseweight.ui.softShadow
+import com.joont.loseweight.ui.theme.AccentSoft
+import com.joont.loseweight.ui.theme.Amber
+import com.joont.loseweight.ui.theme.AmberInk
+import com.joont.loseweight.ui.theme.DisplayFont
+import com.joont.loseweight.ui.theme.Faint
+import com.joont.loseweight.ui.theme.Ink
+import com.joont.loseweight.ui.theme.InkSoft
+import com.joont.loseweight.ui.theme.Line
+import com.joont.loseweight.ui.theme.Muted
+import com.joont.loseweight.ui.theme.Paper
+import com.joont.loseweight.ui.theme.SurfaceSink
+
+@Composable
+internal fun AiChatTopBar(
+    onBack: () -> Unit,
+    onSettings: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink, size = 44.dp)
+        Spacer(Modifier.width(10.dp))
+        AiMark(size = 30.dp)
+        Spacer(Modifier.width(9.dp))
+        Text("AI 助手", color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        if (onSettings != null) {
+            IconCircleButton(AppGlyph.DOTS, "AI 设置", onSettings, background = Paper, tint = InkSoft, size = 44.dp)
+        }
+    }
+}
+
+@Composable
+internal fun AiEmptyState() {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AiMark(size = 64.dp)
+        Spacer(Modifier.height(18.dp))
+        Text("今天想聊点什么？", color = Ink, fontFamily = DisplayFont, fontSize = 23.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "吃饭、体重或最近进度，都可以直接告诉我。",
+            color = Muted,
+            style = AppText.Body,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+internal fun AiStreamingCard(text: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        AiMark(size = 28.dp)
+        Spacer(Modifier.width(8.dp))
+        val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+        Box(
+            Modifier.weight(1f).clip(shape).background(Paper).border(1.dp, Line, shape)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+        ) {
+            if (text.isBlank()) {
+                AiTypingDots()
+            } else {
+                Text(
+                    buildAnnotatedString {
+                        append(text)
+                        withStyle(SpanStyle(color = Amber)) { append(" ▍") }
+                    },
+                    color = Ink,
+                    style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiTypingDots() {
+    val transition = rememberInfiniteTransition(label = "aiTyping")
+    val alphaA by transition.animateFloat(
+        .25f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "aiDotA",
+    )
+    val alphaB by transition.animateFloat(
+        .25f, 1f, infiniteRepeatable(tween(620, delayMillis = 120), RepeatMode.Reverse), label = "aiDotB",
+    )
+    val alphaC by transition.animateFloat(
+        .25f, 1f, infiniteRepeatable(tween(620, delayMillis = 240), RepeatMode.Reverse), label = "aiDotC",
+    )
+    Row(Modifier.height(21.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf(alphaA, alphaB, alphaC).forEach { alpha ->
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Amber.copy(alpha = alpha)))
+        }
+    }
+}
+
+@Composable
+internal fun AiComposer(
+    input: String,
+    onInputChange: (String) -> Unit,
+    sending: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    model: String,
+    models: List<String>,
+    loadingModels: Boolean,
+    onLoadModels: () -> Unit,
+    onSelectModel: (String) -> Unit,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    val focusManager = LocalFocusManager.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
+            .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
+            .padding(start = 14.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        BasicTextField(
+            value = input,
+            onValueChange = onInputChange,
+            textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 21.sp),
+            cursorBrush = SolidColor(Amber),
+            maxLines = 4,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = {
+                if (!sending && input.isNotBlank()) {
+                    focusManager.clearFocus()
+                    onSend()
+                }
+            }),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp).padding(vertical = 13.dp),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (input.isEmpty()) Text("和 AI 说说…", color = Muted, style = AppText.Body.copy(fontSize = 14.sp))
+                    inner()
+                }
+            },
+        )
+        AiModelChip(
+            model = model,
+            models = models,
+            loading = loadingModels,
+            onLoadModels = onLoadModels,
+            onSelectModel = onSelectModel,
+        )
+        Spacer(Modifier.width(2.dp))
+        AiSendButton(
+            enabled = sending || input.isNotBlank(),
+            sending = sending,
+            onSend = onSend,
+            onStop = onStop,
+        )
+    }
+}
+
+@Composable
+private fun AiModelChip(
+    model: String,
+    models: List<String>,
+    loading: Boolean,
+    onLoadModels: () -> Unit,
+    onSelectModel: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    Box(Modifier.height(48.dp).widthIn(max = 112.dp)) {
+        Row(
+            Modifier.align(Alignment.Center).height(34.dp).clip(RoundedCornerShape(11.dp))
+                .background(AccentSoft).clickable(role = Role.Button) {
+                    expanded = true
+                    if (models.isEmpty() && !loading) onLoadModels()
+                }
+                .semantics { contentDescription = "选择模型，当前 ${compactModelLabel(model)}" }
+                .padding(start = 9.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (largeText) {
+                AppIcon(AppGlyph.AI, Amber, Modifier.size(16.dp), 1.8.dp, isFilled = true)
+                Spacer(Modifier.width(3.dp))
+            } else {
+                Text(
+                    compactModelLabel(model),
+                    color = Amber,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(2.dp))
+            }
+            AppIcon(AppGlyph.CHEVRON_DOWN, Amber, Modifier.size(13.dp), 1.8.dp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = Paper) {
+            if (models.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(if (loading) "正在加载…" else "加载模型列表", color = if (loading) Muted else Amber, style = AppText.Body) },
+                    enabled = !loading,
+                    onClick = {
+                        expanded = false
+                        onLoadModels()
+                    },
+                )
+            } else {
+                models.forEach { id ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(id, color = if (id == model) Amber else Ink, style = AppText.Body, modifier = Modifier.weight(1f))
+                                if (id == model) AppIcon(AppGlyph.CHECK, Amber, Modifier.size(16.dp), 2.dp)
+                            }
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelectModel(id)
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(if (loading) "正在刷新…" else "刷新模型列表", color = Muted, style = AppText.Caption) },
+                    enabled = !loading,
+                    onClick = {
+                        expanded = false
+                        onLoadModels()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiSendButton(
+    enabled: Boolean,
+    sending: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val active = enabled || sending
+    val background = if (active) Amber else SurfaceSink
+    val tint = if (active) AmberInk else Faint
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(background)
+            .clickable(enabled = active, role = Role.Button) {
+                if (sending) onStop() else onSend()
+            }
+            .semantics { contentDescription = if (sending) "停止生成" else "发送" },
+        contentAlignment = Alignment.Center,
+    ) {
+        AppIcon(
+            if (sending) AppGlyph.STOP else AppGlyph.SEND,
+            tint,
+            Modifier.size(20.dp),
+            2.15.dp,
+        )
+    }
+}
+
+internal fun compactModelLabel(model: String): String {
+    val name = model.substringAfterLast('/').substringAfterLast(':').trim()
+    return if (name.length <= 10) name else name.take(9) + "…"
+}
