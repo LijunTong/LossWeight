@@ -12,6 +12,8 @@ import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiModelCatalog
+import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
@@ -50,7 +52,7 @@ data class AiUiState(
     val contextScope: String = AiContextScope.STANDARD.name,
     val hasKey: Boolean = false,
     val consentFingerprint: String = "",
-    val models: List<String> = emptyList(),
+    val modelCatalog: AiModelCatalog = AiModelCatalog(),
     val loadingModels: Boolean = false,
     val testing: Boolean = false,
     val modelTestMessage: String? = null,
@@ -79,6 +81,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     },
                     baseUrl = config.baseUrl,
                     model = config.model,
+                    modelCatalog = config.modelCatalog,
                     contextScope = config.contextScope,
                     hasKey = config.hasKey,
                     consentFingerprint = config.consentFingerprint,
@@ -139,14 +142,16 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             }
             when (val result = repository.loadModels()) {
                 is AiModelsResult.Success -> {
-                    val selected = preferredModel(_state.value.model, result.models)
+                    val merged = AiModelCatalogRules.merge(result.models, _state.value.modelCatalog)
+                    repository.saveModelCatalog(merged)
+                    val selected = preferredModel(_state.value.model, merged.visible.map { it.id })
                     if (selected.isNotBlank()) {
                         persistConfiguration(providerId, baseUrl, selected, contextScope, null)
                     }
                     _state.update {
                         it.copy(
                             loadingModels = false,
-                            models = result.models,
+                            modelCatalog = merged,
                             model = selected.ifBlank { it.model },
                             error = null,
                         )
@@ -228,7 +233,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 contextScope = contextScope,
                 hasKey = repository.hasKey(),
                 consentFingerprint = fingerprint,
-                models = if (receiverChanged) emptyList() else it.models,
+                modelCatalog = if (receiverChanged) AiModelCatalog() else it.modelCatalog,
                 error = null,
                 modelTestMessage = null,
             )
@@ -238,7 +243,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun clearKey() {
         repository.clearKey()
-        _state.update { it.copy(hasKey = false, models = emptyList(), modelTestMessage = null) }
+        _state.update { it.copy(hasKey = false, modelCatalog = AiModelCatalog(), modelTestMessage = null) }
     }
 
     fun clearChat() {
@@ -256,6 +261,31 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             persistConfiguration(state.providerId, state.baseUrl, model, state.contextScope, null)
         }
+    }
+
+    fun renameModel(modelId: String, displayName: String) {
+        val updated = AiModelCatalogRules.rename(_state.value.modelCatalog, modelId, displayName)
+        _state.update { it.copy(modelCatalog = updated) }
+        viewModelScope.launch { repository.saveModelCatalog(updated) }
+    }
+
+    fun hideModel(modelId: String) {
+        val state = _state.value
+        val updated = AiModelCatalogRules.hide(state.modelCatalog, modelId)
+        val selected = if (state.model == modelId) updated.visible.firstOrNull()?.id.orEmpty() else state.model
+        _state.update { it.copy(modelCatalog = updated, model = selected) }
+        viewModelScope.launch {
+            repository.saveModelCatalog(updated)
+            if (selected != state.model) {
+                persistConfiguration(state.providerId, state.baseUrl, selected, state.contextScope, null)
+            }
+        }
+    }
+
+    fun restoreHiddenModels() {
+        val updated = AiModelCatalogRules.restoreHidden(_state.value.modelCatalog)
+        _state.update { it.copy(modelCatalog = updated) }
+        viewModelScope.launch { repository.saveModelCatalog(updated) }
     }
 
     fun cancelStreaming() {

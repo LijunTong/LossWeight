@@ -43,6 +43,7 @@ data class AppPreferences(
     val aiProvider: String = AiProviderPreset.CUSTOM.id,
     val aiBaseUrl: String = "",
     val aiModel: String = "",
+    val aiModelCatalogJson: String = "",
     val aiContextScope: String = AiContextScope.STANDARD.name,
     val aiConsentFingerprint: String = "",
 ) {
@@ -126,6 +127,7 @@ class SettingsStore(private val context: Context) {
         val aiProvider = stringPreferencesKey("ai_provider")
         val aiBaseUrl = stringPreferencesKey("ai_base_url")
         val aiModel = stringPreferencesKey("ai_model")
+        val aiModelCatalogJson = stringPreferencesKey("ai_model_catalog_json")
         val aiContextScope = stringPreferencesKey("ai_context_scope")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
         val aiSessionId = stringPreferencesKey("ai_session_id")
@@ -158,6 +160,7 @@ class SettingsStore(private val context: Context) {
                 aiProvider = AiProviderPreset.fromId(p[Keys.aiProvider])?.id ?: AiProviderPreset.CUSTOM.id,
                 aiBaseUrl = p[Keys.aiBaseUrl].orEmpty().take(500),
                 aiModel = p[Keys.aiModel].orEmpty().take(200),
+                aiModelCatalogJson = p[Keys.aiModelCatalogJson].orEmpty().take(100_000),
                 aiContextScope = sanitizeContextScope(p[Keys.aiContextScope]),
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
             )
@@ -206,6 +209,9 @@ class SettingsStore(private val context: Context) {
         it[Keys.aiContextScope] = sanitizeContextScope(contextScope)
         it[Keys.aiConsentFingerprint] = consentFingerprint.trim().take(200)
     }
+    suspend fun saveAiModelCatalog(value: String) = edit {
+        it[Keys.aiModelCatalogJson] = value.take(100_000)
+    }
     suspend fun replaceAll(value: AppPreferences) = edit {
         it.clear()
         it[Keys.displayName] = value.displayName.take(20)
@@ -230,6 +236,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.aiProvider] = AiProviderPreset.fromId(value.aiProvider)?.id ?: AiProviderPreset.CUSTOM.id
         it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
         it[Keys.aiModel] = value.aiModel.trim().take(200)
+        it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
         it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
         it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
     }

@@ -17,6 +17,7 @@ import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
+import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
@@ -54,6 +55,7 @@ data class AiConfigSnapshot(
     val providerId: String,
     val baseUrl: String,
     val model: String,
+    val modelCatalog: AiModelCatalog,
     val contextScope: String,
     val hasKey: Boolean,
     val consentFingerprint: String,
@@ -84,6 +86,7 @@ class AiRepository(
             providerId = prefs.aiProvider,
             baseUrl = prefs.aiBaseUrl,
             model = prefs.aiModel,
+            modelCatalog = AiModelCatalogStore.decode(prefs.aiModelCatalogJson),
             contextScope = prefs.aiContextScope,
             hasKey = keyVault.hasKey(),
             consentFingerprint = prefs.aiConsentFingerprint,
@@ -103,6 +106,9 @@ class AiRepository(
         contextScope: String,
         consentFingerprint: String,
     ) = settings.saveAiConfiguration(providerId, baseUrl, model, contextScope, consentFingerprint)
+
+    suspend fun saveModelCatalog(catalog: AiModelCatalog) =
+        settings.saveAiModelCatalog(AiModelCatalogStore.encode(catalog))
 
     suspend fun appendMessage(
         role: String,

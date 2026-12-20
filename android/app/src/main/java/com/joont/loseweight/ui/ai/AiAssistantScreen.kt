@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +51,8 @@ import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiModelCatalog
+import com.joont.loseweight.domain.ai.AiModelOption
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.ai.AiResponseKind
@@ -63,6 +66,7 @@ import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.ui.AppGlyph
+import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
@@ -132,11 +136,13 @@ private fun AiSetupContent(
     var scope by remember(state.contextScope) { mutableStateOf(state.contextScope) }
     var menu by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
+    var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
         baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
     val hasUsableKey = key.isNotBlank() || (state.hasKey && !receiverChanged)
-    val availableModels = if (receiverChanged) emptyList() else state.models
+    val availableCatalog = if (receiverChanged) AiModelCatalog() else state.modelCatalog
+    val availableModels = availableCatalog.visible
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
     ) {
@@ -270,6 +276,57 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
             }
+            if (availableCatalog.options.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "模型显示 · ${availableCatalog.visible.size}",
+                        color = InkSoft,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (availableCatalog.hiddenCount > 0) {
+                        CompactButton(
+                            "恢复已隐藏 ${availableCatalog.hiddenCount}",
+                            vm::restoreHiddenModels,
+                            compact = true,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("删除只影响本机显示，不会删除服务商账号里的模型。", color = Muted, style = AppText.Caption)
+                if (availableModels.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    SoftCard(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                    ) {
+                        availableModels.forEachIndexed { index, option ->
+                            AiManagedModelRow(
+                                option = option,
+                                selected = option.id == model,
+                                onSelect = {
+                                    model = option.id
+                                    vm.saveConfiguration(
+                                        providerId,
+                                        baseUrl,
+                                        option.id,
+                                        scope,
+                                        key.takeIf(String::isNotBlank),
+                                    )
+                                },
+                                onEdit = { editingModel = option },
+                                onDelete = { vm.hideModel(option.id) },
+                            )
+                            if (index != availableModels.lastIndex) {
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(12.dp))
             Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
@@ -324,13 +381,23 @@ private fun AiSetupContent(
             Spacer(Modifier.height(24.dp))
         }
     }
+    editingModel?.let { option ->
+        AiModelRenameDialog(
+            option = option,
+            onDismiss = { editingModel = null },
+            onSave = { name ->
+                vm.renameModel(option.id, name)
+                editingModel = null
+            },
+        )
+    }
 }
 
 @Composable
 private fun AiModelDropdownField(
     value: String,
     onValueChange: (String) -> Unit,
-    models: List<String>,
+    models: List<AiModelOption>,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onSelect: (String) -> Unit,
@@ -376,15 +443,89 @@ private fun AiModelDropdownField(
                     onClick = { onExpandedChange(false) },
                 )
             } else {
-                models.forEach { id ->
+                models.forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(id, color = if (id == value) Amber else Ink) },
-                        onClick = { onSelect(id) },
+                        text = {
+                            Column {
+                                Text(
+                                    option.label,
+                                    color = if (option.id == value) Amber else Ink,
+                                    style = AppText.Body,
+                                    fontWeight = if (option.id == value) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                                if (option.label != option.id) {
+                                    Text(option.id, color = Muted, style = AppText.Caption, maxLines = 1)
+                                }
+                            }
+                        },
+                        onClick = { onSelect(option.id) },
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AiManagedModelRow(
+    option: AiModelOption,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onSelect)
+            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selected) {
+                    AppIcon(AppGlyph.CHECK, Amber, Modifier.size(15.dp), 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    option.label,
+                    color = if (selected) Amber else Ink,
+                    style = AppText.Body,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+            if (option.label != option.id) {
+                Text(option.id, color = Muted, style = AppText.Caption, maxLines = 1)
+            }
+        }
+        IconActionButton(AppGlyph.EDIT, "修改 ${option.label} 的名称", onEdit)
+        IconActionButton(AppGlyph.TRASH, "从本机列表移除 ${option.label}", onDelete)
+    }
+}
+
+@Composable
+private fun AiModelRenameDialog(
+    option: AiModelOption,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var name by remember(option.id, option.displayName) { mutableStateOf(option.label) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Paper,
+        title = { Text("修改模型名称", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("模型 ID：${option.id}", color = Muted, style = AppText.Caption)
+                Spacer(Modifier.height(10.dp))
+                CompactField("名称", name, { name = it }, Modifier.fillMaxWidth(), placeholder = option.id)
+            }
+        },
+        confirmButton = {
+            CompactButton("保存名称", { onSave(name) }, filled = true)
+        },
+        dismissButton = {
+            CompactButton("取消", onDismiss)
+        },
+    )
 }
 
 @Composable
@@ -453,7 +594,7 @@ private fun AiChatContent(
             onSend = { vm.send(contextInput) },
             onStop = vm::cancelStreaming,
             model = state.model,
-            models = state.models,
+            models = state.modelCatalog.visible,
             loadingModels = state.loadingModels,
             onLoadModels = vm::loadChatModels,
             onSelectModel = vm::selectChatModel,

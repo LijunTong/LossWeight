@@ -113,3 +113,54 @@ data class AiContextSnapshot(
     val text: String,
     val included: List<String>,
 )
+
+data class AiModelOption(
+    val id: String,
+    val displayName: String = id,
+    val hidden: Boolean = false,
+) {
+    val label: String get() = displayName.trim().ifBlank { id }
+}
+
+data class AiModelCatalog(
+    val options: List<AiModelOption> = emptyList(),
+) {
+    val visible: List<AiModelOption> get() = options.filterNot { it.hidden }
+    val hiddenCount: Int get() = options.count { it.hidden }
+}
+
+object AiModelCatalogRules {
+    fun merge(fetchedIds: List<String>, current: AiModelCatalog): AiModelCatalog {
+        val existing = current.options.associateBy { it.id }
+        val ids = fetchedIds.map { it.trim().take(200) }
+            .filter(String::isNotBlank)
+            .distinct()
+            .take(500)
+        val fetchedSet = ids.toSet()
+        val fetched = ids.map { id ->
+            val old = existing[id]
+            AiModelOption(
+                id = id,
+                displayName = old?.displayName?.takeIf(String::isNotBlank) ?: id,
+                hidden = old?.hidden ?: false,
+            )
+        }
+        val retainedHidden = current.options.filter { it.hidden && it.id !in fetchedSet }
+        return AiModelCatalog(fetched + retainedHidden)
+    }
+
+    fun rename(catalog: AiModelCatalog, id: String, newName: String): AiModelCatalog {
+        val name = newName.trim().take(80).ifBlank { id }
+        return catalog.copy(options = catalog.options.map { option ->
+            if (option.id == id) option.copy(displayName = name) else option
+        })
+    }
+
+    fun hide(catalog: AiModelCatalog, id: String): AiModelCatalog =
+        catalog.copy(options = catalog.options.map { option ->
+            if (option.id == id) option.copy(hidden = true) else option
+        })
+
+    fun restoreHidden(catalog: AiModelCatalog): AiModelCatalog =
+        catalog.copy(options = catalog.options.map { it.copy(hidden = false) })
+}

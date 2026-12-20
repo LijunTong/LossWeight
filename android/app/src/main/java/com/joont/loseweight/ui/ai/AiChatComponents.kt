@@ -69,6 +69,7 @@ import com.joont.loseweight.ui.theme.Line
 import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.SurfaceSink
+import com.joont.loseweight.domain.ai.AiModelOption
 
 @Composable
 internal fun AiChatTopBar(
@@ -164,7 +165,7 @@ internal fun AiComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     model: String,
-    models: List<String>,
+    models: List<AiModelOption>,
     loadingModels: Boolean,
     onLoadModels: () -> Unit,
     onSelectModel: (String) -> Unit,
@@ -218,7 +219,7 @@ internal fun AiComposer(
 @Composable
 private fun AiModelChip(
     model: String,
-    models: List<String>,
+    models: List<AiModelOption>,
     loading: Boolean,
     onLoadModels: () -> Unit,
     onSelectModel: (String) -> Unit,
@@ -232,7 +233,7 @@ private fun AiModelChip(
                     expanded = true
                     if (models.isEmpty() && !loading) onLoadModels()
                 }
-                .semantics { contentDescription = "选择模型，当前 ${compactModelLabel(model)}" }
+                .semantics { contentDescription = "选择模型，当前 ${compactModelLabel(model, models)}" }
                 .padding(start = 9.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -241,7 +242,7 @@ private fun AiModelChip(
                 Spacer(Modifier.width(3.dp))
             } else {
                 Text(
-                    compactModelLabel(model),
+                    compactModelLabel(model, models),
                     color = Amber,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -263,17 +264,27 @@ private fun AiModelChip(
                     },
                 )
             } else {
-                models.forEach { id ->
+                models.forEach { option ->
                     DropdownMenuItem(
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(id, color = if (id == model) Amber else Ink, style = AppText.Body, modifier = Modifier.weight(1f))
-                                if (id == model) AppIcon(AppGlyph.CHECK, Amber, Modifier.size(16.dp), 2.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        option.label,
+                                        color = if (option.id == model) Amber else Ink,
+                                        style = AppText.Body,
+                                        fontWeight = if (option.id == model) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    if (option.label != option.id) {
+                                        Text(option.id, color = Muted, style = AppText.Caption, maxLines = 1)
+                                    }
+                                }
+                                if (option.id == model) AppIcon(AppGlyph.CHECK, Amber, Modifier.size(16.dp), 2.dp)
                             }
                         },
                         onClick = {
                             expanded = false
-                            onSelectModel(id)
+                            onSelectModel(option.id)
                         },
                     )
                 }
@@ -317,7 +328,10 @@ private fun AiSendButton(
     }
 }
 
-internal fun compactModelLabel(model: String): String {
-    val name = model.substringAfterLast('/').substringAfterLast(':').trim()
+internal fun compactModelLabel(model: String, options: List<AiModelOption> = emptyList()): String {
+    val option = options.firstOrNull { it.id == model }
+    val name = option?.label?.trim().orEmpty().ifBlank {
+        model.substringAfterLast('/').substringAfterLast(':').trim()
+    }
     return if (name.length <= 10) name else name.take(9) + "…"
 }
