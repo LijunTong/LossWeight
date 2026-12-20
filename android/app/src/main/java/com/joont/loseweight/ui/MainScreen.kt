@@ -111,10 +111,10 @@ import kotlin.math.roundToInt
 
 private val SlidingTabSpring = spring<Dp>(dampingRatio = 0.72f, stiffness = 340f)
 
-/** 下拉刷新的触发距离：Material3 默认 80.dp 太灵敏；240.dp 需明显下拉才触发，避免滑动误刷。 */
-private val RefreshThreshold = 240.dp
-/** 下拉进度达到该比例才显示进度圈，避免轻拉就出现"正在刷新"的观感。 */
-private const val RefreshIndicatorMinFraction = 0.5f
+/** 下拉刷新的触发距离：112.dp 高于系统默认 80.dp，同时比 240.dp 更容易触发。 */
+private val RefreshThreshold = 112.dp
+/** 下拉进度达到该比例才显示进度圈，避免轻拉就出现“正在刷新”的观感。 */
+private const val RefreshIndicatorMinFraction = 0.65f
 
 enum class MainTab(val label: String) {
     TODAY("今日"), RECORD("记录"), TREND("趋势"), ME("我的"),
@@ -2015,14 +2015,18 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             ThemeMode.DARK -> true
             else -> systemDark
         }
-        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Standard) {
+        SoftCard(
+            Modifier.fillMaxWidth(),
+            shape = AppShapes.Card,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
             MeCardHeader("外观")
             Text("显示模式", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             AppearanceModeSelector(s.prefs.themeMode) { vm.setThemeMode(it) }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             AppearancePaletteGrid(s.prefs.themePalette, previewDark) { vm.setThemePalette(it) }
         }
         Spacer(Modifier.height(14.dp))
@@ -2519,7 +2523,7 @@ private fun AppearanceModeSelector(selected: String, onSelect: (String) -> Unit)
     } else {
         val shape = RoundedCornerShape(14.dp)
         Row(
-            Modifier.fillMaxWidth().clip(shape).background(SurfaceSoft).padding(4.dp),
+            Modifier.fillMaxWidth().clip(shape).background(SurfaceSoft).padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             ThemeMode.all.forEach { mode ->
@@ -2554,28 +2558,35 @@ private fun AppearanceModeOption(
         label = "appearanceModeBackground",
     )
     Box(
-        modifier.heightIn(min = Dimens.TouchMin).clip(shape).background(background)
-            .border(1.dp, if (selected) Amber.copy(alpha = .4f) else if (grouped) Color.Transparent else Line, shape)
+        modifier.heightIn(min = Dimens.TouchMin)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 1.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            color = if (selected) Amber else InkSoft,
-            style = AppText.Label,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
+        Box(
+            Modifier.fillMaxWidth().height(if (grouped) 38.dp else 44.dp)
+                .clip(shape).background(background)
+                .border(1.dp, if (selected) Amber.copy(alpha = .4f) else if (grouped) Color.Transparent else Line, shape)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = if (selected) Amber else InkSoft,
+                style = AppText.Label,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
     }
 }
 
 @Composable
 private fun AppearancePaletteGrid(selected: String, dark: Boolean, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ThemePalette.all.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { palette ->
                     AppearancePaletteOption(
                         palette = palette,
@@ -2601,21 +2612,21 @@ private fun AppearancePaletteOption(
     val preview = lwColors(palette, dark)
     val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier.heightIn(min = 64.dp).clip(shape)
+        modifier.heightIn(min = 52.dp).clip(shape)
             .background(if (selected) AccentSoft else SurfaceSoft)
             .border(1.dp, if (selected) Amber.copy(alpha = .5f) else Line, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(34.dp).clip(CircleShape).background(preview.bg)
+            Modifier.size(30.dp).clip(CircleShape).background(preview.bg)
                 .border(1.dp, preview.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(16.dp).clip(CircleShape).background(preview.accent))
+            Box(Modifier.size(14.dp).clip(CircleShape).background(preview.accent))
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             ThemePalette.label(palette),
             color = if (selected) Ink else InkSoft,
@@ -2626,7 +2637,7 @@ private fun AppearancePaletteOption(
         )
         if (selected) {
             Spacer(Modifier.width(4.dp))
-            AppIcon(AppGlyph.CHECK, Amber, Modifier.size(15.dp), 2.1.dp)
+            AppIcon(AppGlyph.CHECK, Amber, Modifier.size(14.dp), 2.1.dp)
         }
     }
 }
