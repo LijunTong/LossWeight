@@ -1,6 +1,7 @@
 package com.joont.loseweight.ui.ai
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,12 +23,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,10 +36,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
@@ -60,6 +65,7 @@ import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
 import com.joont.loseweight.ui.DetailPageHeader
+import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.AccentSoft
@@ -87,13 +93,16 @@ fun AiAssistantScreen(
     val state by vm.state.collectAsState()
     var editingConfig by remember { mutableStateOf(state.baseUrl.isBlank() || state.model.isBlank() || !state.hasKey) }
     BackHandler(onBack = onBack)
-    LaunchedEffect(state.hasKey, state.baseUrl, state.model) {
-        if (state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()) editingConfig = false
-    }
     if (editingConfig || !state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
-        AiSetupContent(state, vm, onBack, onCancel = {
-            if (state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()) editingConfig = false else onBack()
-        })
+        AiSetupContent(
+            state,
+            vm,
+            onBack,
+            onSaved = { editingConfig = false },
+            onCancel = {
+                if (state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()) editingConfig = false else onBack()
+            },
+        )
     } else {
         AiChatContent(s, state, vm, onBack, onEditConfig = { editingConfig = true })
     }
@@ -104,6 +113,7 @@ private fun AiSetupContent(
     state: AiUiState,
     vm: AiAssistantViewModel,
     onBack: () -> Unit,
+    onSaved: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val initialProvider = remember(state.providerId, state.baseUrl) {
@@ -130,24 +140,25 @@ private fun AiSetupContent(
     ) {
         DetailPageHeader("AI 助手", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text("和 AI 一起记录", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "使用你自己的 OpenAI 兼容服务。Key 只在本机加密保存；对话和所选健康摘要会发送给下方显示的服务商与模型。",
-                color = Muted,
-                style = AppText.Body,
-            )
-            Spacer(Modifier.height(14.dp))
             Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
-                CompactButton(
-                    provider.displayName,
-                    { providerMenu = true },
-                    Modifier.fillMaxWidth(),
-                    filled = true,
-                    fillWidth = true,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactButton(
+                        provider.displayName,
+                        { providerMenu = true },
+                        Modifier.weight(1f),
+                        filled = true,
+                        fillWidth = true,
+                    )
+                    provider.keyUrl?.let { keyUrl ->
+                        IconActionButton(
+                            AppGlyph.OPEN_EXTERNAL,
+                            "打开 ${provider.displayName.substringBefore("（")} 获取 Key",
+                            { uriHandler.openUri(keyUrl) },
+                        )
+                    }
+                }
                 DropdownMenu(
                     expanded = providerMenu,
                     onDismissRequest = { providerMenu = false },
@@ -156,15 +167,12 @@ private fun AiSetupContent(
                     AiProviderPreset.selectable.forEach { option ->
                         DropdownMenuItem(
                             text = {
-                                Column {
-                                    Text(
-                                        option.displayName,
-                                        color = if (option == provider) Amber else Ink,
-                                        style = AppText.Body,
-                                        fontWeight = if (option == provider) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                    Text(option.description, color = Muted, style = AppText.Caption, maxLines = 2)
-                                }
+                                Text(
+                                    option.displayName,
+                                    color = if (option == provider) Amber else Ink,
+                                    style = AppText.Body,
+                                    fontWeight = if (option == provider) FontWeight.SemiBold else FontWeight.Normal,
+                                )
                             },
                             onClick = {
                                 if (providerId != option.id) {
@@ -178,21 +186,7 @@ private fun AiSetupContent(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(provider.description, color = Muted, style = AppText.Caption)
-            provider.usageNotice?.let { notice ->
-                Spacer(Modifier.height(6.dp))
-                Text(notice, color = Amber, style = AppText.Caption)
-            }
-            provider.keyUrl?.let { keyUrl ->
-                Spacer(Modifier.height(8.dp))
-                CompactButton(
-                    "打开 ${provider.displayName.substringBefore("（")} 获取 Key",
-                    { uriHandler.openUri(keyUrl) },
-                    fillWidth = true,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             CompactField(
                 "服务地址",
                 baseUrl,
@@ -223,24 +217,24 @@ private fun AiSetupContent(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(0.55f)) {
-                    CompactField("模型", model, { model = it }, Modifier.fillMaxWidth(), placeholder = "模型 ID")
-                }
-                CompactButton("选择模型", { menu = true }, Modifier.weight(0.45f), fillWidth = true)
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Paper) {
-                    if (availableModels.isEmpty()) {
-                        DropdownMenuItem(text = { Text("先获取模型列表", color = Muted) }, onClick = { menu = false })
-                    } else {
-                        availableModels.forEach { id ->
-                            DropdownMenuItem(
-                                text = { Text(id, color = if (id == model) Amber else Ink) },
-                                onClick = { model = id; menu = false },
-                            )
-                        }
-                    }
-                }
-            }
+            AiModelDropdownField(
+                value = model,
+                onValueChange = { model = it },
+                models = availableModels,
+                expanded = menu,
+                onExpandedChange = { menu = it },
+                onSelect = { selected ->
+                    model = selected
+                    menu = false
+                    vm.saveConfiguration(
+                        providerId,
+                        baseUrl,
+                        selected,
+                        scope,
+                        key.takeIf(String::isNotBlank),
+                    )
+                },
+            )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactButton(
@@ -276,12 +270,6 @@ private fun AiSetupContent(
             }
             Spacer(Modifier.height(12.dp))
             Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "这里不是选择接收方；接收方由上面的服务商和模型决定。筛查答案、自由备注、完整数据库和 API Key 永远不会发送。",
-                color = Muted,
-                style = AppText.Caption,
-            )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CompactButton(
@@ -299,12 +287,6 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "标准摘要包含计划、体重和今日摄入；近 14 天摘要再增加日均摄入、蛋白质与运动汇总。",
-                color = Muted,
-                style = AppText.Caption,
-            )
             state.modelTestMessage?.let { message ->
                 Spacer(Modifier.height(10.dp))
                 Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
@@ -323,18 +305,82 @@ private fun AiSetupContent(
                         model,
                         scope,
                         key.takeIf(String::isNotBlank),
+                        onSaved = onSaved,
                     )
                 },
                 enabled = baseUrl.startsWith("https://") && model.isNotBlank() && hasUsableKey,
                 trailingArrow = false,
             )
-            Spacer(Modifier.height(8.dp))
-            CompactButton("暂不使用，继续手动记录", onCancel, fillWidth = true)
+            if (!state.hasKey) {
+                Spacer(Modifier.height(8.dp))
+                CompactButton("暂不使用，继续手动记录", onCancel, fillWidth = true)
+            }
             if (state.hasKey) {
                 Spacer(Modifier.height(8.dp))
                 CompactButton("清除本机 API Key", { vm.clearKey() }, fillWidth = true)
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun AiModelDropdownField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    models: List<String>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().height(Dimens.FieldHeight).clip(shape).background(Paper)
+                .border(1.dp, Line, shape).padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("模型", color = Muted, style = AppText.Label, maxLines = 1)
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                textStyle = TextStyle(color = Ink, fontSize = 15.sp),
+                cursorBrush = SolidColor(Amber),
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text("模型 ID", color = Muted, style = AppText.Caption)
+                        inner()
+                    }
+                },
+            )
+            IconActionButton(
+                AppGlyph.CHEVRON_DOWN,
+                "展开模型列表",
+                { onExpandedChange(true) },
+                tint = Muted,
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            containerColor = Paper,
+        ) {
+            if (models.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("先获取模型列表", color = Muted) },
+                    onClick = { onExpandedChange(false) },
+                )
+            } else {
+                models.forEach { id ->
+                    DropdownMenuItem(
+                        text = { Text(id, color = if (id == value) Amber else Ink) },
+                        onClick = { onSelect(id) },
+                    )
+                }
+            }
         }
     }
 }

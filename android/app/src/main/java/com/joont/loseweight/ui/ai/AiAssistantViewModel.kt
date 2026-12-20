@@ -110,9 +110,10 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         model: String,
         contextScope: String,
         key: String? = null,
+        onSaved: () -> Unit = {},
     ) {
         viewModelScope.launch {
-            persistConfiguration(providerId, baseUrl, model, contextScope, key)
+            if (persistConfiguration(providerId, baseUrl, model, contextScope, key)) onSaved()
         }
     }
 
@@ -131,8 +132,19 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 return@launch
             }
             when (val result = repository.loadModels()) {
-                is AiModelsResult.Success -> _state.update {
-                    it.copy(loadingModels = false, models = result.models, error = null)
+                is AiModelsResult.Success -> {
+                    val selected = preferredModel(_state.value.model, result.models)
+                    if (selected.isNotBlank()) {
+                        persistConfiguration(providerId, baseUrl, selected, contextScope, null)
+                    }
+                    _state.update {
+                        it.copy(
+                            loadingModels = false,
+                            models = result.models,
+                            model = selected.ifBlank { it.model },
+                            error = null,
+                        )
+                    }
                 }
                 is AiModelsResult.Failure -> _state.update {
                     it.copy(loadingModels = false, error = messageFor(result.kind))
@@ -314,3 +326,6 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T = AiAssistantViewModel(repository) as T
     }
 }
+
+internal fun preferredModel(current: String, models: List<String>): String =
+    current.trim().takeIf { it in models } ?: models.firstOrNull().orEmpty()
