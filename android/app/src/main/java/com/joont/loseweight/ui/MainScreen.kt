@@ -25,9 +25,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -2007,30 +2009,21 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             }
         }
         Spacer(Modifier.height(14.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        val systemDark = isSystemInDarkTheme()
+        val previewDark = when (s.prefs.themeMode) {
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+            else -> systemDark
+        }
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Standard) {
             MeCardHeader("外观")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.all.forEach { mode ->
-                    SelectPill(
-                        ThemeMode.label(mode),
-                        s.prefs.themeMode == mode,
-                        onClick = { vm.setThemeMode(mode) },
-                        compact = true,
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemePalette.all.forEach { palette ->
-                    SelectPill(
-                        ThemePalette.label(palette),
-                        s.prefs.themePalette == palette,
-                        onClick = { vm.setThemePalette(palette) },
-                        compact = true,
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
+            Text("显示模式", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            AppearanceModeSelector(s.prefs.themeMode) { vm.setThemeMode(it) }
+            Spacer(Modifier.height(16.dp))
+            Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            AppearancePaletteGrid(s.prefs.themePalette, previewDark) { vm.setThemePalette(it) }
         }
         Spacer(Modifier.height(14.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
@@ -2504,6 +2497,136 @@ private fun MeCardHeader(title: String, action: String? = null, onAction: (() ->
                 Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onAction),
                 contentAlignment = Alignment.Center,
             ) { Text(action, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceModeSelector(selected: String, onSelect: (String) -> Unit) {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    if (largeText) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ThemeMode.all.forEach { mode ->
+                AppearanceModeOption(
+                    label = ThemeMode.label(mode),
+                    selected = selected == mode,
+                    onClick = { onSelect(mode) },
+                    modifier = Modifier.fillMaxWidth(),
+                    grouped = false,
+                )
+            }
+        }
+    } else {
+        val shape = RoundedCornerShape(14.dp)
+        Row(
+            Modifier.fillMaxWidth().clip(shape).background(SurfaceSoft).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ThemeMode.all.forEach { mode ->
+                AppearanceModeOption(
+                    label = ThemeMode.label(mode),
+                    selected = selected == mode,
+                    onClick = { onSelect(mode) },
+                    modifier = Modifier.weight(1f),
+                    grouped = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceModeOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    grouped: Boolean,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val background by animateColorAsState(
+        when {
+            selected -> AccentSoft
+            grouped -> Color.Transparent
+            else -> SurfaceSoft
+        },
+        tween(180),
+        label = "appearanceModeBackground",
+    )
+    Box(
+        modifier.heightIn(min = Dimens.TouchMin).clip(shape).background(background)
+            .border(1.dp, if (selected) Amber.copy(alpha = .4f) else if (grouped) Color.Transparent else Line, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = if (selected) Amber else InkSoft,
+            style = AppText.Label,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}
+
+@Composable
+private fun AppearancePaletteGrid(selected: String, dark: Boolean, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemePalette.all.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { palette ->
+                    AppearancePaletteOption(
+                        palette = palette,
+                        selected = selected == palette,
+                        dark = dark,
+                        onClick = { onSelect(palette) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearancePaletteOption(
+    palette: String,
+    selected: Boolean,
+    dark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val preview = lwColors(palette, dark)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.heightIn(min = 64.dp).clip(shape)
+            .background(if (selected) AccentSoft else SurfaceSoft)
+            .border(1.dp, if (selected) Amber.copy(alpha = .5f) else Line, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp).clip(CircleShape).background(preview.bg)
+                .border(1.dp, preview.line, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(16.dp).clip(CircleShape).background(preview.accent))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            ThemePalette.label(palette),
+            color = if (selected) Ink else InkSoft,
+            style = AppText.Label,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+            maxLines = 2,
+        )
+        if (selected) {
+            Spacer(Modifier.width(4.dp))
+            AppIcon(AppGlyph.CHECK, Amber, Modifier.size(15.dp), 2.1.dp)
         }
     }
 }
