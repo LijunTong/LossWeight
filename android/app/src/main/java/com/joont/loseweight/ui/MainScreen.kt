@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -85,6 +87,7 @@ import com.joont.loseweight.data.ThemePalette
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.PlanEntity
+import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
@@ -106,8 +109,6 @@ import java.util.Locale
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -366,7 +367,7 @@ fun MainScreen(
                             when (currentTab) {
                                 MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true }, onAi = { showAi = true })
                                 MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                                MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete, onRecord = { tab = MainTab.RECORD })
+                                MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                                 MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
                             }
                         }
@@ -1355,39 +1356,34 @@ private fun RecordScreen(
             } else {
                 exercises.forEachIndexed { index, e ->
                     key(e.id) {
-                        SwipeRevealDeleteRow(
-                            onDelete = { onDeleteExercise(e.id) },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !managingExercise,
+                        Row(
+                            Modifier.fillMaxWidth().clickable(enabled = !managingExercise) { onEditExercise(e.id) }.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().clickable(enabled = !managingExercise) { onEditExercise(e.id) }.padding(vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
-                                    Text(e.nameSnapshot.take(1), color = Amber, style = AppText.Label, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(9.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
-                                    Text("${e.durationMin} 分钟", color = Muted, style = AppText.Caption)
-                                }
-                                if (!managingExercise) Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
-                                if (managingExercise) {
-                                    LedgerAction("编辑", InkSoft) { onEditExercise(e.id) }
-                                    Spacer(Modifier.width(4.dp))
-                                    LedgerAction("删除", Danger, filled = true) { onDeleteExercise(e.id) }
-                                }
+                            Box(Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
+                                Text(e.nameSnapshot.take(1), color = Amber, style = AppText.Label, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
+                                Text("${e.durationMin} 分钟", color = Muted, style = AppText.Caption)
+                            }
+                            if (!managingExercise) Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
+                            if (managingExercise) {
+                                LedgerAction("编辑", InkSoft) { onEditExercise(e.id) }
+                                Spacer(Modifier.width(4.dp))
+                                LedgerAction("删除", Danger, filled = true) { onDeleteExercise(e.id) }
                             }
                         }
                     }
                     if (index != exercises.lastIndex) HairlineDivider()
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            Text("消耗仅作估算，不回补预算。", color = Muted, style = AppText.Caption)
-            Spacer(Modifier.height(2.dp))
+            if (exercises.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("消耗仅作估算，不回补预算。", color = Muted, style = AppText.Caption)
+                Spacer(Modifier.height(8.dp))
+            }
         }
         Spacer(Modifier.height(20.dp))
     }
@@ -1400,7 +1396,6 @@ private fun TrendScreen(
     onEditBodyDate: (LocalDate) -> Unit,
     onDeleteWeight: (String) -> Unit,
     onDeleteWaist: (String) -> Unit,
-    onRecord: () -> Unit,
 ) {
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var managingRecords by rememberSaveable { mutableStateOf(false) }
@@ -1467,7 +1462,7 @@ private fun TrendScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().padding(start = 37.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val accent = Amber
                 val dot = ApricotStrong
                 Canvas(Modifier.width(12.dp).height(7.dp)) {
@@ -1565,76 +1560,79 @@ private fun TrendScreen(
             }
         }
         Spacer(Modifier.height(6.dp))
-        val weightByDay = s.weights.associateBy { it.epochDay }
-        val waistByDay = s.waist.associateBy { it.epochDay }
-        val sortedWeights = s.weights.sortedBy { it.epochDay }
-        val previousWeightByDay = sortedWeights.mapIndexed { index, entry -> entry.epochDay to sortedWeights.getOrNull(index - 1) }.toMap()
-        val recordDays = (weightByDay.keys + waistByDay.keys).sortedDescending()
-        val visibleDays = if (showAllRecords) recordDays else recordDays.take(10)
-        if (recordDays.isEmpty()) {
-            InfoCard("还没有身体记录", "点右上角 + 可一起记下体重和腰围。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
+        val bodyRecords = remember(s.weights, s.waist) {
+            buildList<BodyRecordItem> {
+                s.weights.forEach { add(BodyRecordItem.Weight(it)) }
+                s.waist.forEach { add(BodyRecordItem.Waist(it)) }
+            }.sortedWith(
+                compareByDescending<BodyRecordItem> { it.epochDay }
+                    .thenBy { if (it is BodyRecordItem.Weight) 0 else 1 },
+            )
+        }
+        val visibleRecords = if (showAllRecords) bodyRecords else bodyRecords.take(10)
+        if (bodyRecords.isEmpty()) {
+            InfoCard("还没有身体记录", "点右上角体重图标可一起记下体重和腰围。每周 1–3 次、相近条件下的读数，比每天盯着数字更有参考意义。")
         } else {
             SoftCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
                 contentPadding = PaddingValues(0.dp),
             ) {
-                visibleDays.forEachIndexed { index, day ->
-                    key(day) {
-                        val w = weightByDay[day]
-                        val waist = waistByDay[day]
-                        val actions = buildList {
-                            add(SwipeRevealAction("编辑", { onEditBodyDate(LocalDate.ofEpochDay(day)) }, danger = false))
-                            if (w != null) add(SwipeRevealAction("删体重", { onDeleteWeight(w.id) }))
-                            if (waist != null) add(SwipeRevealAction("删腰围", { onDeleteWaist(waist.id) }))
-                        }
-                        SwipeRevealDeleteRow(
-                            onDelete = {
-                                if (w != null) onDeleteWeight(w.id) else if (waist != null) onDeleteWaist(waist.id)
-                            },
-                            shape = RoundedCornerShape(0.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                            containerColor = Color.Transparent,
-                            elevated = false,
-                            enabled = !managingRecords,
-                            inlineActions = managingRecords,
-                            revealActions = actions,
+                visibleRecords.forEachIndexed { index, record ->
+                    key(record.id) {
+                        val date = LocalDate.ofEpochDay(record.epochDay)
+                        val isWeight = record is BodyRecordItem.Weight
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            AppIcon(AppGlyph.SCALE, if (isWeight) Amber else MistInk, Modifier.size(24.dp), 1.8.dp)
+                            Spacer(Modifier.width(10.dp))
+                            when (record) {
+                                is BodyRecordItem.Weight -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "%.1f".format(Locale.US, record.entry.weightKg),
+                                        color = Ink,
+                                        fontFamily = UiFont,
+                                        style = AppText.Emphasis.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text("kg", color = Muted, style = AppText.Caption, modifier = Modifier.padding(start = 3.dp))
+                                }
+                                is BodyRecordItem.Waist -> Text(
+                                    "腰围 ${trimOneDecimal(record.entry.waistCm)} cm",
+                                    color = MistInk,
+                                    fontFamily = UiFont,
+                                    style = AppText.Emphasis.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (managingRecords) {
+                                LedgerAction("编辑", InkSoft) { onEditBodyDate(date) }
+                                Spacer(Modifier.width(4.dp))
+                                LedgerAction("删除", Danger, filled = true) {
+                                    when (record) {
+                                        is BodyRecordItem.Weight -> onDeleteWeight(record.entry.id)
+                                        is BodyRecordItem.Waist -> onDeleteWaist(record.entry.id)
+                                    }
+                                }
+                            } else {
                                 Text(
-                                    LocalDate.ofEpochDay(day).cnMonthDay(),
-                                    color = if (day == todayEpoch) Amber else Ink,
-                                    fontWeight = if (day == todayEpoch) FontWeight.Bold else FontWeight.Medium,
-                                    style = AppText.Label,
+                                    date.cnMonthDay(),
+                                    color = if (record.epochDay == todayEpoch) Amber else Muted,
+                                    style = AppText.Caption,
+                                    fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.width(68.dp),
                                 )
-                                if (w != null) {
-                                    Row(verticalAlignment = Alignment.Bottom) {
-                                        Text("%.1f".format(Locale.US, w.weightKg), color = Ink, fontFamily = DisplayFont, style = AppText.Emphasis, fontWeight = FontWeight.Medium)
-                                        Text("kg", color = Muted, style = AppText.Micro, modifier = Modifier.padding(start = 1.dp, bottom = 2.dp))
-                                    }
-                                    val previous = previousWeightByDay[day]
-                                    if (previous != null) {
-                                        Spacer(Modifier.width(6.dp))
-                                        WeightDeltaChip(w.weightKg - previous.weightKg)
-                                    }
-                                } else if (waist != null) {
-                                    Text("腰围 ${trimOneDecimal(waist.waistCm)}", color = MistInk, style = AppText.Label, fontWeight = FontWeight.Medium)
-                                }
-                                Spacer(Modifier.weight(1f))
-                                if (w != null && waist != null) WaistChip(waist.waistCm)
                             }
                         }
-                        if (index < visibleDays.lastIndex) HairlineDivider()
+                        if (index < visibleRecords.lastIndex) HairlineDivider()
                     }
                 }
             }
-            if (recordDays.size > 10) {
+            if (bodyRecords.size > 10) {
                 Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
@@ -1643,7 +1641,7 @@ private fun TrendScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (showAllRecords) "收起" else "查看全部 ${recordDays.size} 天",
+                        if (showAllRecords) "收起" else "查看全部 ${bodyRecords.size} 条",
                         color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.width(3.dp))
@@ -1655,27 +1653,18 @@ private fun TrendScreen(
     }
 }
 
-@Composable
-private fun WeightDeltaChip(deltaKg: Double) {
-    if (abs(deltaKg) < 0.05) return
-    val isDown = deltaKg < 0
-    Box(
-        Modifier.clip(RoundedCornerShape(50)).background(if (isDown) AccentSoft else ApricotSoft)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            "${if (isDown) "↓" else "↑"} ${"%.1f".format(Locale.US, abs(deltaKg))}",
-            color = if (isDown) Amber else ApricotInk,
-            style = AppText.Micro,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
+private sealed interface BodyRecordItem {
+    val id: String
+    val epochDay: Long
 
-@Composable
-private fun WaistChip(waistCm: Double) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Mist).padding(horizontal = 6.dp, vertical = 2.dp)) {
-        Text("腰围 ${trimOneDecimal(waistCm)}", color = MistInk, style = AppText.Micro, fontWeight = FontWeight.SemiBold)
+    data class Weight(val entry: WeightEntryEntity) : BodyRecordItem {
+        override val id: String get() = entry.id
+        override val epochDay: Long get() = entry.epochDay
+    }
+
+    data class Waist(val entry: WaistEntryEntity) : BodyRecordItem {
+        override val id: String get() = entry.id
+        override val epochDay: Long get() = entry.epochDay
     }
 }
 
