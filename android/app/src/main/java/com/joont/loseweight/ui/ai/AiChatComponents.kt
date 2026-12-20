@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -59,6 +60,7 @@ import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.IconCircleButton
+import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.softShadow
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
@@ -89,7 +91,7 @@ internal fun AiChatTopBar(
         Text("AI 助手", color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         if (onSettings != null) {
-            IconCircleButton(AppGlyph.DOTS, "AI 设置", onSettings, background = Paper, tint = InkSoft, size = 44.dp)
+            IconActionButton(AppGlyph.DOTS, "AI 设置", onSettings, tint = InkSoft)
         }
     }
 }
@@ -229,7 +231,7 @@ private fun AiModelChip(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val largeText = LocalDensity.current.fontScale >= 1.4f
-    Box(Modifier.height(48.dp).widthIn(max = 112.dp)) {
+    Box(Modifier.height(48.dp).widthIn(max = 76.dp)) {
         Row(
             Modifier.align(Alignment.Center).height(34.dp).clip(RoundedCornerShape(11.dp))
                 .background(AccentSoft).clickable(role = Role.Button) {
@@ -269,22 +271,22 @@ private fun AiModelChip(
             } else {
                 models.forEach { option ->
                     DropdownMenuItem(
+                        modifier = Modifier.widthIn(min = 156.dp, max = 236.dp),
                         text = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        option.label,
-                                        color = if (option.id == model) Amber else Ink,
-                                        style = AppText.Body,
-                                        fontWeight = if (option.id == model) FontWeight.SemiBold else FontWeight.Normal,
-                                    )
-                                    if (option.label != option.id) {
-                                        Text(option.id, color = Muted, style = AppText.Caption, maxLines = 1)
-                                    }
-                                }
+                                Text(
+                                    option.label,
+                                    color = if (option.id == model) Amber else Ink,
+                                    style = AppText.Body,
+                                    fontWeight = if (option.id == model) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 if (option.id == model) AppIcon(AppGlyph.CHECK, Amber, Modifier.size(16.dp), 2.dp)
                             }
                         },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                         onClick = {
                             expanded = false
                             onSelectModel(option.id)
@@ -315,19 +317,23 @@ private fun AiSendButton(
     val background = if (active) Amber else SurfaceSink
     val tint = if (active) AmberInk else Faint
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(background)
-            .clickable(enabled = active, role = Role.Button) {
+        Modifier.size(48.dp).clickable(enabled = active, role = Role.Button) {
                 if (sending) onStop() else onSend()
             }
             .semantics { contentDescription = if (sending) "停止生成" else "发送" },
         contentAlignment = Alignment.Center,
     ) {
-        AppIcon(
-            if (sending) AppGlyph.STOP else AppGlyph.SEND,
-            tint,
-            Modifier.size(20.dp),
-            2.15.dp,
-        )
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(background),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(
+                if (sending) AppGlyph.STOP else AppGlyph.SEND,
+                tint,
+                Modifier.size(18.dp),
+                2.05.dp,
+            )
+        }
     }
 }
 
@@ -336,5 +342,5 @@ internal fun compactModelLabel(model: String, options: List<AiModelOption> = emp
     val name = option?.label?.trim().orEmpty().ifBlank {
         model.substringAfterLast('/').substringAfterLast(':').trim()
     }
-    return if (name.length <= 10) name else name.take(9) + "…"
+    return name.filterNot(Char::isWhitespace).take(4)
 }

@@ -99,7 +99,7 @@ fun AiAssistantScreen(
 ) {
     val state by vm.state.collectAsState()
     val configComplete = state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()
-    var editingConfig by remember { mutableStateOf(state.baseUrl.isBlank() || state.model.isBlank() || !state.hasKey) }
+    var editingConfig by remember { mutableStateOf(false) }
     val leaveConfig = {
         if (configComplete) editingConfig = false else onBack()
     }
