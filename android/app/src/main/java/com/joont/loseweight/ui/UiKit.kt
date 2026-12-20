@@ -555,8 +555,9 @@ fun CompactButton(
     compact: Boolean = false,
 ) {
     val shape = AppShapes.Compact
-    val background = if (!enabled) SurfaceSink else if (filled) Amber else Paper
-    val contentColor = if (!enabled) Faint else if (filled) AmberInk else InkSoft
+    val background = when { !enabled -> SurfaceSink; filled -> Amber.copy(alpha = .13f); else -> Paper }
+    val contentColor = when { !enabled -> Faint; filled -> Amber; else -> InkSoft }
+    val borderColor = when { !enabled -> Hairline; filled -> Amber.copy(alpha = .32f); else -> Line }
     val pillHeight = if (compact) 32.dp else Dimens.CompactHeight
     Box(
         modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = if (compact) 32.dp else Dimens.TouchMin)
@@ -565,7 +566,7 @@ fun CompactButton(
     ) {
         Row(
             Modifier.height(pillHeight).then(if (fillWidth) Modifier.fillMaxWidth() else Modifier).clip(shape).background(background)
-                .border(1.dp, if (enabled) Line else Hairline, shape).padding(horizontal = if (compact) 10.dp else 12.dp),
+                .border(1.dp, borderColor, shape).padding(horizontal = if (compact) 10.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

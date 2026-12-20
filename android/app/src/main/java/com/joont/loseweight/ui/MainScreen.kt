@@ -1157,13 +1157,7 @@ private fun RecordScreen(
     LaunchedEffect(exercises.isEmpty()) { if (exercises.isEmpty()) managingExercise = false }
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Dimens.FloatingNavClearance)) {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("记录", style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(2.dp))
-                Text("${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}", color = Muted, style = AppText.Label)
-            }
-        }
+        PageHeader("记录", "${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}")
         WeekStrip(s, selectedEpochDay, onDateSelected)
         Spacer(Modifier.height(2.dp))
         RecordMetricsGrid(s, plan, entries, water, exercises, isToday, selectedEpochDay)
