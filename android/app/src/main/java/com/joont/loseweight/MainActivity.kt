@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                 else -> systemDark
             }
             LaunchedEffect(dark, showSplash) { setSplashSystemUi(showSplash, dark) }
-            LoseWeightTheme(dark = dark) {
+            LoseWeightTheme(dark = dark, palette = state.prefs.themePalette) {
                 if (showSplash) {
                     SplashScreen(
                         reduceMotion = reduceMotion,

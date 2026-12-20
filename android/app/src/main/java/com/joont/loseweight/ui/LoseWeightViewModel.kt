@@ -270,6 +270,7 @@ class LoseWeightViewModel(
     }
     fun saveGoals(water: Int, steps: Int, exerciseMinutes: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps, exerciseMinutes); null }
     fun setThemeMode(mode: String) = io.launch { repo.settings.saveThemeMode(mode) }
+    fun setThemePalette(palette: String) = io.launch { repo.settings.saveThemePalette(palette) }
     fun clearAll() = act("数据已清空，可重新开始") { repo.clearAllData(); null }
     fun suggestedBackupFileName(): String = repo.backup.suggestedFileName()
     fun suggestedCsvFileName(): String = repo.backup.suggestedCsvFileName()

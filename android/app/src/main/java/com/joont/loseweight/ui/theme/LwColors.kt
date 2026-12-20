@@ -71,6 +71,97 @@ val DarkLwColors = LwColors(
 
 val LocalLwColors = compositionLocalOf { LightLwColors }
 
+/** 配色主题「陶土」：暖白纸底，强调色是低饱和的陶土橙。 */
+val LightClayLwColors = LightLwColors.copy(
+    bgDeep = Color(0xFFF5F4F1),
+    surfaceSoft = Color(0xFFF5F4F1),
+    surfaceSink = Color(0xFFEAE8E3),
+    line = Color(0xFFE5E3DE),
+    accent = Color(0xFFB4532A),
+    accentDeep = Color(0xFF8F3F1F),
+    accentSoft = Color(0xFFFBF0E8),
+)
+
+val DarkClayLwColors = DarkLwColors.copy(
+    accent = Color(0xFFD9A05E),
+    accentDeep = Color(0xFFBC8446),
+    accentSoft = Color(0xFF2A2118),
+)
+
+/** 配色主题「青绿」：冷调纸底，强调色是深青。 */
+val LightTealLwColors = LightLwColors.copy(
+    bg = Color(0xFFF6FAFA),
+    bgDeep = Color(0xFFEDF3F3),
+    surfaceSoft = Color(0xFFEDF3F3),
+    surfaceSink = Color(0xFFE2EAEA),
+    ink = Color(0xFF10262A),
+    inkSoft = Color(0xFF34565B),
+    muted = Color(0xFF5B7377),
+    faint = Color(0xFF8DA1A4),
+    line = Color(0xFFE0E9E9),
+    accent = Color(0xFF0E7490),
+    accentDeep = Color(0xFF0B5A70),
+    accentSoft = Color(0xFFE4F2F4),
+)
+
+val DarkTealLwColors = DarkLwColors.copy(
+    bg = Color(0xFF0B1213),
+    bgDeep = Color(0xFF070D0E),
+    paper = Color(0xFF121A1B),
+    surfaceSoft = Color(0xFF16201F),
+    surfaceSink = Color(0xFF1B2625),
+    ink = Color(0xFFE9F1EF),
+    inkSoft = Color(0xFFC2CFCC),
+    muted = Color(0xFF8FA09D),
+    faint = Color(0xFF63736F),
+    line = Color(0xFF25302E),
+    accent = Color(0xFF5FBDCE),
+    accentDeep = Color(0xFF3F98A8),
+    onAccent = Color(0xFF06232A),
+    accentSoft = Color(0xFF102B2F),
+)
+
+/** 配色主题「鼠尾草」：偏绿的暖中性底，强调色是柔和草绿。 */
+val LightSageLwColors = LightLwColors.copy(
+    bg = Color(0xFFF7F8F4),
+    bgDeep = Color(0xFFF0F2EC),
+    surfaceSoft = Color(0xFFF0F2EC),
+    surfaceSink = Color(0xFFE7E9E1),
+    ink = Color(0xFF1B211C),
+    inkSoft = Color(0xFF44503F),
+    muted = Color(0xFF66705F),
+    faint = Color(0xFF949C8D),
+    line = Color(0xFFE4E7DD),
+    accent = Color(0xFF5F7F5C),
+    accentDeep = Color(0xFF47624A),
+    accentSoft = Color(0xFFEDF2E9),
+)
+
+val DarkSageLwColors = DarkLwColors.copy(
+    bg = Color(0xFF0F120F),
+    bgDeep = Color(0xFF0A0C0A),
+    paper = Color(0xFF161A16),
+    surfaceSoft = Color(0xFF1A1F1A),
+    surfaceSink = Color(0xFF1F251E),
+    ink = Color(0xFFECEFE7),
+    inkSoft = Color(0xFFC6CCBE),
+    muted = Color(0xFF98A08F),
+    faint = Color(0xFF6B7264),
+    line = Color(0xFF283026),
+    accent = Color(0xFFA8C6A0),
+    accentDeep = Color(0xFF7FA079),
+    onAccent = Color(0xFF17200F),
+    accentSoft = Color(0xFF1E261C),
+)
+
+/** 按用户选的配色主题与深浅色取色板；未知值回退到琥珀。 */
+fun lwColors(palette: String, dark: Boolean): LwColors = when (palette) {
+    "CLAY" -> if (dark) DarkClayLwColors else LightClayLwColors
+    "TEAL" -> if (dark) DarkTealLwColors else LightTealLwColors
+    "SAGE" -> if (dark) DarkSageLwColors else LightSageLwColors
+    else -> if (dark) DarkLwColors else LightLwColors
+}
+
 object LwTheme {
     val colors: LwColors
         @androidx.compose.runtime.Composable

@@ -78,6 +78,7 @@ import androidx.core.content.FileProvider
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.ThemeMode
+import com.joont.loseweight.data.ThemePalette
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.PlanEntity
@@ -1881,6 +1882,17 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                         ThemeMode.label(mode),
                         s.prefs.themeMode == mode,
                         onClick = { vm.setThemeMode(mode) },
+                        compact = true,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemePalette.all.forEach { palette ->
+                    SelectPill(
+                        ThemePalette.label(palette),
+                        s.prefs.themePalette == palette,
+                        onClick = { vm.setThemePalette(palette) },
                         compact = true,
                     )
                 }

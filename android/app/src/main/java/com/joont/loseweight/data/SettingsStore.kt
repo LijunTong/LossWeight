@@ -36,6 +36,7 @@ data class AppPreferences(
     val stepGoal: Int = 6000,
     val exerciseGoalMinutes: Int = 30,
     val themeMode: String = ThemeMode.SYSTEM,
+    val themePalette: String = ThemePalette.AMBER,
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
         "BREAKFAST" -> breakfastEnabled
@@ -76,6 +77,22 @@ object ThemeMode {
     fun sanitize(value: String?): String = value?.takeIf { it in all } ?: SYSTEM
 }
 
+/** 配色主题：琥珀（默认）/ 陶土 / 青绿 / 鼠尾草。存成字符串，备份恢复时未知值回退到琥珀。 */
+object ThemePalette {
+    const val AMBER = "AMBER"
+    const val CLAY = "CLAY"
+    const val TEAL = "TEAL"
+    const val SAGE = "SAGE"
+    val all = listOf(AMBER, CLAY, TEAL, SAGE)
+    fun label(value: String): String = when (value) {
+        CLAY -> "陶土"
+        TEAL -> "青绿"
+        SAGE -> "鼠尾草"
+        else -> "琥珀"
+    }
+    fun sanitize(value: String?): String = value?.takeIf { it in all } ?: AMBER
+}
+
 /** 设置只存偏好，不存健康记录；提醒时间以当天 0 点起的分钟数保存。 */
 class SettingsStore(private val context: Context) {
     private object Keys {
@@ -97,6 +114,7 @@ class SettingsStore(private val context: Context) {
         val stepGoal = intPreferencesKey("step_goal")
         val exerciseGoalMinutes = intPreferencesKey("exercise_goal_minutes")
         val themeMode = stringPreferencesKey("theme_mode")
+        val themePalette = stringPreferencesKey("theme_palette")
     }
 
     val preferences: Flow<AppPreferences> = context.settingsDataStore.data
@@ -122,6 +140,7 @@ class SettingsStore(private val context: Context) {
                 stepGoal = (p[Keys.stepGoal] ?: defaults.stepGoal).coerceIn(1000, 50000),
                 exerciseGoalMinutes = (p[Keys.exerciseGoalMinutes] ?: defaults.exerciseGoalMinutes).coerceIn(5, 300),
                 themeMode = ThemeMode.sanitize(p[Keys.themeMode]),
+                themePalette = ThemePalette.sanitize(p[Keys.themePalette]),
             )
     }
 
@@ -145,6 +164,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.exerciseGoalMinutes] = exerciseMinutes.coerceIn(5, 300)
     }
     suspend fun saveThemeMode(value: String) = edit { it[Keys.themeMode] = ThemeMode.sanitize(value) }
+    suspend fun saveThemePalette(value: String) = edit { it[Keys.themePalette] = ThemePalette.sanitize(value) }
     suspend fun replaceAll(value: AppPreferences) = edit {
         it.clear()
         it[Keys.displayName] = value.displayName.take(20)
@@ -165,6 +185,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.stepGoal] = value.stepGoal.coerceIn(1000, 50000)
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
+        it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
     }
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsDataStore.edit { block(it) }
