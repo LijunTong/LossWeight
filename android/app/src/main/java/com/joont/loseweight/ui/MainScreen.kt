@@ -155,13 +155,13 @@ fun MainScreen(
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
     val pagerState = rememberPagerState(initialPage = tab.ordinal, pageCount = { MainTab.entries.size })
-    LaunchedEffect(tab, pagerState.isScrollInProgress) {
-        if (!pagerState.isScrollInProgress && pagerState.currentPage != tab.ordinal) {
+    LaunchedEffect(tab) {
+        if (pagerState.currentPage != tab.ordinal) {
             pagerState.animateScrollToPage(tab.ordinal)
         }
     }
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
+        snapshotFlow { pagerState.settledPage }.collect { page ->
             val visibleTab = MainTab.entries[page]
             if (tab != visibleTab) {
                 tab = visibleTab
