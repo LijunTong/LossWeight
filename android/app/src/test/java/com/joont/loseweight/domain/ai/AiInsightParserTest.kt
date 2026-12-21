@@ -1,0 +1,106 @@
+package com.joont.loseweight.domain.ai
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AiInsightParserTest {
+    @Test
+    fun `解析带正文列表和备选的 INSIGHT`() {
+        val raw = """
+            {
+              "kind":"INSIGHT",
+              "text":"我先按本机记录和现有规则汇总。",
+              "insight":{
+                "task":"WEIGHT_TREND",
+                "primary":{
+                  "title":"目前更适合继续观察",
+                  "bodyMarkdown":"现有称重次数和变化还不足以确认平台期。\n\n- 先按原来的节奏记录\n- 后续有新的称重后再判断",
+                  "evidenceIds":["weight.weigh_ins_14","weight.change_7d.kg"],
+                  "foodCandidateId":null
+                },
+                "alternatives":[{
+                  "title":"先确认记录",
+                  "bodyMarkdown":"先确认近期称重是否遗漏。\n\n- 不急着调整目标",
+                  "evidenceIds":["weight.trend.sufficient"],
+                  "foodCandidateId":null
+                }]
+              }
+            }
+        """.trimIndent()
+
+        val result = AiEnvelopeParser.parse(raw)
+
+        assertTrue(result.toString(), result is AiParseResult.Success)
+        val envelope = (result as AiParseResult.Success).envelope
+        assertEquals(AiResponseKind.INSIGHT, envelope.kind)
+        val insight = envelope.insight!!
+        assertEquals(AiInsightTask.WEIGHT_TREND, insight.task)
+        assertEquals("目前更适合继续观察", insight.primary.title)
+        assertTrue(insight.primary.bodyMarkdown.contains("- 先按原来的节奏记录"))
+        assertEquals(1, insight.alternatives.size)
+    }
+
+    @Test
+    fun `拒绝空主建议未知任务和超过两个备选`() {
+        assertFailure(
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{},"alternatives":[]}}""",
+        )
+        assertFailure(
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"UNKNOWN","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
+        )
+        assertFailure(
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[{},{},{}]}}""",
+        )
+    }
+
+    @Test
+    fun `拒绝旧 detail 字段和任何页面路由字段`() {
+        listOf(
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","detail":"旧字段","evidenceIds":["a"]},"alternatives":[]}}""",
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"],"action":{"type":"OPEN_REVIEW"}},"alternatives":[]}}""",
+            """{"kind":"INSIGHT","text":"x","destination":"REVIEW","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"],"route":"trend"},"alternatives":[]}}""",
+            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"],"url":"https://example.com"},"alternatives":[]}}""",
+        ).forEach(::assertFailure)
+    }
+
+    @Test
+    fun `只有下一餐可以携带候选食物编号`() {
+        val valid = """
+            {"kind":"INSIGHT","text":"x","insight":{"task":"NEXT_MEAL",
+            "primary":{"title":"先从本机食物里选","bodyMarkdown":"打开草稿后再决定。","evidenceIds":["a"],"foodCandidateId":"c1"},
+            "alternatives":[]}}
+        """.trimIndent()
+        val insight = ((AiEnvelopeParser.parse(valid) as AiParseResult.Success).envelope).insight!!
+        assertEquals("c1", insight.primary.foodCandidateId)
+
+        val invalid = valid.replace("NEXT_MEAL", "WEIGHT_TREND")
+        assertFailure(invalid)
+    }
+
+    @Test
+    fun `下一步必须使用有限焦点且其他任务不能携带焦点`() {
+        val valid = """
+            {"kind":"INSIGHT","text":"x","insight":{"task":"NEXT_STEP","nextStepFocus":"TRACKING",
+            "primary":{"title":"先补一项记录","bodyMarkdown":"先记录今天的一餐。","evidenceIds":["a"]},
+            "alternatives":[]}}
+        """.trimIndent()
+        val insight = ((AiEnvelopeParser.parse(valid) as AiParseResult.Success).envelope).insight!!
+        assertEquals(NextStepFocus.TRACKING, insight.nextStepFocus)
+
+        assertFailure(valid.replace("TRACKING", "CHANGE_TARGET"))
+        assertFailure(valid.replace("NEXT_STEP", "WEIGHT_TREND"))
+        assertTrue(
+            AiEnvelopeParser.parse(
+                """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND",
+                "primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
+            ) is AiParseResult.Success,
+        )
+        assertFailure(valid.replace("\"nextStepFocus\":\"TRACKING\",", ""))
+    }
+
+    private fun assertFailure(raw: String) {
+        assertTrue(raw, AiEnvelopeParser.parse(raw) is AiParseResult.Failure)
+    }
+}

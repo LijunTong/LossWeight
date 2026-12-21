@@ -94,6 +94,7 @@ import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.rules.ExerciseCalculator
+import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
@@ -958,18 +959,10 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
     }
 }
 
-internal data class TodayBudgetDisplay(
-    val remainingKcal: Int,
-    val overKcal: Int?,
-)
+internal typealias TodayBudgetDisplay = DailyBudgetRules.BudgetDisplay
 
-internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay {
-    val balance = targetKcal - consumedKcal
-    return TodayBudgetDisplay(
-        remainingKcal = balance.coerceAtLeast(0),
-        overKcal = (-balance).takeIf { balance < 0 },
-    )
-}
+internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay =
+    DailyBudgetRules.display(targetKcal, consumedKcal)
 
 @Composable
 private fun NextMealCard(onAskAi: () -> Unit) {

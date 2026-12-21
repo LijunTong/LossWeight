@@ -47,7 +47,85 @@ object AiEnvelopeParser {
             AiResponseKind.OUT_OF_SCOPE -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.RECORD_DRAFTS -> parseDrafts(draftArray ?: JsonArray(emptyList()), text)
             AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
+            AiResponseKind.INSIGHT -> parseInsight(root, text)
         }
+    }
+
+    private fun parseInsight(root: JsonObject, text: String): AiParseResult {
+        if (!root.onlyKeys("kind", "text", "content", "insight")) {
+            return AiParseResult.Failure("AI 总结包含不支持的字段")
+        }
+        val insightObject = root["insight"] as? JsonObject
+            ?: return AiParseResult.Failure("缺少 AI 总结")
+        if (!insightObject.onlyKeys("task", "primary", "alternatives", "nextStepFocus")) {
+            return AiParseResult.Failure("AI 总结包含不支持的字段")
+        }
+        val task = insightObject.string("task")?.trim()?.uppercase()?.let { raw ->
+            enumValues<AiInsightTask>().firstOrNull { it.name == raw }
+        } ?: return AiParseResult.Failure("未知的 AI 总结任务")
+        val focusRaw = insightObject.string("nextStepFocus")?.trim()
+        val focus = focusRaw?.uppercase()?.let { raw ->
+            enumValues<NextStepFocus>().firstOrNull { it.name == raw }
+        }
+        if (focusRaw != null && focus == null) return AiParseResult.Failure("未知的下一步焦点")
+        if (task == AiInsightTask.NEXT_STEP && focus == null) {
+            return AiParseResult.Failure("下一步总结缺少焦点")
+        }
+        if (task != AiInsightTask.NEXT_STEP && focus != null) {
+            return AiParseResult.Failure("非下一步总结不能携带焦点")
+        }
+        val primary = parseInsightSuggestion(insightObject["primary"] as? JsonObject, task)
+            ?: return AiParseResult.Failure("主建议无效")
+        val alternativesRaw = insightObject["alternatives"]
+        val alternativesArray = when (alternativesRaw) {
+            null -> JsonArray(emptyList())
+            is JsonArray -> alternativesRaw
+            else -> return AiParseResult.Failure("备选建议格式错误")
+        }
+        if (alternativesArray.size > 2) return AiParseResult.Failure("备选建议过多")
+        val alternatives = alternativesArray.map { element ->
+            parseInsightSuggestion(element as? JsonObject, task)
+                ?: return AiParseResult.Failure("备选建议无效")
+        }
+        return AiParseResult.Success(
+            AiEnvelope(
+                kind = AiResponseKind.INSIGHT,
+                text = text,
+                insight = AiInsight(
+                    task = task,
+                    primary = primary,
+                    alternatives = alternatives,
+                    nextStepFocus = focus,
+                ),
+            ),
+        )
+    }
+
+    private fun parseInsightSuggestion(
+        item: JsonObject?,
+        task: AiInsightTask,
+    ): AiInsightSuggestion? {
+        if (item == null || !item.onlyKeys("title", "bodyMarkdown", "evidenceIds", "foodCandidateId")) {
+            return null
+        }
+        val title = item.string("title")?.trim().orEmpty()
+        val body = item.string("bodyMarkdown")?.trim().orEmpty()
+        val evidenceIds = item.strings("evidenceIds").map(String::trim).filter(String::isNotBlank).distinct()
+        if (title.isBlank() || body.isBlank() || evidenceIds.isEmpty() || evidenceIds.size > 3) return null
+        val candidateRaw = item["foodCandidateId"]
+        val candidateId = when (candidateRaw) {
+            null -> null
+            is JsonPrimitive -> if (candidateRaw.isString) candidateRaw.content.trim().takeIf(String::isNotBlank) else null
+            else -> null
+        }
+        if (candidateRaw != null && candidateId == null && candidateRaw !is kotlinx.serialization.json.JsonNull) return null
+        if (task != AiInsightTask.NEXT_MEAL && candidateId != null) return null
+        return AiInsightSuggestion(
+            title = title,
+            bodyMarkdown = body,
+            evidenceIds = evidenceIds,
+            foodCandidateId = candidateId,
+        )
     }
 
     private fun parseDrafts(array: JsonArray, text: String): AiParseResult {
@@ -218,6 +296,8 @@ object AiEnvelopeParser {
     }
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+    private fun JsonObject.onlyKeys(vararg allowed: String): Boolean =
+        keys.all { it in allowed }
     private fun JsonObject.itemGrams(): Double? {
         val items = itemObjects()
         val grams = items.mapNotNull { item ->

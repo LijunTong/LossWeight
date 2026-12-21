@@ -5,6 +5,7 @@ enum class AiResponseKind {
     CLARIFICATION,
     RECORD_DRAFTS,
     DISH_ESTIMATE,
+    INSIGHT,
     SAFETY_BOUNDARY,
     OUT_OF_SCOPE,
 }
@@ -16,6 +17,7 @@ data class AiEnvelope(
     val drafts: List<AiRecordDraft> = emptyList(),
     val dish: DishEstimateDraft? = null,
     val safety: String? = null,
+    val insight: AiInsight? = null,
 )
 
 sealed interface AiRecordDraft {
