@@ -21,6 +21,18 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `解析需要本机记录的结构化 key 与分析任务`() {
+        val raw = """{"kind":"CLARIFICATION","key":"LOCAL_DATA_REQUIRED","task":"WEIGHT_TREND","text":"需要结合你的本机记录继续分析。","clarification":"要发送本机摘要吗？"}"""
+
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+
+        assertEquals(AiResponseKind.CLARIFICATION, envelope.kind)
+        assertEquals("LOCAL_DATA_REQUIRED", envelope.clarificationKey)
+        assertEquals(AiInsightTask.WEIGHT_TREND, envelope.clarificationTask)
+        assertEquals("要发送本机摘要吗？", envelope.clarification)
+    }
+
+    @Test
     fun `解析围栏 JSON 中的饮食草稿`() {
         val raw = """
             ```json

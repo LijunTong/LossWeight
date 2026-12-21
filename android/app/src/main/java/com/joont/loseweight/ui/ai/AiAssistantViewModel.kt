@@ -106,8 +106,32 @@ data class AiUiState(
     val insightRatings: Map<String, String> = emptyMap(),
     val avoidedFoodIds: Set<String> = emptySet(),
     val lastActionMessage: String? = null,
-    val pendingLocalAnalysisText: String? = null,
+    val pendingLocalAnalysis: PendingLocalAnalysisRequest? = null,
 )
+
+data class PendingLocalAnalysisRequest(
+    val prompt: String,
+    val task: AiInsightTask,
+    val userMessageId: String,
+    val clarificationMessageId: String,
+)
+
+internal fun pendingLocalAnalysisRequest(
+    processed: AiInsightResponseResult.Plain,
+    requestedTask: AiInsightTask?,
+    recoveredAsRecord: Boolean,
+    prompt: String,
+    userMessageId: String,
+    clarificationMessageId: String,
+): PendingLocalAnalysisRequest? {
+    if (requestedTask != null || recoveredAsRecord || !processed.requiresLocalData) return null
+    return PendingLocalAnalysisRequest(
+        prompt = prompt,
+        task = processed.clarificationTask ?: AiRequestPlanner.taskForLocalAnalysis(prompt),
+        userMessageId = userMessageId,
+        clarificationMessageId = clarificationMessageId,
+    )
+}
 
 class AiAssistantViewModel(
     private val repository: AiRepository,
@@ -268,7 +292,7 @@ class AiAssistantViewModel(
                 error = null,
                 canRetry = false,
                 validationFailed = false,
-                pendingLocalAnalysisText = null,
+                pendingLocalAnalysis = null,
             )
         }
     }
@@ -480,7 +504,7 @@ class AiAssistantViewModel(
                 validationFailed = false,
                 insightRatings = emptyMap(),
                 lastActionMessage = null,
-                pendingLocalAnalysisText = null,
+                pendingLocalAnalysis = null,
             )
         }
         viewModelScope.launch { repository.clearMessages() }
@@ -595,17 +619,6 @@ class AiAssistantViewModel(
             }
             return
         }
-        if (AiRequestPlanner.plan(text, requestedTask = null).requiresLocalDataConsent) {
-            _state.update {
-                it.copy(
-                    pendingLocalAnalysisText = text,
-                    error = null,
-                    canRetry = false,
-                    lastActionMessage = null,
-                )
-            }
-            return
-        }
         beginSend(
             text = text,
             contextInput = contextInput,
@@ -644,18 +657,25 @@ class AiAssistantViewModel(
         contextInput: AiHealthContextInput,
         insightInput: AiInsightContextInput,
     ) {
-        val prompt = _state.value.pendingLocalAnalysisText?.trim().orEmpty()
-        if (prompt.isBlank()) return
-        sendInsightTask(
-            task = AiRequestPlanner.taskForLocalAnalysis(prompt),
+        val state = _state.value
+        val pending = state.pendingLocalAnalysis ?: return
+        val history = aiRequestHistory(
+            state.messages,
+            excludedIds = setOf(pending.userMessageId, pending.clarificationMessageId),
+        )
+        beginSend(
+            text = pending.prompt,
             contextInput = contextInput,
             insightInput = insightInput,
-            promptText = prompt,
+            history = history,
+            existingUserMessageId = pending.userMessageId,
+            requestedTask = pending.task,
+            clearInput = false,
         )
     }
 
     fun dismissPendingLocalAnalysis() {
-        _state.update { it.copy(pendingLocalAnalysisText = null) }
+        _state.update { it.copy(pendingLocalAnalysis = null) }
     }
 
     fun retryLastSend(
@@ -710,7 +730,7 @@ class AiAssistantViewModel(
                 error = null,
                 canRetry = false,
                 lastActionMessage = null,
-                pendingLocalAnalysisText = null,
+                pendingLocalAnalysis = null,
             )
         }
         sendJob = launchStreaming(
@@ -732,6 +752,7 @@ class AiAssistantViewModel(
         requestedTask: AiInsightTask?,
     ): Job = viewModelScope.launch {
         var userMessageId = existingUserMessageId
+        var pendingLocalAnalysis: PendingLocalAnalysisRequest? = null
         try {
             if (userMessageId == null) userMessageId = repository.appendMessage("user", text).id
             val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
@@ -811,7 +832,7 @@ class AiAssistantViewModel(
                             assistantText = processed.displayText,
                             existingStructuredJson = processed.rawContent,
                         )
-                        if (recovered != null) {
+                        val assistantMessage = if (recovered != null) {
                             repository.appendMessage(
                                 role = "assistant",
                                 text = recovered.text,
@@ -824,6 +845,14 @@ class AiAssistantViewModel(
                                 structuredJson = processed.rawContent,
                             )
                         }
+                        pendingLocalAnalysis = pendingLocalAnalysisRequest(
+                            processed = processed,
+                            requestedTask = requestedTask,
+                            recoveredAsRecord = recovered != null,
+                            prompt = text,
+                            userMessageId = userMessageId,
+                            clarificationMessageId = assistantMessage.id,
+                        )
                         logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
                     }
                     is AiInsightResponseResult.Fallback -> {
@@ -846,6 +875,7 @@ class AiAssistantViewModel(
                         error = null,
                         canRetry = false,
                         validationFailed = validationFailed,
+                        pendingLocalAnalysis = pendingLocalAnalysis,
                     )
                 }
             } else {

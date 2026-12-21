@@ -14,6 +14,8 @@ data class AiEnvelope(
     val kind: AiResponseKind,
     val text: String,
     val clarification: String? = null,
+    val clarificationKey: String? = null,
+    val clarificationTask: AiInsightTask? = null,
     val drafts: List<AiRecordDraft> = emptyList(),
     val dish: DishEstimateDraft? = null,
     val safety: String? = null,

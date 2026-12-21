@@ -119,21 +119,24 @@ class AiInsightChatTest {
     }
 
     @Test
-    fun `自由输入个人分析前先确认是否发送本机摘要`() {
+    fun `AI返回本机记录标记后在消息内显示摘要确认卡`() {
         var confirmed = 0
+        var dismissed = 0
         compose.setContent {
             LoseWeightTheme {
-                AiLocalAnalysisConsentDialog(
+                AiLocalAnalysisPromptCard(
                     onConfirm = { confirmed += 1 },
-                    onDismiss = {},
+                    onDismiss = { dismissed += 1 },
                 )
             }
         }
 
-        compose.onNodeWithText("要结合本机记录分析吗？").assertExists()
+        compose.onNodeWithText("要结合本机记录继续分析吗？").assertExists()
         compose.onNodeWithText("发送摘要并分析").performClick()
+        compose.onNodeWithText("先不发送").performClick()
         compose.waitForIdle()
         assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
     }
 
     @Test

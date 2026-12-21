@@ -46,8 +46,23 @@ object AiEnvelopeParser {
             AiResponseKind.ANSWER -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.CLARIFICATION -> {
                 val question = root.string("clarification")?.trim().orEmpty()
-                if (question.isBlank()) AiParseResult.Failure("澄清问题为空")
-                else AiParseResult.Success(AiEnvelope(kind, text, clarification = question))
+                val key = root.string("key")?.trim()?.uppercase()?.takeIf(String::isNotBlank)
+                val task = root.string("task")?.trim()?.uppercase()?.let { raw ->
+                    enumValues<AiInsightTask>().firstOrNull { it.name == raw }
+                }
+                if (question.isBlank() && key != LOCAL_DATA_REQUIRED_KEY) {
+                    AiParseResult.Failure("澄清问题为空")
+                } else {
+                    AiParseResult.Success(
+                        AiEnvelope(
+                            kind = kind,
+                            text = text,
+                            clarification = question.takeIf(String::isNotBlank),
+                            clarificationKey = key,
+                            clarificationTask = task,
+                        ),
+                    )
+                }
             }
             AiResponseKind.SAFETY_BOUNDARY -> {
                 val safety = root.string("safety")?.trim().orEmpty()
@@ -409,4 +424,6 @@ object AiEnvelopeParser {
         "opentrend",
         "openfoodpicker",
     )
+
+    const val LOCAL_DATA_REQUIRED_KEY = "LOCAL_DATA_REQUIRED"
 }

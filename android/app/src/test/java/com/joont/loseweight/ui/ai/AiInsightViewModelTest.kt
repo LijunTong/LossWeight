@@ -2,6 +2,7 @@ package com.joont.loseweight.ui.ai
 
 import com.joont.loseweight.data.sanitizeAiContextScope
 import com.joont.loseweight.domain.ai.AiContextScope
+import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiEvidenceKind
 import com.joont.loseweight.domain.ai.AiInsightContext
@@ -118,6 +119,71 @@ class AiInsightViewModelTest {
         val resultPlain = result as AiInsightResponseResult.Plain
         assertEquals("我直接回答", resultPlain.displayText)
         assertEquals(plain, resultPlain.rawContent)
+        assertFalse(resultPlain.requiresLocalData)
+    }
+
+    @Test
+    fun `自由输入响应保留本机记录 key 与分析任务供应用判断`() {
+        val clarification = """
+            {"kind":"CLARIFICATION","key":"LOCAL_DATA_REQUIRED","task":"NEXT_STEP",
+             "text":"需要结合你的本机记录继续分析。","clarification":"要发送本机摘要吗？"}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(clarification, null, context)
+
+        assertTrue(result is AiInsightResponseResult.Plain)
+        val plain = result as AiInsightResponseResult.Plain
+        assertEquals(AiEnvelopeParser.LOCAL_DATA_REQUIRED_KEY, plain.clarificationKey)
+        assertEquals(AiInsightTask.NEXT_STEP, plain.clarificationTask)
+        assertEquals(clarification, plain.rawContent)
+        assertTrue(plain.requiresLocalData)
+    }
+
+    @Test
+    fun `只有结构化本机标记才生成消息内确认状态`() {
+        val ordinary = AiInsightResponseResult.Plain("普通回答", "")
+        assertEquals(
+            null,
+            pendingLocalAnalysisRequest(
+                processed = ordinary,
+                requestedTask = null,
+                recoveredAsRecord = false,
+                prompt = "需要个人记录吗",
+                userMessageId = "u1",
+                clarificationMessageId = "a1",
+            ),
+        )
+
+        val local = AiInsightResponseResult.Plain(
+            displayText = "需要结合你的本机记录继续分析。",
+            rawContent = "",
+            clarificationKey = AiEnvelopeParser.LOCAL_DATA_REQUIRED_KEY,
+            clarificationTask = AiInsightTask.NEXT_STEP,
+        )
+        val pending = pendingLocalAnalysisRequest(
+            processed = local,
+            requestedTask = null,
+            recoveredAsRecord = false,
+            prompt = "你觉得我这几天的饮食习惯有什么需要改变的吗？",
+            userMessageId = "u2",
+            clarificationMessageId = "a2",
+        )
+        assertEquals("u2", pending?.userMessageId)
+        assertEquals("a2", pending?.clarificationMessageId)
+        assertEquals(AiInsightTask.NEXT_STEP, pending?.task)
+
+        val missingTask = local.copy(clarificationTask = null)
+        assertEquals(
+            AiInsightTask.WEIGHT_TREND,
+            pendingLocalAnalysisRequest(
+                processed = missingTask,
+                requestedTask = null,
+                recoveredAsRecord = false,
+                prompt = "最近体重趋势怎么样",
+                userMessageId = "u3",
+                clarificationMessageId = "a3",
+            )?.task,
+        )
     }
 
     @Test

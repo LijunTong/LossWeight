@@ -13,7 +13,12 @@ sealed interface AiInsightResponseResult {
         val rawContent: String,
         val diagnosticCode: String? = null,
         val diagnosticDetail: String? = null,
-    ) : AiInsightResponseResult
+        val clarificationKey: String? = null,
+        val clarificationTask: AiInsightTask? = null,
+    ) : AiInsightResponseResult {
+        val requiresLocalData: Boolean
+            get() = clarificationKey == AiEnvelopeParser.LOCAL_DATA_REQUIRED_KEY
+    }
 
     data class Fallback(
         val displayText: String,
@@ -64,6 +69,8 @@ object AiInsightResponseProcessor {
             return AiInsightResponseResult.Plain(
                 displayText = displayText,
                 rawContent = if (requestedTask == null) raw else "",
+                clarificationKey = envelope.clarificationKey,
+                clarificationTask = envelope.clarificationTask,
             )
         }
         val activeContext = context ?: return AiInsightResponseResult.Fallback(

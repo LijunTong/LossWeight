@@ -20,7 +20,6 @@ class AiRequestPlannerTest {
             assertFalse(question, plan.includeHealthSummary)
             assertNull(question, plan.guidanceTask)
             assertFalse(question, plan.shouldBufferResponse)
-            assertFalse(question, plan.requiresLocalDataConsent)
         }
     }
 
@@ -36,12 +35,11 @@ class AiRequestPlannerTest {
             assertTrue(text, plan.includeHealthSummary)
             assertNull(text, plan.guidanceTask)
             assertFalse(text, plan.shouldBufferResponse)
-            assertFalse(text, plan.requiresLocalDataConsent)
         }
     }
 
     @Test
-    fun `自由输入的个人分析问题必须先确认是否发送本机数据`() {
+    fun `自由输入的个人分析问题首轮不附本机摘要并交由 AI 判断`() {
         listOf(
             "你觉得我这几天的饮食习惯有什么需要改变的吗？",
             "我今天还能吃多少",
@@ -53,7 +51,6 @@ class AiRequestPlannerTest {
             assertFalse(question, plan.includeHealthSummary)
             assertNull(question, plan.guidanceTask)
             assertFalse(question, plan.shouldBufferResponse)
-            assertTrue(question, plan.requiresLocalDataConsent)
         }
     }
 
@@ -90,6 +87,5 @@ class AiRequestPlannerTest {
         assertTrue(plan.includeHealthSummary)
         assertEquals(AiInsightTask.NEXT_MEAL, plan.guidanceTask)
         assertTrue(plan.shouldBufferResponse)
-        assertFalse(plan.requiresLocalDataConsent)
     }
 }

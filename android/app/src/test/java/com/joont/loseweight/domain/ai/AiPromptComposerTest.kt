@@ -26,7 +26,7 @@ class AiPromptComposerTest {
 
         assertEquals(listOf("system", "user", "assistant", "user"), messages.map { it.role })
         assertTrue(messages.first().content.contains("每日目标：1500 kcal。"))
-        assertFalse(messages.first().content.contains("ai-facts-v1"))
+        assertFalse(messages.first().content.contains("\"schema\":\"ai-facts-v1\""))
         assertEquals("今天呢", messages.last().content)
     }
 
@@ -44,8 +44,9 @@ class AiPromptComposerTest {
 
         val system = messages.first().content
         assertTrue(system.contains("普通回答用 ANSWER"))
+        assertTrue(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
         assertFalse(system.contains("本机摘要："))
-        assertFalse(system.contains("ai-facts-v1"))
+        assertFalse(system.contains("\"schema\":\"ai-facts-v1\""))
     }
 
     @Test

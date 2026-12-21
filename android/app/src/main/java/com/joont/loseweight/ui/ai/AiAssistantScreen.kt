@@ -409,7 +409,7 @@ private fun AiSetupContent(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "只有询问个人记录、计划或点击固定任务时才附带本机摘要；咖啡、食物作用等一般知识问题不发送本机数据，只显示“正在思考”。",
+                "普通知识问题不附本机摘要；个人分析问题会先发送问题文本，由 AI 判断是否需要本机记录，返回需要后再由你确认是否发送摘要。",
                 color = Muted,
                 style = AppText.Caption,
             )
@@ -725,7 +725,9 @@ private fun AiChatContent(
     val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null ||
         state.savingDish || state.savingMenuFor != null
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
-    val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
+    val localAnalysisPromptVisible = state.pendingLocalAnalysis != null
+    val lastItemIndex = earlierItemCount + state.messages.size - 1 +
+        (if (streamItemVisible) 1 else 0) + (if (localAnalysisPromptVisible) 1 else 0)
     var composerFocused by remember { mutableStateOf(false) }
     var draftEditorFocused by remember { mutableStateOf(false) }
     val listDragging by listState.interactionSource.collectIsDraggedAsState()
@@ -741,7 +743,12 @@ private fun AiChatContent(
             if (overflow > 0) listState.scrollBy(overflow.toFloat())
         }
     }
-    LaunchedEffect(state.messages.lastOrNull()?.id, streamItemVisible, state.streamingReply.length) {
+    LaunchedEffect(
+        state.messages.lastOrNull()?.id,
+        streamItemVisible,
+        state.streamingReply.length,
+        state.pendingLocalAnalysis?.clarificationMessageId,
+    ) {
         scrollToLatest()
     }
     LaunchedEffect(composerFocused, imeBottom) {
@@ -874,6 +881,14 @@ private fun AiChatContent(
                             }
                         }
                     }
+                    if (state.pendingLocalAnalysis != null) {
+                        item(key = "localDataRequest") {
+                            AiLocalAnalysisPromptCard(
+                                onConfirm = { vm.confirmPendingLocalAnalysis(contextInput, insightInput) },
+                                onDismiss = vm::dismissPendingLocalAnalysis,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -943,12 +958,6 @@ private fun AiChatContent(
             },
         )
     }
-    state.pendingLocalAnalysisText?.let {
-        AiLocalAnalysisConsentDialog(
-            onConfirm = { vm.confirmPendingLocalAnalysis(contextInput, insightInput) },
-            onDismiss = vm::dismissPendingLocalAnalysis,
-        )
-    }
     if (confirmClearChat) {
         AlertDialog(
             onDismissRequest = { confirmClearChat = false },
@@ -975,28 +984,50 @@ private fun AiChatContent(
 }
 
 @Composable
-internal fun AiLocalAnalysisConsentDialog(
+internal fun AiLocalAnalysisPromptCard(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Paper,
-        title = { Text("要结合本机记录分析吗？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
-        text = {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    Row(
+        Modifier.fillMaxWidth().padding(start = 36.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SoftCard(
+            Modifier.weight(1f),
+            shape = RoundedCornerShape(topStart = 5.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp),
+            color = AccentSoft,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        ) {
             Text(
-                "这个问题需要你最近的饮食、体重或计划摘要，才能给出有针对性的分析。只有你确认后才会发送给当前 AI 服务商；不会发送筛查答案、备注或完整数据库。",
+                "要结合本机记录继续分析吗？",
+                color = Ink,
+                style = AppText.Subtitle,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "AI 已说明需要更多本机信息。只有你确认后，才会把最近饮食、体重或计划摘要发给当前服务商；不会发送筛查答案、备注或完整数据库。",
                 color = InkSoft,
                 style = AppText.Body,
             )
-        },
-        confirmButton = {
-            CompactButton("发送摘要并分析", onConfirm, filled = true)
-        },
-        dismissButton = {
-            CompactButton("先不发送", onDismiss)
-        },
-    )
+            Spacer(Modifier.height(10.dp))
+            if (largeText) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactButton("发送摘要并分析", onConfirm, filled = true, fillWidth = true)
+                    CompactButton("先不发送", onDismiss, fillWidth = true)
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CompactButton("先不发送", onDismiss, Modifier.weight(1f), fillWidth = true)
+                    CompactButton("发送摘要并分析", onConfirm, Modifier.weight(1f), filled = true, fillWidth = true)
+                }
+            }
+        }
+    }
 }
 
 @Composable
