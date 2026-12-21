@@ -789,7 +789,7 @@ fun QingheField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 12.sp) },
-        placeholder = placeholder?.let { { Text(it, color = Faint, fontSize = 13.sp) } },
+        placeholder = placeholder?.let { { Text(it, color = Muted, fontSize = 13.sp) } },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = singleLine,
         isError = isError,
@@ -845,7 +845,7 @@ fun CompactField(
             modifier = Modifier.weight(1f).onFocusChanged { onFocusChanged(it.isFocused) },
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty() && placeholder != null) Text(placeholder, color = Faint, fontSize = 14.sp)
+                    if (value.isEmpty() && placeholder != null) Text(placeholder, color = Muted, fontSize = 14.sp)
                     inner()
                 }
             },
@@ -881,7 +881,7 @@ fun CompactSearchField(
             modifier = Modifier.weight(1f),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(placeholder, color = Faint, fontSize = 14.sp)
+                    if (value.isEmpty()) Text(placeholder, color = Muted, fontSize = 14.sp)
                     inner()
                 }
             },

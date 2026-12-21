@@ -1,6 +1,7 @@
 package com.joont.loseweight.domain.ai
 
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 
 data class AiMenuItemValues(
     val name: String,
@@ -20,18 +21,25 @@ object AiMenuItemRules {
         val fat = draft.fatG ?: return null
         val carbs = draft.carbsG ?: return null
         if (
-            name.isBlank() || !NutritionCalculator.isValidGrams(grams) ||
+            !StoredRecordLimits.isValidFoodName(name) || !NutritionCalculator.isValidGrams(grams) ||
             listOf(kcal, protein, fat, carbs).any { !it.isFinite() || it < 0.0 }
         ) {
             return null
         }
         val factor = 100.0 / grams
+        val kcalPer100g = NutritionCalculator.round1(kcal * factor)
+        val proteinPer100g = NutritionCalculator.round1(protein * factor)
+        val fatPer100g = NutritionCalculator.round1(fat * factor)
+        val carbsPer100g = NutritionCalculator.round1(carbs * factor)
+        if (!StoredRecordLimits.isValidStoredFoodNutrition(kcalPer100g, proteinPer100g, fatPer100g, carbsPer100g)) {
+            return null
+        }
         return AiMenuItemValues(
             name = name,
-            kcalPer100g = NutritionCalculator.round1(kcal * factor),
-            proteinPer100g = NutritionCalculator.round1(protein * factor),
-            fatPer100g = NutritionCalculator.round1(fat * factor),
-            carbsPer100g = NutritionCalculator.round1(carbs * factor),
+            kcalPer100g = kcalPer100g,
+            proteinPer100g = proteinPer100g,
+            fatPer100g = fatPer100g,
+            carbsPer100g = carbsPer100g,
             portionGrams = grams.coerceIn(1.0, 2000.0),
         )
     }

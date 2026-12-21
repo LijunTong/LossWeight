@@ -199,4 +199,24 @@ class AiEnvelopeParserTest {
         assertEquals(AiResponseKind.OUT_OF_SCOPE, envelope.kind)
         assertEquals("只能聊饮食、体重和运动。", envelope.text)
     }
+
+    @Test
+    fun `超长食物名称配料名称和份量名称被拒绝`() {
+        val longFood = """{"kind":"RECORD_DRAFTS","text":"x","drafts":[
+          {"type":"FOOD","meal":"LUNCH","name":"${"面".repeat(201)}","grams":100,"kcal":140,"proteinG":5,"fatG":1,"carbsG":28}
+        ]}"""
+        assertTrue(AiEnvelopeParser.parse(longFood) is AiParseResult.Failure)
+
+        val longLabel = """{"kind":"DISH_ESTIMATE","text":"x","dish":{
+          "name":"面","servingLabel":"${"碗".repeat(101)}","servingGrams":200,"totalGrams":200,
+          "components":[{"name":"面条","grams":100}],"kcalMin":100,"kcalMax":200
+        }}"""
+        assertTrue(AiEnvelopeParser.parse(longLabel) is AiParseResult.Failure)
+
+        val longComponent = """{"kind":"DISH_ESTIMATE","text":"x","dish":{
+          "name":"面","servingLabel":"1 碗","servingGrams":200,"totalGrams":200,
+          "components":[{"name":"${"菜".repeat(201)}","grams":100}],"kcalMin":100,"kcalMax":200
+        }}"""
+        assertTrue(AiEnvelopeParser.parse(longComponent) is AiParseResult.Failure)
+    }
 }

@@ -18,10 +18,12 @@ data class AiEnvelope(
     val safety: String? = null,
 )
 
-sealed interface AiRecordDraft
+sealed interface AiRecordDraft {
+    val date: String?
+}
 
 data class FoodDraft(
-    val date: String?,
+    override val date: String?,
     val meal: String?,
     val name: String,
     val grams: Double?,
@@ -34,18 +36,18 @@ data class FoodDraft(
 ) : AiRecordDraft
 
 data class WeightDraft(
-    val date: String?,
+    override val date: String?,
     val kg: Double,
     val note: String? = null,
 ) : AiRecordDraft
 
 data class WaterDraft(
-    val date: String?,
+    override val date: String?,
     val ml: Int,
 ) : AiRecordDraft
 
 data class ExerciseDraft(
-    val date: String?,
+    override val date: String?,
     val typeId: String?,
     val name: String,
     val durationMin: Int,

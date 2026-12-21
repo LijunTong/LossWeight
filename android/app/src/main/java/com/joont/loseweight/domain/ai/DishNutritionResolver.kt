@@ -2,6 +2,7 @@ package com.joont.loseweight.domain.ai
 
 import com.joont.loseweight.domain.model.NutritionSnapshot
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.abs
@@ -59,8 +60,8 @@ object DishNutritionResolver {
         existingCustomDish: LocalFoodSnapshot? = null,
     ): DishResolutionResult {
         val servingGrams = draft.servingGrams ?: draft.totalGrams
-        if (servingGrams == null || !servingGrams.isFinite() || servingGrams <= 0.0) {
-            return DishResolutionResult.Rejected("菜品总克数无效")
+        if (servingGrams == null || !servingGrams.isFinite() || servingGrams !in StoredRecordLimits.DISH_SERVING_GRAMS) {
+            return DishResolutionResult.Rejected("菜品份量无效（每份需在 1–2000 g 之间）")
         }
         if (existingCustomDish != null) {
             return exactResolution(draft, existingCustomDish, servingGrams)
@@ -68,7 +69,7 @@ object DishNutritionResolver {
         val resolved = mutableListOf<ResolvedRecipeComponent>()
         for (component in draft.components) {
             val grams = component.grams
-            if (grams == null || !grams.isFinite() || grams <= 0.0 || grams > 5000.0) {
+            if (grams == null || !grams.isFinite() || grams !in StoredRecordLimits.DISH_COMPONENT_GRAMS) {
                 return DishResolutionResult.Rejected("配料克数无效")
             }
             val local = component.matchedFoodId?.let { id -> foods.firstOrNull { it.id == id } }
@@ -104,7 +105,7 @@ object DishNutritionResolver {
             carbsG = NutritionCalculator.sumMacroG(resolved.map { it.nutrition.carbsG }),
         )
         val totalGrams = draft.totalGrams ?: resolved.sumOf { it.grams }
-        if (!totalGrams.isFinite() || totalGrams <= 0.0) return DishResolutionResult.Rejected("菜品总克数无效")
+        if (!totalGrams.isFinite() || totalGrams !in StoredRecordLimits.DISH_TOTAL_GRAMS) return DishResolutionResult.Rejected("菜品总克数无效")
         val sources = resolved.map { it.source }.toSet()
         val hasAi = NutritionSource.AI_ESTIMATE in sources
         val fallbackMin = if (hasAi) floor(total.kcal * 0.8).toDouble() else total.kcal.toDouble()
@@ -114,6 +115,10 @@ object DishNutritionResolver {
         if (!min.isFinite() || !max.isFinite() || min < 0.0 || max < min) {
             return DishResolutionResult.Rejected("热量估算范围无效")
         }
+        val per100g = per100g(total, totalGrams)
+        if (!StoredRecordLimits.isValidStoredFoodNutrition(per100g.kcal.toDouble(), per100g.proteinG, per100g.fatG, per100g.carbsG)) {
+            return DishResolutionResult.Rejected("菜品营养估算超出可保存范围")
+        }
         return DishResolutionResult.Success(
             DishResolution(
                 dishName = draft.name,
@@ -122,7 +127,7 @@ object DishNutritionResolver {
                 totalGrams = totalGrams,
                 components = resolved,
                 total = total,
-                per100g = per100g(total, totalGrams),
+                per100g = per100g,
                 kcalMin = min,
                 kcalMax = max,
                 sourceSummary = if (sources.size == 1) sources else setOf(NutritionSource.LOCAL_COMPOSITION, NutritionSource.AI_ESTIMATE),
@@ -138,6 +143,7 @@ object DishNutritionResolver {
         val factor = servingGrams / resolution.servingGrams
         val components = resolution.components.map { component ->
             val grams = NutritionCalculator.round1(component.grams * factor).coerceAtLeast(0.1)
+            if (grams !in StoredRecordLimits.DISH_COMPONENT_GRAMS) return null
             val kcalPer100g = component.nutrition.kcal * 100.0 / component.grams
             val proteinPer100g = component.nutrition.proteinG * 100.0 / component.grams
             val fatPer100g = component.nutrition.fatG * 100.0 / component.grams
@@ -153,6 +159,9 @@ object DishNutritionResolver {
                 ),
             )
         }
+        if (components.any { it.grams !in StoredRecordLimits.RECIPE_COMPONENT_GRAMS }) return null
+        val scaledTotalGrams = NutritionCalculator.round1(resolution.totalGrams * factor)
+        if (scaledTotalGrams !in StoredRecordLimits.DISH_TOTAL_GRAMS) return null
         val total = NutritionSnapshot(
             kcal = components.sumOf { it.nutrition.kcal },
             proteinG = NutritionCalculator.sumMacroG(components.map { it.nutrition.proteinG }),
@@ -162,7 +171,7 @@ object DishNutritionResolver {
         return resolution.copy(
             servingLabel = "自定义份量",
             servingGrams = NutritionCalculator.round1(servingGrams),
-            totalGrams = NutritionCalculator.round1(resolution.totalGrams * factor),
+            totalGrams = scaledTotalGrams,
             components = components,
             total = total,
             kcalMin = resolution.kcalMin * factor,
@@ -213,6 +222,10 @@ object DishNutritionResolver {
     }
 
     private fun validNutrition(food: LocalFoodSnapshot): Boolean =
-        listOf(food.kcalPer100g, food.proteinPer100g, food.fatPer100g, food.carbsPer100g)
-            .all { it.isFinite() && it in 0.0..1000.0 }
+        StoredRecordLimits.isValidStoredFoodNutrition(
+            food.kcalPer100g,
+            food.proteinPer100g,
+            food.fatPer100g,
+            food.carbsPer100g,
+        )
 }

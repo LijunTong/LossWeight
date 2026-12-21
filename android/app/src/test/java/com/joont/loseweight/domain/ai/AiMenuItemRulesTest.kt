@@ -38,4 +38,18 @@ class AiMenuItemRulesTest {
             ),
         )
     }
+
+    @Test
+    fun `每百克超出可保存范围或名称过长时不能加入菜单`() {
+        assertNull(
+            AiMenuItemRules.fromDraft(
+                FoodDraft(null, "LUNCH", "炸鸡", 1.0, 5000.0, 20.0, 30.0, 40.0),
+            ),
+        )
+        assertNull(
+            AiMenuItemRules.fromDraft(
+                FoodDraft(null, "LUNCH", "长".repeat(201), 300.0, 680.0, 22.0, 28.0, 90.0),
+            ),
+        )
+    }
 }

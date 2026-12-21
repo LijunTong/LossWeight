@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.review.ReviewAdvice
 import com.joont.loseweight.domain.review.WeeklyBehaviorSummary
+import com.joont.loseweight.domain.review.WeeklyReviewEvaluator
 import com.joont.loseweight.domain.rules.MacroCalculator
 import com.joont.loseweight.ui.theme.*
 import java.time.LocalDate
@@ -40,8 +41,11 @@ private fun heroCopy(session: ReviewSession, advance: ReviewAdvice, selectedPast
     if (selectedPast) return ReviewHeroCopy("历史行为 · 只读", "那一周，", "只作回顾。", "不会改动现在的计划，也不会生成新的建议。")
     return when {
         session.status == "MANUAL" -> ReviewHeroCopy("记录模式", "不设热量目标，", "只看自己的节奏。", "这里只回顾行为，不给出增减预算的建议。")
-        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 明天生效", "新的节奏，", "明天开始。", "今天仍按原目标，不用在晚上补做。")
-        session.status == "SKIPPED" -> ReviewHeroCopy("本期不调整", "按自己的节奏，", "慢慢来。", "14 天内不会重复提醒，想回看时随时可以回来。")
+        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 已生效", "新的节奏，", "从今天开始。", "新的每日预算已生效，原计划已留在历史。")
+        session.status == "SKIPPED" -> ReviewHeroCopy(
+            "本期不调整", "按自己的节奏，", "慢慢来。",
+            "${WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)} 天内不会重复提醒，想回看时随时可以回来。",
+        )
         else -> when (advance.code) {
             RuleCode.TOO_FAST -> if (advance.proposal != null)
                 ReviewHeroCopy("连续两次偏快 · 可选调整", "慢一点，", "反而更稳。", "建议把每日预算加回 100 千卡；要不要采纳，由你决定。")
@@ -66,8 +70,11 @@ private fun signed(value: Double, digits: Int = 2, unit: String = ""): String {
 private fun statusLabel(session: ReviewSession): String = when (session.status) {
     "PROPOSED" -> "本期建议 · 等你决定"
     "OBSERVED" -> "本期观察 · 不调整热量"
-    "ACCEPTED" -> "已采纳 · 明天开始生效"
-    "SKIPPED" -> "已选择先不改 · 14 天后再说"
+    "ACCEPTED" -> "已采纳 · 已生效"
+    "SKIPPED" -> {
+        val days = WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)
+        if (session.advice.code == RuleCode.INSUFFICIENT_DATA) "已选择先不改 · $days 天后可再回顾" else "已选择先不改 · $days 天后再说"
+    }
     "MANUAL" -> "记录模式 · 只看行为"
     else -> "提前预览 · 尚未到评估日"
 }
@@ -262,11 +269,11 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                     }
                                 }
                                 Spacer(Modifier.height(14.dp))
-                                PrimaryButton("采纳，明天开始生效", { vm.acceptReview() }, enabled = !s.reviewBusy)
+                                PrimaryButton("采纳，立即生效", { vm.acceptReview() }, enabled = !s.reviewBusy)
                                 Spacer(Modifier.height(8.dp))
                                 SecondaryButton("先不改，保持现在", { vm.skipReview() }, enabled = !s.reviewBusy)
                                 Spacer(Modifier.height(8.dp))
-                                Text("新目标从明天起生效，今天仍按原计划；原计划会作为历史保留。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                Text("新目标今天起生效，原计划会作为历史保留。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             } else if (advice.code == RuleCode.INCREASE_ACTIVITY && session.status != "ACCEPTED" && session.status != "SKIPPED") {
                                 proposal?.alternativeActivity?.let {
                                     Spacer(Modifier.height(11.dp))

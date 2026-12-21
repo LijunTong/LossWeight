@@ -195,7 +195,21 @@ fun MainScreen(
     }
     // 首次进入主界面检查一次；之后每次回到前台按节流规则刷新。
     LaunchedEffect(Unit) { vm.checkForUpdate() }
+    LaunchedEffect(Unit) { vm.refreshToday() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            vm.refreshToday()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.checkForUpdate() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
+    var lastKnownTodayEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
+    LaunchedEffect(s.today) {
+        val newToday = s.today.toEpochDay()
+        if (selectedEpochDay == lastKnownTodayEpochDay) selectedEpochDay = newToday
+        lastKnownTodayEpochDay = newToday
+    }
     LaunchedEffect(infoDoc, s.updateCheck.release?.version) {
         if (infoDoc == InfoDoc.ABOUT) {
             s.updateCheck.release?.version?.let { promptedUpdateVersion = it }

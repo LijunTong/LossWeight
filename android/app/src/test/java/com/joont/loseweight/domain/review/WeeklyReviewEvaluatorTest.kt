@@ -254,4 +254,13 @@ class WeeklyReviewEvaluatorTest {
         assertTrue(!WeeklyReviewEvaluator.shouldOfferNextReview(start, date.plusDays(1), date))
         assertTrue(WeeklyReviewEvaluator.shouldOfferNextReview(start, date.plusDays(14), date))
     }
+
+    @Test
+    fun insufficientDataReviewCanRetryAfterThreeDaysWhileOthersWaitFourteenDays() {
+        assertEquals(3L, WeeklyReviewEvaluator.reviewCooldownDays(RuleCode.INSUFFICIENT_DATA))
+        assertEquals(date.plusDays(3), WeeklyReviewEvaluator.nextReviewEligibleOn(date, RuleCode.INSUFFICIENT_DATA))
+        assertEquals(14L, WeeklyReviewEvaluator.reviewCooldownDays(RuleCode.ON_TRACK))
+        assertEquals(14L, WeeklyReviewEvaluator.reviewCooldownDays(RuleCode.PLATEAU_CONFIRMED))
+        assertEquals(date.plusDays(14), WeeklyReviewEvaluator.nextReviewEligibleOn(date, RuleCode.TOO_FAST))
+    }
 }

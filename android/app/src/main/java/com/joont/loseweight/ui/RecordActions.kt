@@ -73,13 +73,18 @@ fun DangerCompactButton(
 @Composable
 fun LedgerAction(text: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (filled) color.copy(alpha = .10f) else Color.Transparent)
-            .then(if (filled) Modifier else Modifier.border(1.dp, Line, RoundedCornerShape(9.dp)))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp),
+        Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = color, style = AppText.Micro, fontWeight = FontWeight.Medium, maxLines = 1)
+        Box(
+            Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(9.dp))
+                .background(if (filled) color.copy(alpha = .10f) else Color.Transparent)
+                .then(if (filled) Modifier else Modifier.border(1.dp, Line, RoundedCornerShape(9.dp)))
+                .padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, color = color, style = AppText.Micro, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
     }
 }

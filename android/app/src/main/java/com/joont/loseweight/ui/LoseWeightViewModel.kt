@@ -208,7 +208,10 @@ class LoseWeightViewModel(
         }
     }
     fun clearMessage() = _state.update { it.copy(message = null, canUndoWater = false) }
-    fun refreshToday() = _state.update { it.copy(today = LocalDate.now()) }
+    fun refreshToday() {
+        val today = LocalDate.now()
+        _state.update { if (it.today == today) it else it.copy(today = today) }
+    }
     fun acceptConsent() = act("已了解，开始设置") { repo.acceptConsent(now()); null }
     fun saveScreening(result: ScreeningResult) = act("筛查结果已保存") { repo.saveScreening(result, now()); null }
     fun enterManualOnly() = act("已进入仅记录模式") { if (repo.enterManualOnly(now())) null else "筛查状态已变化，请重新筛查。" }
@@ -228,7 +231,7 @@ class LoseWeightViewModel(
         }
     }
     fun reviseProfile(input: PlanInput, targets: com.joont.loseweight.domain.model.DailyTargets) =
-        act("档案已更新") { val p = _state.value.profile; val plan = _state.value.planFor() ?: return@act "当前没有可更新的计划。"; if (plan.formulaVersion != targets.formulaVersion) null else repo.revisePlan(input, targets, _state.value.today, now()) }
+        act("档案已更新") { repo.revisePlan(input, targets, _state.value.today, now()) }
 
     fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
         act("已记入摄入") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
@@ -373,7 +376,7 @@ class LoseWeightViewModel(
         )
     }
 
-    /** 到期判断的唯一入口：首期满足 14 天；采纳后从新计划生效日起冷却 14 天；观察或拒绝后 14 天再评估。 */
+    /** 到期判断的唯一入口：首期满足 14 天；采纳后从新计划生效日起冷却 14 天；数据不足 3 天后可再评估，其余观察或拒绝 14 天。 */
     private fun isReviewDue(s: AppUiState, plan: PlanEntity): Boolean {
         if (s.manualOnly) return false
         val today = s.today.toEpochDay()
@@ -385,7 +388,13 @@ class LoseWeightViewModel(
             if (today < effective + WeeklyReviewEvaluator.WINDOW_DAYS) return false
         }
         val lastObservation = s.adjustments.filter { it.fromPlanId == plan.id && it.status in setOf("OBSERVED", "SKIPPED") }.maxByOrNull { it.evaluatedOnEpochDay }
-        if (lastObservation != null && today < lastObservation.evaluatedOnEpochDay + WeeklyReviewEvaluator.WINDOW_DAYS) return false
+        if (lastObservation != null) {
+            val evaluatedOn = LocalDate.ofEpochDay(lastObservation.evaluatedOnEpochDay)
+            val rule = runCatching { RuleCode.valueOf(lastObservation.ruleCode) }.getOrNull()
+            val eligibleOn = rule?.let { WeeklyReviewEvaluator.nextReviewEligibleOn(evaluatedOn, it) }
+                ?: evaluatedOn.plusDays(WeeklyReviewEvaluator.WINDOW_DAYS)
+            if (s.today < eligibleOn) return false
+        }
         return true
     }
 
@@ -500,7 +509,7 @@ class LoseWeightViewModel(
                     reviewBusy = false,
                     reviewSession = session.copy(status = if (accept) "ACCEPTED" else "SKIPPED"),
                     reviewDue = false,
-                    reviewMessage = if (accept) "已采用建议，新预算将从明天开始生效；今天仍按原计划。" else "已保持当前计划，未来 14 天内不会再重复提醒这条建议。",
+                    reviewMessage = if (accept) "已采用建议，新预算从今天开始生效。" else if (session.advice.code == RuleCode.INSUFFICIENT_DATA) "已保持当前计划，3 天后可以再回顾一次。" else "已保持当前计划，未来 14 天内不会再重复提醒这条建议。",
                 ) else it.copy(reviewBusy = false, reviewMessage = error)
             }
         }

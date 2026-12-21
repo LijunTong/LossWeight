@@ -10,8 +10,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EnergyPlanCalculatorTest {
-    private fun eligible(input: PlanInput) = (EnergyPlanCalculator.evaluate(input) as PlanOutcome.Eligible).targets
-    private fun rejected(input: PlanInput) = EnergyPlanCalculator.evaluate(input) as PlanOutcome.Rejected
+    private fun eligible(input: PlanInput) =
+        (EnergyPlanCalculator.evaluate(input, screeningPassed = true) as PlanOutcome.Eligible).targets
+    private fun rejected(input: PlanInput) =
+        EnergyPlanCalculator.evaluate(input, screeningPassed = true) as PlanOutcome.Rejected
 
     @Test
     fun baselineFemaleMatchesAcceptanceVector() {
@@ -46,6 +48,10 @@ class EnergyPlanCalculatorTest {
 
     @Test
     fun screeningMustPassBeforeAnyEstimate() {
+        val defaultOutcome = EnergyPlanCalculator.evaluate(
+            PlanInput(30, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT),
+        )
+        assertEquals(PlanRejectReason.SCREENING_REQUIRED, (defaultOutcome as PlanOutcome.Rejected).reason)
         val outcome = EnergyPlanCalculator.evaluate(
             PlanInput(30, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT),
             screeningPassed = false,
@@ -57,8 +63,8 @@ class EnergyPlanCalculatorTest {
     fun ageOutsideEighteenToSixtyFourIsRejected() {
         assertEquals(PlanRejectReason.AGE_OUT_OF_RANGE, rejected(PlanInput(17, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
         assertEquals(PlanRejectReason.AGE_OUT_OF_RANGE, rejected(PlanInput(65, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
-        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(18, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT)) is PlanOutcome.Eligible)
-        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(64, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT)) is PlanOutcome.Eligible)
+        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(18, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT), screeningPassed = true) is PlanOutcome.Eligible)
+        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(64, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT), screeningPassed = true) is PlanOutcome.Eligible)
     }
 
     @Test
@@ -72,7 +78,7 @@ class EnergyPlanCalculatorTest {
         assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 62.0, 55.9, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
         assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 62.0, 62.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
         assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 50.0, 45.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
-        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(30, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT)) is PlanOutcome.Eligible)
+        assertTrue(EnergyPlanCalculator.evaluate(PlanInput(30, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT), screeningPassed = true) is PlanOutcome.Eligible)
     }
 
     @Test

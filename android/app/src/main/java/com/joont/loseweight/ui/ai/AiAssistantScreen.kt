@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.domain.ai.AiContextScope
+import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
@@ -608,7 +609,8 @@ private fun AiChatContent(
     val imeVisible = imeBottom > 0
     val dismissInteraction = remember { MutableInteractionSource() }
     val streamItemVisible = state.sending
-    val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null
+    val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null ||
+        state.savingDish || state.savingMenuFor != null
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
     val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
     var composerFocused by remember { mutableStateOf(false) }
@@ -737,6 +739,7 @@ private fun AiChatContent(
                                     applying = state.applyingDraftId == entry.id,
                                     undoing = state.undoingDraftId == entry.id,
                                     mutationBusy = mutationBusy,
+                                    savingDish = state.savingDish,
                                     onDraftFocusChanged = { draftEditorFocused = it },
                                     onRetryNutrition = { vm.sendNutritionRetry(contextInput) },
                                     vm = vm,
@@ -814,6 +817,7 @@ private fun AiAssistantCard(
     applying: Boolean,
     undoing: Boolean,
     mutationBusy: Boolean,
+    savingDish: Boolean,
     onDraftFocusChanged: (Boolean) -> Unit,
     onRetryNutrition: () -> Unit,
     vm: AiAssistantViewModel,
@@ -857,7 +861,7 @@ private fun AiAssistantCard(
                         draft
                     }
                 }
-                val missingFields = preparedDrafts.any { !it.isReadyToApply() }
+                val missingFields = preparedDrafts.any { !it.isReadyToApply(s.today) }
                 val missingNutrition = preparedDrafts.filterIsInstance<FoodDraft>().any {
                     it.matchedFoodId.isNullOrBlank() && !it.hasCompleteNutrition()
                 }
@@ -865,14 +869,14 @@ private fun AiAssistantCard(
                 if (entry.applied) {
                     editedDrafts.forEach { draft ->
                         Text(
-                            describeDraft(draft),
+                            describeDraft(draft, s.today),
                             color = InkSoft,
                             style = AppText.Label,
                             modifier = Modifier.padding(vertical = 3.dp),
                         )
                     }
                 } else {
-                    AiDraftEditorList(editedDrafts, localMatches, onDraftFocusChanged) { index, draft ->
+                    AiDraftEditorList(editedDrafts, localMatches, s.today, onDraftFocusChanged) { index, draft ->
                         editedDrafts[index] = draft
                     }
                 }
@@ -1026,7 +1030,7 @@ private fun AiAssistantCard(
                             fillWidth = true,
                         )
                         CompactButton(
-                            "保存为我的菜品",
+                            if (savingDish) "正在保存…" else "保存为我的菜品",
                             { scaled?.let { vm.saveDish(it) } },
                             Modifier.weight(1f),
                             enabled = scaled != null && !mutationBusy,
@@ -1081,6 +1085,7 @@ private fun AiUndoConfirmDialog(
 private fun AiDraftEditorList(
     drafts: List<AiRecordDraft>,
     localMatches: List<LocalFoodSnapshot?>,
+    today: LocalDate,
     onDraftFocusChanged: (Boolean) -> Unit,
     onChange: (Int, AiRecordDraft) -> Unit,
 ) {
@@ -1089,6 +1094,7 @@ private fun AiDraftEditorList(
             AiDraftEditorRow(
                 draft,
                 localMatches.getOrNull(index),
+                today,
                 onDraftFocusChanged,
                 onChange = { onChange(index, it) },
             )
@@ -1100,6 +1106,7 @@ private fun AiDraftEditorList(
 private fun AiDraftEditorRow(
     draft: AiRecordDraft,
     localFood: LocalFoodSnapshot?,
+    today: LocalDate,
     onDraftFocusChanged: (Boolean) -> Unit,
     onChange: (AiRecordDraft) -> Unit,
 ) {
@@ -1108,6 +1115,44 @@ private fun AiDraftEditorRow(
         Modifier.fillMaxWidth().clip(shape).background(Bg).border(1.dp, Line, shape).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val parsedDate = AiDraftDateRules.parse(draft.date, today)
+        var dateMenu by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("记录日期", color = Muted, style = AppText.Caption)
+            Spacer(Modifier.weight(1f))
+            Box {
+                CompactButton(
+                    parsedDate?.let { "${AiDraftDateRules.label(it, today)} · ${it.monthValue}月${it.dayOfMonth}日" }
+                        ?: "日期待调整",
+                    { dateMenu = true },
+                    compact = true,
+                )
+                DropdownMenu(expanded = dateMenu, onDismissRequest = { dateMenu = false }, containerColor = Paper) {
+                    AiDraftDateRules.allowedDates(today).forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "${AiDraftDateRules.label(option, today)} · ${option.monthValue}月${option.dayOfMonth}日",
+                                    color = if (option == parsedDate) Amber else Ink,
+                                    style = AppText.Body,
+                                )
+                            },
+                            onClick = {
+                                dateMenu = false
+                                onChange(draft.withDate(option.toString()))
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (parsedDate == null) {
+            Text(
+                "AI 给出的日期「${draft.date ?: "未填写"}」不在可选范围，请选择今天、昨天或前天。",
+                color = Danger,
+                style = AppText.Caption,
+            )
+        }
         when (draft) {
             is FoodDraft -> {
                 var gramsText by remember { mutableStateOf(draft.grams?.let(::formatDraftNumber).orEmpty()) }
@@ -1246,7 +1291,16 @@ private fun AiDraftEditorRow(
     }
 }
 
-private fun AiRecordDraft.isReadyToApply(): Boolean = when (this) {
+private fun AiRecordDraft.withDate(date: String): AiRecordDraft = when (this) {
+    is FoodDraft -> copy(date = date)
+    is WeightDraft -> copy(date = date)
+    is WaterDraft -> copy(date = date)
+    is ExerciseDraft -> copy(date = date)
+}
+
+private fun AiRecordDraft.isReadyToApply(today: LocalDate): Boolean {
+    if (AiDraftDateRules.parse(date, today) == null) return false
+    return when (this) {
     is FoodDraft -> {
         val localMatch = !matchedFoodId.isNullOrBlank()
         MealType.fromAiValue(meal) != null &&
@@ -1257,6 +1311,7 @@ private fun AiRecordDraft.isReadyToApply(): Boolean = when (this) {
     is WaterDraft -> ml in 50..1000
     is ExerciseDraft -> name.isNotBlank() && durationMin in 1..1440 &&
         (manualKcal == null || manualKcal in 1..3000)
+    }
 }
 
 private fun FoodDraft.hasCompleteNutrition(): Boolean =
@@ -1292,11 +1347,15 @@ private fun DishResolution.toFoodDraft(today: LocalDate, meal: MealType): AiEnve
     )
 }
 
-private fun describeDraft(draft: AiRecordDraft): String = when (draft) {
-    is FoodDraft -> "饮食：${draft.name} ${draft.grams?.let { "${it.toInt()} g" } ?: "份量待确认"}"
-    is WeightDraft -> "体重：${draft.kg} kg"
-    is WaterDraft -> "饮水：${draft.ml} ml"
-    is ExerciseDraft -> "运动：${draft.name} ${draft.durationMin} 分钟"
+private fun describeDraft(draft: AiRecordDraft, today: LocalDate): String {
+    val date = AiDraftDateRules.parse(draft.date, today)
+    val prefix = date?.let { "${it.monthValue}月${it.dayOfMonth}日 · " } ?: "日期待调整 · "
+    return prefix + when (draft) {
+        is FoodDraft -> "饮食：${draft.name} ${draft.grams?.let { "${it.toInt()} g" } ?: "份量待确认"}"
+        is WeightDraft -> "体重：${draft.kg} kg"
+        is WaterDraft -> "饮水：${draft.ml} ml"
+        is ExerciseDraft -> "运动：${draft.name} ${draft.durationMin} 分钟"
+    }
 }
 
 private fun describeUndoDraft(draft: AiRecordDraft): String = when (draft) {
@@ -1378,4 +1437,3 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
         exerciseMinutes14 = recentExercises.sumOf { it.durationMin }.takeIf { recentExercises.isNotEmpty() },
     )
 }
-

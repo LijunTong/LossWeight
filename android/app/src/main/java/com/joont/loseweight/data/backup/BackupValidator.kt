@@ -7,12 +7,13 @@ import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.reminder.ReminderSchedule
 import com.joont.loseweight.domain.rules.ScreeningStatus
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /** 值域、枚举、唯一键和引用一致性均为恢复前检查；日志允许引用已删除食物，因为展示使用快照。 */
 object BackupValidator {
-    private val dailyKinds = listOf("BREAKFAST", "LUNCH", "DINNER", "WEIGHT", "WATER", "WEEKLY")
+    private val reminderKinds = listOf("BREAKFAST", "LUNCH", "DINNER", "WEIGHT", "WATER", "WAIST", "WEEKLY")
     private const val RECORD_INVALID = "备份中的记录不一致或超出允许范围，未导入。"
 
     private fun validDay(day: Long) = day in -100_000L..100_000L
@@ -21,9 +22,7 @@ object BackupValidator {
     fun validate(p: BackupPayload): String? {
         val settings = p.settings
         if (settings.displayName.length > 20 || settings.waterGoalMl !in 500..5000 || settings.waterServingMl !in 50..1000 || settings.stepGoal !in 1000..50000 || settings.exerciseGoalMinutes !in 5..300) return RECORD_INVALID
-        val kinds = dailyKinds.map { settings.isReminderEnabled(it) }
-        if (kinds.count { it } > 4) return RECORD_INVALID
-        for (kind in dailyKinds) {
+        for (kind in reminderKinds) {
             val minutes = settings.reminderMinutes(kind)
             if (minutes !in 0..1439) return RECORD_INVALID
             if (settings.isReminderEnabled(kind) && !ReminderSchedule.isAllowed(minutes)) return RECORD_INVALID
@@ -69,15 +68,14 @@ object BackupValidator {
         val customFoodIds = HashSet<String>()
         p.customFoods.forEach { f ->
             if (f.id.isBlank() || f.id.length > 100 || !customFoodIds.add(f.id) || f.isBuiltin) return RECORD_INVALID
-            if (f.name.isBlank() || f.name.length > 200 || f.aliases.length > 2000 || f.category.isBlank() || f.category.length > 100 || (f.source?.length ?: 0) > 2000 || (f.sourceVersion?.length ?: 0) > 100) return RECORD_INVALID
-            if (!f.kcalPer100g.isFinite() || f.kcalPer100g !in 0.0..2000.0) return RECORD_INVALID
-            for (macro in listOf(f.proteinPer100g, f.fatPer100g, f.carbsPer100g)) if (!macro.isFinite() || macro !in 0.0..1000.0) return RECORD_INVALID
+            if (!StoredRecordLimits.isValidFoodName(f.name) || f.aliases.length > 2000 || f.category.isBlank() || f.category.length > StoredRecordLimits.MAX_FOOD_CATEGORY || (f.source?.length ?: 0) > StoredRecordLimits.MAX_SOURCE || (f.sourceVersion?.length ?: 0) > StoredRecordLimits.MAX_SOURCE_VERSION) return RECORD_INVALID
+            if (!StoredRecordLimits.isValidStoredFoodNutrition(f.kcalPer100g, f.proteinPer100g, f.fatPer100g, f.carbsPer100g)) return RECORD_INVALID
             if (!validTime(f.createdAtMillis) || !validTime(f.updatedAtMillis)) return RECORD_INVALID
         }
         val portionIds = HashSet<String>()
         p.customPortions.forEach { portion ->
             if (portion.id.isBlank() || portion.id.length > 100 || !portionIds.add(portion.id) || portion.foodId !in customFoodIds) return RECORD_INVALID
-            if (portion.label.isBlank() || portion.label.length > 100 || !portion.grams.isFinite() || portion.grams !in 0.01..100_000.0) return RECORD_INVALID
+            if (!StoredRecordLimits.isValidPortionLabel(portion.label) || !portion.grams.isFinite() || portion.grams !in StoredRecordLimits.PORTION_GRAMS) return RECORD_INVALID
         }
         val favoriteIds = HashSet<String>()
         p.favoriteFoods.forEach { fav ->
@@ -86,27 +84,27 @@ object BackupValidator {
         val recipeIds = HashSet<String>()
         p.recipeComponents.forEach { component ->
             if (component.id.isBlank() || component.id.length > 100 || !recipeIds.add(component.id)) return RECORD_INVALID
-            if (component.dishFoodId !in customFoodIds || component.nameSnapshot.isBlank() || component.nameSnapshot.length > 200) return RECORD_INVALID
-            if (!component.grams.isFinite() || component.grams !in 0.1..100_000.0 || component.sortOrder < 0) return RECORD_INVALID
+            if (component.dishFoodId !in customFoodIds || !StoredRecordLimits.isValidFoodName(component.nameSnapshot)) return RECORD_INVALID
+            if (!component.grams.isFinite() || component.grams !in StoredRecordLimits.RECIPE_COMPONENT_GRAMS || component.sortOrder < 0) return RECORD_INVALID
             if (component.source !in setOf("LOCAL_DATABASE", "LOCAL_COMPOSITION", "AI_ESTIMATE")) return RECORD_INVALID
-            if ((component.ingredientFoodId?.length ?: 0) > 100 || (component.sourceVersion?.length ?: 0) > 200) return RECORD_INVALID
+            if ((component.ingredientFoodId?.length ?: 0) > 100 || (component.sourceVersion?.length ?: 0) > StoredRecordLimits.MAX_RECIPE_SOURCE_VERSION) return RECORD_INVALID
         }
 
         val mealNames = MealType.entries.map { it.name }
         val entryIds = HashSet<String>()
         p.foodEntries.forEach { e ->
             if (e.id.isBlank() || e.id.length > 100 || !entryIds.add(e.id) || !validDay(e.loggedEpochDay)) return RECORD_INVALID
-            if (e.mealType !in mealNames || e.nameSnapshot.isBlank() || e.nameSnapshot.length > 200 || !e.grams.isFinite() || e.grams !in 0.0..100_000.0) return RECORD_INVALID
-            if (e.kcal !in 0..100_000 || !e.proteinG.isFinite() || e.proteinG !in 0.0..10_000.0 || !e.fatG.isFinite() || e.fatG !in 0.0..10_000.0 || !e.carbsG.isFinite() || e.carbsG !in 0.0..10_000.0) return RECORD_INVALID
-            if ((e.foodId?.length ?: 0) > 100 || (e.portionLabel?.length ?: 0) > 100 || (e.note?.length ?: 0) > 2000 || !validTime(e.loggedAtMillis) || !validTime(e.createdAtMillis) || !validTime(e.updatedAtMillis)) return RECORD_INVALID
+            if (e.mealType !in mealNames || !StoredRecordLimits.isValidFoodName(e.nameSnapshot) || !e.grams.isFinite() || e.grams !in StoredRecordLimits.ENTRY_GRAMS) return RECORD_INVALID
+            if (!StoredRecordLimits.isValidEntryNutrition(e.kcal, e.proteinG, e.fatG, e.carbsG)) return RECORD_INVALID
+            if ((e.foodId?.length ?: 0) > 100 || (e.portionLabel?.length ?: 0) > StoredRecordLimits.MAX_PORTION_LABEL || (e.note?.length ?: 0) > StoredRecordLimits.MAX_NOTE || !validTime(e.loggedAtMillis) || !validTime(e.createdAtMillis) || !validTime(e.updatedAtMillis)) return RECORD_INVALID
         }
 
         val exerciseIds = HashSet<String>()
         val intensityNames = ExerciseIntensity.entries.map { it.name }
         p.exerciseEntries.forEach { e ->
             if (e.id.isBlank() || e.id.length > 100 || !exerciseIds.add(e.id) || !validDay(e.loggedEpochDay)) return RECORD_INVALID
-            if ((e.exerciseTypeId?.length ?: 0) > 100 || e.nameSnapshot.isBlank() || e.nameSnapshot.length > 200 || e.durationMin !in 1..1440 || e.intensity !in intensityNames) return RECORD_INVALID
-            if (!e.met.isFinite() || e.met !in 0.0..50.0 || !e.weightSnapshotKg.isFinite() || e.weightSnapshotKg !in 20.0..500.0 || e.kcalEstimated !in 0..50_000 || (e.note?.length ?: 0) > 2000) return RECORD_INVALID
+            if ((e.exerciseTypeId?.length ?: 0) > 100 || !StoredRecordLimits.isValidFoodName(e.nameSnapshot) || e.durationMin !in StoredRecordLimits.EXERCISE_DURATION_MIN || e.intensity !in intensityNames) return RECORD_INVALID
+            if (!e.met.isFinite() || e.met !in StoredRecordLimits.EXERCISE_MET || !e.weightSnapshotKg.isFinite() || (e.weightSnapshotKg != 0.0 && e.weightSnapshotKg !in StoredRecordLimits.WEIGHT_KG) || e.kcalEstimated !in StoredRecordLimits.EXERCISE_KCAL || (e.note?.length ?: 0) > StoredRecordLimits.MAX_NOTE) return RECORD_INVALID
             if (!validTime(e.loggedAtMillis) || !validTime(e.createdAtMillis) || !validTime(e.updatedAtMillis)) return RECORD_INVALID
         }
 
@@ -118,7 +116,7 @@ object BackupValidator {
         val weightDays = HashSet<Long>()
         p.weightEntries.forEach { w ->
             if (w.id.isBlank() || w.id.length > 100 || !weightIds.add(w.id) || !validDay(w.epochDay) || !weightDays.add(w.epochDay)) return RECORD_INVALID
-            if (!w.weightKg.isFinite() || w.weightKg !in 20.0..500.0 || (w.note?.length ?: 0) > 2000 || !validTime(w.measuredAtMillis) || !validTime(w.createdAtMillis) || !validTime(w.updatedAtMillis)) return RECORD_INVALID
+            if (!w.weightKg.isFinite() || w.weightKg !in StoredRecordLimits.WEIGHT_KG || (w.note?.length ?: 0) > StoredRecordLimits.MAX_NOTE || !validTime(w.measuredAtMillis) || !validTime(w.createdAtMillis) || !validTime(w.updatedAtMillis)) return RECORD_INVALID
         }
         val waistIds = HashSet<String>()
         val waistDays = HashSet<Long>()
@@ -127,7 +125,7 @@ object BackupValidator {
         }
         val waterIds = HashSet<String>()
         p.waterEntries.forEach { w ->
-            if (w.id.isBlank() || w.id.length > 100 || !waterIds.add(w.id) || !validDay(w.epochDay) || w.amountMl !in 1..5000 || !validTime(w.loggedAtMillis)) return RECORD_INVALID
+            if (w.id.isBlank() || w.id.length > 100 || !waterIds.add(w.id) || !validDay(w.epochDay) || w.amountMl !in StoredRecordLimits.WATER_ML || !validTime(w.loggedAtMillis)) return RECORD_INVALID
         }
         return null
     }

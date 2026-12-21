@@ -24,7 +24,7 @@ object EnergyPlanCalculator {
     private const val MIN_SANE_DEFICIT = 300.0
     private const val MAX_SANE_DEFICIT = 500.0
 
-    fun evaluate(input: PlanInput, screeningPassed: Boolean = true): PlanOutcome {
+    fun evaluate(input: PlanInput, screeningPassed: Boolean = false): PlanOutcome {
         if (!screeningPassed) {
             return PlanOutcome.Rejected(
                 PlanRejectReason.SCREENING_REQUIRED,

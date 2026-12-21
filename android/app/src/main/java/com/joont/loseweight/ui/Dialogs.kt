@@ -951,22 +951,27 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                         rowItems.forEach { item ->
                             val active = selected?.id == item.id
                             val shape = RoundedCornerShape(12.dp)
-                            Row(
-                                Modifier.weight(1f).heightIn(min = 34.dp).clip(shape)
-                                    .background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
-                                    .border(1.dp, if (active) Amber else Line, shape)
-                                    .selectable(selected = active, role = Role.RadioButton) { selected = item }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Box(
+                                Modifier.weight(1f).heightIn(min = Dimens.TouchMin).clip(shape)
+                                    .selectable(selected = active, role = Role.RadioButton) { selected = item },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                AppIcon(exerciseGlyph(item.id), if (active) Amber else Muted, Modifier.size(14.dp), 1.7.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    item.name, modifier = Modifier.weight(1f),
-                                    color = if (active) Ink else InkSoft, fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 34.dp)
+                                        .background(if (active) AccentSoft else SurfaceSoft.copy(alpha = .7f))
+                                        .border(1.dp, if (active) Amber else Line, shape)
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AppIcon(exerciseGlyph(item.id), if (active) Amber else Muted, Modifier.size(14.dp), 1.7.dp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        item.name, modifier = Modifier.weight(1f),
+                                        color = if (active) Ink else InkSoft, fontSize = 13.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                         if (rowItems.size == 1) Spacer(Modifier.weight(1f))

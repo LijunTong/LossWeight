@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlin.math.roundToInt
 
 object AiEnvelopeParser {
@@ -65,6 +66,9 @@ object AiEnvelopeParser {
                         }
                     }
                     if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
+                    if (name.length > StoredRecordLimits.MAX_FOOD_NAME) {
+                        return AiParseResult.Failure("食物名称过长（最多 ${StoredRecordLimits.MAX_FOOD_NAME} 字）")
+                    }
                     val grams = item.number("grams") ?: item.number("amountGrams") ?: item.number("weightGrams") ?: item.itemGrams()
                     if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
                     val kcal = item.nutritionNumber("kcal", "calories", "energyKcal", "estimatedKcal")
@@ -111,7 +115,10 @@ object AiEnvelopeParser {
                 "EXERCISE", "WORKOUT", "ACTIVITY" -> {
                     val name = item.string("name")?.trim().orEmpty()
                     val duration = item.int("durationMin") ?: return AiParseResult.Failure("运动时长缺失")
-                    if (name.isBlank() || duration !in 1..1440) return AiParseResult.Failure("运动草稿无效")
+                    if (name.isBlank() || duration !in StoredRecordLimits.EXERCISE_DURATION_MIN) return AiParseResult.Failure("运动草稿无效")
+                    if (name.length > StoredRecordLimits.MAX_FOOD_NAME) {
+                        return AiParseResult.Failure("运动名称过长（最多 ${StoredRecordLimits.MAX_FOOD_NAME} 字）")
+                    }
                     val manual = item.int("manualKcal")
                     if (manual != null && manual !in 1..3000) return AiParseResult.Failure("运动消耗超出范围")
                     ExerciseDraft(
@@ -134,12 +141,22 @@ object AiEnvelopeParser {
         val dish = root["dish"] as? JsonObject ?: return AiParseResult.Failure("缺少菜品草稿")
         val name = dish.string("name")?.trim().orEmpty()
         if (name.isBlank()) return AiParseResult.Failure("菜品名称为空")
+        if (name.length > StoredRecordLimits.MAX_FOOD_NAME) {
+            return AiParseResult.Failure("菜品名称过长（最多 ${StoredRecordLimits.MAX_FOOD_NAME} 字）")
+        }
+        val servingLabel = dish.string("servingLabel")?.trim()?.takeIf(String::isNotEmpty)
+        if (servingLabel != null && servingLabel.length > StoredRecordLimits.MAX_PORTION_LABEL) {
+            return AiParseResult.Failure("份量名称过长（最多 ${StoredRecordLimits.MAX_PORTION_LABEL} 字）")
+        }
         val componentArray = dish["components"] as? JsonArray ?: JsonArray(emptyList())
         if (componentArray.isEmpty()) return AiParseResult.Failure("缺少菜品组成")
         val components = componentArray.map { element ->
             val item = element as? JsonObject ?: return AiParseResult.Failure("菜品组成格式错误")
             val componentName = item.string("name")?.trim().orEmpty()
             if (componentName.isBlank()) return AiParseResult.Failure("配料名称为空")
+            if (componentName.length > StoredRecordLimits.MAX_FOOD_NAME) {
+                return AiParseResult.Failure("配料名称过长（最多 ${StoredRecordLimits.MAX_FOOD_NAME} 字）")
+            }
             val grams = item.number("grams")
             if (grams != null && grams !in 0.1..5000.0) return AiParseResult.Failure("配料克数超出范围")
             listOf("estimatedKcalPer100g", "estimatedProteinPer100g", "estimatedFatPer100g", "estimatedCarbsPer100g")
@@ -169,7 +186,7 @@ object AiEnvelopeParser {
                 dish = DishEstimateDraft(
                     name = name,
                     meal = dish.string("meal"),
-                    servingLabel = dish.string("servingLabel"),
+                    servingLabel = servingLabel,
                     servingGrams = dish.number("servingGrams"),
                     totalGrams = dish.number("totalGrams"),
                     components = components,

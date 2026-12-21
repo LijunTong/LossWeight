@@ -41,6 +41,7 @@ import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -49,6 +50,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 sealed interface AiApplyResult {
     data class Applied(val entryIds: List<String>) : AiApplyResult
@@ -244,6 +247,10 @@ class AiRepository(
                         if (!NutritionCalculator.isValidGrams(grams)) return@withTransaction AiApplyResult.Rejected("食物克数超出范围")
                         val local = draft.matchedFoodId?.let { id -> localFoods.firstOrNull { it.id == id } }
                             ?: localIndex.match(draft.name)
+                        val name = local?.name ?: draft.name.trim()
+                        if (!StoredRecordLimits.isValidFoodName(name)) {
+                            return@withTransaction AiApplyResult.Rejected("食物名称过长或为空")
+                        }
                         val nutrition = if (local != null) {
                             NutritionCalculator.forEntry(
                                 local.kcalPer100g, local.proteinPer100g, local.fatPer100g, local.carbsPer100g, grams,
@@ -257,13 +264,16 @@ class AiRepository(
                                 return@withTransaction AiApplyResult.Rejected("食物营养值无效")
                             }
                             com.joont.loseweight.domain.model.NutritionSnapshot(
-                                kcal = kcal.toInt(), proteinG = protein, fatG = fat, carbsG = carbs,
+                                kcal = kcal.roundToInt(), proteinG = protein, fatG = fat, carbsG = carbs,
                             )
+                        }
+                        if (!StoredRecordLimits.isValidEntryNutrition(nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG)) {
+                            return@withTransaction AiApplyResult.Rejected("食物营养值超出可记录范围")
                         }
                         val id = UUID.randomUUID().toString()
                         foodEntries +=
                             FoodEntryEntity(
-                                id, day.toEpochDay(), meal, local?.id, local?.name ?: draft.name, grams,
+                                id, day.toEpochDay(), meal, local?.id, name, grams,
                                 nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG,
                                 null, "AI 记录", now, now, now,
                             )
@@ -294,17 +304,29 @@ class AiRepository(
                     }
                     is ExerciseDraft -> {
                         val day = parseDay(draft.date, today) ?: return@withTransaction AiApplyResult.Rejected("运动日期无效")
+                        if (draft.durationMin !in StoredRecordLimits.EXERCISE_DURATION_MIN) {
+                            return@withTransaction AiApplyResult.Rejected("运动时长超出范围")
+                        }
                         val type = draft.typeId?.let { db.exerciseDao().getType(it) }
                             ?: db.exerciseDao().findTypeByName(draft.name)
                             ?: return@withTransaction AiApplyResult.Rejected("未找到运动类型")
+                        if (!StoredRecordLimits.isValidFoodName(type.name)) {
+                            return@withTransaction AiApplyResult.Rejected("运动名称过长或为空")
+                        }
                         if (!exerciseWeightLoaded) {
                             exerciseWeight = db.weightDao().getLatest()?.weightKg ?: db.profileDao().get()?.startWeightKg
                             exerciseWeightLoaded = true
                         }
                         val weight = exerciseWeight
                         val manual = draft.manualKcal
+                        if (manual != null && manual !in StoredRecordLimits.EXERCISE_KCAL) {
+                            return@withTransaction AiApplyResult.Rejected("运动消耗超出范围")
+                        }
                         if (manual == null && weight == null) return@withTransaction AiApplyResult.Rejected("运动缺少体重或手动消耗")
                         val kcal = manual ?: ExerciseCalculator.estimateKcal(type.met, weight ?: 0.0, draft.durationMin)
+                        if (kcal !in StoredRecordLimits.EXERCISE_KCAL) {
+                            return@withTransaction AiApplyResult.Rejected("运动消耗超出可记录范围")
+                        }
                         val id = UUID.randomUUID().toString()
                         exerciseEntries +=
                             ExerciseEntryEntity(
@@ -364,15 +386,47 @@ class AiRepository(
         decodeJournal(appliedEntryIdsJson)?.menuLinked == true
 
     suspend fun saveCustomDish(resolution: DishResolution): String? = db.withTransaction {
-        val now = System.currentTimeMillis()
-        val dishId = "ai_dish_${UUID.randomUUID()}"
         val name = resolution.dishName.trim()
         if (name.isBlank()) return@withTransaction "菜品名称为空"
+        if (name.length > StoredRecordLimits.MAX_FOOD_NAME) {
+            return@withTransaction "菜品名称过长（最多 ${StoredRecordLimits.MAX_FOOD_NAME} 字）"
+        }
+        val servingLabel = resolution.servingLabel?.trim()?.takeIf(String::isNotEmpty) ?: "1 份"
+        if (servingLabel.length > StoredRecordLimits.MAX_PORTION_LABEL) {
+            return@withTransaction "份量名称过长（最多 ${StoredRecordLimits.MAX_PORTION_LABEL} 字）"
+        }
+        val per100g = resolution.per100g
+        if (!StoredRecordLimits.isValidStoredFoodNutrition(per100g.kcal.toDouble(), per100g.proteinG, per100g.fatG, per100g.carbsG)) {
+            return@withTransaction "菜品营养估算超出可保存范围"
+        }
+        if (!resolution.servingGrams.isFinite() || resolution.servingGrams !in StoredRecordLimits.DISH_SERVING_GRAMS) {
+            return@withTransaction "菜品份量无效（每份需在 1–2000 g 之间）"
+        }
+        if (resolution.components.isEmpty()) return@withTransaction "缺少菜品组成"
+        if (resolution.components.any { !StoredRecordLimits.isValidFoodName(it.name) }) {
+            return@withTransaction "配料名称无效或过长"
+        }
+        if (resolution.components.any { !it.grams.isFinite() || it.grams !in StoredRecordLimits.RECIPE_COMPONENT_GRAMS }) {
+            return@withTransaction "配料克数超出可保存范围"
+        }
+        if (resolution.components.any { (it.foodId?.length ?: 0) > 100 }) {
+            return@withTransaction "配料来源无效"
+        }
+        val existing = db.foodDao().findAvailableByName(name)
+        if (existing != null) {
+            return@withTransaction if (isSameSavedDish(existing, resolution, servingLabel)) {
+                null
+            } else {
+                "已有同名菜品「$name」，请换个名称或直接使用已有菜品"
+            }
+        }
+        val now = System.currentTimeMillis()
+        val dishId = "ai_dish_${UUID.randomUUID()}"
         db.foodDao().upsertItems(
             listOf(
                 FoodItemEntity(
                     dishId, name, "", "DISH",
-                    resolution.per100g.kcal.toDouble(), resolution.per100g.proteinG, resolution.per100g.fatG, resolution.per100g.carbsG,
+                    per100g.kcal.toDouble(), per100g.proteinG, per100g.fatG, per100g.carbsG,
                     false, false, "ai_estimate", "ai-recipe-v1", now, now,
                 ),
             ),
@@ -381,7 +435,7 @@ class AiRepository(
             listOf(
                 FoodPortionEntity(
                     "${dishId}_portion", dishId,
-                    resolution.servingLabel ?: "1 份", resolution.servingGrams.coerceIn(1.0, 2000.0),
+                    servingLabel, resolution.servingGrams,
                     0, true,
                 ),
             ),
@@ -414,7 +468,7 @@ class AiRepository(
         val now = System.currentTimeMillis()
         for (draft in foods) {
             val values = AiMenuItemRules.fromDraft(draft)
-                ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录缺少完整的克数或营养信息")
+                ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录缺少有效克数或营养信息，或超出可保存范围")
             if (db.foodDao().findAvailableByName(values.name) != null) {
                 existing++
                 continue
@@ -448,6 +502,33 @@ class AiRepository(
             ),
         )
         AiMenuSaveResult.Added(added, existing)
+    }
+
+    private suspend fun isSameSavedDish(
+        existing: FoodItemEntity,
+        resolution: DishResolution,
+        servingLabel: String,
+    ): Boolean {
+        if (existing.source != "ai_estimate" || existing.sourceVersion != "ai-recipe-v1") return false
+        val per100g = resolution.per100g
+        if (
+            existing.kcalPer100g != per100g.kcal.toDouble() ||
+            existing.proteinPer100g != per100g.proteinG ||
+            existing.fatPer100g != per100g.fatG ||
+            existing.carbsPer100g != per100g.carbsG
+        ) {
+            return false
+        }
+        val portion = db.foodDao().portionsFor(existing.id).firstOrNull { it.isDefault } ?: return false
+        if (portion.label != servingLabel || abs(portion.grams - resolution.servingGrams) > 0.001) return false
+        val stored = db.recipeComponentDao().getForDish(existing.id)
+        if (stored.size != resolution.components.size) return false
+        return stored.zip(resolution.components).all { (saved, incoming) ->
+            saved.nameSnapshot == incoming.name &&
+                saved.grams == incoming.grams &&
+                saved.ingredientFoodId == incoming.foodId &&
+                saved.source == incoming.source.name
+        }
     }
 
     private fun parseDay(value: String?, today: LocalDate): LocalDate? =

@@ -131,4 +131,52 @@ class DishNutritionResolverTest {
         assertNull(DishNutritionResolver.scale(base, 0.0))
         assertNull(DishNutritionResolver.scale(base, 2001.0))
     }
+
+    @Test
+    fun `份量总克数和每百克营养超出可保存范围时拒绝且缩放不越界`() {
+        val tooBigServing = DishEstimateDraft(
+            name = "面",
+            servingGrams = 2001.0,
+            totalGrams = 300.0,
+            components = listOf(RecipeComponentDraft("面条", 100.0, matchedFoodId = "noodles")),
+        )
+        assertTrue(DishNutritionResolver.resolve(tooBigServing, foods) is DishResolutionResult.Rejected)
+
+        val hugeTotal = DishEstimateDraft(
+            name = "面",
+            servingGrams = 100.0,
+            totalGrams = 100001.0,
+            components = listOf(RecipeComponentDraft("面条", 100.0, matchedFoodId = "noodles")),
+        )
+        assertTrue(DishNutritionResolver.resolve(hugeTotal, foods) is DishResolutionResult.Rejected)
+
+        val dense = DishEstimateDraft(
+            name = "面",
+            servingGrams = 1.0,
+            totalGrams = 1.0,
+            components = listOf(RecipeComponentDraft("面条", 2000.0, matchedFoodId = "noodles")),
+        )
+        assertTrue(DishNutritionResolver.resolve(dense, foods) is DishResolutionResult.Rejected)
+
+        val tooHeavy = DishEstimateDraft(
+            name = "面",
+            servingGrams = 1.0,
+            totalGrams = 5000.0,
+            components = listOf(RecipeComponentDraft("面条", 5000.0, matchedFoodId = "noodles")),
+        )
+        assertTrue(DishNutritionResolver.resolve(tooHeavy, foods) is DishResolutionResult.Rejected)
+
+        val base = (
+            DishNutritionResolver.resolve(
+                DishEstimateDraft(
+                    name = "面",
+                    servingGrams = 1.0,
+                    totalGrams = 2.0,
+                    components = listOf(RecipeComponentDraft("面条", 2.0, matchedFoodId = "noodles")),
+                ),
+                foods,
+            ) as DishResolutionResult.Success
+        ).resolution
+        assertNull(DishNutritionResolver.scale(base, 2000.0))
+    }
 }

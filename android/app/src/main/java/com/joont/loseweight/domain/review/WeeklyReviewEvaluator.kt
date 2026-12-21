@@ -23,6 +23,7 @@ object WeeklyReviewEvaluator {
     const val STEP_KCAL = 100
     const val ACTIVITY_ALTERNATIVE_MINUTES = 150
     const val WINDOW_DAYS = 14L
+    const val INSUFFICIENT_DATA_RETRY_DAYS = 3L
 
     fun evaluate(input: ReviewInput): ReviewAdvice {
         val evidence = evidence(input)
@@ -218,6 +219,12 @@ object WeeklyReviewEvaluator {
 
     fun planDaysCompleted(start: LocalDate, today: LocalDate): Long =
         maxOf(0L, ChronoUnit.DAYS.between(start, today))
+
+    fun reviewCooldownDays(ruleCode: RuleCode): Long =
+        if (ruleCode == RuleCode.INSUFFICIENT_DATA) INSUFFICIENT_DATA_RETRY_DAYS else WINDOW_DAYS
+
+    fun nextReviewEligibleOn(evaluatedOn: LocalDate, ruleCode: RuleCode): LocalDate =
+        evaluatedOn.plusDays(reviewCooldownDays(ruleCode))
 
     fun shouldOfferNextReview(planStart: LocalDate, today: LocalDate, lastCompletedReview: LocalDate?): Boolean {
         if (planDaysCompleted(planStart, today) < WINDOW_DAYS) return false

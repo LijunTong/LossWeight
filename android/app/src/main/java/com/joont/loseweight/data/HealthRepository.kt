@@ -301,12 +301,19 @@ class HealthRepository(
 
     /** 修改档案后重新估算；若预算改变，旧 ACTIVE 结束并插入从明天生效的新计划。 */
     suspend fun revisePlan(input: PlanInput, targets: DailyTargets, today: LocalDate, nowMillis: Long): String? {
-        val eligible = EnergyPlanCalculator.evaluate(input, screeningPassed = true) as? PlanOutcome.Eligible
-            ?: return (EnergyPlanCalculator.evaluate(input, true) as PlanOutcome.Rejected).message
-        if (eligible.targets != targets) return "预算与当前档案不一致，请重新评估。"
-        val old = db.planDao().getActive() ?: return "当前没有可调整的计划。"
-        val effective = maxOf(today.toEpochDay() + 1, old.effectiveFromEpochDay)
-        db.withTransaction {
+        return db.withTransaction {
+            val saved = db.screeningDao().get() ?: return@withTransaction "请先完成健康筛查。"
+            val screening = com.joont.loseweight.domain.rules.SavedScreening(
+                saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
+                saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
+            ).toResultOrNull()
+            if (!ScreeningRules.canGeneratePlan(screening)) return@withTransaction "健康筛查未通过，不能重新计算计划。"
+            val outcome = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
+            val eligible = outcome as? PlanOutcome.Eligible
+                ?: return@withTransaction (outcome as PlanOutcome.Rejected).message
+            if (eligible.targets != targets) return@withTransaction "预算与当前档案不一致，请重新评估。"
+            val old = db.planDao().getActive() ?: return@withTransaction "当前没有可调整的计划。"
+            val effective = maxOf(today.toEpochDay() + 1, old.effectiveFromEpochDay)
             db.profileDao().save(UserProfileEntity(
                 1, input.age, input.heightCm, input.sex.name, input.activity.name,
                 input.weightKg, input.goalWeightKg, nowMillis,
@@ -319,15 +326,16 @@ class HealthRepository(
                 saveWeight(today.toEpochDay(), input.weightKg, nowMillis)
             }
             if (old.targetKcal == targets.kcal && old.proteinG == targets.proteinG &&
-                old.fatG == targets.fatG && old.carbsG == targets.carbsG) return@withTransaction
+                old.fatG == targets.fatG && old.carbsG == targets.carbsG &&
+                old.formulaVersion == targets.formulaVersion) return@withTransaction null
             db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
             db.planDao().insert(PlanEntity(
                 UUID.randomUUID().toString(), "ACTIVE", old.startEpochDay, old.durationWeeks,
                 targets.bmrKcal, targets.tdeeKcal, targets.deficitKcal, targets.kcal, targets.proteinG,
                 targets.fatG, targets.carbsG, targets.formulaVersion, old.id, nowMillis, nowMillis, effective,
             ))
+            null
         }
-        return null
     }
 
     suspend fun addFoodEntry(foodId: String, grams: Double, meal: String, day: Long, nowMillis: Long, portionLabel: String?): String? {

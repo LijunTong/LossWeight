@@ -69,6 +69,8 @@ data class AiUiState(
     val streamingReply: String = "",
     val applyingDraftId: String? = null,
     val undoingDraftId: String? = null,
+    val savingDish: Boolean = false,
+    val savingMenuFor: String? = null,
     val error: String? = null,
     val canRetry: Boolean = false,
     val lastActionMessage: String? = null,
@@ -583,7 +585,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     fun confirmDraft(entry: AiChatEntry, today: LocalDate, edited: AiEnvelope? = null) {
         val envelope = edited ?: entry.envelope ?: return
         if (envelope.kind != AiResponseKind.RECORD_DRAFTS) return
-        if (_state.value.applyingDraftId != null || _state.value.undoingDraftId != null) return
+        if (hasActiveMutation(_state.value)) return
         _state.update { it.copy(applyingDraftId = entry.id, error = null) }
         viewModelScope.launch {
             try {
@@ -602,7 +604,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     }
 
     fun undoDraft(entry: AiChatEntry) {
-        if (_state.value.applyingDraftId != null || _state.value.undoingDraftId != null) return
+        if (hasActiveMutation(_state.value)) return
         _state.update { it.copy(undoingDraftId = entry.id, error = null) }
         viewModelScope.launch {
             try {
@@ -616,38 +618,62 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     }
 
     fun saveRecordedFoodsToMenu(entryId: String, envelope: AiEnvelope) {
+        if (hasActiveMutation(_state.value)) return
+        _state.update { it.copy(savingMenuFor = entryId, error = null, lastActionMessage = null) }
         viewModelScope.launch {
-            when (val result = repository.saveRecordedFoodsToMenu(entryId, envelope)) {
-                is AiMenuSaveResult.Added -> {
-                    refreshEntry(entryId)
-                    _state.update {
-                        it.copy(
-                            lastActionMessage = when {
-                                result.alreadyAdded -> "已在你的菜品里"
-                                result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
-                                result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
-                                else -> "已在你的菜品里"
-                            },
-                            error = null,
-                        )
+            try {
+                when (val result = repository.saveRecordedFoodsToMenu(entryId, envelope)) {
+                    is AiMenuSaveResult.Added -> {
+                        refreshEntry(entryId)
+                        _state.update {
+                            it.copy(
+                                lastActionMessage = when {
+                                    result.alreadyAdded -> "已在你的菜品里"
+                                    result.added > 0 && result.existing > 0 -> "已加入 ${result.added} 个，另有 ${result.existing} 个已在菜单"
+                                    result.added > 0 -> "已加入 ${result.added} 个到我的菜品"
+                                    else -> "已在你的菜品里"
+                                },
+                                error = null,
+                            )
+                        }
                     }
+                    is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
                 }
-                is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(error = "保存失败，请重试") }
+            } finally {
+                _state.update { it.copy(savingMenuFor = null) }
             }
         }
     }
 
     fun saveDish(resolution: DishResolution, onSaved: () -> Unit = {}) {
+        if (hasActiveMutation(_state.value)) return
+        _state.update { it.copy(savingDish = true, error = null, lastActionMessage = null) }
         viewModelScope.launch {
-            val error = repository.saveCustomDish(resolution)
-            if (error == null) {
-                _state.update { it.copy(lastActionMessage = "已保存为我的菜品") }
-                onSaved()
-            } else {
-                _state.update { it.copy(error = error) }
+            try {
+                val error = repository.saveCustomDish(resolution)
+                if (error == null) {
+                    _state.update { it.copy(lastActionMessage = "已保存为我的菜品", error = null) }
+                    onSaved()
+                } else {
+                    _state.update { it.copy(error = error) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(error = "保存失败，请重试") }
+            } finally {
+                _state.update { it.copy(savingDish = false) }
             }
         }
     }
+
+    private fun hasActiveMutation(state: AiUiState): Boolean =
+        state.applyingDraftId != null || state.undoingDraftId != null ||
+            state.savingDish || state.savingMenuFor != null
 
     fun resolveDish(entry: AiChatEntry, foods: List<LocalFoodSnapshot>, existing: LocalFoodSnapshot? = null): DishResolution? {
         val dish = entry.envelope?.dish ?: return null
