@@ -7,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.AppPreferences
 import com.joont.loseweight.data.FoodBatchItem
 import com.joont.loseweight.data.HealthRepository
+import com.joont.loseweight.data.PRIVACY_VERSION
 import com.joont.loseweight.data.SettingsStore
 import com.joont.loseweight.data.StepSensorSource
+import com.joont.loseweight.data.USER_NOTICE_VERSION
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.backup.BackupEnvelope
 import com.joont.loseweight.data.backup.BackupParseResult
@@ -112,7 +114,10 @@ data class AppUiState(
             val status = runCatching { com.joont.loseweight.domain.rules.ScreeningStatus.valueOf(s.status) }.getOrNull() ?: return null
             return SavedScreening(status, s.reasonCodes.split(",").filter { it.isNotBlank() }, s.rulesVersion, s.completedAtMillis).toResultOrNull()
         }
-    val needsOnboarding: Boolean get() = consent == null || screening == null || (profile == null && !manualOnly)
+    val hasCurrentConsent: Boolean
+        get() = consent?.privacyPolicyVersion == PRIVACY_VERSION &&
+            consent.userNoticeVersion == USER_NOTICE_VERSION
+    val needsOnboarding: Boolean get() = !hasCurrentConsent || screening == null || (profile == null && !manualOnly)
     val manualOnly: Boolean get() = screeningResultOrNull?.status == com.joont.loseweight.domain.rules.ScreeningStatus.MANUAL_ONLY
     /** 当日计划始终取最新 ACTIVE：新计划一旦生成即供今天使用，旧计划不再造成当日空窗。 */
     fun planFor(day: LocalDate = today): PlanEntity? =

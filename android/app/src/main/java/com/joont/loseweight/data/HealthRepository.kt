@@ -3,6 +3,7 @@ package com.joont.loseweight.data
 import android.content.Context
 import androidx.room.withTransaction
 import com.joont.loseweight.data.backup.BackupRepository
+import com.joont.loseweight.data.ai.AiKeyVault
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.local.DailyStepsEntity
 import com.joont.loseweight.data.local.ExerciseCatalogEntity
@@ -51,8 +52,9 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
 
-const val PRIVACY_VERSION = "privacy-2026.12-local-1"
-const val USER_NOTICE_VERSION = "notice-2026.12-1"
+const val PRIVACY_VERSION = "privacy-2026.12-ai-2"
+const val USER_NOTICE_VERSION = "notice-2026.12-ai-2"
+const val POLICY_EFFECTIVE_DATE = "2026-12-21"
 data class ReviewSaveResult(val id: String, val status: String)
 data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel: String? = null)
 
@@ -84,7 +86,13 @@ internal fun planInputForReset(profile: UserProfileEntity, latestWeightKg: Doubl
  * 本地数据的唯一写入口：负责演示种子导入、日志快照和事务。
  * 这里不实现第二套健康公式；能量、宏量与计划调整全部委托给 domain。
  */
-class HealthRepository(private val context: Context, val db: AppDatabase, val settings: SettingsStore, private val stepCounterStore: StepCounterStore) {
+class HealthRepository(
+    private val context: Context,
+    val db: AppDatabase,
+    val settings: SettingsStore,
+    private val stepCounterStore: StepCounterStore,
+    private val aiKeyVault: AiKeyVault,
+) {
     private val json = Json { ignoreUnknownKeys = true }
     private val reminderScheduler = ReminderScheduler(context)
     val backup: BackupRepository = BackupRepository(context.applicationContext, db, settings)
@@ -608,6 +616,7 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
         db.clearAllTables()
         settings.replaceAll(AppPreferences())
         stepCounterStore.clear()
+        aiKeyVault.clear()
         initialize()
     }
 

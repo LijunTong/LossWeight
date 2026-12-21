@@ -81,8 +81,18 @@ import kotlin.math.sin
 @Composable
 fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}) {
     val s by vm.state.collectAsState()
+    val onlyPolicyReconsent = s.consent != null &&
+        !s.hasCurrentConsent &&
+        s.screening != null &&
+        (s.profile != null || s.manualOnly)
+    if (onlyPolicyReconsent) {
+        ConsentPage(vm, actionLabel = "同意并继续")
+        return
+    }
     var stage by rememberSaveable { mutableStateOf(OnboardingStage.WELCOME) }
-    LaunchedEffect(s.consent) { if (s.consent != null && stage == OnboardingStage.WELCOME) stage = OnboardingStage.IDENTITY }
+    LaunchedEffect(s.consent) {
+        if (s.hasCurrentConsent && stage == OnboardingStage.WELCOME) stage = OnboardingStage.IDENTITY
+    }
     var age by rememberSaveable { mutableStateOf("30") }
     var height by rememberSaveable { mutableStateOf("165") }
     var weight by rememberSaveable { mutableStateOf("62") }
@@ -195,6 +205,9 @@ fun LoseWeightRoot(
     onRequestStepPermission: () -> Unit = {},
 ) {
     val s by vm.state.collectAsState()
+    LaunchedEffect(s.loading, s.consent) {
+        if (!s.loading && s.consent == null) aiVm.resetAfterLocalDataCleared()
+    }
     ProvideVm(vm) {
         Surface(color = Bg, modifier = Modifier.fillMaxSize()) {
             when {
@@ -308,7 +321,7 @@ private fun OnboardingFooter(
 }
 
 @Composable
-private fun ConsentPage(vm: LoseWeightViewModel) {
+private fun ConsentPage(vm: LoseWeightViewModel, actionLabel: String = "开始我的减肥计划") {
     val s by vm.state.collectAsState()
     var readAgreed by rememberSaveable { mutableStateOf(false) }
     var noticeUnderstood by rememberSaveable { mutableStateOf(false) }
@@ -357,7 +370,7 @@ private fun ConsentPage(vm: LoseWeightViewModel) {
                 Text("我理解本应用是自我管理参考，不构成医疗诊断或治疗建议", color = InkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(6.dp))
-            PrimaryButton("开始我的减肥计划", onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
+            PrimaryButton(actionLabel, onClick = { vm.acceptConsent() }, enabled = readAgreed && noticeUnderstood)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
                     .clickable { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },

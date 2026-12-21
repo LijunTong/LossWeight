@@ -336,6 +336,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch { repository.clearMessages() }
     }
 
+    fun resetAfterLocalDataCleared() {
+        sendJob?.cancel()
+        retryRequest = null
+        entryCache.clear()
+        _state.value = AiUiState()
+    }
+
     fun loadEarlierMessages() {
         val state = _state.value
         if (state.loadingEarlierMessages || !state.hasEarlierMessages) return

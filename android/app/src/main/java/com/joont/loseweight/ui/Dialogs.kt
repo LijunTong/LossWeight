@@ -491,7 +491,7 @@ internal fun AddFoodDialog(
                             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text("基础食材来自 USDA；标注“AI估算”的菜品为模型粗略估算，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                                Text("内置菜品均为项目生成的 AI 粗略估算，不是权威检测数据，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                             }
                         }
                     } else {
