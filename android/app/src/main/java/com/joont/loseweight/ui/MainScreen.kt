@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.ThemeMode
@@ -150,6 +152,7 @@ fun MainScreen(
     var redoScreening by remember { mutableStateOf(false) }
     var showPlanSetup by remember { mutableStateOf(false) }
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
+    var refreshUpdateOnOpen by remember { mutableStateOf(false) }
     var meSub by remember { mutableStateOf<MeSub?>(null) }
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
@@ -190,8 +193,14 @@ fun MainScreen(
         vm.clearMessage()
         if (result == SnackbarResult.ActionPerformed && canUndo) vm.undoWater(s.today)
     }
-    // 每次启动在后台查一次更新；有结果时在主页面上方提示，点「去看看」进版本页。
+    // 首次进入主界面检查一次；之后每次回到前台按节流规则刷新。
     LaunchedEffect(Unit) { vm.checkForUpdate() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.checkForUpdate() }
+    LaunchedEffect(infoDoc, s.updateCheck.release?.version) {
+        if (infoDoc == InfoDoc.ABOUT) {
+            s.updateCheck.release?.version?.let { promptedUpdateVersion = it }
+        }
+    }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
     if (showAi) {
         AiAssistantScreen(
@@ -231,10 +240,14 @@ fun MainScreen(
     infoDoc?.let { doc ->
         InfoScreen(
             doc,
-            onBack = { infoDoc = null },
+            onBack = {
+                infoDoc = null
+                refreshUpdateOnOpen = false
+            },
             updateCheck = s.updateCheck,
             updateWork = s.updateWork,
-            onCheckUpdate = { vm.checkForUpdate() },
+            onCheckUpdate = { vm.checkForUpdate(force = true) },
+            refreshUpdateOnOpen = refreshUpdateOnOpen,
             onDownloadUpdate = { vm.enqueueUpdateDownload() },
             onCancelDownload = { vm.clearUpdateWork() },
             onInstallUpdate = {
@@ -384,7 +397,18 @@ fun MainScreen(
                             )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                             MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
-                            MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
+                            MainTab.ME -> MeScreen(
+                                s,
+                                plan,
+                                vm,
+                                onReview = openReview,
+                                onRedoScreening = { redoScreening = true },
+                                onInfo = { doc ->
+                                    refreshUpdateOnOpen = doc == InfoDoc.ABOUT
+                                    infoDoc = doc
+                                },
+                                onSub = { meSub = it },
+                            )
                         }
                     }
                 }
@@ -424,6 +448,7 @@ fun MainScreen(
             confirmButton = {
                 TextButton(onClick = {
                     promptedUpdateVersion = availableUpdate.version
+                    refreshUpdateOnOpen = false
                     infoDoc = InfoDoc.ABOUT
                 }) { Text("去看看", color = Amber, fontWeight = FontWeight.SemiBold) }
             },

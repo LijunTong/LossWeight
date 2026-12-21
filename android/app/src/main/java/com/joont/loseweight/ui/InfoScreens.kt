@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,11 +70,17 @@ fun InfoScreen(
     updateCheck: UpdateUiState = UpdateUiState(),
     updateWork: UpdateWorkState = UpdateWorkState(),
     onCheckUpdate: (() -> Unit)? = null,
+    refreshUpdateOnOpen: Boolean = true,
     onDownloadUpdate: (() -> Unit)? = null,
     onCancelDownload: (() -> Unit)? = null,
     onInstallUpdate: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
+    LaunchedEffect(doc, refreshUpdateOnOpen) {
+        if (doc == InfoDoc.ABOUT && refreshUpdateOnOpen && !updateWork.enqueued && updateWork.localPath == null) {
+            onCheckUpdate?.invoke()
+        }
+    }
     val sections: List<Pair<String, String>> = when (doc) {
         InfoDoc.PRIVACY -> listOf(
             "适用范围" to "本政策适用于 Android 应用「减肥」当前版本（${BuildConfig.VERSION_NAME}）。政策版本：$PRIVACY_VERSION；生效日期：$POLICY_EFFECTIVE_DATE。",
@@ -134,6 +141,7 @@ private fun UpdateVersionCard(
 ) {
     val idle = !updateCheck.checking && updateCheck.release == null && !updateCheck.upToDate && !updateCheck.failed &&
         !updateWork.enqueued && updateWork.localPath == null
+    val canCheck = onCheckUpdate != null && !updateCheck.checking && !updateWork.enqueued && updateWork.localPath == null
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -141,9 +149,11 @@ private fun UpdateVersionCard(
                 Spacer(Modifier.height(4.dp))
                 Text("${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）· ${BuildConfig.APPLICATION_ID}", color = InkSoft, fontSize = 13.sp)
             }
-            if (idle && onCheckUpdate != null) {
+            if (canCheck) {
                 Spacer(Modifier.width(8.dp))
-                ActionPill("查看更新", onClick = onCheckUpdate)
+                onCheckUpdate?.let { check ->
+                    ActionPill(if (idle) "检查更新" else "重新检查", onClick = check)
+                }
             }
         }
         when {
@@ -158,20 +168,31 @@ private fun UpdateVersionCard(
             }
             updateWork.enqueued -> {
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    if (updateWork.failed) "下载失败，可以稍后重试。" else "正在下载 ${updateWork.progress}%（可在后台继续）",
-                    color = InkSoft, fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
-                    Box(
-                        Modifier.fillMaxWidth((updateWork.progress / 100f).coerceIn(0f, 1f)).fillMaxHeight()
-                            .clip(RoundedCornerShape(50)).background(Amber),
-                    )
-                }
-                if (onCancelDownload != null && !updateWork.failed) {
+                if (updateWork.failed) {
+                    Text("下载失败，可以重试。", color = InkSoft, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
-                    ActionPill("取消下载", onClick = onCancelDownload)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (updateCheck.release?.apkUrl != null && onDownloadUpdate != null) {
+                            ActionPill("重试下载", filled = true, onClick = onDownloadUpdate)
+                        }
+                        if (onCancelDownload != null) ActionPill("清除任务", onClick = onCancelDownload)
+                    }
+                } else {
+                    Text(
+                        "正在下载 ${updateWork.progress}%（可在后台继续）",
+                        color = InkSoft, fontSize = 13.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
+                        Box(
+                            Modifier.fillMaxWidth((updateWork.progress / 100f).coerceIn(0f, 1f)).fillMaxHeight()
+                                .clip(RoundedCornerShape(50)).background(Amber),
+                        )
+                    }
+                    if (onCancelDownload != null) {
+                        Spacer(Modifier.height(8.dp))
+                        ActionPill("取消下载", onClick = onCancelDownload)
+                    }
                 }
             }
             updateCheck.checking -> {
@@ -211,10 +232,7 @@ private fun UpdateVersionCard(
             }
             updateCheck.failed -> {
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("暂时无法检查更新。", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    if (onCheckUpdate != null) ActionPill("重试", onClick = onCheckUpdate)
-                }
+                Text("暂时无法检查更新。", color = Muted, fontSize = 13.sp)
             }
         }
     }

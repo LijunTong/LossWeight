@@ -1,6 +1,7 @@
 package com.joont.loseweight.ui
 
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import com.joont.loseweight.domain.update.LatestRelease
 import com.joont.loseweight.domain.update.UpdateCheckResult
+import com.joont.loseweight.domain.update.UpdateCheckPolicy
 import com.joont.loseweight.domain.update.UpdateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -135,6 +137,7 @@ class LoseWeightViewModel(
     val state: StateFlow<AppUiState> = _state
     private val io = viewModelScope
     private var stepSensorJob: Job? = null
+    private var lastUpdateCheckStartedAtMillis: Long? = null
 
     init {
         io.launch {
@@ -251,8 +254,11 @@ class LoseWeightViewModel(
 
     fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
     fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false) }
-    fun checkForUpdate() {
+    fun checkForUpdate(force: Boolean = false) {
         if (_state.value.updateCheck.checking) return
+        val startedAtMillis = SystemClock.elapsedRealtime()
+        if (!UpdateCheckPolicy.shouldCheck(lastUpdateCheckStartedAtMillis, startedAtMillis, force)) return
+        lastUpdateCheckStartedAtMillis = startedAtMillis
         _state.update { it.copy(updateCheck = UpdateUiState(checking = true)) }
         io.launch {
             val result = try {
