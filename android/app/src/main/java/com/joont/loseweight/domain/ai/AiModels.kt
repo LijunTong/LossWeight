@@ -92,6 +92,7 @@ sealed interface AiParseResult {
 
 enum class AiContextScope {
     STANDARD,
+    GUIDED,
     DETAILED,
 }
 

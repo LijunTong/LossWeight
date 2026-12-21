@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,10 +68,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.data.local.FoodWithPortions
+import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiInsightContextInput
+import com.joont.loseweight.domain.ai.AiInsightPlanFacts
+import com.joont.loseweight.domain.ai.AiInsightTodayFacts
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
@@ -83,11 +88,17 @@ import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.ExerciseDraft
 import com.joont.loseweight.domain.ai.FoodDraft
 import com.joont.loseweight.domain.ai.LocalFoodSnapshot
+import com.joont.loseweight.domain.ai.NextStepDecisionEngine
+import com.joont.loseweight.domain.ai.NextStepExerciseFacts
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.WeightReading
+import com.joont.loseweight.domain.review.NutritionAssessmentEvaluator
+import com.joont.loseweight.domain.review.NutritionAssessmentInput
+import com.joont.loseweight.domain.review.NutritionAssessmentMealLog
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
@@ -374,16 +385,23 @@ private fun AiSetupContent(
             Spacer(Modifier.height(12.dp))
             Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompactButton(
-                    "标准摘要",
+                    stringResource(R.string.ai_context_standard),
                     { scope = AiContextScope.STANDARD.name },
                     Modifier.weight(1f),
                     filled = scope == AiContextScope.STANDARD.name,
                     fillWidth = true,
                 )
                 CompactButton(
-                    "近 14 天摘要",
+                    stringResource(R.string.ai_context_guided),
+                    { scope = AiContextScope.GUIDED.name },
+                    Modifier.weight(1f),
+                    filled = scope == AiContextScope.GUIDED.name,
+                    fillWidth = true,
+                )
+                CompactButton(
+                    stringResource(R.string.ai_context_detailed),
                     { scope = AiContextScope.DETAILED.name },
                     Modifier.weight(1f),
                     filled = scope == AiContextScope.DETAILED.name,
@@ -600,6 +618,7 @@ private fun AiChatContent(
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
+    val insightInput = rememberAiInsightContextInput(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
@@ -662,7 +681,7 @@ private fun AiChatContent(
                 if (state.canRetry) {
                     CompactButton(
                         "重试",
-                        { vm.retryLastSend(contextInput) },
+                        { vm.retryLastSend(contextInput, insightInput) },
                         compact = true,
                         filled = true,
                         enabled = !state.sending,
@@ -741,7 +760,7 @@ private fun AiChatContent(
                                     mutationBusy = mutationBusy,
                                     savingDish = state.savingDish,
                                     onDraftFocusChanged = { draftEditorFocused = it },
-                                    onRetryNutrition = { vm.sendNutritionRetry(contextInput) },
+                                    onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
                                     vm = vm,
                                 )
                             }
@@ -758,7 +777,7 @@ private fun AiChatContent(
                 input = state.input,
                 onInputChange = vm::updateInput,
                 sending = state.sending,
-                onSend = { vm.send(contextInput) },
+                onSend = { vm.send(contextInput, insightInput) },
                 onStop = vm::cancelStreaming,
                 model = state.model,
                 models = state.modelCatalog.visible,
@@ -1435,5 +1454,86 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
             recentDietDays.values.sumOf { entries -> entries.sumOf { it.proteinG } } / recentDietDays.size
         },
         exerciseMinutes14 = recentExercises.sumOf { it.durationMin }.takeIf { recentExercises.isNotEmpty() },
+    )
+}
+
+@Composable
+private fun rememberAiInsightContextInput(
+    s: com.joont.loseweight.ui.AppUiState,
+): AiInsightContextInput = remember(
+    s.planFor(),
+    s.entries,
+    s.water,
+    s.exercises,
+    s.weights,
+    s.reviewSession,
+    s.reviewDue,
+    s.manualOnly,
+    s.today,
+) {
+    val plan = s.planFor()
+    val todayFood = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val start14 = s.today.minusDays(13).toEpochDay()
+    val recentFood = s.entries.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
+    val todayWater = s.water.filter { it.epochDay == s.today.toEpochDay() }
+    val todayExercises = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val recentExercises = s.exercises.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
+    val assessment = plan?.let { activePlan ->
+        NutritionAssessmentEvaluator.assess(
+            NutritionAssessmentInput(
+                evaluationDate = s.today,
+                targetKcal = activePlan.targetKcal,
+                targetProteinG = activePlan.proteinG,
+                targetFatG = activePlan.fatG,
+                targetCarbsG = activePlan.carbsG,
+                mealLogs = recentFood.map { entry ->
+                    NutritionAssessmentMealLog(
+                        epochDay = entry.loggedEpochDay,
+                        mealType = MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK,
+                        kcal = entry.kcal,
+                        proteinG = entry.proteinG,
+                        fatG = entry.fatG,
+                        carbsG = entry.carbsG,
+                    )
+                },
+            ),
+        )
+    }
+    val nextStep = assessment?.let {
+        NextStepDecisionEngine.decide(
+            assessment = it,
+            reviewAdvice = s.reviewSession?.advice,
+            safetyBlocked = s.manualOnly,
+            exerciseFacts = NextStepExerciseFacts(
+                recordedMinutes14 = recentExercises.sumOf { exercise -> exercise.durationMin }
+                    .takeIf { recentExercises.isNotEmpty() },
+                hasEnoughData = recentExercises.isNotEmpty(),
+            ),
+        )
+    }
+    AiInsightContextInput(
+        plan = plan?.let {
+            AiInsightPlanFacts(
+                targetKcal = it.targetKcal,
+                proteinG = it.proteinG,
+                fatG = it.fatG,
+                carbsG = it.carbsG,
+                startEpochDay = it.effectiveFromEpochDay,
+                reviewDue = s.reviewDue,
+            )
+        },
+        today = AiInsightTodayFacts(
+            consumedKcal = todayFood.sumOf { it.kcal }.takeIf { todayFood.isNotEmpty() },
+            proteinG = todayFood.sumOf { it.proteinG }.takeIf { todayFood.isNotEmpty() },
+            recordedMeals = todayFood.mapNotNull { entry ->
+                MealType.entries.firstOrNull { it.name == entry.mealType }
+            }.toSet(),
+            waterMl = todayWater.sumOf { it.amountMl }.takeIf { todayWater.isNotEmpty() },
+            exerciseMinutes = todayExercises.sumOf { it.durationMin }.takeIf { todayExercises.isNotEmpty() },
+        ),
+        weightReadings = s.weights.map { WeightReading(it.epochDay, it.weightKg) },
+        review = s.reviewSession?.advice,
+        nutritionAssessment = assessment,
+        nextStep = nextStep,
     )
 }

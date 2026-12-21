@@ -171,7 +171,7 @@ class SettingsStore(private val context: Context) {
                 aiBaseUrl = p[Keys.aiBaseUrl].orEmpty().take(500),
                 aiModel = p[Keys.aiModel].orEmpty().take(200),
                 aiModelCatalogJson = p[Keys.aiModelCatalogJson].orEmpty().take(100_000),
-                aiContextScope = sanitizeContextScope(p[Keys.aiContextScope]),
+                aiContextScope = sanitizeAiContextScope(p[Keys.aiContextScope]),
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
             )
     }
@@ -216,7 +216,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.aiProvider] = AiProviderPreset.fromId(providerId)?.id ?: AiProviderPreset.CUSTOM.id
         it[Keys.aiBaseUrl] = baseUrl.trim().trimEnd('/').take(500)
         it[Keys.aiModel] = model.trim().take(200)
-        it[Keys.aiContextScope] = sanitizeContextScope(contextScope)
+        it[Keys.aiContextScope] = sanitizeAiContextScope(contextScope)
         it[Keys.aiConsentFingerprint] = consentFingerprint.trim().take(200)
     }
     suspend fun saveAiModelCatalog(value: String) = edit {
@@ -259,13 +259,17 @@ class SettingsStore(private val context: Context) {
             it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
             it[Keys.aiModel] = value.aiModel.trim().take(200)
             it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
-            it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
+            it[Keys.aiContextScope] = sanitizeAiContextScope(value.aiContextScope)
             it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
         }
     }
-    private fun sanitizeContextScope(value: String?): String =
-        if (value == AiContextScope.DETAILED.name) AiContextScope.DETAILED.name else AiContextScope.STANDARD.name
     private suspend fun edit(block: suspend (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.settingsDataStore.edit { block(it) }
     }
+}
+
+internal fun sanitizeAiContextScope(value: String?): String = when (value) {
+    AiContextScope.GUIDED.name -> AiContextScope.GUIDED.name
+    AiContextScope.DETAILED.name -> AiContextScope.DETAILED.name
+    else -> AiContextScope.STANDARD.name
 }

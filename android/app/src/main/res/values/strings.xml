@@ -14,4 +14,7 @@
     <string name="splash_jian">减</string>
     <string name="splash_fei">肥</string>
     <string name="splash_caption">慢慢来，会变轻的。</string>
+    <string name="ai_context_standard">标准摘要</string>
+    <string name="ai_context_guided">建议模式</string>
+    <string name="ai_context_detailed">近 14 天摘要</string>
 </resources>
