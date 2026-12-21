@@ -47,6 +47,11 @@ private fun heroCopy(session: ReviewSession, advance: ReviewAdvice, selectedPast
             "${WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)} 天内不会重复提醒，想回看时随时可以回来。",
         )
         else -> when (advance.code) {
+            RuleCode.UNDERWEIGHT -> ReviewHeroCopy(
+                "BMI 偏低 · 先暂停减脂",
+                "先照顾好", "身体。",
+                "当前 BMI 已低于 18.5。建议先维持体重，并咨询医生或注册营养师；记录仍可以继续。",
+            )
             RuleCode.TOO_FAST -> if (advance.proposal != null)
                 ReviewHeroCopy("连续两次偏快 · 可选调整", "慢一点，", "反而更稳。", "建议把每日预算加回 100 千卡；要不要采纳，由你决定。")
             else ReviewHeroCopy("单次偏快 · 本期先观察", "先确认，", "别急着少吃。", "单次下降超过 1%，可能只是称重波动。下一次仍偏快再调整。")

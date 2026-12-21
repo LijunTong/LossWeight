@@ -55,6 +55,8 @@ import com.joont.loseweight.domain.rules.FoodSearchCandidate
 import com.joont.loseweight.domain.rules.FoodSearchRules
 import com.joont.loseweight.domain.rules.MealFoodUsage
 import com.joont.loseweight.domain.rules.MealSuggestionRules
+import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.ui.theme.*
 import java.time.LocalDate
 import java.time.LocalTime
@@ -171,7 +173,11 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
 }
 
 @Composable
-internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (PlanInput, com.joont.loseweight.domain.model.DailyTargets) -> Unit) {
+internal fun ProfileEditDialog(
+    s: AppUiState,
+    onCancel: () -> Unit,
+    onDone: (PlanInput, com.joont.loseweight.domain.model.DailyTargets, Boolean) -> Unit,
+) {
     val p = s.profile ?: return
     val initialWeight = s.weights.lastOrNull()?.weightKg ?: p.startWeightKg
     val initialSex = runCatching { EnergySex.valueOf(p.sexForEnergy) }.getOrNull()
@@ -181,10 +187,18 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
     var height by remember { mutableStateOf(p.heightCm.toDisplayText()) }
     var goal by remember { mutableStateOf(p.currentWeightGoalKg.toDisplayText()) }
     var weight by remember { mutableStateOf(initialWeight.toDisplayText()) }
+    var confirmAnomaly by remember { mutableStateOf(false) }
     var sex by remember { mutableStateOf(initialSex) }
     var activity by remember { mutableStateOf(initialActivity) }
     val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
     val selectedSex = sex
+    val weightToday = s.weights.lastOrNull { it.epochDay == s.today.toEpochDay() }
+    val previousWeight = s.weights.filter { it.id != weightToday?.id }.maxByOrNull { it.epochDay }
+    val latestWeight = s.weights.maxByOrNull { it.epochDay }
+    val weightChanged = w != null &&
+        (latestWeight == null || NutritionCalculator.round1(latestWeight.weightKg) != NutritionCalculator.round1(w))
+    val weightAnomaly = w != null && weightChanged &&
+        WeightTrendCalculator.needsAnomalyConfirmation(NutritionCalculator.round1(w), previousWeight?.weightKg, previousWeight == null)
     val outcome = if (a != null && h != null && w != null && g != null && selectedSex != null) {
         EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, selectedSex, activity), true)
     } else {
@@ -213,7 +227,7 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
                     CompactField("目标 kg", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -247,22 +261,35 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                     outcome is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
                     else -> NoteBox("请填写完整", "年龄、身高、当前体重、目标体重与性别都需要填写，才能重新估算。")
                 }
+                if (weightAnomaly && !confirmAnomaly) {
+                    Spacer(Modifier.height(8.dp))
+                    NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存。", ApricotSoft.copy(alpha = .66f))
+                } else if (weightAnomaly && confirmAnomaly) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("已确认这是实际称重读数。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
+                }
             }
         },
         confirmButton = {
             ConfirmButton(
                 if (hasChanges) "保存并重估" else "没有改动",
-                enabled = hasChanges && outcome is PlanOutcome.Eligible && sex != null &&
+                enabled = hasChanges && outcome is PlanOutcome.Eligible && sex != null && (!weightAnomaly || confirmAnomaly) &&
                     a != null && h != null && w != null && g != null,
             ) {
                 val out = outcome
                 val chosenSex = sex
                 if (out is PlanOutcome.Eligible && chosenSex != null && a != null && h != null && w != null && g != null) {
-                    onDone(PlanInput(a, h, w, g, chosenSex, activity), out.targets)
+                    onDone(PlanInput(a, h, w, g, chosenSex, activity), out.targets, confirmAnomaly)
                 }
             }
         },
-        dismissButton = { CancelButton("取消", onClick = onCancel) },
+        dismissButton = {
+            if (hasChanges && outcome is PlanOutcome.Eligible && weightAnomaly && !confirmAnomaly) {
+                CancelButton("确认读数，仍然保存") { confirmAnomaly = true }
+            } else {
+                CancelButton("取消", onClick = onCancel)
+            }
+        },
     )
 }
 
@@ -850,8 +877,11 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
     var waist by remember { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
     val value = kg.toDoubleOrNull()
     val valid = value != null && value in 20.0..300.0
-    val latest = s.weights.lastOrNull()
-    val anomaly = valid && latest != null && latest.id != existing?.id && abs(value!! - latest.weightKg) > 3.0
+    val previous = s.weights.filter { it.id != existing?.id }.maxByOrNull { it.epochDay }
+    val changed = existing == null ||
+        (value != null && NutritionCalculator.round1(value) != NutritionCalculator.round1(existing.weightKg))
+    val anomaly = valid && changed &&
+        WeightTrendCalculator.needsAnomalyConfirmation(NutritionCalculator.round1(value!!), previous?.weightKg, previous == null)
     fun chooseDay(candidate: LocalDate) {
         recordDay = candidate
         val weight = s.weights.lastOrNull { it.epochDay == candidate.toEpochDay() }
@@ -899,7 +929,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
         confirmButton = {
             ConfirmButton("保存", enabled = valid && (!anomaly || confirmAnomaly)) {
                 if (valid) {
-                    vm.saveWeight(recordDay, value!!, note)
+                    vm.saveWeight(recordDay, value!!, note, confirmedAnomaly = confirmAnomaly)
                     waist.toDoubleOrNull()?.let { if (it in 30.0..250.0) vm.saveWaist(recordDay, it) }
                     onDismiss()
                 }

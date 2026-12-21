@@ -27,6 +27,14 @@ object WeeklyReviewEvaluator {
 
     fun evaluate(input: ReviewInput): ReviewAdvice {
         val evidence = evidence(input)
+        if (input.bmiUnderweight) {
+            return ReviewAdvice(
+                RuleCode.UNDERWEIGHT,
+                "先暂停减脂，照顾好身体",
+                "当前 BMI 已低于 18.5。建议先维持体重，并咨询医生或注册营养师；你仍可以继续记录饮食、体重和感受。",
+                evidence,
+            )
+        }
         if (planDaysCompleted(input.planStartDate, input.evaluationDate) < WINDOW_DAYS) {
             return ReviewAdvice(
                 RuleCode.TOO_EARLY,
@@ -261,7 +269,11 @@ object PlanAdjustmentPolicy {
         previousPlanTargetKcal: Int,
         floorKcal: Int,
         goalWeightKg: Double,
+        bmiUnderweight: Boolean = false,
     ): Decision {
+        if (bmiUnderweight) {
+            return Decision.Rejected("当前 BMI 已低于 18.5，先暂停减脂调整，必要时请咨询医生或注册营养师。")
+        }
         val proposal = advice.proposal ?: return Decision.Rejected("这一条只是观察建议，没有需要采用的预算调整。")
         if (advice.code != RuleCode.TOO_FAST && advice.code != RuleCode.PLATEAU_CONFIRMED) {
             return Decision.Rejected("当前建议不修改热量目标。")

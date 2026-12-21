@@ -3,12 +3,14 @@ package com.joont.loseweight.data.ai
 import androidx.room.withTransaction
 import com.joont.loseweight.data.HealthRepository
 import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.backup.HEALTH_DATA_EPOCH_KEY
 import com.joont.loseweight.data.local.AiMessageEntity
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodItemEntity
 import com.joont.loseweight.data.local.FoodPortionEntity
+import com.joont.loseweight.data.local.MetaEntity
 import com.joont.loseweight.data.local.RecipeComponentEntity
 import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
@@ -41,6 +43,7 @@ import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -78,13 +81,19 @@ data class AiConfigSnapshot(
 internal data class AiWeightUndo(
     val id: String,
     val previousWeight: WeightEntryEntity? = null,
+    val appliedWeight: WeightEntryEntity? = null,
 )
 
 @Serializable
 internal data class UndoJournal(
+    val version: Int = 0,
+    val dataEpoch: String? = null,
     val foodIds: List<String> = emptyList(),
     val waterIds: List<String> = emptyList(),
     val exerciseIds: List<String> = emptyList(),
+    val foodEntries: List<FoodEntryEntity> = emptyList(),
+    val waterEntries: List<WaterEntryEntity> = emptyList(),
+    val exerciseEntries: List<ExerciseEntryEntity> = emptyList(),
     val weights: List<AiWeightUndo> = emptyList(),
     val weightId: String? = null,
     val previousWeight: WeightEntryEntity? = null,
@@ -293,13 +302,20 @@ class AiRepository(
                         if (!draft.kg.isFinite() || draft.kg !in 20.0..300.0) return@withTransaction AiApplyResult.Rejected("体重超出范围")
                         val existing = db.weightDao().getByDay(day.toEpochDay())
                         val id = existing?.id ?: UUID.randomUUID().toString()
-                        db.weightDao().upsert(
-                            WeightEntryEntity(
-                                id, day.toEpochDay(), NutritionCalculator.round1(draft.kg), now, draft.note?.take(200),
-                                existing?.createdAtMillis ?: now, now,
-                            ),
+                        val rounded = NutritionCalculator.round1(draft.kg)
+                        val previous = db.weightDao().getAll()
+                            .filter { it.id != existing?.id }
+                            .maxByOrNull { it.epochDay }
+                        val changed = existing == null || NutritionCalculator.round1(existing.weightKg) != rounded
+                        if (changed && WeightTrendCalculator.needsAnomalyConfirmation(rounded, previous?.weightKg, previous == null)) {
+                            return@withTransaction AiApplyResult.Rejected("这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。")
+                        }
+                        val applied = WeightEntryEntity(
+                            id, day.toEpochDay(), rounded, now, draft.note?.take(200),
+                            existing?.createdAtMillis ?: now, now,
                         )
-                        weightUndos += AiWeightUndo(id, existing)
+                        db.weightDao().upsert(applied)
+                        weightUndos += AiWeightUndo(id, existing, applied)
                         resolvedDrafts += draft.copy(date = day.toString())
                     }
                     is ExerciseDraft -> {
@@ -346,9 +362,14 @@ class AiRepository(
             if (waterEntries.isNotEmpty()) db.bodyMetricDao().insertWaterAll(waterEntries)
             if (exerciseEntries.isNotEmpty()) db.exerciseDao().upsertAll(exerciseEntries)
             val journal = UndoJournal(
+                version = 2,
+                dataEpoch = ensureDataEpoch(),
                 foodIds = foodIds,
                 waterIds = waterIds,
                 exerciseIds = exerciseIds,
+                foodEntries = foodEntries,
+                waterEntries = waterEntries,
+                exerciseEntries = exerciseEntries,
                 weights = weightUndos,
             )
             val ids = foodIds + waterIds + exerciseIds + weightUndos.map { it.id }
@@ -370,12 +391,37 @@ class AiRepository(
         val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction "没有找到这份 AI 记录"
         val journal = message.appliedEntryIdsJson?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
             ?: return@withTransaction "这份记录没有可撤销内容"
+        if (journal.version < 2 || journal.dataEpoch == null || journal.dataEpoch != currentDataEpoch()) {
+            return@withTransaction "数据已恢复或这份记录来自旧版本，无法自动撤销。请到记录页手动核对。"
+        }
+        val modified = "这份记录之后被修改过，已停止撤销。请到记录页手动调整。"
+        for (expected in journal.foodEntries) {
+            val current = db.foodEntryDao().getById(expected.id)
+            if (current != null && current != expected) return@withTransaction modified
+        }
+        for (expected in journal.waterEntries) {
+            val current = db.bodyMetricDao().getWaterById(expected.id)
+            if (current != null && current != expected) return@withTransaction modified
+        }
+        for (expected in journal.exerciseEntries) {
+            val current = db.exerciseDao().getById(expected.id)
+            if (current != null && current != expected) return@withTransaction modified
+        }
+        val weightUndos = mutableListOf<AiWeightUndo>()
+        for (undo in journal.weightUndosForUndo()) {
+            val applied = undo.appliedWeight ?: return@withTransaction modified
+            val current = db.weightDao().getByDay(applied.epochDay)
+            if (current == null) continue
+            if (current != applied) return@withTransaction modified
+            weightUndos += undo
+        }
         if (journal.foodIds.isNotEmpty()) db.foodEntryDao().deleteByIds(journal.foodIds)
         if (journal.waterIds.isNotEmpty()) db.bodyMetricDao().deleteWaterByIds(journal.waterIds)
         if (journal.exerciseIds.isNotEmpty()) db.exerciseDao().deleteByIds(journal.exerciseIds)
-        journal.weightUndosForUndo().forEach { undo ->
-            if (undo.previousWeight != null) db.weightDao().upsert(undo.previousWeight)
-            else db.weightDao().deleteById(undo.id)
+        weightUndos.forEach { undo ->
+            val previous = undo.previousWeight
+            if (previous != null) db.weightDao().upsert(previous)
+            else db.weightDao().deleteById(undo.appliedWeight?.id ?: undo.id)
         }
         if (journal.menuFoodIds.isNotEmpty()) db.foodDao().deleteItems(journal.menuFoodIds)
         db.aiMessageDao().upsert(message.copy(appliedAtMillis = null, appliedEntryIdsJson = null))
@@ -459,6 +505,9 @@ class AiRepository(
         val message = db.aiMessageDao().getById(messageId) ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录已不存在")
         if (message.appliedAtMillis == null) return@withTransaction AiMenuSaveResult.Rejected("请先确认记录")
         val journal = decodeJournal(message.appliedEntryIdsJson) ?: UndoJournal()
+        if (journal.version < 2 || journal.dataEpoch == null || journal.dataEpoch != currentDataEpoch()) {
+            return@withTransaction AiMenuSaveResult.Rejected("这份记录已过期，请重新确认后再试。")
+        }
         if (journal.menuLinked) return@withTransaction AiMenuSaveResult.Added(0, 0, alreadyAdded = true)
         val foods = envelope.drafts.filterIsInstance<FoodDraft>().filter { it.matchedFoodId.isNullOrBlank() }
         if (foods.isEmpty()) return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
@@ -536,6 +585,16 @@ class AiRepository(
 
     private fun decodeJournal(raw: String?): UndoJournal? =
         raw?.let { runCatching { json.decodeFromString<UndoJournal>(it) }.getOrNull() }
+
+    private suspend fun currentDataEpoch(): String? =
+        db.metaDao().get(HEALTH_DATA_EPOCH_KEY)?.takeIf { it.isNotBlank() }
+
+    private suspend fun ensureDataEpoch(): String {
+        currentDataEpoch()?.let { return it }
+        val created = UUID.randomUUID().toString()
+        db.metaDao().put(MetaEntity(HEALTH_DATA_EPOCH_KEY, created))
+        return created
+    }
 
     private fun FoodItemEntity.toAiSnapshot(): LocalFoodSnapshot {
         return LocalFoodSnapshot(

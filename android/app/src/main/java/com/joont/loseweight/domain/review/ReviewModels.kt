@@ -5,6 +5,7 @@ import com.joont.loseweight.domain.rules.WeightReading
 import java.time.LocalDate
 
 enum class RuleCode {
+    UNDERWEIGHT,
     TOO_EARLY,
     INSUFFICIENT_DATA,
     ON_TRACK,
@@ -41,6 +42,8 @@ data class ReviewInput(
     val previousTooFast: Boolean = false,
     /** 上一次评估是否已进入平台期观察。 */
     val plateauWatchActive: Boolean = false,
+    /** 当前 BMI 低于 18.5：只给暂停与转介建议，不生成调整方案。 */
+    val bmiUnderweight: Boolean = false,
 )
 
 data class ReviewEvidence(

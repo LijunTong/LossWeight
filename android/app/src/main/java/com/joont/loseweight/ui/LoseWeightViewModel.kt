@@ -47,6 +47,7 @@ import com.joont.loseweight.domain.rules.CustomFoodDraft
 import com.joont.loseweight.domain.rules.SavedScreening
 import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.WeightReading
+import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import com.joont.loseweight.domain.update.LatestRelease
@@ -230,8 +231,13 @@ class LoseWeightViewModel(
             onResult(error)
         }
     }
-    fun reviseProfile(input: PlanInput, targets: com.joont.loseweight.domain.model.DailyTargets) =
-        act("档案已更新") { repo.revisePlan(input, targets, _state.value.today, now()) }
+    fun reviseProfile(
+        input: PlanInput,
+        targets: com.joont.loseweight.domain.model.DailyTargets,
+        confirmedAnomaly: Boolean = false,
+    ) = act("档案已更新") {
+        repo.revisePlan(input, targets, _state.value.today, now(), confirmedAnomaly)
+    }
 
     fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
         act("已记入摄入") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
@@ -245,7 +251,8 @@ class LoseWeightViewModel(
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
-    fun saveWeight(day: LocalDate, kg: Double, note: String? = null) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now(), note) }
+    fun saveWeight(day: LocalDate, kg: Double, note: String? = null, confirmedAnomaly: Boolean = false) =
+        act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now(), note, confirmedAnomaly) }
     fun deleteWeight(id: String) = act("已删除这条体重记录") { repo.deleteWeight(id); null }
     fun saveWaist(day: LocalDate, cm: Double) = act("腰围已记录") { repo.saveWaist(day.toEpochDay(), cm, now()) }
     fun deleteWaist(id: String) = act("已删除这条腰围记录") { repo.deleteWaist(id); null }
@@ -367,12 +374,18 @@ class LoseWeightViewModel(
         }
         val weights = s.weights.filter { it.epochDay in (end - 13)..end }.map { WeightReading(it.epochDay, it.weightKg) }
         val exercises = s.exercises.filter { it.loggedEpochDay in (end - 13)..end }.map { ReviewExerciseLog(it.loggedEpochDay, it.durationMin) }
+        val weightForBmi = s.weights.filter { it.epochDay <= end }.maxByOrNull { it.epochDay }?.weightKg
+            ?: s.profile?.startWeightKg
+        val bmiUnderweight = s.profile?.heightCm?.let { height ->
+            weightForBmi?.let { WeightTrendCalculator.isUnderweight(WeightTrendCalculator.bmi(it, height)) } ?: false
+        } ?: false
         return ReviewInput(
             evaluationDate = onDate, planStartDate = LocalDate.ofEpochDay(plan.effectiveFromEpochDay), currentTargetKcal = plan.targetKcal,
             currentProteinTargetG = plan.proteinG, floorKcal = if (s.profile?.sexForEnergy == EnergySex.MALE.name) 1500 else 1200,
             mealLogs = logs, weightReadings = weights, exerciseLogs = exercises,
             previousTooFast = previous?.ruleCode == RuleCode.TOO_FAST.name,
             plateauWatchActive = previous?.ruleCode in setOf(RuleCode.PLATEAU_WATCH.name, RuleCode.PROTEIN_FIRST.name),
+            bmiUnderweight = bmiUnderweight,
         )
     }
 
@@ -462,13 +475,33 @@ class LoseWeightViewModel(
             val existing = s.adjustments.firstOrNull { it.status == "PROPOSED" && it.fromPlanId == plan.id }
                 ?: s.adjustments.firstOrNull { it.fromPlanId == plan.id && it.evaluatedOnEpochDay == today.toEpochDay() }
             val storedAdvice = existing?.let { adviceFromRecord(it, plan) }
+            val prior = s.adjustments.filter { it.fromPlanId == plan.id && it.status in setOf("OBSERVED", "SKIPPED") }.maxByOrNull { it.evaluatedOnEpochDay }
+            val currentAdvice = WeeklyReviewEvaluator.evaluate(reviewInput(s, plan, today, prior))
+            if (currentAdvice.code == RuleCode.UNDERWEIGHT) {
+                val lowRecord = existing?.takeIf { it.ruleCode == RuleCode.UNDERWEIGHT.name }
+                val advice = if (lowRecord != null) storedAdvice ?: currentAdvice else currentAdvice
+                var recordId = lowRecord?.id
+                val hasPending = s.adjustments.any { it.status == "PROPOSED" && it.fromPlanId == plan.id }
+                if (isReviewDue(s, plan) && !hasPending) {
+                    val saved = runCatching { repo.recordReview(advice, plan, today, now()) }.getOrNull()
+                    recordId = saved?.id ?: recordId
+                }
+                _state.update {
+                    it.copy(
+                        reviewBusy = false,
+                        reviewSession = ReviewSession(advice, recordId, "OBSERVED", today.toEpochDay()),
+                        reviewMessage = null,
+                    )
+                }
+                refreshReviewDue()
+                return@launch
+            }
             if (existing != null && storedAdvice != null) {
                 _state.update { it.copy(reviewBusy = false, reviewSession = ReviewSession(storedAdvice, existing.id, existing.status, existing.evaluatedOnEpochDay)) }
                 refreshReviewDue()
                 return@launch
             }
-            val prior = s.adjustments.filter { it.fromPlanId == plan.id && it.status in setOf("OBSERVED", "SKIPPED") }.maxByOrNull { it.evaluatedOnEpochDay }
-            val advice = WeeklyReviewEvaluator.evaluate(reviewInput(s, plan, today, prior))
+            val advice = currentAdvice
             if (isReviewDue(s, plan)) {
                 val saved = runCatching { repo.recordReview(advice, plan, today, now()) }.getOrNull()
                 if (saved != null) {

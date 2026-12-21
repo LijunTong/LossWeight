@@ -37,6 +37,7 @@ class WeeklyReviewEvaluatorTest {
         exercises: List<ReviewExerciseLog> = emptyList(),
         previousTooFast: Boolean = false,
         plateauWatchActive: Boolean = false,
+        bmiUnderweight: Boolean = false,
         planStart: LocalDate = start,
     ) = ReviewInput(
         evaluationDate = date,
@@ -49,6 +50,7 @@ class WeeklyReviewEvaluatorTest {
         exerciseLogs = exercises,
         previousTooFast = previousTooFast,
         plateauWatchActive = plateauWatchActive,
+        bmiUnderweight = bmiUnderweight,
     )
 
     @Test
@@ -253,6 +255,27 @@ class WeeklyReviewEvaluatorTest {
         assertTrue(WeeklyReviewEvaluator.shouldOfferNextReview(start, date, null))
         assertTrue(!WeeklyReviewEvaluator.shouldOfferNextReview(start, date.plusDays(1), date))
         assertTrue(WeeklyReviewEvaluator.shouldOfferNextReview(start, date.plusDays(14), date))
+    }
+
+    @Test
+    fun underweightPausesEvenWhenAPlateauProposalWouldOtherwiseExist() {
+        val advice = WeeklyReviewEvaluator.evaluate(
+            input(weightReadings = weights(recent = 60.97), plateauWatchActive = true, bmiUnderweight = true),
+        )
+        assertEquals(RuleCode.UNDERWEIGHT, advice.code)
+        assertNull(advice.proposal)
+        assertEquals(14, advice.evidence.effectiveDietDays)
+    }
+
+    @Test
+    fun policyRejectsProposalWhenBmiIsUnderweight() {
+        val advice = WeeklyReviewEvaluator.evaluate(input(weightReadings = weights(recent = 60.97), plateauWatchActive = true))
+        assertNotNull(advice.proposal)
+        val decision = PlanAdjustmentPolicy.accept(
+            advice, date, previousPlanTargetKcal = 1540, floorKcal = 1200, goalWeightKg = 56.0, bmiUnderweight = true,
+        )
+        assertTrue(decision is PlanAdjustmentPolicy.Decision.Rejected)
+        assertTrue((decision as PlanAdjustmentPolicy.Decision.Rejected).reason.contains("18.5"))
     }
 
     @Test

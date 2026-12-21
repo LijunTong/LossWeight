@@ -308,6 +308,9 @@ interface BodyMetricDao {
     @Query("SELECT * FROM water_entry ORDER BY logged_at_millis")
     suspend fun getAllWater(): List<WaterEntryEntity>
 
+    @Query("SELECT * FROM water_entry WHERE id = :id LIMIT 1")
+    suspend fun getWaterById(id: String): WaterEntryEntity?
+
     @Query("SELECT * FROM daily_steps WHERE epoch_day BETWEEN :startDay AND :endDay ORDER BY epoch_day")
     fun observeSteps(startDay: Long, endDay: Long): Flow<List<DailyStepsEntity>>
 

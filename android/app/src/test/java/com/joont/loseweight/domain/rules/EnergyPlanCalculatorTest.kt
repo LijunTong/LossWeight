@@ -77,8 +77,29 @@ class EnergyPlanCalculatorTest {
     fun unsafeOrNonLossGoalIsRejected() {
         assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 62.0, 55.9, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
         assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 62.0, 62.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
-        assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 50.0, 45.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
+        assertEquals(PlanRejectReason.GOAL_UNSAFE, rejected(PlanInput(30, 165.0, 62.0, 45.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason)
         assertTrue(EnergyPlanCalculator.evaluate(PlanInput(30, 165.0, 62.0, 56.0, EnergySex.FEMALE, ActivityLevel.LIGHT), screeningPassed = true) is PlanOutcome.Eligible)
+    }
+
+    @Test
+    fun underweightRejectsAnyWeightLossPlanBeforeBudget() {
+        assertEquals(
+            PlanRejectReason.UNDERWEIGHT,
+            rejected(PlanInput(30, 165.0, 50.0, 45.0, EnergySex.FEMALE, ActivityLevel.LIGHT)).reason,
+        )
+        assertEquals(
+            PlanRejectReason.UNDERWEIGHT,
+            rejected(PlanInput(30, 175.0, 55.0, 52.0, EnergySex.MALE, ActivityLevel.MODERATE)).reason,
+        )
+    }
+
+    @Test
+    fun bmiAtOrAboveEighteenPointFiveIsNotBlockedAsUnderweight() {
+        val outcome = EnergyPlanCalculator.evaluate(
+            PlanInput(30, 165.0, 50.4, 50.38, EnergySex.FEMALE, ActivityLevel.LIGHT),
+            screeningPassed = true,
+        )
+        assertTrue((outcome as? PlanOutcome.Rejected)?.reason != PlanRejectReason.UNDERWEIGHT)
     }
 
     @Test

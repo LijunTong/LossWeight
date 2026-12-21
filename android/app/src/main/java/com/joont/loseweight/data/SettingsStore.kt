@@ -72,6 +72,16 @@ data class AppPreferences(
     fun enabledReminderCount(): Int = listOf(breakfastEnabled, lunchEnabled, dinnerEnabled, weightEnabled, waistEnabled, waterEnabled, weeklyReviewEnabled).count { it }
 }
 
+/** 备份与明细导出不包含 API Key，也不携带设备相关的 AI 配置。 */
+fun AppPreferences.withoutAiConfiguration(): AppPreferences = copy(
+    aiProvider = AppPreferences().aiProvider,
+    aiBaseUrl = "",
+    aiModel = "",
+    aiModelCatalogJson = "",
+    aiContextScope = AppPreferences().aiContextScope,
+    aiConsentFingerprint = "",
+)
+
 /** 外观模式：跟随系统 / 浅色 / 深色。存成字符串，备份恢复时未知值回退到跟随系统。 */
 object ThemeMode {
     const val SYSTEM = "SYSTEM"
@@ -212,7 +222,16 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAiModelCatalog(value: String) = edit {
         it[Keys.aiModelCatalogJson] = value.take(100_000)
     }
-    suspend fun replaceAll(value: AppPreferences) = edit {
+    suspend fun replaceAll(value: AppPreferences, preserveAiConfiguration: Boolean = false) = edit {
+        val keptAi = if (preserveAiConfiguration) listOf(
+            Keys.aiProvider to it[Keys.aiProvider],
+            Keys.aiBaseUrl to it[Keys.aiBaseUrl],
+            Keys.aiModel to it[Keys.aiModel],
+            Keys.aiModelCatalogJson to it[Keys.aiModelCatalogJson],
+            Keys.aiContextScope to it[Keys.aiContextScope],
+            Keys.aiConsentFingerprint to it[Keys.aiConsentFingerprint],
+            Keys.aiSessionId to it[Keys.aiSessionId],
+        ) else emptyList()
         it.clear()
         it[Keys.displayName] = value.displayName.take(20)
         it[Keys.breakfastEnabled] = value.breakfastEnabled
@@ -233,12 +252,16 @@ class SettingsStore(private val context: Context) {
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
-        it[Keys.aiProvider] = AiProviderPreset.fromId(value.aiProvider)?.id ?: AiProviderPreset.CUSTOM.id
-        it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
-        it[Keys.aiModel] = value.aiModel.trim().take(200)
-        it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
-        it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
-        it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
+        if (preserveAiConfiguration) {
+            keptAi.forEach { (key, saved) -> if (saved != null) it[key] = saved }
+        } else {
+            it[Keys.aiProvider] = AiProviderPreset.fromId(value.aiProvider)?.id ?: AiProviderPreset.CUSTOM.id
+            it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
+            it[Keys.aiModel] = value.aiModel.trim().take(200)
+            it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
+            it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
+            it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
+        }
     }
     private fun sanitizeContextScope(value: String?): String =
         if (value == AiContextScope.DETAILED.name) AiContextScope.DETAILED.name else AiContextScope.STANDARD.name

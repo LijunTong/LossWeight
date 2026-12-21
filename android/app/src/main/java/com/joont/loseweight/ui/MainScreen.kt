@@ -2145,7 +2145,10 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         Spacer(Modifier.height(26.dp))
     }
     if (editName) NameDialog(s.prefs.displayName) { editName = false; vm.saveName(it) }
-    if (editProfile && profile != null) ProfileEditDialog(s, onCancel = { editProfile = false }) { input, targets -> editProfile = false; vm.reviseProfile(input, targets) }
+    if (editProfile && profile != null) ProfileEditDialog(s, onCancel = { editProfile = false }) { input, targets, confirmedAnomaly ->
+        editProfile = false
+        vm.reviseProfile(input, targets, confirmedAnomaly)
+    }
 }
 
 @Composable
@@ -2590,6 +2593,7 @@ private fun adjustmentStatusLabel(status: String): String = when (status) {
 private fun ruleLabel(code: String): String {
     val rule = RuleCode.entries.firstOrNull { it.name == code } ?: return code
     return when (rule) {
+        RuleCode.UNDERWEIGHT -> "BMI 偏低"
         RuleCode.TOO_EARLY -> "时间还短"
         RuleCode.INSUFFICIENT_DATA -> "记录不足"
         RuleCode.ON_TRACK -> "进展正常"

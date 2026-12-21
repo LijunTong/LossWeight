@@ -40,6 +40,7 @@ import com.joont.loseweight.domain.rules.ScreeningRules
 import com.joont.loseweight.domain.rules.ScreeningStatus
 import com.joont.loseweight.domain.rules.StepCounterReading
 import com.joont.loseweight.domain.rules.SystemStepCalculator
+import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -300,7 +301,13 @@ class HealthRepository(
     }
 
     /** 修改档案后重新估算；若预算改变，旧 ACTIVE 结束并插入从明天生效的新计划。 */
-    suspend fun revisePlan(input: PlanInput, targets: DailyTargets, today: LocalDate, nowMillis: Long): String? {
+    suspend fun revisePlan(
+        input: PlanInput,
+        targets: DailyTargets,
+        today: LocalDate,
+        nowMillis: Long,
+        confirmedAnomaly: Boolean = false,
+    ): String? {
         return db.withTransaction {
             val saved = db.screeningDao().get() ?: return@withTransaction "请先完成健康筛查。"
             val screening = com.joont.loseweight.domain.rules.SavedScreening(
@@ -314,16 +321,27 @@ class HealthRepository(
             if (eligible.targets != targets) return@withTransaction "预算与当前档案不一致，请重新评估。"
             val old = db.planDao().getActive() ?: return@withTransaction "当前没有可调整的计划。"
             val effective = maxOf(today.toEpochDay() + 1, old.effectiveFromEpochDay)
+            val latest = db.weightDao().getLatest()
+            val incoming = com.joont.loseweight.domain.rules.NutritionCalculator.round1(input.weightKg)
+            val changesWeight = latest == null ||
+                com.joont.loseweight.domain.rules.NutritionCalculator.round1(latest.weightKg) != incoming
+            if (changesWeight && !confirmedAnomaly) {
+                val existingToday = db.weightDao().getByDay(today.toEpochDay())
+                val previous = db.weightDao().getAll()
+                    .filter { it.id != existingToday?.id }
+                    .maxByOrNull { it.epochDay }
+                if (WeightTrendCalculator.needsAnomalyConfirmation(incoming, previous?.weightKg, previous == null)) {
+                    return@withTransaction "这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。"
+                }
+            }
             db.profileDao().save(UserProfileEntity(
                 1, input.age, input.heightCm, input.sex.name, input.activity.name,
                 input.weightKg, input.goalWeightKg, nowMillis,
             ))
             // 档案里改了当前体重时同步到今天的体重记录，趋势图与档案值保持一致；
             // 未改体重则不新增，避免只改年龄/目标也凭空生成一条记录。
-            val latest = db.weightDao().getLatest()
-            val incoming = com.joont.loseweight.domain.rules.NutritionCalculator.round1(input.weightKg)
-            if (latest == null || com.joont.loseweight.domain.rules.NutritionCalculator.round1(latest.weightKg) != incoming) {
-                saveWeight(today.toEpochDay(), input.weightKg, nowMillis)
+            if (changesWeight) {
+                saveWeight(today.toEpochDay(), input.weightKg, nowMillis, confirmedAnomaly = true)
             }
             if (old.targetKcal == targets.kcal && old.proteinG == targets.proteinG &&
                 old.fatG == targets.fatG && old.carbsG == targets.carbsG &&
@@ -451,10 +469,26 @@ class HealthRepository(
     }
 
     /** 每天一条体重记录；同一天再次记录会更新，并保留原 id。 */
-    suspend fun saveWeight(day: Long, kg: Double, nowMillis: Long, note: String? = null): String? {
+    suspend fun saveWeight(
+        day: Long,
+        kg: Double,
+        nowMillis: Long,
+        note: String? = null,
+        confirmedAnomaly: Boolean = false,
+    ): String? {
         if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
         val rounded = com.joont.loseweight.domain.rules.NutritionCalculator.round1(kg)
         val existing = db.weightDao().getByDay(day)
+        val changed = existing == null ||
+            com.joont.loseweight.domain.rules.NutritionCalculator.round1(existing.weightKg) != rounded
+        if (!confirmedAnomaly && changed) {
+            val previous = db.weightDao().getAll()
+                .filter { it.id != existing?.id }
+                .maxByOrNull { it.epochDay }
+            if (WeightTrendCalculator.needsAnomalyConfirmation(rounded, previous?.weightKg, previous == null)) {
+                return "这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。"
+            }
+        }
         db.weightDao().upsert(com.joont.loseweight.data.local.WeightEntryEntity(
             existing?.id ?: UUID.randomUUID().toString(), day, rounded, nowMillis, cleanNote(note),
             existing?.createdAtMillis ?: nowMillis, nowMillis,
@@ -581,7 +615,13 @@ class HealthRepository(
             return "建议内容与记录不一致，请重新查看阶段回顾。"
         }
         val floor = if (profile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
-        val decision = PlanAdjustmentPolicy.accept(advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg)
+        val latestWeightKg = db.weightDao().getLatest()?.weightKg ?: profile.startWeightKg
+        val bmiUnderweight = WeightTrendCalculator.isUnderweight(
+            WeightTrendCalculator.bmi(latestWeightKg, profile.heightCm),
+        )
+        val decision = PlanAdjustmentPolicy.accept(
+            advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg, bmiUnderweight,
+        )
         if (decision !is PlanAdjustmentPolicy.Decision.Accepted) return (decision as PlanAdjustmentPolicy.Decision.Rejected).reason
         val proposal = advice.proposal ?: return "没有可采用的调整。"
         val newId = UUID.randomUUID().toString()

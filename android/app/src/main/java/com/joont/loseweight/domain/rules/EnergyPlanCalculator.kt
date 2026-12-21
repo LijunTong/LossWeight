@@ -45,6 +45,12 @@ object EnergyPlanCalculator {
                 "请检查身高和体重是否在可估算范围内。",
             )
         }
+        if (WeightTrendCalculator.isUnderweight(WeightTrendCalculator.bmi(input.weightKg, input.heightCm))) {
+            return PlanOutcome.Rejected(
+                PlanRejectReason.UNDERWEIGHT,
+                "当前 BMI 已低于 18.5。建议先暂停减脂，维持体重，并咨询医生或注册营养师。",
+            )
+        }
         val safeMinimumGoal = maxOf(
             MIN_TARGET_BMI * (input.heightCm / 100.0) * (input.heightCm / 100.0),
             input.weightKg - 6.0,
