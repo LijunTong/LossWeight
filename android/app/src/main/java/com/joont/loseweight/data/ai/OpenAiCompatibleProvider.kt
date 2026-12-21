@@ -105,9 +105,17 @@ class OpenAiCompatibleProvider(
                     val content = StringBuilder()
                     var responseModel = config.model
                     var overflow = false
+                    val lineReader = BoundedLineReader(reader)
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        val line = reader.readLine() ?: break
+                        val line = when (val next = lineReader.readLine(MAX_SSE_LINE_CHARS)) {
+                            is LineRead.Line -> next.value
+                            LineRead.End -> break
+                            LineRead.TooLong -> {
+                                overflow = true
+                                break
+                            }
+                        }
                         val trimmed = line.trimStart()
                         if (!trimmed.startsWith("data:")) continue
                         val data = trimmed.removePrefix("data:").trim()
@@ -318,6 +326,51 @@ class OpenAiCompatibleProvider(
         return out.toString()
     }
 
+    private sealed interface LineRead {
+        data class Line(val value: String) : LineRead
+        data object End : LineRead
+        data object TooLong : LineRead
+    }
+
+    /** 与 BufferedReader.readLine 一样剥离 CR/LF/CRLF，但单行长度有硬上限，避免 (data:) 超长行撑爆内存。 */
+    private class BoundedLineReader(private val reader: java.io.Reader) {
+        private val buffer = CharArray(4096)
+        private var position = 0
+        private var length = 0
+        private var skipLineFeed = false
+
+        fun readLine(limit: Int): LineRead {
+            val line = StringBuilder()
+            while (true) {
+                if (position >= length) {
+                    length = reader.read(buffer)
+                    position = 0
+                    if (length < 0) return if (line.isEmpty()) LineRead.End else LineRead.Line(line.toString())
+                }
+                val char = buffer[position++]
+                if (skipLineFeed) {
+                    skipLineFeed = false
+                    if (char == '\n') continue
+                }
+                when (char) {
+                    '\n' -> return LineRead.Line(line.toString())
+                    '\r' -> {
+                        if (position < length) {
+                            if (buffer[position] == '\n') position++
+                        } else {
+                            skipLineFeed = true
+                        }
+                        return LineRead.Line(line.toString())
+                    }
+                    else -> {
+                        if (line.length >= limit) return LineRead.TooLong
+                        line.append(char)
+                    }
+                }
+            }
+        }
+    }
+
     private fun endpoint(baseUrl: String, suffix: String): URL? {
         val trimmed = baseUrl.trim().trimEnd('/')
         if (trimmed.isBlank()) return null
@@ -353,6 +406,7 @@ class OpenAiCompatibleProvider(
     private companion object {
         const val MAX_RESPONSE_CHARS = 1_000_000
         const val MAX_ERROR_CHARS = 8_192
+        const val MAX_SSE_LINE_CHARS = 1_000_000
         const val DEFAULT_REASONING_EFFORT = "low"
     }
 }

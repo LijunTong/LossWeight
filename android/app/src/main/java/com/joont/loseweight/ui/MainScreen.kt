@@ -2046,6 +2046,12 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
         var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
         var exerciseGoal by remember(s.prefs.exerciseGoalMinutes) { mutableStateOf(s.prefs.exerciseGoalMinutes.toString()) }
+        val waterInt = waterGoal.toIntOrNull()
+        val stepInt = stepGoal.toIntOrNull()
+        val exerciseInt = exerciseGoal.toIntOrNull()
+        val goalsValid = waterInt != null && waterInt in 500..5000 &&
+            stepInt != null && stepInt in 1000..50000 &&
+            exerciseInt != null && exerciseInt in 5..300
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
             MeCardHeader("日常目标", if (editingGoals) "收起" else "调整") { editingGoals = !editingGoals }
             if (!editingGoals) {
@@ -2065,11 +2071,11 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     Spacer(Modifier.weight(1f))
                     Box(
                         Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
-                            .clickable(role = Role.Button) {
+                            .clickable(enabled = goalsValid, role = Role.Button) {
                                 vm.saveGoals(
-                                    waterGoal.toIntOrNull() ?: s.prefs.waterGoalMl,
-                                    stepGoal.toIntOrNull() ?: s.prefs.stepGoal,
-                                    exerciseGoal.toIntOrNull() ?: s.prefs.exerciseGoalMinutes,
+                                    waterInt ?: return@clickable,
+                                    stepInt ?: return@clickable,
+                                    exerciseInt ?: return@clickable,
                                 )
                                 editingGoals = false
                             },
@@ -2082,6 +2088,13 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                             Text("保存", color = AmberInk, style = AppText.Label, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
+                if (!goalsValid) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "请填写：饮水 500–5000 ml，步数 1000–50000，运动 5–300 分钟。",
+                        color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp,
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
             }

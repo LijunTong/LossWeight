@@ -877,6 +877,8 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
     var waist by remember { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
     val value = kg.toDoubleOrNull()
     val valid = value != null && value in 20.0..300.0
+    val waistValue = waist.toDoubleOrNull()
+    val waistValid = waist.isBlank() || (waistValue != null && waistValue in 30.0..250.0)
     val previous = s.weights.filter { it.id != existing?.id }.maxByOrNull { it.epochDay }
     val changed = existing == null ||
         (value != null && NutritionCalculator.round1(value) != NutritionCalculator.round1(existing.weightKg))
@@ -922,15 +924,19 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
+                if (!waistValid) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("腰围可留空；填写时范围 30–250 cm。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
+                }
                 Spacer(Modifier.height(10.dp))
                 CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：运动后、经期前")
             }
         },
         confirmButton = {
-            ConfirmButton("保存", enabled = valid && (!anomaly || confirmAnomaly)) {
-                if (valid) {
+            ConfirmButton("保存", enabled = valid && waistValid && (!anomaly || confirmAnomaly)) {
+                if (valid && waistValid) {
                     vm.saveWeight(recordDay, value!!, note, confirmedAnomaly = confirmAnomaly)
-                    waist.toDoubleOrNull()?.let { if (it in 30.0..250.0) vm.saveWaist(recordDay, it) }
+                    if (!waist.isBlank()) waistValue?.let { vm.saveWaist(recordDay, it) }
                     onDismiss()
                 }
             }

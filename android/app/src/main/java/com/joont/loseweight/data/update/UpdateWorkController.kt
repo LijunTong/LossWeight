@@ -1,12 +1,8 @@
 package com.joont.loseweight.data.update
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.joont.loseweight.BuildConfig
-import com.joont.loseweight.domain.update.UpdatePackagePolicy
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -25,9 +21,10 @@ data class UpdateWorkState(
 class UpdateWorkController(context: Context) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
-    private val packageManager = appContext.packageManager
+    private val verifier = ApkUpdateVerifier(appContext)
 
-    fun enqueue(url: String, version: String) = UpdateDownloadWorker.enqueue(appContext, url, version)
+    fun enqueue(url: String, version: String, sha256: String) =
+        UpdateDownloadWorker.enqueue(appContext, url, version, sha256)
 
     fun cancel() {
         workManager.cancelUniqueWork(UpdateDownloadWorker.UNIQUE_NAME)
@@ -42,11 +39,8 @@ class UpdateWorkController(context: Context) {
             WorkInfo.State.RUNNING -> UpdateWorkState(enqueued = true, running = true, progress = info.progress.getInt(UpdateDownloadWorker.KEY_PROGRESS, 0))
             WorkInfo.State.SUCCEEDED -> {
                 val path = info.outputData.getString(UpdateDownloadWorker.KEY_LOCAL_PATH)
-                val downloadedVersion = info.outputData.getString(UpdateDownloadWorker.KEY_VERSION)
-                    ?: path?.let(::apkVersionName)
                 val file = path?.let(::File)
-                if (file != null && file.exists() &&
-                    UpdatePackagePolicy.shouldKeepPackage(downloadedVersion, BuildConfig.VERSION_NAME)) {
+                if (file != null && verifier.isValidUpdate(file)) {
                     UpdateWorkState(enqueued = true, progress = 100, localPath = file.absolutePath)
                 } else {
                     file?.delete()
@@ -59,14 +53,4 @@ class UpdateWorkController(context: Context) {
             WorkInfo.State.CANCELLED -> UpdateWorkState()
         }
     }.flowOn(Dispatchers.IO)
-
-    private fun apkVersionName(path: String): String? {
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packageManager.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageArchiveInfo(path, 0)
-        }
-        return info?.versionName
-    }
 }

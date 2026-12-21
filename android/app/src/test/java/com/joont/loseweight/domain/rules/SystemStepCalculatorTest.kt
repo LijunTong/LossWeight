@@ -1,6 +1,7 @@
 package com.joont.loseweight.domain.rules
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SystemStepCalculatorTest {
@@ -9,7 +10,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(epochDay = 100, totalSteps = 5234.0f),
             previous = null,
-        )
+        )!!
         assertEquals(0, result.stepsToday)
         assertEquals(StepCounterBaseline(100, 5234.0f, 5234.0f), result.baseline)
     }
@@ -20,7 +21,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(epochDay = 100, totalSteps = 5710.0f),
             previous = previous,
-        )
+        )!!
         assertEquals(476, result.stepsToday)
         assertEquals(StepCounterBaseline(100, 5234.0f, 5710.0f), result.baseline)
     }
@@ -30,7 +31,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(epochDay = 101, totalSteps = 5900.0f),
             previous = StepCounterBaseline(100, 5234.0f, 5489.0f),
-        )
+        )!!
         assertEquals(411, result.stepsToday)
         assertEquals(StepCounterBaseline(101, 5489.0f, 5900.0f), result.baseline)
     }
@@ -40,7 +41,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(epochDay = 100, totalSteps = 180.0f),
             previous = StepCounterBaseline(100, 5234.0f, 5489.0f),
-        )
+        )!!
         assertEquals(0, result.stepsToday)
         assertEquals(StepCounterBaseline(100, 180.0f, 180.0f), result.baseline)
     }
@@ -48,22 +49,29 @@ class SystemStepCalculatorTest {
     @Test
     fun `同日多次读数在当天起点之上累加`() {
         var baseline: StepCounterBaseline? = null
-        baseline = SystemStepCalculator.dailySteps(StepCounterReading(100, 100.0f), baseline).baseline
-        val r1 = SystemStepCalculator.dailySteps(StepCounterReading(100, 150.0f), baseline)
-        val r2 = SystemStepCalculator.dailySteps(StepCounterReading(100, 175.0f), r1.baseline)
+        baseline = SystemStepCalculator.dailySteps(StepCounterReading(100, 100.0f), baseline)!!.baseline
+        val r1 = SystemStepCalculator.dailySteps(StepCounterReading(100, 150.0f), baseline)!!
+        val r2 = SystemStepCalculator.dailySteps(StepCounterReading(100, 175.0f), r1.baseline)!!
         assertEquals(50, r1.stepsToday)
         assertEquals(75, r2.stepsToday)
     }
 
     @Test
-    fun `无效累计读数返回零并保留原基线`() {
+    fun `无效累计读数被忽略且不产生新基线`() {
         val previous = StepCounterBaseline(100, 5234.0f, 5489.0f)
         val nan = SystemStepCalculator.dailySteps(StepCounterReading(100, Float.NaN), previous)
         val negative = SystemStepCalculator.dailySteps(StepCounterReading(100, -1.0f), previous)
-        assertEquals(0, nan.stepsToday)
-        assertEquals(previous, nan.baseline)
-        assertEquals(0, negative.stepsToday)
-        assertEquals(previous, negative.baseline)
+        val infinite = SystemStepCalculator.dailySteps(StepCounterReading(100, Float.POSITIVE_INFINITY), null)
+        assertNull(nan)
+        assertNull(negative)
+        assertNull(infinite)
+    }
+
+    @Test
+    fun `早于基线的乱序读数被忽略`() {
+        val previous = StepCounterBaseline(101, 8000.0f, 8300.0f)
+        val stale = SystemStepCalculator.dailySteps(StepCounterReading(100, 7900.0f), previous)
+        assertNull(stale)
     }
 
     @Test
@@ -71,7 +79,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(100, 500_000.0f),
             StepCounterBaseline(100, 0.0f, 0.0f),
-        )
+        )!!
         assertEquals(200_000, result.stepsToday)
     }
 
@@ -81,7 +89,7 @@ class SystemStepCalculatorTest {
         val result = SystemStepCalculator.dailySteps(
             StepCounterReading(101, 8300.0f),
             StepCounterBaseline(100, 3000.0f, 8000.0f),
-        )
+        )!!
         assertEquals(300, result.stepsToday)
         assertEquals(StepCounterBaseline(101, 8000.0f, 8300.0f), result.baseline)
     }

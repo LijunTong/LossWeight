@@ -23,6 +23,7 @@ import com.joont.loseweight.LoseWeightApp
 import com.joont.loseweight.R
 import com.joont.loseweight.UpdateInstallActivity
 import com.joont.loseweight.domain.update.UpdateDownloadResult
+import java.io.File
 import kotlinx.coroutines.CancellationException
 
 /** 在应用退到后台后继续下载 GitHub 发布的安装包，并报告进度。 */
@@ -31,15 +32,16 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
         const val UNIQUE_NAME = "github_apk_download"
         const val KEY_URL = "apk_url"
         const val KEY_VERSION = "version"
+        const val KEY_SHA256 = "apk_sha256"
         const val KEY_PROGRESS = "progress"
         const val KEY_LOCAL_PATH = "local_path"
         private const val CHANNEL_ID = "update_download"
         private const val PROGRESS_NOTIFICATION_ID = 4101
         private const val DONE_NOTIFICATION_ID = 4102
 
-        fun enqueue(context: Context, url: String, version: String) {
+        fun enqueue(context: Context, url: String, version: String, sha256: String) {
             val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
-                .setInputData(workDataOf(KEY_URL to url, KEY_VERSION to version))
+                .setInputData(workDataOf(KEY_URL to url, KEY_VERSION to version, KEY_SHA256 to sha256))
                 .build()
             WorkManager.getInstance(context.applicationContext)
                 .enqueueUniqueWork(UNIQUE_NAME, ExistingWorkPolicy.REPLACE, request)
@@ -85,12 +87,13 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
     override suspend fun doWork(): Result {
         val url = inputData.getString(KEY_URL) ?: return Result.failure()
         val version = inputData.getString(KEY_VERSION).orEmpty()
+        val expectedSha256 = inputData.getString(KEY_SHA256) ?: return Result.failure()
         val context = applicationContext
         setForegroundAsync(foregroundInfo(context, version, 0))
         var lastShown = 0
         val repo = (context as LoseWeightApp).container.updateRepository
         val result = try {
-            repo.downloadApk(url) { percent ->
+            repo.downloadApk(url, expectedSha256) { percent ->
                 setProgressAsync(workDataOf(KEY_PROGRESS to percent))
                 if (percent - lastShown >= 10 || percent == 100) {
                     lastShown = percent
@@ -104,6 +107,11 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
         }
         return when (result) {
             is UpdateDownloadResult.Ready -> {
+                val file = File(result.localPath)
+                if (!ApkUpdateVerifier(context).isValidUpdate(file, expectedSha256)) {
+                    file.delete()
+                    return Result.failure()
+                }
                 postCompletion(context, version, result.localPath)
                 Result.success(workDataOf(KEY_LOCAL_PATH to result.localPath, KEY_VERSION to version))
             }

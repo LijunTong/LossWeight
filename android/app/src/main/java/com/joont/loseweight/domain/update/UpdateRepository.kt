@@ -6,6 +6,7 @@ data class LatestRelease(
     val releaseUrl: String,
     val apkUrl: String?,
     val notes: String,
+    val apkSha256: String? = null,
 )
 
 sealed interface UpdateCheckResult {
@@ -16,7 +17,7 @@ sealed interface UpdateCheckResult {
 
 interface UpdateRepository {
     suspend fun checkForUpdate(): UpdateCheckResult
-    suspend fun downloadApk(url: String, onProgress: (Int) -> Unit = {}): UpdateDownloadResult
+    suspend fun downloadApk(url: String, expectedSha256: String, onProgress: (Int) -> Unit = {}): UpdateDownloadResult
 }
 
 sealed interface UpdateDownloadResult {

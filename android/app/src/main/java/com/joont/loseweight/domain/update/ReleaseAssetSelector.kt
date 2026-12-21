@@ -1,7 +1,7 @@
 package com.joont.loseweight.domain.update
 
 /** GitHub release 资产中符合应用产物命名的一个安装包。 */
-data class ReleaseAsset(val name: String, val downloadUrl: String)
+data class ReleaseAsset(val name: String, val downloadUrl: String, val digest: String = "")
 
 /** 产物命名约定：LoseWeight-vX.Y.Z-androidNN.apk。 */
 object ReleaseAssetSelector {

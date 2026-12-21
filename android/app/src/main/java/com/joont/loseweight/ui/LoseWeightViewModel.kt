@@ -289,7 +289,8 @@ class LoseWeightViewModel(
     fun enqueueUpdateDownload() {
         val release = _state.value.updateCheck.release ?: return
         val url = release.apkUrl ?: return
-        updateWorkController.enqueue(url, release.version)
+        val sha256 = release.apkSha256 ?: return
+        updateWorkController.enqueue(url, release.version, sha256)
     }
     fun consumeInstallEvent() = _state.update { it.copy(updateInstallEvent = null) }
     fun clearUpdateWork() {

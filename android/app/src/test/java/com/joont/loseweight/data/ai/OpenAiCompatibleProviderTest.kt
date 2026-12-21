@@ -107,6 +107,28 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
+    fun `超长 SSE 单行被拒绝且不产生完成事件`() = runBlocking {
+        streamBody = "data: " + "x".repeat(1_000_001) + "\ndata: [DONE]\n\n"
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)), events)
+    }
+
+    @Test
+    fun `SSE 行以 CRLF 分隔并忽略完成后的空行`() = runBlocking {
+        streamBody = listOf(
+            """data: {"model":"model-a","choices":[{"delta":{"content":"ok"}}]}""",
+            "data: [DONE]",
+            "",
+        ).joinToString("\r\n")
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(AiStreamEvent.Completed("ok", "model-a"), events.last())
+    }
+
+    @Test
     fun `服务商不支持思考强度时自动去掉字段重试`() = runBlocking {
         rejectReasoning = true
         body = """{"choices":[{"message":{"content":"ok"}}]}"""

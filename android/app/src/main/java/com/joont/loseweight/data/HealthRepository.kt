@@ -58,6 +58,7 @@ const val USER_NOTICE_VERSION = "notice-2026.12-ai-2"
 const val POLICY_EFFECTIVE_DATE = "2026-12-21"
 data class ReviewSaveResult(val id: String, val status: String)
 data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel: String? = null)
+private class AdjustmentStateConflictException : Exception()
 
 internal fun planInputForReset(profile: UserProfileEntity, latestWeightKg: Double?): PlanInput? {
     val sex = runCatching { EnergySex.valueOf(profile.sexForEnergy) }.getOrNull() ?: return null
@@ -206,7 +207,9 @@ class HealthRepository(
             rulesVersion = result.rulesVersion, completedAtMillis = nowMillis,
         ))
         // 重做筛查命中风险时立即停用现有计划；历史行保留，不可再用于生成预算。
-        if (result.status != ScreeningStatus.PASSED) db.planDao().getActive()?.let { db.planDao().updateStatus(it.id, "SUPERSEDED", nowMillis) }
+        if (result.status != ScreeningStatus.PASSED) {
+            db.planDao().getActive()?.let { db.planDao().updateStatusIfCurrent(it.id, "ACTIVE", "SUPERSEDED", nowMillis) }
+        }
     }
     suspend fun enterManualOnly(nowMillis: Long): Boolean {
         val saved = db.screeningDao().get() ?: return false
@@ -224,18 +227,24 @@ class HealthRepository(
 
     /** 返回 null 表示计划已生成；否则为安全拒绝原因。调用方必须先在 UI 展示，不得绕过。 */
     suspend fun createInitialPlan(input: PlanInput, name: String, targets: DailyTargets, startEpochDay: Long, nowMillis: Long): String? {
-        val saved = db.screeningDao().get() ?: return "请先完成健康筛查。"
-        val screening = com.joont.loseweight.domain.rules.SavedScreening(
-            saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
-            saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
-        ).toResultOrNull()
-        if (!ScreeningRules.canGeneratePlan(screening)) return "健康筛查未通过，不能生成减脂计划。"
-        val recalculated = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
-        val eligible = recalculated as? PlanOutcome.Eligible ?: return (recalculated as PlanOutcome.Rejected).message
-        // 只接受与领域计算结果一致的目标，避免 UI 传入被篡改的数值。
-        if (eligible.targets != targets) return "预算与当前档案不一致，请重新评估。"
-        val planId = UUID.randomUUID().toString()
-        db.withTransaction {
+        val error = db.withTransaction {
+            val saved = db.screeningDao().get() ?: return@withTransaction "请先完成健康筛查。"
+            val screening = com.joont.loseweight.domain.rules.SavedScreening(
+                saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
+                saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
+            ).toResultOrNull()
+            if (!ScreeningRules.canGeneratePlan(screening)) return@withTransaction "健康筛查未通过，不能生成减脂计划。"
+            val recalculated = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
+            val eligible = recalculated as? PlanOutcome.Eligible
+                ?: return@withTransaction (recalculated as PlanOutcome.Rejected).message
+            // 只接受与领域计算结果一致的目标，避免 UI 传入被篡改的数值。
+            if (eligible.targets != targets) return@withTransaction "预算与当前档案不一致，请重新评估。"
+            val planId = UUID.randomUUID().toString()
+            db.planDao().getActive()?.let { active ->
+                if (db.planDao().updateStatusIfCurrent(active.id, "ACTIVE", "SUPERSEDED", nowMillis) != 1) {
+                    return@withTransaction "当前计划状态已变化，请重试。"
+                }
+            }
             db.profileDao().save(UserProfileEntity(
                 1, input.age, input.heightCm, input.sex.name, input.activity.name,
                 input.weightKg, input.goalWeightKg, nowMillis,
@@ -245,7 +254,6 @@ class HealthRepository(
                     UUID.randomUUID().toString(), startEpochDay, input.weightKg, nowMillis, null, nowMillis, nowMillis,
                 ))
             }
-            db.planDao().getActive()?.let { db.planDao().updateStatus(it.id, "SUPERSEDED", nowMillis) }
             db.planDao().insert(PlanEntity(
                 id = planId, status = "ACTIVE", startEpochDay = startEpochDay, durationWeeks = 12,
                 bmrKcal = targets.bmrKcal, tdeeKcal = targets.tdeeKcal, deficitKcal = targets.deficitKcal,
@@ -254,29 +262,31 @@ class HealthRepository(
                 updatedAtMillis = nowMillis, effectiveFromEpochDay = startEpochDay,
             ))
             metaDao.put(MetaEntity("goal_weight_kg", input.goalWeightKg.toString()))
+            null
         }
-        if (name.isNotBlank()) settings.saveDisplayName(name)
-        return null
+        if (error == null && name.isNotBlank()) settings.saveDisplayName(name)
+        return error
     }
 
     /** 结束当前计划，按当前档案和最新体重从今天重新生成 12 周计划；历史日志保留。 */
-    suspend fun resetPlan(today: LocalDate, nowMillis: Long): String? {
-        val saved = db.screeningDao().get() ?: return "请先完成健康筛查。"
+    suspend fun resetPlan(today: LocalDate, nowMillis: Long): String? = db.withTransaction {
+        val saved = db.screeningDao().get() ?: return@withTransaction "请先完成健康筛查。"
         val screening = com.joont.loseweight.domain.rules.SavedScreening(
             saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
             saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
         ).toResultOrNull()
-        if (!ScreeningRules.canGeneratePlan(screening)) return "健康筛查未通过，不能重新生成减脂计划。"
-        val profile = db.profileDao().get() ?: return "还没有身体档案，不能重新计算计划。"
-        val old = db.planDao().getActive() ?: return "当前没有可重置的计划。"
+        if (!ScreeningRules.canGeneratePlan(screening)) return@withTransaction "健康筛查未通过，不能重新生成减脂计划。"
+        val old = db.planDao().getActive() ?: return@withTransaction "当前没有可重置的计划。"
+        val profile = db.profileDao().get() ?: return@withTransaction "还没有身体档案，不能重新计算计划。"
         val input = planInputForReset(profile, db.weightDao().getLatest()?.weightKg)
-            ?: return "身体档案信息不完整，请先调整档案。"
+            ?: return@withTransaction "身体档案信息不完整，请先调整档案。"
         val outcome = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
         val targets = (outcome as? PlanOutcome.Eligible)?.targets
-            ?: return (outcome as PlanOutcome.Rejected).message
-        db.withTransaction {
+            ?: return@withTransaction (outcome as PlanOutcome.Rejected).message
+        if (db.planDao().updateStatusIfCurrent(old.id, "ACTIVE", "SUPERSEDED", nowMillis) != 1) {
+            return@withTransaction "当前计划状态已变化，请重试。"
+        }
             db.profileDao().save(profile.copy(startWeightKg = input.weightKg, updatedAtMillis = nowMillis))
-            db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
             db.planDao().insert(PlanEntity(
                 id = UUID.randomUUID().toString(),
                 status = "ACTIVE",
@@ -296,8 +306,7 @@ class HealthRepository(
                 effectiveFromEpochDay = today.toEpochDay(),
             ))
             metaDao.put(MetaEntity("goal_weight_kg", input.goalWeightKg.toString()))
-        }
-        return null
+        null
     }
 
     /** 修改档案后重新估算；若预算改变，旧 ACTIVE 结束并插入从明天生效的新计划。 */
@@ -334,6 +343,12 @@ class HealthRepository(
                     return@withTransaction "这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。"
                 }
             }
+            val targetsChanged = old.targetKcal != targets.kcal || old.proteinG != targets.proteinG ||
+                old.fatG != targets.fatG || old.carbsG != targets.carbsG ||
+                old.formulaVersion != targets.formulaVersion
+            if (targetsChanged && db.planDao().updateStatusIfCurrent(old.id, "ACTIVE", "SUPERSEDED", nowMillis) != 1) {
+                return@withTransaction "当前生效计划已变化，请重新查看后再试。"
+            }
             db.profileDao().save(UserProfileEntity(
                 1, input.age, input.heightCm, input.sex.name, input.activity.name,
                 input.weightKg, input.goalWeightKg, nowMillis,
@@ -343,10 +358,7 @@ class HealthRepository(
             if (changesWeight) {
                 saveWeight(today.toEpochDay(), input.weightKg, nowMillis, confirmedAnomaly = true)
             }
-            if (old.targetKcal == targets.kcal && old.proteinG == targets.proteinG &&
-                old.fatG == targets.fatG && old.carbsG == targets.carbsG &&
-                old.formulaVersion == targets.formulaVersion) return@withTransaction null
-            db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
+            if (!targetsChanged) return@withTransaction null
             db.planDao().insert(PlanEntity(
                 UUID.randomUUID().toString(), "ACTIVE", old.startEpochDay, old.durationWeeks,
                 targets.bmrKcal, targets.tdeeKcal, targets.deficitKcal, targets.kcal, targets.proteinG,
@@ -459,7 +471,7 @@ class HealthRepository(
      */
     suspend fun syncSystemSteps(epochDay: Long, totalSteps: Float, nowMillis: Long) = withContext(Dispatchers.IO) {
         val previous = stepCounterStore.currentBaseline()
-        val result = SystemStepCalculator.dailySteps(StepCounterReading(epochDay, totalSteps), previous)
+        val result = SystemStepCalculator.dailySteps(StepCounterReading(epochDay, totalSteps), previous) ?: return@withContext
         // 读数未变时基线不变，跳过写入，避免传感器高频发射反复读写。
         if (result.baseline != previous) stepCounterStore.saveBaseline(result.baseline)
         val existing = db.bodyMetricDao().observeSteps(epochDay, epochDay).first().firstOrNull()
@@ -598,63 +610,69 @@ class HealthRepository(
         ReviewSaveResult(id, status)
     }
 
-    suspend fun skipAdjustment(recordId: String, currentPlan: PlanEntity, nowMillis: Long): String? {
-        val rec = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
-        if (rec.status != "PROPOSED") return "这条建议已经处理过了。"
-        if (rec.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看阶段回顾。"
-        db.planAdjustmentDao().decide(recordId, "SKIPPED", null, null, nowMillis)
-        return null
+    suspend fun skipAdjustment(recordId: String, currentPlan: PlanEntity, nowMillis: Long): String? = db.withTransaction {
+        val rec = db.planAdjustmentDao().getById(recordId) ?: return@withTransaction "没有找到这次回顾记录。"
+        if (rec.status != "PROPOSED") return@withTransaction "这条建议已经处理过了。"
+        if (rec.fromPlanId != currentPlan.id || db.planDao().getActive()?.id != currentPlan.id) {
+            return@withTransaction "计划已经变化，请重新查看阶段回顾。"
+        }
+        if (db.planAdjustmentDao().decideIfCurrent(recordId, "PROPOSED", "SKIPPED", null, null, nowMillis) != 1) {
+            return@withTransaction "这条建议已经处理过了。"
+        }
+        null
     }
 
     /** 用户明确接受后才创建新 ACTIVE 计划；旧计划留作历史。台账必须仍为同计划的待决建议。 */
-    suspend fun acceptAdjustment(recordId: String, advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? {
-        val record = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
-        if (record.status != "PROPOSED") return "这条建议已经处理过了。"
-        if (record.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看阶段回顾。"
-        if (record.ruleCode != advice.code.name || advice.proposal == null || record.deltaKcal != advice.proposal.deltaKcal) {
-            return "建议内容与记录不一致，请重新查看阶段回顾。"
-        }
-        val floor = if (profile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
-        val latestWeightKg = db.weightDao().getLatest()?.weightKg ?: profile.startWeightKg
-        val bmiUnderweight = WeightTrendCalculator.isUnderweight(
-            WeightTrendCalculator.bmi(latestWeightKg, profile.heightCm),
-        )
-        val decision = PlanAdjustmentPolicy.accept(
-            advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg, bmiUnderweight,
-        )
-        if (decision !is PlanAdjustmentPolicy.Decision.Accepted) return (decision as PlanAdjustmentPolicy.Decision.Rejected).reason
-        val proposal = advice.proposal ?: return "没有可采用的调整。"
-        val newId = UUID.randomUUID().toString()
-        val evidence: JsonObject = buildJsonObject {
-            put("effectiveDietDays", advice.evidence.effectiveDietDays)
-            put("proteinTargetDays", advice.evidence.proteinTargetDays)
-            put("exerciseMinutes", advice.evidence.exerciseMinutes)
-            put("averageKcal", advice.evidence.averageKcal)
-            put("averageProteinG", advice.evidence.averageProteinG)
-            put("weeklyChangePercent", advice.evidence.weeklyChangePercent)
-        }
-        var error: String? = null
+    suspend fun acceptAdjustment(recordId: String, advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? = try {
         db.withTransaction {
-            val latest = db.planAdjustmentDao().getById(recordId)
-            if (latest?.status != "PROPOSED" || latest.fromPlanId != currentPlan.id) {
-                error = "这条建议已经处理过或计划已变化。"
-                return@withTransaction
+            val record = db.planAdjustmentDao().getById(recordId) ?: return@withTransaction "没有找到这次回顾记录。"
+            if (record.status != "PROPOSED") return@withTransaction "这条建议已经处理过了。"
+            if (record.fromPlanId != currentPlan.id) return@withTransaction "计划已经变化，请重新查看阶段回顾。"
+            if (record.ruleCode != advice.code.name || advice.proposal == null || record.deltaKcal != advice.proposal.deltaKcal) {
+                return@withTransaction "建议内容与记录不一致，请重新查看阶段回顾。"
             }
             val active = db.planDao().getActive()
-            if (active?.id != currentPlan.id) {
-                error = "当前生效计划已变化，请重新查看阶段回顾。"
-                return@withTransaction
+            if (active == null || active.id != currentPlan.id || active.status != "ACTIVE") {
+                return@withTransaction "当前生效计划已变化，请重新查看阶段回顾。"
             }
-            db.planDao().updateStatus(currentPlan.id, "SUPERSEDED", nowMillis)
+            val savedProfile = db.profileDao().get() ?: profile
+            val floor = if (savedProfile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
+            val latestWeightKg = db.weightDao().getLatest()?.weightKg ?: savedProfile.startWeightKg
+            val bmiUnderweight = WeightTrendCalculator.isUnderweight(
+                WeightTrendCalculator.bmi(latestWeightKg, savedProfile.heightCm),
+            )
+            val decision = PlanAdjustmentPolicy.accept(
+                advice, today, active.targetKcal, floor, savedProfile.currentWeightGoalKg, bmiUnderweight,
+            )
+            if (decision !is PlanAdjustmentPolicy.Decision.Accepted) {
+                return@withTransaction (decision as PlanAdjustmentPolicy.Decision.Rejected).reason
+            }
+            val proposal = advice.proposal ?: return@withTransaction "没有可采用的调整。"
+            val newId = UUID.randomUUID().toString()
+            val evidence: JsonObject = buildJsonObject {
+                put("effectiveDietDays", advice.evidence.effectiveDietDays)
+                put("proteinTargetDays", advice.evidence.proteinTargetDays)
+                put("exerciseMinutes", advice.evidence.exerciseMinutes)
+                put("averageKcal", advice.evidence.averageKcal)
+                put("averageProteinG", advice.evidence.averageProteinG)
+                put("weeklyChangePercent", advice.evidence.weeklyChangePercent)
+            }
+            if (db.planDao().updateStatusIfCurrent(active.id, "ACTIVE", "SUPERSEDED", nowMillis) != 1) {
+                return@withTransaction "当前生效计划已变化，请重新查看阶段回顾。"
+            }
+            if (db.planAdjustmentDao().decideIfCurrent(recordId, "PROPOSED", "ACCEPTED", newId, null, nowMillis) != 1) {
+                throw AdjustmentStateConflictException()
+            }
             db.planDao().insert(PlanEntity(
-                newId, "ACTIVE", currentPlan.startEpochDay, currentPlan.durationWeeks,
-                currentPlan.bmrKcal, currentPlan.tdeeKcal, currentPlan.tdeeKcal - decision.newTargetKcal,
+                newId, "ACTIVE", active.startEpochDay, active.durationWeeks,
+                active.bmrKcal, active.tdeeKcal, active.tdeeKcal - decision.newTargetKcal,
                 decision.newTargetKcal, decision.newProteinG, decision.newFatG, decision.newCarbsG,
-                currentPlan.formulaVersion, currentPlan.id, nowMillis, nowMillis, decision.effectiveFromEpochDay,
+                active.formulaVersion, active.id, nowMillis, nowMillis, decision.effectiveFromEpochDay,
             ))
-            db.planAdjustmentDao().decide(recordId, "ACCEPTED", newId, null, nowMillis)
+            null
         }
-        return error
+    } catch (_: AdjustmentStateConflictException) {
+        "这条建议已经处理过或计划已变化。"
     }
 
     suspend fun saveDisplayName(name: String) = settings.saveDisplayName(name)

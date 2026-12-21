@@ -18,10 +18,9 @@ data class StepCounterResult(val stepsToday: Int, val baseline: StepCounterBasel
 object SystemStepCalculator {
     private const val MAX_STEPS = 200_000
 
-    fun dailySteps(reading: StepCounterReading, previous: StepCounterBaseline?): StepCounterResult {
-        if (!reading.totalSteps.isFinite() || reading.totalSteps < 0f) {
-            return StepCounterResult(0, previous ?: StepCounterBaseline(reading.epochDay, 0f, 0f))
-        }
+    fun dailySteps(reading: StepCounterReading, previous: StepCounterBaseline?): StepCounterResult? {
+        if (!reading.totalSteps.isFinite() || reading.totalSteps < 0f) return null
+        if (previous != null && reading.epochDay < previous.epochDay) return null
         // 首次读数或设备重启（累计变小）：以当前读数为当天起点，步数从 0 起算。
         if (previous == null || reading.totalSteps < previous.lastTotal) {
             val base = StepCounterBaseline(reading.epochDay, reading.totalSteps, reading.totalSteps)

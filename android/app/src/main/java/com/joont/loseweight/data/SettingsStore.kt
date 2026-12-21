@@ -46,6 +46,7 @@ data class AppPreferences(
     val aiModelCatalogJson: String = "",
     val aiContextScope: String = AiContextScope.STANDARD.name,
     val aiConsentFingerprint: String = "",
+    val aiConversationId: String = "default",
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
         "BREAKFAST" -> breakfastEnabled
@@ -80,6 +81,7 @@ fun AppPreferences.withoutAiConfiguration(): AppPreferences = copy(
     aiModelCatalogJson = "",
     aiContextScope = AppPreferences().aiContextScope,
     aiConsentFingerprint = "",
+    aiConversationId = AppPreferences().aiConversationId,
 )
 
 /** 外观模式：跟随系统 / 浅色 / 深色。存成字符串，备份恢复时未知值回退到跟随系统。 */
@@ -140,6 +142,7 @@ class SettingsStore(private val context: Context) {
         val aiModelCatalogJson = stringPreferencesKey("ai_model_catalog_json")
         val aiContextScope = stringPreferencesKey("ai_context_scope")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
+        val aiConversationId = stringPreferencesKey("ai_conversation_id")
         val aiSessionId = stringPreferencesKey("ai_session_id")
     }
 
@@ -173,6 +176,7 @@ class SettingsStore(private val context: Context) {
                 aiModelCatalogJson = p[Keys.aiModelCatalogJson].orEmpty().take(100_000),
                 aiContextScope = sanitizeContextScope(p[Keys.aiContextScope]),
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
+                aiConversationId = p[Keys.aiConversationId]?.takeIf(String::isNotBlank) ?: "default",
             )
     }
 
@@ -213,8 +217,15 @@ class SettingsStore(private val context: Context) {
         contextScope: String,
         consentFingerprint: String,
     ) = edit {
-        it[Keys.aiProvider] = AiProviderPreset.fromId(providerId)?.id ?: AiProviderPreset.CUSTOM.id
-        it[Keys.aiBaseUrl] = baseUrl.trim().trimEnd('/').take(500)
+        val normalizedProvider = AiProviderPreset.fromId(providerId)?.id ?: AiProviderPreset.CUSTOM.id
+        val normalizedBaseUrl = baseUrl.trim().trimEnd('/').take(500)
+        val previousProvider = it[Keys.aiProvider] ?: AppPreferences().aiProvider
+        val previousBaseUrl = it[Keys.aiBaseUrl].orEmpty().trim().trimEnd('/')
+        if (previousBaseUrl.isNotBlank() && (previousProvider != normalizedProvider || previousBaseUrl != normalizedBaseUrl)) {
+            it[Keys.aiConversationId] = "endpoint-${UUID.randomUUID()}"
+        }
+        it[Keys.aiProvider] = normalizedProvider
+        it[Keys.aiBaseUrl] = normalizedBaseUrl
         it[Keys.aiModel] = model.trim().take(200)
         it[Keys.aiContextScope] = sanitizeContextScope(contextScope)
         it[Keys.aiConsentFingerprint] = consentFingerprint.trim().take(200)
@@ -230,6 +241,7 @@ class SettingsStore(private val context: Context) {
             Keys.aiModelCatalogJson to it[Keys.aiModelCatalogJson],
             Keys.aiContextScope to it[Keys.aiContextScope],
             Keys.aiConsentFingerprint to it[Keys.aiConsentFingerprint],
+            Keys.aiConversationId to it[Keys.aiConversationId],
             Keys.aiSessionId to it[Keys.aiSessionId],
         ) else emptyList()
         it.clear()
@@ -261,6 +273,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
             it[Keys.aiContextScope] = sanitizeContextScope(value.aiContextScope)
             it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
+            it[Keys.aiConversationId] = value.aiConversationId.takeIf { id -> id.isNotBlank() } ?: "default"
         }
     }
     private fun sanitizeContextScope(value: String?): String =

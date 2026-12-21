@@ -45,9 +45,11 @@ import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.domain.rules.StoredRecordLimits
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -116,20 +118,25 @@ class AiRepository(
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    val messages: Flow<List<AiMessageEntity>> =
-        db.aiMessageDao().observeRecentConversation(CONVERSATION_ID, CONVERSATION_PAGE_SIZE)
+    fun messages(conversationId: String): Flow<List<AiMessageEntity>> =
+        db.aiMessageDao().observeRecentConversation(conversationId, CONVERSATION_PAGE_SIZE)
 
-    suspend fun messagesBefore(createdAtMillis: Long, id: String, limit: Int = CONVERSATION_PAGE_SIZE): List<AiMessageEntity> =
-        db.aiMessageDao().getConversationBefore(CONVERSATION_ID, createdAtMillis, id, limit).asReversed()
+    suspend fun messagesBefore(
+        conversationId: String,
+        createdAtMillis: Long,
+        id: String,
+        limit: Int = CONVERSATION_PAGE_SIZE,
+    ): List<AiMessageEntity> =
+        db.aiMessageDao().getConversationBefore(conversationId, createdAtMillis, id, limit).asReversed()
 
-    suspend fun hasMessagesBefore(createdAtMillis: Long, id: String): Boolean =
-        db.aiMessageDao().hasConversationBefore(CONVERSATION_ID, createdAtMillis, id)
+    suspend fun hasMessagesBefore(conversationId: String, createdAtMillis: Long, id: String): Boolean =
+        db.aiMessageDao().hasConversationBefore(conversationId, createdAtMillis, id)
 
     suspend fun messageById(id: String): AiMessageEntity? = db.aiMessageDao().getById(id)
 
-    suspend fun config(): AiConfigSnapshot {
+    suspend fun config(): AiConfigSnapshot = withContext(Dispatchers.IO) {
         val prefs = settings.current()
-        return AiConfigSnapshot(
+        AiConfigSnapshot(
             providerId = prefs.aiProvider,
             baseUrl = prefs.aiBaseUrl,
             model = prefs.aiModel,
@@ -140,11 +147,15 @@ class AiRepository(
         )
     }
 
-    fun hasKey(): Boolean = keyVault.hasKey()
+    suspend fun conversationId(): String = settings.current().aiConversationId
 
-    fun saveKey(value: String) = keyVault.saveKey(value)
+    suspend fun hasKey(): Boolean = withContext(Dispatchers.IO) { keyVault.hasKey() }
 
-    fun clearKey() = keyVault.clear()
+    suspend fun saveKey(value: String) = withContext(Dispatchers.IO) { keyVault.saveKey(value) }
+
+    suspend fun clearKey() = withContext(Dispatchers.IO) { keyVault.clear() }
+
+    private suspend fun readKey(): String? = withContext(Dispatchers.IO) { keyVault.readKey() }
 
     suspend fun saveConfiguration(
         providerId: String,
@@ -158,6 +169,7 @@ class AiRepository(
         settings.saveAiModelCatalog(AiModelCatalogStore.encode(catalog))
 
     suspend fun appendMessage(
+        conversationId: String,
         role: String,
         text: String,
         structuredJson: String? = null,
@@ -165,7 +177,7 @@ class AiRepository(
     ): AiMessageEntity {
         val message = AiMessageEntity(
             id = UUID.randomUUID().toString(),
-            conversationId = CONVERSATION_ID,
+            conversationId = conversationId,
             role = role,
             text = text,
             structuredJson = structuredJson,
@@ -175,19 +187,19 @@ class AiRepository(
         return message
     }
 
-    suspend fun clearMessages() = db.aiMessageDao().clearAll()
+    suspend fun clearMessages() = db.aiMessageDao().clearConversation(conversationId())
 
     suspend fun complete(
         messages: List<AiChatMessage>,
     ): AiCompletionResult {
         val prefs = settings.current()
-        val key = keyVault.readKey() ?: return AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH)
+        val key = readKey() ?: return AiCompletionResult.Failure(AiProvider.ErrorKind.AUTH)
         return provider.complete(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages)
     }
 
     fun stream(messages: List<AiChatMessage>): Flow<AiStreamEvent> = flow {
         val prefs = settings.current()
-        val key = keyVault.readKey()
+        val key = readKey()
         if (key == null) {
             emit(AiStreamEvent.Failure(AiProvider.ErrorKind.AUTH))
             return@flow
@@ -195,16 +207,26 @@ class AiRepository(
         emitAll(provider.stream(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages))
     }
 
-    suspend fun loadModels(): AiModelsResult {
-        val prefs = settings.current()
-        val key = keyVault.readKey() ?: return AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
-        return provider.listModels(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key))
+    suspend fun loadModels(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        key: String?,
+    ): AiModelsResult {
+        val apiKey = key?.takeIf(String::isNotBlank) ?: readKey()
+            ?: return AiModelsResult.Failure(AiProvider.ErrorKind.CONFIG)
+        return provider.listModels(providerConfig(baseUrl, providerId, model, apiKey))
     }
 
-    suspend fun testConnection(): AiConnectionTestResult {
-        val prefs = settings.current()
-        val key = keyVault.readKey() ?: return AiConnectionTestResult.Failure(AiProvider.ErrorKind.CONFIG)
-        return provider.test(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key))
+    suspend fun testConnection(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        key: String?,
+    ): AiConnectionTestResult {
+        val apiKey = key?.takeIf(String::isNotBlank) ?: readKey()
+            ?: return AiConnectionTestResult.Failure(AiProvider.ErrorKind.CONFIG)
+        return provider.test(providerConfig(baseUrl, providerId, model, apiKey))
     }
 
     private suspend fun providerConfig(

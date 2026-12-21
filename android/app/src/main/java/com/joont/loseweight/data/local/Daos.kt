@@ -70,8 +70,11 @@ interface PlanDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(plan: PlanEntity)
 
-    @Query("UPDATE plan SET status = :status, updated_at_millis = :updatedAtMillis WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String, updatedAtMillis: Long)
+    @Query(
+        "UPDATE plan SET status = :status, updated_at_millis = :updatedAtMillis " +
+            "WHERE id = :id AND status = :expectedStatus",
+    )
+    suspend fun updateStatusIfCurrent(id: String, expectedStatus: String, status: String, updatedAtMillis: Long): Int
 }
 
 @Dao
@@ -100,8 +103,18 @@ interface PlanAdjustmentDao {
     @Upsert
     suspend fun save(adjustment: PlanAdjustmentEntity)
 
-    @Query("UPDATE plan_adjustment SET status = :status, to_plan_id = :toPlanId, user_note = :note, decided_at_millis = :decidedAtMillis WHERE id = :id")
-    suspend fun decide(id: String, status: String, toPlanId: String?, note: String?, decidedAtMillis: Long)
+    @Query(
+        "UPDATE plan_adjustment SET status = :status, to_plan_id = :toPlanId, user_note = :note, " +
+            "decided_at_millis = :decidedAtMillis WHERE id = :id AND status = :expectedStatus",
+    )
+    suspend fun decideIfCurrent(
+        id: String,
+        expectedStatus: String,
+        status: String,
+        toPlanId: String?,
+        note: String?,
+        decidedAtMillis: Long,
+    ): Int
 }
 
 @Dao
@@ -377,6 +390,9 @@ interface AiMessageDao {
 
     @Query("DELETE FROM ai_message")
     suspend fun clearAll()
+
+    @Query("DELETE FROM ai_message WHERE conversation_id = :conversationId")
+    suspend fun clearConversation(conversationId: String)
 }
 
 @Dao

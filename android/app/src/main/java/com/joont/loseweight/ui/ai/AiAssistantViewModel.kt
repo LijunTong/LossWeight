@@ -79,16 +79,28 @@ data class AiUiState(
 class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     private data class CachedEntry(val signature: String, val entry: AiChatEntry)
     private data class RetryRequest(val text: String, val userMessageId: String)
+    private data class PreparedConfiguration(
+        val providerId: String,
+        val baseUrl: String,
+        val model: String,
+        val contextScope: String,
+        val key: String?,
+        val fingerprint: String,
+        val receiverChanged: Boolean,
+    )
 
     private val _state = MutableStateFlow(AiUiState())
     val state: StateFlow<AiUiState> = _state
     private var sendJob: Job? = null
+    private var messagesJob: Job? = null
     private var retryRequest: RetryRequest? = null
+    private var conversationId: String = "default"
     private val entryCache = mutableMapOf<String, CachedEntry>()
 
     init {
         viewModelScope.launch {
             val config = repository.config()
+            val loadedConversationId = repository.conversationId()
             _state.update {
                 it.copy(
                     providerId = if (config.providerId == AiProviderPreset.CUSTOM.id && config.baseUrl.isNotBlank()) {
@@ -104,9 +116,21 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     consentFingerprint = config.consentFingerprint,
                 )
             }
+            startObservingConversation(loadedConversationId)
         }
-        viewModelScope.launch {
-            repository.messages.collect { entities ->
+    }
+
+    private fun startObservingConversation(id: String) {
+        if (conversationId == id && messagesJob?.isActive == true) return
+        conversationId = id
+        messagesJob?.cancel()
+        entryCache.clear()
+        retryRequest = null
+        _state.update {
+            it.copy(messages = emptyList(), hasEarlierMessages = false, loadingEarlierMessages = false)
+        }
+        messagesJob = viewModelScope.launch {
+            repository.messages(id).collect { entities ->
                 if (entities.isEmpty()) {
                     entryCache.clear()
                     _state.update {
@@ -116,7 +140,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     val recent = decodeEntries(entities)
                     val merged = mergeRecentConversationPage(_state.value.messages, recent)
                     val oldest = merged.first()
-                    val hasEarlier = repository.hasMessagesBefore(oldest.createdAtMillis, oldest.id)
+                    val hasEarlier = repository.hasMessagesBefore(id, oldest.createdAtMillis, oldest.id)
                     _state.update {
                         it.copy(
                             messages = merged,
@@ -196,19 +220,27 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         key: String? = null,
     ) {
         if (_state.value.loadingModels) return
+        val prepared = prepareConfiguration(providerId, baseUrl, model, contextScope, key) ?: return
         _state.update { it.copy(loadingModels = true, error = null, modelTestMessage = null) }
         viewModelScope.launch {
-            if (!persistConfiguration(providerId, baseUrl, model, contextScope, key)) {
-                _state.update { it.copy(loadingModels = false) }
-                return@launch
-            }
-            when (val result = repository.loadModels()) {
+            when (
+                val result = repository.loadModels(
+                    prepared.providerId,
+                    prepared.baseUrl,
+                    prepared.model,
+                    prepared.key,
+                )
+            ) {
                 is AiModelsResult.Success -> {
+                    if (!commitConfiguration(prepared)) {
+                        _state.update { it.copy(loadingModels = false) }
+                        return@launch
+                    }
                     val merged = AiModelCatalogRules.merge(result.models, _state.value.modelCatalog)
                     repository.saveModelCatalog(merged)
                     val selected = preferredModel(_state.value.model, merged.visible.map { it.id })
-                    if (selected.isNotBlank()) {
-                        persistConfiguration(providerId, baseUrl, selected, contextScope, null)
+                    if (selected.isNotBlank() && selected != _state.value.model) {
+                        persistConfiguration(prepared.providerId, prepared.baseUrl, selected, prepared.contextScope, null)
                     }
                     _state.update {
                         it.copy(
@@ -234,13 +266,17 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         key: String? = null,
     ) {
         if (_state.value.testing) return
+        val prepared = prepareConfiguration(providerId, baseUrl, model, contextScope, key) ?: return
         _state.update { it.copy(testing = true, error = null, modelTestMessage = null) }
         viewModelScope.launch {
-            if (!persistConfiguration(providerId, baseUrl, model, contextScope, key)) {
-                _state.update { it.copy(testing = false) }
-                return@launch
-            }
-            when (val result = repository.testConnection()) {
+            when (
+                val result = repository.testConnection(
+                    prepared.providerId,
+                    prepared.baseUrl,
+                    prepared.model,
+                    prepared.key,
+                )
+            ) {
                 is AiConnectionTestResult.Success -> _state.update {
                     it.copy(testing = false, modelTestMessage = "连接成功 · ${result.model}")
                 }
@@ -258,64 +294,96 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         contextScope: String,
         key: String?,
     ): Boolean {
+        val prepared = prepareConfiguration(providerId, baseUrl, model, contextScope, key) ?: return false
+        return commitConfiguration(prepared)
+    }
+
+    private fun prepareConfiguration(
+        providerId: String,
+        baseUrl: String,
+        model: String,
+        contextScope: String,
+        key: String?,
+    ): PreparedConfiguration? {
         val normalizedProvider = AiProviderPreset.fromId(providerId)?.id ?: AiProviderPreset.CUSTOM.id
         val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
         val normalizedModel = model.trim()
         if (normalizedBaseUrl.isBlank() || !normalizedBaseUrl.startsWith("https://")) {
             _state.update { it.copy(error = "服务地址需要以 https:// 开头") }
-            return false
+            return null
         }
         val previous = _state.value
         val receiverChanged = normalizedProvider != previous.providerId ||
             normalizedBaseUrl != previous.baseUrl.trimEnd('/')
-        if (receiverChanged && key.isNullOrBlank()) {
+        val inputKey = key?.takeIf(String::isNotBlank)
+        if (receiverChanged && inputKey == null) {
             val message = if (previous.hasKey) "更换服务商或服务地址后，请重新输入 API Key" else "请先输入 API Key"
             _state.update { it.copy(error = message) }
-            return false
-        }
-        if (!key.isNullOrBlank()) {
-            runCatching { repository.saveKey(key) }.onFailure {
-                _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
-                return false
-            }
+            return null
         }
         val fingerprint = "$normalizedProvider|$normalizedBaseUrl|$normalizedModel"
-        repository.saveConfiguration(
+        return PreparedConfiguration(
             providerId = normalizedProvider,
             baseUrl = normalizedBaseUrl,
             model = normalizedModel,
             contextScope = contextScope,
-            consentFingerprint = fingerprint,
+            key = inputKey,
+            fingerprint = fingerprint,
+            receiverChanged = receiverChanged,
         )
+    }
+
+    private suspend fun commitConfiguration(prepared: PreparedConfiguration): Boolean {
+        if (prepared.key != null) {
+            try {
+                repository.saveKey(prepared.key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
+                return false
+            }
+        }
+        repository.saveConfiguration(
+            providerId = prepared.providerId,
+            baseUrl = prepared.baseUrl,
+            model = prepared.model,
+            contextScope = prepared.contextScope,
+            consentFingerprint = prepared.fingerprint,
+        )
+        val newConversationId = repository.conversationId()
         retryRequest = null
         _state.update {
             it.copy(
-                providerId = normalizedProvider,
-                baseUrl = normalizedBaseUrl,
-                model = normalizedModel,
-                contextScope = contextScope,
+                providerId = prepared.providerId,
+                baseUrl = prepared.baseUrl,
+                model = prepared.model,
+                contextScope = prepared.contextScope,
                 hasKey = repository.hasKey(),
-                consentFingerprint = fingerprint,
-                modelCatalog = if (receiverChanged) AiModelCatalog() else it.modelCatalog,
+                consentFingerprint = prepared.fingerprint,
+                modelCatalog = if (prepared.receiverChanged) AiModelCatalog() else it.modelCatalog,
                 error = null,
                 canRetry = false,
                 modelTestMessage = null,
             )
         }
+        if (newConversationId != conversationId) startObservingConversation(newConversationId)
         return true
     }
 
     fun clearKey() {
-        repository.clearKey()
-        retryRequest = null
-        _state.update {
-            it.copy(
-                hasKey = false,
-                modelCatalog = AiModelCatalog(),
-                modelTestMessage = null,
-                error = null,
-                canRetry = false,
-            )
+        viewModelScope.launch {
+            repository.clearKey()
+            retryRequest = null
+            _state.update {
+                it.copy(
+                    hasKey = false,
+                    modelCatalog = AiModelCatalog(),
+                    modelTestMessage = null,
+                    error = null,
+                    canRetry = false,
+                )
+            }
         }
     }
 
@@ -349,13 +417,18 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         val state = _state.value
         if (state.loadingEarlierMessages || !state.hasEarlierMessages) return
         val cursor = state.messages.firstOrNull() ?: return
+        val requestedConversationId = conversationId
         _state.update { it.copy(loadingEarlierMessages = true) }
         viewModelScope.launch {
             try {
-                val older = decodeEntries(repository.messagesBefore(cursor.createdAtMillis, cursor.id))
+                val older = decodeEntries(
+                    repository.messagesBefore(requestedConversationId, cursor.createdAtMillis, cursor.id),
+                )
                 val merged = mergeEarlierConversationPage(_state.value.messages, older)
                 val oldest = merged.firstOrNull()
-                val hasEarlier = oldest != null && repository.hasMessagesBefore(oldest.createdAtMillis, oldest.id)
+                val hasEarlier = oldest != null &&
+                    repository.hasMessagesBefore(requestedConversationId, oldest.createdAtMillis, oldest.id)
+                if (conversationId != requestedConversationId) return@launch
                 _state.update {
                     it.copy(
                         messages = merged,
@@ -366,6 +439,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                if (conversationId != requestedConversationId) return@launch
                 _state.update {
                     it.copy(
                         loadingEarlierMessages = false,
@@ -429,16 +503,18 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             return
         }
         AiScopeGuard.rejectionFor(text)?.let { rejection ->
+            val requestedConversationId = conversationId
             retryRequest = null
             _state.update { it.copy(input = "", error = null, canRetry = false, lastActionMessage = null) }
             viewModelScope.launch {
                 val now = System.currentTimeMillis()
-                repository.appendMessage("user", text, nowMillis = now)
-                repository.appendMessage("assistant", rejection, nowMillis = now + 1)
+                repository.appendMessage(requestedConversationId, "user", text, nowMillis = now)
+                repository.appendMessage(requestedConversationId, "assistant", rejection, nowMillis = now + 1)
             }
             return
         }
         val history = aiRequestHistory(state.messages)
+        val requestConversationId = conversationId
         retryRequest = null
         _state.update {
             it.copy(
@@ -450,7 +526,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 lastActionMessage = null,
             )
         }
-        sendJob = launchStreaming(text, contextInput, history, existingUserMessageId = null)
+        sendJob = launchStreaming(text, contextInput, history, existingUserMessageId = null, conversationId = requestConversationId)
     }
 
     fun retryLastSend(contextInput: AiHealthContextInput) {
@@ -463,6 +539,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             return
         }
         val history = aiRequestHistory(state.messages, excludedIds = setOf(request.userMessageId))
+        val requestConversationId = conversationId
         retryRequest = null
         _state.update {
             it.copy(
@@ -474,7 +551,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 lastActionMessage = null,
             )
         }
-        sendJob = launchStreaming(request.text, contextInput, history, existingUserMessageId = request.userMessageId)
+        sendJob = launchStreaming(
+            request.text,
+            contextInput,
+            history,
+            existingUserMessageId = request.userMessageId,
+            conversationId = requestConversationId,
+        )
     }
 
     fun sendNutritionRetry(contextInput: AiHealthContextInput) {
@@ -488,10 +571,11 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         contextInput: AiHealthContextInput,
         history: List<AiChatMessage>,
         existingUserMessageId: String?,
+        conversationId: String,
     ): Job = viewModelScope.launch {
         var userMessageId = existingUserMessageId
         try {
-            if (userMessageId == null) userMessageId = repository.appendMessage("user", text).id
+            if (userMessageId == null) userMessageId = repository.appendMessage(conversationId, "user", text).id
             val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
                 AiContextScope.DETAILED
             } else {
@@ -523,6 +607,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 val display = success?.envelope?.text?.let(AiSafeDisplayText::fromRaw)
                     ?: AiSafeDisplayText.fromRaw(content)
                 repository.appendMessage(
+                    conversationId = conversationId,
                     role = "assistant",
                     text = display,
                     structuredJson = content.takeIf { success != null },

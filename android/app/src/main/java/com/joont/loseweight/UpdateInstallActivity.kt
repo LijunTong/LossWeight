@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
+import com.joont.loseweight.data.update.ApkUpdateVerifier
 import java.io.File
 
 /** 从完成通知进入，把已下载的安装包交给系统安装器。 */
@@ -15,6 +16,19 @@ class UpdateInstallActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val path = intent.getStringExtra(KEY_LOCAL_PATH)
         if (path.isNullOrBlank()) {
+            finish()
+            return
+        }
+        val installFile = File(path)
+        val cacheRoot = cacheDir.canonicalFile
+        val isVerified = runCatching {
+            installFile.canonicalFile.let { file ->
+                file.parentFile == cacheRoot && ApkUpdateVerifier(this).isValidUpdate(file)
+            }
+        }.getOrDefault(false)
+        if (!isVerified) {
+            installFile.delete()
+            Toast.makeText(this, "安装包校验失败，请重新检查更新。", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -29,7 +43,7 @@ class UpdateInstallActivity : ComponentActivity() {
             finish()
             return
         }
-        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", File(path))
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", installFile)
         val install = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
