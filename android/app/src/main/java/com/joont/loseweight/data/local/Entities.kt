@@ -291,6 +291,22 @@ data class MetaEntity(
     val value: String,
 )
 
+@Entity(
+    tableName = "diagnostic_log",
+    indices = [Index("created_at_millis")],
+)
+data class DiagnosticLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
+    val level: String,
+    val area: String,
+    val code: String,
+    val stage: String,
+    val detail: String?,
+    @ColumnInfo(name = "error_type") val errorType: String?,
+    @ColumnInfo(name = "app_version") val appVersion: String,
+)
+
 data class FoodWithPortions(
     @Embedded val food: FoodItemEntity,
     @Relation(parentColumn = "id", entityColumn = "food_id")

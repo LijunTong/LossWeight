@@ -1,5 +1,7 @@
 package com.joont.loseweight.domain.ai
 
+import kotlin.math.abs
+
 data class AiInsightCapabilities(
     val candidateIds: Set<String>,
 )
@@ -34,7 +36,7 @@ sealed interface AiInsightValidationResult {
 }
 
 object AiInsightValidator {
-    private val digits = Regex("""\d""")
+    private val numberPattern = Regex("""-?\d+(?:\.\d+)?""")
 
     fun validate(
         envelope: AiEnvelope,
@@ -54,9 +56,6 @@ object AiInsightValidator {
         }
         if (envelope.text.length > 60) {
             return AiInsightValidationResult.Rejected(AiInsightRejectCode.LEAD_TOO_LONG)
-        }
-        if (containsDigits(envelope.text)) {
-            return AiInsightValidationResult.Rejected(AiInsightRejectCode.NUMERIC_CLAIM)
         }
         if (insight.alternatives.size > 2) {
             return AiInsightValidationResult.Rejected(AiInsightRejectCode.TOO_MANY_SUGGESTIONS)
@@ -81,7 +80,16 @@ object AiInsightValidator {
             validationError(insight.task, suggestion, factsById, capabilities, generalMode)?.let {
                 return AiInsightValidationResult.Rejected(it)
             }
+            val suggestionFacts = suggestion.evidenceIds.mapNotNull(factsById::get)
+            if (!numbersSupported(suggestion.title, suggestionFacts) ||
+                !numbersSupported(suggestion.bodyMarkdown, suggestionFacts)
+            ) {
+                return AiInsightValidationResult.Rejected(AiInsightRejectCode.NUMERIC_CLAIM)
+            }
             suggestion.evidenceIds.forEach { id -> factsById[id]?.let(cited::add) }
+        }
+        if (!numbersSupported(envelope.text, cited)) {
+            return AiInsightValidationResult.Rejected(AiInsightRejectCode.NUMERIC_CLAIM)
         }
         return AiInsightValidationResult.Valid(
             insight = insight,
@@ -101,9 +109,6 @@ object AiInsightValidator {
         }
         if (suggestion.title.length > 32) return AiInsightRejectCode.TITLE_TOO_LONG
         if (suggestion.bodyMarkdown.length > 320) return AiInsightRejectCode.BODY_TOO_LONG
-        if (containsDigits(suggestion.title) || containsDigits(suggestion.bodyMarkdown)) {
-            return AiInsightRejectCode.NUMERIC_CLAIM
-        }
         val evidenceIds = suggestion.evidenceIds
         if ((evidenceIds.isEmpty() && !allowEmptyEvidence) || evidenceIds.size > 3) {
             return AiInsightRejectCode.INVALID_EVIDENCE_COUNT
@@ -137,5 +142,18 @@ object AiInsightValidator {
         }
     }
 
-    private fun containsDigits(text: String): Boolean = digits.containsMatchIn(text)
+    private fun numbersSupported(
+        text: String,
+        facts: List<AiEvidenceFact>,
+    ): Boolean = numberPattern.findAll(text).all { match ->
+        val token = match.value
+        val expected = token.toDoubleOrNull() ?: return@all false
+        val expectsNegative = token.startsWith("-")
+        facts.any { fact ->
+            val actual = fact.numberValue ?: return@any false
+            if (expectsNegative && actual >= 0.0) return@any false
+            val tolerance = if ('.' in token) 0.05 else 0.5
+            abs(abs(actual) - abs(expected)) <= tolerance
+        }
+    }
 }

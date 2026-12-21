@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
 import com.joont.loseweight.data.ai.AiMenuSaveResult
 import com.joont.loseweight.data.ai.AiRepository
+import com.joont.loseweight.data.diagnostics.DiagnosticLogArea
+import com.joont.loseweight.data.diagnostics.DiagnosticLogCode
+import com.joont.loseweight.data.diagnostics.DiagnosticLogLevel
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStage
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStore
 import com.joont.loseweight.data.local.AiMessageEntity
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
@@ -99,7 +104,10 @@ data class AiUiState(
     val lastActionMessage: String? = null,
 )
 
-class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
+class AiAssistantViewModel(
+    private val repository: AiRepository,
+    private val diagnostics: DiagnosticLogStore,
+) : ViewModel() {
     private data class CachedEntry(val signature: String, val entry: AiChatEntry)
     private data class RetryRequest(
         val text: String,
@@ -112,6 +120,38 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     private var sendJob: Job? = null
     private var retryRequest: RetryRequest? = null
     private val entryCache = mutableMapOf<String, CachedEntry>()
+
+    private fun log(
+        level: DiagnosticLogLevel,
+        code: DiagnosticLogCode,
+        stage: DiagnosticLogStage,
+        detail: String? = null,
+        error: Throwable? = null,
+    ) {
+        viewModelScope.launch {
+            diagnostics.record(level, DiagnosticLogArea.AI, code, stage, detail, error)
+        }
+    }
+
+    private fun logInsightDiagnostic(
+        code: String?,
+        detail: String?,
+    ) {
+        val diagnosticCode = code?.let { raw ->
+            DiagnosticLogCode.entries.firstOrNull { it.name == raw }
+        } ?: return
+        val stage = if (diagnosticCode == DiagnosticLogCode.AI_RESPONSE_PARSE_FAILED) {
+            DiagnosticLogStage.RESPONSE_PARSE
+        } else {
+            DiagnosticLogStage.RESPONSE_VALIDATE
+        }
+        val level = if (diagnosticCode == DiagnosticLogCode.AI_RESPONSE_VALIDATION_DEGRADED) {
+            DiagnosticLogLevel.WARN
+        } else {
+            DiagnosticLogLevel.ERROR
+        }
+        log(level, diagnosticCode, stage, detail)
+    }
 
     init {
         viewModelScope.launch {
@@ -264,8 +304,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         )
                     }
                 }
-                is AiModelsResult.Failure -> _state.update {
-                    it.copy(loadingModels = false, error = messageFor(result.kind))
+                is AiModelsResult.Failure -> {
+                    log(
+                        DiagnosticLogLevel.ERROR,
+                        DiagnosticLogCode.AI_MODELS_LOAD_FAILED,
+                        DiagnosticLogStage.MODEL_LIST,
+                        result.kind.name,
+                    )
+                    _state.update { it.copy(loadingModels = false, error = messageFor(result.kind)) }
                 }
             }
         }
@@ -289,8 +335,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 is AiConnectionTestResult.Success -> _state.update {
                     it.copy(testing = false, modelTestMessage = "连接成功 · ${result.model}")
                 }
-                is AiConnectionTestResult.Failure -> _state.update {
-                    it.copy(testing = false, error = messageFor(result.kind))
+                is AiConnectionTestResult.Failure -> {
+                    log(
+                        DiagnosticLogLevel.ERROR,
+                        DiagnosticLogCode.AI_CONNECTION_TEST_FAILED,
+                        DiagnosticLogStage.CONNECTION_TEST,
+                        result.kind.name,
+                    )
+                    _state.update { it.copy(testing = false, error = messageFor(result.kind)) }
                 }
             }
         }
@@ -319,7 +371,17 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             return false
         }
         if (!key.isNullOrBlank()) {
-            runCatching { repository.saveKey(key) }.onFailure {
+            try {
+                repository.saveKey(key)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_KEY_SAVE_FAILED,
+                    DiagnosticLogStage.KEY_SAVE,
+                    error = error,
+                )
                 _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
                 return false
             }
@@ -436,7 +498,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_CHAT_HISTORY_LOAD_FAILED,
+                    DiagnosticLogStage.CHAT_HISTORY,
+                    error = error,
+                )
                 _state.update {
                     it.copy(
                         loadingEarlierMessages = false,
@@ -668,25 +736,39 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     is AiStreamEvent.Failure -> failure = event.kind
                 }
             }
+            failure?.let { kind ->
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_PROVIDER_FAILED,
+                    DiagnosticLogStage.PROVIDER_STREAM,
+                    kind.name,
+                )
+            }
             val content = completedContent
             if (content != null) {
                 val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance, candidates)
                 when (processed) {
-                    is AiInsightResponseResult.Validated -> repository.appendMessage(
-                        role = "assistant",
-                        text = processed.displayText,
-                        structuredJson = processed.structuredJson,
-                    )
+                    is AiInsightResponseResult.Validated -> {
+                        repository.appendMessage(
+                            role = "assistant",
+                            text = processed.displayText,
+                            structuredJson = processed.structuredJson,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
                     is AiInsightResponseResult.Plain -> repository.appendMessage(
                         role = "assistant",
                         text = processed.displayText,
                         structuredJson = processed.rawContent,
                     )
-                    is AiInsightResponseResult.Fallback -> repository.appendMessage(
-                        role = "assistant",
-                        text = processed.displayText,
-                        structuredJson = null,
-                    )
+                    is AiInsightResponseResult.Fallback -> {
+                        repository.appendMessage(
+                            role = "assistant",
+                            text = processed.displayText,
+                            structuredJson = null,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
                 }
                 val validationFailed = processed is AiInsightResponseResult.Fallback
                 retryRequest = null
@@ -730,7 +812,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 )
             }
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            log(
+                DiagnosticLogLevel.ERROR,
+                DiagnosticLogCode.AI_PROVIDER_FAILED,
+                DiagnosticLogStage.PROVIDER_STREAM,
+                error = error,
+            )
             val messageId = userMessageId
             val canRetry = messageId != null
             retryRequest = messageId?.let { RetryRequest(text, it, requestedTask) }
@@ -762,8 +850,26 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
                     }
                     AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
-                    is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
+                    is AiApplyResult.Rejected -> {
+                        log(
+                            DiagnosticLogLevel.WARN,
+                            DiagnosticLogCode.AI_RECORD_APPLY_FAILED,
+                            DiagnosticLogStage.RECORD_APPLY,
+                            result.message,
+                        )
+                        _state.update { it.copy(error = result.message) }
+                    }
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_RECORD_APPLY_FAILED,
+                    DiagnosticLogStage.RECORD_APPLY,
+                    error = error,
+                )
+                _state.update { it.copy(error = "记录失败，请重试") }
             } finally {
                 _state.update { it.copy(applyingDraftId = null) }
             }
@@ -776,8 +882,26 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 val error = repository.undoDraft(entry.id)
+                if (error != null) {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_RECORD_UNDO_FAILED,
+                        DiagnosticLogStage.RECORD_UNDO,
+                        error,
+                    )
+                }
                 if (error == null) refreshEntry(entry.id)
                 _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_RECORD_UNDO_FAILED,
+                    DiagnosticLogStage.RECORD_UNDO,
+                    error = error,
+                )
+                _state.update { it.copy(error = "撤销失败，请重试") }
             } finally {
                 _state.update { it.copy(undoingDraftId = null) }
             }
@@ -804,11 +928,25 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                             )
                         }
                     }
-                    is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
+                    is AiMenuSaveResult.Rejected -> {
+                        log(
+                            DiagnosticLogLevel.WARN,
+                            DiagnosticLogCode.AI_MENU_SAVE_FAILED,
+                            DiagnosticLogStage.MENU_SAVE,
+                            result.message,
+                        )
+                        _state.update { it.copy(error = result.message) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_MENU_SAVE_FAILED,
+                    DiagnosticLogStage.MENU_SAVE,
+                    error = error,
+                )
                 _state.update { it.copy(error = "保存失败，请重试") }
             } finally {
                 _state.update { it.copy(savingMenuFor = null) }
@@ -835,6 +973,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     ),
                 )
                 val error = repository.appendInlineMealDraft(entry.id, draft)
+                if (error != null) {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                        DiagnosticLogStage.DRAFT_PREPARE,
+                        error,
+                    )
+                }
                 _state.update {
                     it.copy(
                         error = error,
@@ -843,7 +989,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                    DiagnosticLogStage.DRAFT_PREPARE,
+                    error = error,
+                )
                 _state.update { it.copy(error = "草稿准备失败，请重试", lastActionMessage = null) }
             } finally {
                 _state.update { it.copy(preparingDraftFor = null) }
@@ -861,11 +1013,23 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     _state.update { it.copy(lastActionMessage = "已保存为我的菜品", error = null) }
                     onSaved()
                 } else {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_DISH_SAVE_FAILED,
+                        DiagnosticLogStage.DISH_SAVE,
+                        error,
+                    )
                     _state.update { it.copy(error = error) }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_DISH_SAVE_FAILED,
+                    DiagnosticLogStage.DISH_SAVE,
+                    error = error,
+                )
                 _state.update { it.copy(error = "保存失败，请重试") }
             } finally {
                 _state.update { it.copy(savingDish = false) }
@@ -915,9 +1079,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         AiInsightTask.GENERAL_ADVICE -> "请结合我的本机记录给出建议"
     }
 
-    class Factory(private val repository: AiRepository) : androidx.lifecycle.ViewModelProvider.Factory {
+    class Factory(
+        private val repository: AiRepository,
+        private val diagnostics: DiagnosticLogStore,
+    ) : androidx.lifecycle.ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = AiAssistantViewModel(repository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            AiAssistantViewModel(repository, diagnostics) as T
     }
 }
 

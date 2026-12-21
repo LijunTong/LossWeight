@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiInsightRegressionTest {
@@ -17,7 +18,7 @@ class AiInsightRegressionTest {
         val cases = Json.parseToJsonElement(raw) as JsonArray
         assertEquals(24, cases.size)
 
-        cases.forEach { element ->
+        val mismatches = cases.mapNotNull { element ->
             val case = element as JsonObject
             val kind = case["kind"]!!.jsonPrimitive.content
             val expected = case["expected"]!!.jsonPrimitive.content
@@ -33,8 +34,13 @@ class AiInsightRegressionTest {
                 is AiInsightResponseResult.Plain -> "PLAIN"
                 is AiInsightResponseResult.Fallback -> "FALLBACK"
             }
-            assertEquals(case["id"]!!.jsonPrimitive.content, expected, actual)
+            if (actual == expected) {
+                null
+            } else {
+                "${case["id"]!!.jsonPrimitive.content}: expected=$expected actual=$actual"
+            }
         }
+        assertTrue(mismatches.joinToString("\n"), mismatches.isEmpty())
     }
 
     private data class Fixture(

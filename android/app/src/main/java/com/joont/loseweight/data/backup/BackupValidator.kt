@@ -8,6 +8,7 @@ import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.reminder.ReminderSchedule
 import com.joont.loseweight.domain.rules.ScreeningStatus
 import com.joont.loseweight.domain.rules.StoredRecordLimits
+import com.joont.loseweight.data.diagnostics.DiagnosticLogPolicy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -22,6 +23,7 @@ object BackupValidator {
     fun validate(p: BackupPayload): String? {
         val settings = p.settings
         if (settings.displayName.length > 20 || settings.waterGoalMl !in 500..5000 || settings.waterServingMl !in 50..1000 || settings.stepGoal !in 1000..50000 || settings.exerciseGoalMinutes !in 5..300) return RECORD_INVALID
+        if (settings.diagnosticLogRetentionDays !in DiagnosticLogPolicy.retentionDayOptions) return RECORD_INVALID
         for (kind in reminderKinds) {
             val minutes = settings.reminderMinutes(kind)
             if (minutes !in 0..1439) return RECORD_INVALID

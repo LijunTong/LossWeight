@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.MessageDigest
@@ -77,5 +78,16 @@ class BackupCodecTest {
         assertTrue(BackupCodec.decode(byteArrayOf(0xFF.toByte(), 0xFE.toByte())) is BackupParseResult.Failure)
         assertTrue(BackupCodec.decode("not json") is BackupParseResult.Failure)
         assertTrue(BackupCodec.decode("") is BackupParseResult.Failure)
+    }
+
+    @Test fun diagnosticRetentionStaysDeviceLocalAndDoesNotChangeBackupV2() {
+        val encoded = BackupCodec.encode(
+            BackupPayload(settings = AppPreferences(diagnosticLogRetentionDays = 90)),
+            "0.2.7",
+            1_700_000_000_000,
+        )
+        assertFalse(encoded.contains("diagnosticLogRetentionDays"))
+        val decoded = BackupCodec.decode(encoded) as BackupParseResult.Success
+        assertEquals(30, decoded.envelope.payload.settings.diagnosticLogRetentionDays)
     }
 }

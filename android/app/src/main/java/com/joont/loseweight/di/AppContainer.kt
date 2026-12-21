@@ -13,12 +13,14 @@ import com.joont.loseweight.data.ai.AiRepository
 import com.joont.loseweight.data.ai.AiKeyVault
 import com.joont.loseweight.data.ai.AndroidAiKeyVault
 import com.joont.loseweight.data.ai.OpenAiCompatibleProvider
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStore
 import com.joont.loseweight.domain.update.UpdateRepository
 
 /** MVP 手动依赖注入：单 Activity、单 app 模块，不引入 DI 框架。 */
 class AppContainer(context: Context) {
     val database: AppDatabase = AppDatabase.build(context)
     val settings: SettingsStore = SettingsStore(context)
+    val diagnostics: DiagnosticLogStore = DiagnosticLogStore(context.applicationContext, database, settings)
     val stepCounterStore: StepCounterStore = StepCounterStore(context.applicationContext)
     val stepSensorSource: StepSensorSource = StepSensorSource(context.applicationContext)
     private val aiKeyVault: AiKeyVault = AndroidAiKeyVault(context.applicationContext)

@@ -4,6 +4,8 @@ sealed interface AiInsightResponseResult {
     data class Validated(
         val displayText: String,
         val structuredJson: String,
+        val diagnosticCode: String? = null,
+        val diagnosticDetail: String? = null,
     ) : AiInsightResponseResult
 
     data class Plain(
@@ -11,7 +13,11 @@ sealed interface AiInsightResponseResult {
         val rawContent: String,
     ) : AiInsightResponseResult
 
-    data class Fallback(val displayText: String) : AiInsightResponseResult
+    data class Fallback(
+        val displayText: String,
+        val diagnosticCode: String = "AI_RESPONSE_VALIDATION_FALLBACK",
+        val diagnosticDetail: String? = null,
+    ) : AiInsightResponseResult
 }
 
 object AiInsightResponseProcessor {
@@ -23,17 +29,34 @@ object AiInsightResponseProcessor {
         context: AiInsightContext?,
         foodCandidates: AiFoodCandidateBundle? = null,
     ): AiInsightResponseResult {
-        val parsed = AiEnvelopeParser.parse(raw) as? AiParseResult.Success
-            ?: return AiInsightResponseResult.Fallback(FALLBACK_TEXT)
-        val envelope = parsed.envelope
-        if (envelope.kind != AiResponseKind.INSIGHT) {
-            if (requestedTask != null) return AiInsightResponseResult.Fallback(FALLBACK_TEXT)
-            return AiInsightResponseResult.Plain(
-                displayText = AiSafeDisplayText.fromRaw(envelope.text),
-                rawContent = raw,
+        val parsed = when (val result = AiEnvelopeParser.parse(raw, requestedTask)) {
+            is AiParseResult.Success -> result
+            is AiParseResult.Failure -> return AiInsightResponseResult.Fallback(
+                displayText = FALLBACK_TEXT,
+                diagnosticCode = "AI_RESPONSE_PARSE_FAILED",
+                diagnosticDetail = result.reason,
             )
         }
-        val activeContext = context ?: return AiInsightResponseResult.Fallback(FALLBACK_TEXT)
+        val envelope = parsed.envelope
+        if (envelope.kind != AiResponseKind.INSIGHT) {
+            val displayText = AiSafeDisplayText.fromRaw(envelope.text)
+            if (displayText == AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
+                return AiInsightResponseResult.Fallback(
+                    displayText = FALLBACK_TEXT,
+                    diagnosticCode = "AI_RESPONSE_PARSE_FAILED",
+                    diagnosticDetail = "普通回答无法提取可读文本",
+                )
+            }
+            return AiInsightResponseResult.Plain(
+                displayText = displayText,
+                rawContent = if (requestedTask == null) raw else "",
+            )
+        }
+        val activeContext = context ?: return AiInsightResponseResult.Fallback(
+            displayText = FALLBACK_TEXT,
+            diagnosticCode = "AI_RESPONSE_VALIDATION_FALLBACK",
+            diagnosticDetail = "MISSING_CONTEXT",
+        )
         return when (
             val result = AiInsightValidator.validate(
                 envelope = envelope,
@@ -44,11 +67,102 @@ object AiInsightResponseProcessor {
                 ),
             )
         ) {
-            is AiInsightValidationResult.Rejected -> AiInsightResponseResult.Fallback(FALLBACK_TEXT)
+            is AiInsightValidationResult.Rejected -> generalAdviceOrFallback(
+                envelope = envelope,
+                requestedTask = requestedTask,
+                context = activeContext,
+                rejectedCode = result.code,
+            )
             is AiInsightValidationResult.Valid -> AiInsightResponseResult.Validated(
                 displayText = envelope.text,
                 structuredJson = AiStoredEnvelopeCodec.encode(envelope, result.evidence, foodCandidates),
             )
         }
     }
+
+    private fun generalAdviceOrFallback(
+        envelope: AiEnvelope,
+        requestedTask: AiInsightTask?,
+        context: AiInsightContext,
+        rejectedCode: AiInsightRejectCode,
+    ): AiInsightResponseResult {
+        if (rejectedCode !in RECOVERABLE_AS_GENERAL_ADVICE) {
+            return AiInsightResponseResult.Fallback(
+                displayText = FALLBACK_TEXT,
+                diagnosticCode = "AI_RESPONSE_VALIDATION_FALLBACK",
+                diagnosticDetail = rejectedCode.name,
+            )
+        }
+        val source = envelope.insight ?: return AiInsightResponseResult.Fallback(
+            displayText = FALLBACK_TEXT,
+            diagnosticCode = "AI_RESPONSE_VALIDATION_FALLBACK",
+            diagnosticDetail = "MISSING_INSIGHT",
+        )
+        val primary = source.primary.asGeneralAdvice()
+            ?: return AiInsightResponseResult.Fallback(
+                displayText = FALLBACK_TEXT,
+                diagnosticCode = "AI_RESPONSE_VALIDATION_FALLBACK",
+                diagnosticDetail = "PRIMARY_UNAVAILABLE",
+            )
+        val alternatives = source.alternatives
+            .asSequence()
+            .take(2)
+            .mapNotNull { it.asGeneralAdvice() }
+            .toList()
+        val lead = clip(envelope.text.trim().ifBlank { primary.title }, MAX_LEAD_LENGTH)
+        val sanitized = envelope.copy(
+            text = lead,
+            insight = AiInsight(
+                task = requestedTask ?: context.task,
+                primary = primary,
+                alternatives = alternatives,
+                nextStepFocus = null,
+            ),
+        )
+        return AiInsightResponseResult.Validated(
+            displayText = lead,
+            structuredJson = AiStoredEnvelopeCodec.encode(sanitized, emptyList(), null),
+            diagnosticCode = "AI_VALIDATION_DEGRADED",
+            diagnosticDetail = rejectedCode.name,
+        )
+    }
+
+    private fun AiInsightSuggestion.asGeneralAdvice(): AiInsightSuggestion? {
+        val safeTitle = clip(title.trim(), MAX_TITLE_LENGTH)
+        val safeBody = clip(bodyMarkdown.trim(), MAX_BODY_LENGTH)
+        if (safeTitle.isBlank() || safeBody.isBlank()) return null
+        if (AiMarkdownSubset.parse(safeBody) is AiMarkdownParseResult.Failure) return null
+        return AiInsightSuggestion(
+            title = safeTitle,
+            bodyMarkdown = safeBody,
+            evidenceIds = emptyList(),
+            foodCandidateId = null,
+        )
+    }
+
+    private fun clip(
+        text: String,
+        maxLength: Int,
+    ): String = if (text.length <= maxLength) {
+        text
+    } else {
+        text.take(maxLength - 1).trimEnd() + "…"
+    }
+
+    private val RECOVERABLE_AS_GENERAL_ADVICE = setOf(
+        AiInsightRejectCode.TASK_MISMATCH,
+        AiInsightRejectCode.LEAD_TOO_LONG,
+        AiInsightRejectCode.TITLE_TOO_LONG,
+        AiInsightRejectCode.BODY_TOO_LONG,
+        AiInsightRejectCode.NUMERIC_CLAIM,
+        AiInsightRejectCode.INVALID_EVIDENCE_COUNT,
+        AiInsightRejectCode.DUPLICATE_EVIDENCE,
+        AiInsightRejectCode.UNKNOWN_EVIDENCE,
+        AiInsightRejectCode.TOO_MANY_SUGGESTIONS,
+        AiInsightRejectCode.FOCUS_MISMATCH,
+        AiInsightRejectCode.MISSING_ASSESSMENT,
+    )
+    private const val MAX_LEAD_LENGTH = 60
+    private const val MAX_TITLE_LENGTH = 32
+    private const val MAX_BODY_LENGTH = 320
 }

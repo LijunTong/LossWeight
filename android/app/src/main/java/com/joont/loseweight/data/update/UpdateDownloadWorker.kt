@@ -22,6 +22,10 @@ import androidx.work.workDataOf
 import com.joont.loseweight.LoseWeightApp
 import com.joont.loseweight.R
 import com.joont.loseweight.UpdateInstallActivity
+import com.joont.loseweight.data.diagnostics.DiagnosticLogArea
+import com.joont.loseweight.data.diagnostics.DiagnosticLogCode
+import com.joont.loseweight.data.diagnostics.DiagnosticLogLevel
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStage
 import com.joont.loseweight.domain.update.UpdateDownloadResult
 import kotlinx.coroutines.CancellationException
 
@@ -83,12 +87,23 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
     }
 
     override suspend fun doWork(): Result {
-        val url = inputData.getString(KEY_URL) ?: return Result.failure()
+        val container = (applicationContext as LoseWeightApp).container
+        val url = inputData.getString(KEY_URL) ?: run {
+            container.diagnostics.record(
+                DiagnosticLogLevel.ERROR,
+                DiagnosticLogArea.UPDATE,
+                DiagnosticLogCode.UPDATE_DOWNLOAD_FAILED,
+                DiagnosticLogStage.UPDATE_DOWNLOAD,
+                "MISSING_URL",
+            )
+            return Result.failure()
+        }
         val version = inputData.getString(KEY_VERSION).orEmpty()
         val context = applicationContext
         setForegroundAsync(foregroundInfo(context, version, 0))
         var lastShown = 0
-        val repo = (context as LoseWeightApp).container.updateRepository
+        var downloadError: Throwable? = null
+        val repo = container.updateRepository
         val result = try {
             repo.downloadApk(url) { percent ->
                 setProgressAsync(workDataOf(KEY_PROGRESS to percent))
@@ -100,6 +115,7 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            downloadError = e
             UpdateDownloadResult.Failed
         }
         return when (result) {
@@ -107,7 +123,17 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
                 postCompletion(context, version, result.localPath)
                 Result.success(workDataOf(KEY_LOCAL_PATH to result.localPath, KEY_VERSION to version))
             }
-            UpdateDownloadResult.Failed -> Result.failure()
+            UpdateDownloadResult.Failed -> {
+                container.diagnostics.record(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.UPDATE,
+                    DiagnosticLogCode.UPDATE_DOWNLOAD_FAILED,
+                    DiagnosticLogStage.UPDATE_DOWNLOAD,
+                    "DOWNLOAD_FAILED",
+                    error = downloadError,
+                )
+                Result.failure()
+            }
         }
     }
 

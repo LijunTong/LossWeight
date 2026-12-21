@@ -15,6 +15,11 @@ import com.joont.loseweight.data.USER_NOTICE_VERSION
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.backup.BackupEnvelope
 import com.joont.loseweight.data.backup.BackupParseResult
+import com.joont.loseweight.data.diagnostics.DiagnosticLogArea
+import com.joont.loseweight.data.diagnostics.DiagnosticLogCode
+import com.joont.loseweight.data.diagnostics.DiagnosticLogLevel
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStage
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStore
 import com.joont.loseweight.data.update.UpdateWorkController
 import com.joont.loseweight.data.update.UpdateWorkState
 import com.joont.loseweight.data.local.ExerciseCatalogEntity
@@ -106,6 +111,7 @@ data class AppUiState(
     val reviewDue: Boolean = false,
     val reviewMessage: String? = null,
     val backupBusy: Boolean = false,
+    val diagnosticBusy: Boolean = false,
     val pendingRestore: BackupEnvelope? = null,
     val updateCheck: UpdateUiState = UpdateUiState(),
     val updateWork: UpdateWorkState = UpdateWorkState(),
@@ -133,6 +139,7 @@ class LoseWeightViewModel(
     private val updateRepo: UpdateRepository,
     private val updateWorkController: UpdateWorkController,
     private val stepSensorSource: StepSensorSource,
+    private val diagnostics: DiagnosticLogStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state
@@ -140,9 +147,42 @@ class LoseWeightViewModel(
     private var stepSensorJob: Job? = null
     private var lastUpdateCheckStartedAtMillis: Long? = null
 
+    private fun log(
+        level: DiagnosticLogLevel,
+        area: DiagnosticLogArea,
+        code: DiagnosticLogCode,
+        stage: DiagnosticLogStage,
+        detail: String? = null,
+        error: Throwable? = null,
+    ) {
+        io.launch {
+            diagnostics.record(level, area, code, stage, detail, error)
+        }
+    }
+
     init {
         io.launch {
-            runCatching { repo.initialize() }.onFailure { e -> _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。", canUndoWater = false) } }
+            try {
+                diagnostics.pruneExpired()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // 日志清理失败不阻断主流程启动。
+            }
+            try {
+                repo.initialize()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.APP,
+                    DiagnosticLogCode.APP_INIT_FAILED,
+                    DiagnosticLogStage.APP_INIT,
+                    error = error,
+                )
+                _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。", canUndoWater = false) }
+            }
             _state.update { it.copy(loading = false) }
             launch { repo.consentFlow.collect { v -> _state.update { it.copy(consent = v) } } }
             launch { repo.screeningFlow.collect { v -> _state.update { it.copy(screening = v) } } }
@@ -202,9 +242,29 @@ class LoseWeightViewModel(
     }
 
     private fun now() = System.currentTimeMillis()
-    private fun act(success: String = "已记录", canUndo: Boolean = false, block: suspend () -> String?): Unit {
+    private fun act(
+        success: String = "已记录",
+        canUndo: Boolean = false,
+        failureCode: DiagnosticLogCode = DiagnosticLogCode.DATA_WRITE_FAILED,
+        failureArea: DiagnosticLogArea = DiagnosticLogArea.DATA,
+        failureStage: DiagnosticLogStage = DiagnosticLogStage.DATA_WRITE,
+        block: suspend () -> String?,
+    ): Unit {
         io.launch {
-            val err = runCatching { block() }.getOrElse { "保存失败，请稍后重试。" }
+            val err = try {
+                block()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    failureArea,
+                    failureCode,
+                    failureStage,
+                    error = error,
+                )
+                "保存失败，请稍后重试。"
+            }
             _state.update { it.copy(message = err ?: success, canUndoWater = err == null && canUndo) }
         }
     }
@@ -220,8 +280,20 @@ class LoseWeightViewModel(
         act("你的 12 周计划已生成") { repo.createInitialPlan(input, name, targets, _state.value.today.toEpochDay(), now()) }
     fun resetPlan(onResult: (String?) -> Unit = {}) {
         io.launch {
-            val error = runCatching { repo.resetPlan(_state.value.today, now()) }
-                .getOrElse { "计划重置失败，请稍后重试。" }
+            val error = try {
+                repo.resetPlan(_state.value.today, now())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.DATA,
+                    DiagnosticLogCode.PLAN_RESET_FAILED,
+                    DiagnosticLogStage.PLAN_RESET,
+                    error = error,
+                )
+                "计划重置失败，请稍后重试。"
+            }
             _state.update {
                 it.copy(
                     message = error ?: "计划已从今天重新计算，当前为第 1 周",
@@ -271,17 +343,37 @@ class LoseWeightViewModel(
         lastUpdateCheckStartedAtMillis = startedAtMillis
         _state.update { it.copy(updateCheck = UpdateUiState(checking = true)) }
         io.launch {
+            var failedWithException = false
             val result = try {
                 updateRepo.checkForUpdate()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                failedWithException = true
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.UPDATE,
+                    DiagnosticLogCode.UPDATE_CHECK_FAILED,
+                    DiagnosticLogStage.UPDATE_CHECK,
+                    error = e,
+                )
                 UpdateCheckResult.Unavailable
             }
             when (result) {
                 is UpdateCheckResult.Available -> _state.update { it.copy(updateCheck = UpdateUiState(release = result.release)) }
                 UpdateCheckResult.UpToDate -> _state.update { it.copy(updateCheck = UpdateUiState(upToDate = true)) }
-                UpdateCheckResult.Unavailable -> _state.update { it.copy(updateCheck = UpdateUiState(failed = true)) }
+                UpdateCheckResult.Unavailable -> {
+                    if (!failedWithException) {
+                        log(
+                            DiagnosticLogLevel.WARN,
+                            DiagnosticLogArea.UPDATE,
+                            DiagnosticLogCode.UPDATE_CHECK_FAILED,
+                            DiagnosticLogStage.UPDATE_CHECK,
+                            "UNAVAILABLE",
+                        )
+                    }
+                    _state.update { it.copy(updateCheck = UpdateUiState(failed = true)) }
+                }
             }
         }
     }
@@ -300,13 +392,23 @@ class LoseWeightViewModel(
             io.launch { runCatching { java.io.File(downloadedPath).delete() } }
         }
     }
-    fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act("提醒设置已保存") {
+    fun saveReminder(kind: String, enabled: Boolean, minutes: Int) = act(
+        "提醒设置已保存",
+        failureCode = DiagnosticLogCode.REMINDER_SYNC_FAILED,
+        failureArea = DiagnosticLogArea.DATA,
+        failureStage = DiagnosticLogStage.REMINDER_SYNC,
+    ) {
         if (!ReminderSchedule.isAllowed(minutes)) return@act "提醒时间需在 08:00–22:00 之间，以免打扰休息。"
         repo.settings.saveReminder(kind, enabled, minutes)
         repo.syncReminders()
         null
     }
-    fun saveWeeklyReview(enabled: Boolean) = act("回顾提醒已更新") {
+    fun saveWeeklyReview(enabled: Boolean) = act(
+        "回顾提醒已更新",
+        failureCode = DiagnosticLogCode.REMINDER_SYNC_FAILED,
+        failureArea = DiagnosticLogArea.DATA,
+        failureStage = DiagnosticLogStage.REMINDER_SYNC,
+    ) {
         repo.settings.saveWeeklyReview(enabled)
         repo.syncReminders()
         null
@@ -314,19 +416,83 @@ class LoseWeightViewModel(
     fun saveGoals(water: Int, steps: Int, exerciseMinutes: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps, exerciseMinutes); null }
     fun setThemeMode(mode: String) = io.launch { repo.settings.saveThemeMode(mode) }
     fun setThemePalette(palette: String) = io.launch { repo.settings.saveThemePalette(palette) }
-    fun clearAll() = act("数据已清空，可重新开始") { repo.clearAllData(); null }
+    fun clearAll() = act(
+        "数据已清空，可重新开始",
+        failureCode = DiagnosticLogCode.APP_DATA_CLEAR_FAILED,
+        failureArea = DiagnosticLogArea.APP,
+        failureStage = DiagnosticLogStage.DATA_WRITE,
+    ) { repo.clearAllData(); null }
     fun suggestedBackupFileName(): String = repo.backup.suggestedFileName()
     fun suggestedCsvFileName(): String = repo.backup.suggestedCsvFileName()
+    fun suggestedDiagnosticLogFileName(): String = diagnostics.suggestedFileName()
+
+    fun setDiagnosticLogRetention(days: Int) {
+        io.launch {
+            val error = try {
+                diagnostics.setRetentionDays(days)
+                null
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.DIAGNOSTICS,
+                    DiagnosticLogCode.LOG_RETENTION_SAVE_FAILED,
+                    DiagnosticLogStage.LOG_SETTINGS,
+                    error = error,
+                )
+                "日志保存期限未更新，请重试。"
+            }
+            if (error != null) _state.update { it.copy(message = error, canUndoWater = false) }
+        }
+    }
+
+    fun exportDiagnosticLogs(uri: Uri) {
+        if (_state.value.diagnosticBusy) return
+        _state.update { it.copy(diagnosticBusy = true) }
+        io.launch {
+            val error = diagnostics.export(uri)
+            if (error != null) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.DIAGNOSTICS,
+                    DiagnosticLogCode.LOG_EXPORT_FAILED,
+                    DiagnosticLogStage.LOG_EXPORT,
+                    error,
+                )
+            }
+            _state.update {
+                it.copy(
+                    diagnosticBusy = false,
+                    message = error ?: "系统日志已导出，请妥善保管这个未加密文件。",
+                    canUndoWater = false,
+                )
+            }
+        }
+    }
+
     fun exportCsv(uri: Uri) {
         if (_state.value.backupBusy) return
         _state.update { it.copy(backupBusy = true) }
         io.launch {
+            var cause: Throwable? = null
             val error = try {
                 repo.backup.writeCsvBundleTo(uri)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                cause = e
                 "CSV 导出未完成，请稍后重试；本地记录未受影响。"
+            }
+            if (error != null) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.BACKUP,
+                    DiagnosticLogCode.CSV_EXPORT_FAILED,
+                    DiagnosticLogStage.CSV_EXPORT,
+                    error,
+                    cause,
+                )
             }
             _state.update {
                 it.copy(backupBusy = false, message = error ?: "明细已导出，请妥善保管这个未加密的压缩包。", canUndoWater = false)
@@ -337,7 +503,25 @@ class LoseWeightViewModel(
         if (_state.value.backupBusy) return
         _state.update { it.copy(backupBusy = true) }
         io.launch {
-            val error = runCatching { repo.backup.writeBackupTo(uri) }.getOrElse { "导出未完成，请稍后重试；本地记录未受影响。" }
+            var cause: Throwable? = null
+            val error = try {
+                repo.backup.writeBackupTo(uri)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                cause = error
+                "导出未完成，请稍后重试；本地记录未受影响。"
+            }
+            if (error != null) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.BACKUP,
+                    DiagnosticLogCode.BACKUP_EXPORT_FAILED,
+                    DiagnosticLogStage.BACKUP_EXPORT,
+                    error,
+                    cause,
+                )
+            }
             _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。", canUndoWater = false) }
         }
     }
@@ -345,10 +529,28 @@ class LoseWeightViewModel(
         if (_state.value.backupBusy) return
         _state.update { it.copy(backupBusy = true) }
         io.launch {
-            val result = runCatching { repo.backup.readAndDecode(uri) }.getOrElse { BackupParseResult.Failure("无法读取备份文件，未导入。") }
+            var cause: Throwable? = null
+            val result = try {
+                repo.backup.readAndDecode(uri)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                cause = error
+                BackupParseResult.Failure("无法读取备份文件，未导入。")
+            }
             when (result) {
                 is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null, canUndoWater = false) }
-                is BackupParseResult.Failure -> _state.update { it.copy(backupBusy = false, message = result.message, canUndoWater = false) }
+                is BackupParseResult.Failure -> {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogArea.BACKUP,
+                        DiagnosticLogCode.BACKUP_IMPORT_FAILED,
+                        DiagnosticLogStage.BACKUP_IMPORT,
+                        result.message,
+                        cause,
+                    )
+                    _state.update { it.copy(backupBusy = false, message = result.message, canUndoWater = false) }
+                }
             }
         }
     }
@@ -361,8 +563,40 @@ class LoseWeightViewModel(
         if (s.backupBusy) return
         _state.update { it.copy(backupBusy = true) }
         io.launch {
-            val error = runCatching { repo.backup.restore(envelope) }.getOrElse { "恢复失败，本地数据已保留。请稍后重试。" }
-            if (error == null) runCatching { repo.syncReminders() }
+            var cause: Throwable? = null
+            val error = try {
+                repo.backup.restore(envelope)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                cause = error
+                "恢复失败，本地数据已保留。请稍后重试。"
+            }
+            if (error != null) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogArea.BACKUP,
+                    DiagnosticLogCode.BACKUP_RESTORE_FAILED,
+                    DiagnosticLogStage.BACKUP_RESTORE,
+                    error,
+                    cause,
+                )
+            }
+            if (error == null) {
+                try {
+                    repo.syncReminders()
+                } catch (syncError: CancellationException) {
+                    throw syncError
+                } catch (syncError: Exception) {
+                    log(
+                        DiagnosticLogLevel.ERROR,
+                        DiagnosticLogArea.DATA,
+                        DiagnosticLogCode.REMINDER_SYNC_FAILED,
+                        DiagnosticLogStage.REMINDER_SYNC,
+                        error = syncError,
+                    )
+                }
+            }
             _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。", canUndoWater = false) }
         }
     }
@@ -555,9 +789,11 @@ class LoseWeightViewModel(
         private val updateRepo: UpdateRepository,
         private val updateWorkController: UpdateWorkController,
         private val stepSensorSource: StepSensorSource,
+        private val diagnostics: DiagnosticLogStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = LoseWeightViewModel(repo, updateRepo, updateWorkController, stepSensorSource) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            LoseWeightViewModel(repo, updateRepo, updateWorkController, stepSensorSource, diagnostics) as T
     }
 }
 

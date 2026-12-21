@@ -42,22 +42,33 @@ class AiInsightParserTest {
     }
 
     @Test
-    fun `拒绝空主建议未知任务和超过两个备选`() {
+    fun `拒绝空主建议和未知任务但忽略无效备选`() {
         assertFailure(
             """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{},"alternatives":[]}}""",
         )
         assertFailure(
             """{"kind":"INSIGHT","text":"x","insight":{"task":"UNKNOWN","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
         )
-        assertFailure(
+        val parsed = AiEnvelopeParser.parse(
             """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[{},{},{}]}}""",
         )
+        assertTrue((parsed as AiParseResult.Success).envelope.insight!!.alternatives.isEmpty())
     }
 
     @Test
-    fun `拒绝旧 detail 字段和任何页面路由字段`() {
+    fun `兼容普通附加字段和旧 detail 字段`() {
+        val detail = """
+            {"kind":"INSIGHT","text":"先继续记录。","confidence":"high",
+            "insight":{"task":"WEIGHT_TREND","confidence":"high",
+            "primary":{"title":"继续观察","detail":"旧字段","evidenceIds":["a"]},"alternatives":[]}}
+        """.trimIndent()
+        val parsed = AiEnvelopeParser.parse(detail) as AiParseResult.Success
+        assertEquals("旧字段", parsed.envelope.insight!!.primary.bodyMarkdown)
+    }
+
+    @Test
+    fun `继续拒绝任何页面路由和动作字段`() {
         listOf(
-            """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","detail":"旧字段","evidenceIds":["a"]},"alternatives":[]}}""",
             """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"],"action":{"type":"OPEN_REVIEW"}},"alternatives":[]}}""",
             """{"kind":"INSIGHT","text":"x","destination":"REVIEW","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
             """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"],"route":"trend"},"alternatives":[]}}""",
@@ -75,12 +86,12 @@ class AiInsightParserTest {
         val insight = ((AiEnvelopeParser.parse(valid) as AiParseResult.Success).envelope).insight!!
         assertEquals("c1", insight.primary.foodCandidateId)
 
-        val invalid = valid.replace("NEXT_MEAL", "WEIGHT_TREND")
-        assertFailure(invalid)
+        val normalized = AiEnvelopeParser.parse(valid.replace("NEXT_MEAL", "WEIGHT_TREND"))
+        assertEquals(null, (normalized as AiParseResult.Success).envelope.insight!!.primary.foodCandidateId)
     }
 
     @Test
-    fun `下一步焦点只能是有限枚举且可省略供无数据通用建议使用`() {
+    fun `未知焦点和非下一步焦点归一为空而不拒绝可用正文`() {
         val valid = """
             {"kind":"INSIGHT","text":"x","insight":{"task":"NEXT_STEP","nextStepFocus":"TRACKING",
             "primary":{"title":"先补一项记录","bodyMarkdown":"先记录今天的一餐。","evidenceIds":["a"]},
@@ -89,8 +100,10 @@ class AiInsightParserTest {
         val insight = ((AiEnvelopeParser.parse(valid) as AiParseResult.Success).envelope).insight!!
         assertEquals(NextStepFocus.TRACKING, insight.nextStepFocus)
 
-        assertFailure(valid.replace("TRACKING", "CHANGE_TARGET"))
-        assertFailure(valid.replace("NEXT_STEP", "WEIGHT_TREND"))
+        val unknown = AiEnvelopeParser.parse(valid.replace("TRACKING", "CHANGE_TARGET"))
+        assertEquals(null, (unknown as AiParseResult.Success).envelope.insight!!.nextStepFocus)
+        val nonNextStep = AiEnvelopeParser.parse(valid.replace("NEXT_STEP", "WEIGHT_TREND"))
+        assertEquals(null, (nonNextStep as AiParseResult.Success).envelope.insight!!.nextStepFocus)
         assertTrue(
             AiEnvelopeParser.parse(
                 """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND",
@@ -103,7 +116,7 @@ class AiInsightParserTest {
     }
 
     @Test
-    fun `没有本地数据时允许空事实数组但仍拒绝缺失事实字段`() {
+    fun `没有本地数据时允许空事实数组且缺失事实字段按空数组兼容`() {
         val emptyEvidence = """
             {"kind":"INSIGHT","text":"先从容易做到的一步开始。","insight":{"task":"NEXT_STEP",
             "nextStepFocus":"TRACKING",
@@ -112,7 +125,16 @@ class AiInsightParserTest {
         """.trimIndent()
         assertTrue(AiEnvelopeParser.parse(emptyEvidence) is AiParseResult.Success)
 
-        assertFailure(emptyEvidence.replace("\"evidenceIds\":[]", ""))
+        val omitted = AiEnvelopeParser.parse(
+            """
+                {"kind":"INSIGHT","text":"先从容易做到的一步开始。","insight":{"task":"NEXT_STEP",
+                "nextStepFocus":"TRACKING",
+                "primary":{"title":"先按自己的节奏开始","bodyMarkdown":"可以先准备一顿方便的正餐。"},
+                "alternatives":[]}}
+            """.trimIndent(),
+        )
+        assertTrue(omitted is AiParseResult.Success)
+        assertTrue((omitted as AiParseResult.Success).envelope.insight!!.primary.evidenceIds.isEmpty())
     }
 
     private fun assertFailure(raw: String) {

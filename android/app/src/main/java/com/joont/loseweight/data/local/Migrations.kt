@@ -68,3 +68,26 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `diagnostic_log` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `created_at_millis` INTEGER NOT NULL,
+                `level` TEXT NOT NULL,
+                `area` TEXT NOT NULL,
+                `code` TEXT NOT NULL,
+                `stage` TEXT NOT NULL,
+                `detail` TEXT,
+                `error_type` TEXT,
+                `app_version` TEXT NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_diagnostic_log_created_at_millis` ON `diagnostic_log` (`created_at_millis`)",
+        )
+    }
+}

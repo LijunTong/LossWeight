@@ -100,4 +100,15 @@
     <string name="ai_feedback_not_suitable_selected">不适合我 · 已选择</string>
     <string name="ai_food_avoid">以后别推荐这个食物</string>
     <string name="ai_candidate_prepare">准备一份草稿</string>
+    <string name="diagnostic_log_title">系统日志</string>
+    <string name="diagnostic_log_entry_summary">仅导出用于排查的脱敏错误信息</string>
+    <string name="diagnostic_log_private_title">只用于排查问题</string>
+    <string name="diagnostic_log_private_body">系统日志不会在页面中展示。它只记录时间、应用版本、模块、处理阶段、错误代码和静态原因，不保存聊天正文、健康数值、服务地址、模型名或 API Key。</string>
+    <string name="diagnostic_log_retention_title">保存期限</string>
+    <string name="diagnostic_log_days">%1$d 天</string>
+    <string name="diagnostic_log_retention_limit">到期后自动删除；为避免堆积，最多保留 %1$d 条。修改期限后会立即清理超出范围的日志。</string>
+    <string name="diagnostic_log_export_title">导出</string>
+    <string name="diagnostic_log_export_body">日志只保存在本机，不会上传。导出文件为未加密 JSONL，请只发送给你信任的维护者。</string>
+    <string name="diagnostic_log_export_idle">导出系统日志</string>
+    <string name="diagnostic_log_export_busy">正在导出…</string>
 </resources>

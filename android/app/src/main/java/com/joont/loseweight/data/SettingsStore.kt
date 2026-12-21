@@ -8,11 +8,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiProviderPreset
+import com.joont.loseweight.data.diagnostics.DiagnosticLogPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.io.IOException
 import java.util.UUID
 
@@ -47,6 +49,8 @@ data class AppPreferences(
     val aiContextScope: String = AiContextScope.STANDARD.name,
     val aiFoodCandidatesEnabled: Boolean = false,
     val aiConsentFingerprint: String = "",
+    @Transient
+    val diagnosticLogRetentionDays: Int = DiagnosticLogPolicy.defaultRetentionDays,
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
         "BREAKFAST" -> breakfastEnabled
@@ -143,6 +147,7 @@ class SettingsStore(private val context: Context) {
         val aiContextScope = stringPreferencesKey("ai_context_scope")
         val aiFoodCandidatesEnabled = booleanPreferencesKey("ai_food_candidates_enabled")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
+        val diagnosticLogRetentionDays = intPreferencesKey("diagnostic_log_retention_days")
         val aiSessionId = stringPreferencesKey("ai_session_id")
     }
 
@@ -177,6 +182,7 @@ class SettingsStore(private val context: Context) {
                 aiContextScope = sanitizeAiContextScope(p[Keys.aiContextScope]),
                 aiFoodCandidatesEnabled = p[Keys.aiFoodCandidatesEnabled] ?: defaults.aiFoodCandidatesEnabled,
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
+                diagnosticLogRetentionDays = DiagnosticLogPolicy.sanitizeRetentionDays(p[Keys.diagnosticLogRetentionDays]),
             )
     }
 
@@ -229,6 +235,9 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAiFoodCandidatesEnabled(enabled: Boolean) = edit {
         it[Keys.aiFoodCandidatesEnabled] = enabled
     }
+    suspend fun saveDiagnosticLogRetentionDays(days: Int) = edit {
+        it[Keys.diagnosticLogRetentionDays] = DiagnosticLogPolicy.sanitizeRetentionDays(days)
+    }
     suspend fun replaceAll(value: AppPreferences, preserveAiConfiguration: Boolean = false) = edit {
         val keptProvider = it[Keys.aiProvider]
         val keptBaseUrl = it[Keys.aiBaseUrl]
@@ -258,6 +267,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
+        it[Keys.diagnosticLogRetentionDays] = DiagnosticLogPolicy.sanitizeRetentionDays(value.diagnosticLogRetentionDays)
         if (preserveAiConfiguration) {
             keptProvider?.let { saved -> it[Keys.aiProvider] = saved }
             keptBaseUrl?.let { saved -> it[Keys.aiBaseUrl] = saved }

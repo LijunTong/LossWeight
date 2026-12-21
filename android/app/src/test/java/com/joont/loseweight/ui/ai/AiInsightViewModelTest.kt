@@ -5,6 +5,8 @@ import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiEvidenceKind
 import com.joont.loseweight.domain.ai.AiInsightContext
+import com.joont.loseweight.domain.ai.AiInsightContextBuilder
+import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
 import com.joont.loseweight.domain.ai.AiInsightResponseResult
 import com.joont.loseweight.domain.ai.AiInsightTask
@@ -90,19 +92,23 @@ class AiInsightViewModelTest {
     }
 
     @Test
-    fun `固定任务返回错误焦点或普通回答时不保存模型原文`() {
+    fun `固定任务返回错误焦点时降级通用建议而普通回答仍展示`() {
         val wrongFocus = """
             {"kind":"INSIGHT","text":"先按当前节奏观察。","insight":{"task":"NEXT_STEP","nextStepFocus":"ACTIVITY",
             "primary":{"title":"保持当前节奏","bodyMarkdown":"当前记录支持继续观察。",
             "evidenceIds":["nutrition.avg_kcal_effective"]},"alternatives":[]}}
         """.trimIndent()
         val fixed = AiInsightResponseProcessor.process(wrongFocus, AiInsightTask.NEXT_STEP, context)
-        assertTrue(fixed is AiInsightResponseResult.Fallback)
+        assertTrue(fixed is AiInsightResponseResult.Validated)
+        val general = AiStoredEnvelopeCodec.decode(
+            (fixed as AiInsightResponseResult.Validated).structuredJson,
+        ) as AiStoredDecodeResult.Success
+        assertTrue(general.stored.evidence.isEmpty())
 
         val plain = """{"kind":"ANSWER","text":"我直接回答"}"""
         val nonInsight = AiInsightResponseProcessor.process(plain, AiInsightTask.NEXT_STEP, context)
-        assertTrue(nonInsight is AiInsightResponseResult.Fallback)
-        assertFalse(nonInsight.toString().contains("我直接回答"))
+        assertTrue(nonInsight is AiInsightResponseResult.Plain)
+        assertEquals("我直接回答", (nonInsight as AiInsightResponseResult.Plain).displayText)
     }
 
     @Test
@@ -159,5 +165,91 @@ class AiInsightViewModelTest {
             (result as AiInsightResponseResult.Validated).structuredJson,
         ) as AiStoredDecodeResult.Success
         assertTrue(stored.stored.evidence.isEmpty())
+    }
+
+    @Test
+    fun `记录晚餐后协议外字段和可核对数值仍能生成下一餐建议`() {
+        val today = java.time.LocalDate.of(2026, 2, 14)
+        val afterDinner = AiInsightContextBuilder.build(
+            AiInsightContextInput(
+                plan = com.joont.loseweight.domain.ai.AiInsightPlanFacts(
+                    targetKcal = 1500,
+                    proteinG = 83,
+                    fatG = 43,
+                    carbsG = 205,
+                    startEpochDay = today.toEpochDay() - 20,
+                    reviewDue = false,
+                ),
+                today = com.joont.loseweight.domain.ai.AiInsightTodayFacts(
+                    consumedKcal = 1050,
+                    proteinG = 48.0,
+                    recordedMeals = setOf(
+                        com.joont.loseweight.domain.model.MealType.BREAKFAST,
+                        com.joont.loseweight.domain.model.MealType.DINNER,
+                    ),
+                ),
+            ),
+            AiInsightTask.NEXT_MEAL,
+            today,
+        )
+        val raw = """
+            {"kind":"INSIGHT","text":"晚餐记录好后，下一餐可以轻一点。",
+            "confidence":"high",
+            "insight":{"task":"NEXT_MEAL","confidence":"high",
+            "primary":{"title":"下一餐留出简单空间","servingSuggestion":"一份主食加蛋白质",
+            "bodyMarkdown":"今天还剩 450 kcal，可以从方便准备的组合里选。",
+            "evidenceIds":["today.remaining.kcal"]},
+            "alternatives":[]}}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(raw, AiInsightTask.NEXT_MEAL, afterDinner)
+
+        val validated = result as AiInsightResponseResult.Validated
+        val stored = AiStoredEnvelopeCodec.decode(validated.structuredJson) as AiStoredDecodeResult.Success
+        assertEquals("下一餐留出简单空间", stored.stored.envelope.insight!!.primary.title)
+        assertEquals(listOf("today.remaining.kcal"), stored.stored.evidence.map { it.id })
+    }
+
+    @Test
+    fun `记录晚餐后无法核对的数值降级为通用建议而不是整条拒绝`() {
+        val today = java.time.LocalDate.of(2026, 2, 14)
+        val afterDinner = AiInsightContextBuilder.build(
+            AiInsightContextInput(
+                plan = com.joont.loseweight.domain.ai.AiInsightPlanFacts(
+                    1500, 83, 43, 205, today.toEpochDay() - 20, false,
+                ),
+                today = com.joont.loseweight.domain.ai.AiInsightTodayFacts(
+                    consumedKcal = 1050, proteinG = 48.0, recordedMeals = setOf(com.joont.loseweight.domain.model.MealType.DINNER),
+                ),
+            ),
+            AiInsightTask.NEXT_MEAL,
+            today,
+        )
+        val raw = """
+            {"kind":"INSIGHT","text":"晚餐已经记下来。","insight":{"task":"NEXT_MEAL",
+            "primary":{"title":"下一餐选简单组合","bodyMarkdown":"下一餐可以选约 500 kcal 的搭配。",
+            "evidenceIds":["today.remaining.kcal"]},"alternatives":[]}}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(raw, AiInsightTask.NEXT_MEAL, afterDinner)
+
+        val validated = result as AiInsightResponseResult.Validated
+        val stored = AiStoredEnvelopeCodec.decode(validated.structuredJson) as AiStoredDecodeResult.Success
+        assertTrue(stored.stored.evidence.isEmpty())
+        assertEquals("AI_VALIDATION_DEGRADED", validated.diagnosticCode)
+        assertEquals("NUMERIC_CLAIM", validated.diagnosticDetail)
+    }
+
+    @Test
+    fun `无法解析回复时返回稳定诊断码和静态原因`() {
+        val result = AiInsightResponseProcessor.process(
+            "不是 JSON",
+            AiInsightTask.NEXT_STEP,
+            context,
+        )
+
+        val fallback = result as AiInsightResponseResult.Fallback
+        assertEquals("AI_RESPONSE_PARSE_FAILED", fallback.diagnosticCode)
+        assertEquals("AI 返回的不是有效 JSON", fallback.diagnosticDetail)
     }
 }
