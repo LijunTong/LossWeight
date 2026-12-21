@@ -501,7 +501,7 @@ internal fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () 
         Modifier.size(Dimens.TouchMin)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (symbol == "+") "增加一岁" else "减少一岁" },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
             Modifier.size(30.dp).offset(y = (-6).dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape),
