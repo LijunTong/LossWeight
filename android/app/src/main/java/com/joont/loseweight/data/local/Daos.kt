@@ -380,6 +380,30 @@ interface AiMessageDao {
 }
 
 @Dao
+interface AiInsightFeedbackDao {
+    @Query("SELECT * FROM ai_insight_feedback WHERE message_id = :messageId AND slot = :slot LIMIT 1")
+    suspend fun get(messageId: String, slot: String): AiInsightFeedbackEntity?
+
+    @Upsert
+    suspend fun upsert(entity: AiInsightFeedbackEntity)
+
+    @Query("DELETE FROM ai_insight_feedback")
+    suspend fun clearAll()
+}
+
+@Dao
+interface AiFoodAvoidanceDao {
+    @Query("SELECT food_id FROM ai_food_avoidance")
+    suspend fun getAllFoodIds(): List<String>
+
+    @Upsert
+    suspend fun upsert(entity: AiFoodAvoidanceEntity)
+
+    @Query("DELETE FROM ai_food_avoidance")
+    suspend fun clearAll()
+}
+
+@Dao
 interface RecipeComponentDao {
     @Query("SELECT * FROM recipe_component WHERE dish_food_id = :dishFoodId ORDER BY sort_order ASC, id ASC")
     suspend fun getForDish(dishFoodId: String): List<RecipeComponentEntity>

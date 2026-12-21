@@ -5,6 +5,8 @@ import com.joont.loseweight.data.HealthRepository
 import com.joont.loseweight.data.SettingsStore
 import com.joont.loseweight.data.backup.HEALTH_DATA_EPOCH_KEY
 import com.joont.loseweight.data.local.AiMessageEntity
+import com.joont.loseweight.data.local.AiFoodAvoidanceEntity
+import com.joont.loseweight.data.local.AiInsightFeedbackEntity
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
@@ -21,6 +23,7 @@ import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
+import com.joont.loseweight.domain.ai.AiInsightSlot
 import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
@@ -207,7 +210,59 @@ class AiRepository(
         return null
     }
 
-    suspend fun clearMessages() = db.aiMessageDao().clearAll()
+    suspend fun recordDraftPrepared(
+        messageId: String,
+        slot: AiInsightSlot,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) = db.withTransaction {
+        val dao = db.aiInsightFeedbackDao()
+        val existing = dao.get(messageId, slot.name)
+        dao.upsert(
+            (existing ?: AiInsightFeedbackEntity(messageId, slot.name)).copy(
+                draftPreparedAtMillis = nowMillis,
+            ),
+        )
+    }
+
+    suspend fun rateInsight(
+        messageId: String,
+        slot: AiInsightSlot,
+        rating: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val sanitized = AiInsightFeedbackRules.sanitizeRating(rating) ?: return false
+        db.withTransaction {
+            val dao = db.aiInsightFeedbackDao()
+            val existing = dao.get(messageId, slot.name)
+            dao.upsert(
+                (existing ?: AiInsightFeedbackEntity(messageId, slot.name)).copy(
+                    rating = sanitized,
+                    ratedAtMillis = nowMillis,
+                ),
+            )
+        }
+        return true
+    }
+
+    suspend fun avoidFood(
+        foodId: String,
+        sourceMessageId: String?,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) {
+        if (!AiInsightFeedbackRules.shouldPersistAvoidance(true) || foodId.isBlank()) return
+        db.aiFoodAvoidanceDao().upsert(
+            AiFoodAvoidanceEntity(foodId, nowMillis, sourceMessageId),
+        )
+    }
+
+    suspend fun clearFoodAvoidance() = db.aiFoodAvoidanceDao().clearAll()
+
+    suspend fun avoidedFoodIds(): Set<String> = db.aiFoodAvoidanceDao().getAllFoodIds().toSet()
+
+    suspend fun clearMessages() = db.withTransaction {
+        db.aiInsightFeedbackDao().clearAll()
+        db.aiMessageDao().clearAll()
+    }
 
     suspend fun complete(
         messages: List<AiChatMessage>,
