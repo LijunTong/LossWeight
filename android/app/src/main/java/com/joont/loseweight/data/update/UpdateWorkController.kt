@@ -1,9 +1,16 @@
 package com.joont.loseweight.data.update
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.joont.loseweight.BuildConfig
+import com.joont.loseweight.domain.update.UpdatePackagePolicy
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 data class UpdateWorkState(
@@ -18,6 +25,7 @@ data class UpdateWorkState(
 class UpdateWorkController(context: Context) {
     private val appContext = context.applicationContext
     private val workManager = WorkManager.getInstance(appContext)
+    private val packageManager = appContext.packageManager
 
     fun enqueue(url: String, version: String) = UpdateDownloadWorker.enqueue(appContext, url, version)
 
@@ -33,12 +41,32 @@ class UpdateWorkController(context: Context) {
             WorkInfo.State.ENQUEUED -> UpdateWorkState(enqueued = true)
             WorkInfo.State.RUNNING -> UpdateWorkState(enqueued = true, running = true, progress = info.progress.getInt(UpdateDownloadWorker.KEY_PROGRESS, 0))
             WorkInfo.State.SUCCEEDED -> {
-                // 安装包可能已被清理（重装或用户删除），此时不应再显示「更新已下载」。
                 val path = info.outputData.getString(UpdateDownloadWorker.KEY_LOCAL_PATH)
-                if (path != null && java.io.File(path).exists()) UpdateWorkState(enqueued = true, progress = 100, localPath = path) else UpdateWorkState()
+                val downloadedVersion = info.outputData.getString(UpdateDownloadWorker.KEY_VERSION)
+                    ?: path?.let(::apkVersionName)
+                val file = path?.let(::File)
+                if (file != null && file.exists() &&
+                    UpdatePackagePolicy.shouldKeepPackage(downloadedVersion, BuildConfig.VERSION_NAME)) {
+                    UpdateWorkState(enqueued = true, progress = 100, localPath = file.absolutePath)
+                } else {
+                    file?.delete()
+                    workManager.cancelUniqueWork(UpdateDownloadWorker.UNIQUE_NAME)
+                    workManager.pruneWork()
+                    UpdateWorkState()
+                }
             }
             WorkInfo.State.FAILED, WorkInfo.State.BLOCKED -> UpdateWorkState(enqueued = true, failed = true)
             WorkInfo.State.CANCELLED -> UpdateWorkState()
         }
+    }.flowOn(Dispatchers.IO)
+
+    private fun apkVersionName(path: String): String? {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageArchiveInfo(path, 0)
+        }
+        return info?.versionName
     }
 }

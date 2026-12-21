@@ -26,6 +26,9 @@ class OpenAiCompatibleProviderTest {
     private var lastSession = ""
     private var lastUserAgent = ""
     private var streamBody: String? = null
+    private var rejectReasoning = false
+    private var chatAttempts = 0
+    private var sawReasoningLow = false
 
     @Before
     fun setUp() {
@@ -35,9 +38,7 @@ class OpenAiCompatibleProviderTest {
             respond(exchange)
         }
         server.createContext("/v1/chat/completions") { exchange ->
-            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
-            lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
-            respond(exchange)
+            handleChat(exchange)
         }
         server.createContext("/go/v1/models") { exchange ->
             lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
@@ -46,11 +47,7 @@ class OpenAiCompatibleProviderTest {
             respond(exchange)
         }
         server.createContext("/go/openai/v1/chat/completions") { exchange ->
-            lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
-            lastSession = exchange.requestHeaders.getFirst("x-opencode-session").orEmpty()
-            lastUserAgent = exchange.requestHeaders.getFirst("User-Agent").orEmpty()
-            lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
-            respond(exchange)
+            handleChat(exchange)
         }
         server.start()
     }
@@ -84,6 +81,7 @@ class OpenAiCompatibleProviderTest {
         val success = result as AiCompletionResult.Success
         assertTrue(success.content.contains("ANSWER"))
         assertTrue(lastBody.contains("\"model\":\"model-a\""))
+        assertTrue(lastBody.contains("\"reasoning_effort\":\"low\""))
     }
 
     @Test
@@ -105,6 +103,37 @@ class OpenAiCompatibleProviderTest {
             events.last(),
         )
         assertTrue(lastBody.contains("\"stream\":true"))
+        assertTrue(lastBody.contains("\"reasoning_effort\":\"low\""))
+    }
+
+    @Test
+    fun `服务商不支持思考强度时自动去掉字段重试`() = runBlocking {
+        rejectReasoning = true
+        body = """{"choices":[{"message":{"content":"ok"}}]}"""
+
+        val result = provider().complete(config(), listOf(AiChatMessage("user", "你好")))
+
+        assertTrue(result is AiCompletionResult.Success)
+        assertTrue(sawReasoningLow)
+        assertEquals(2, chatAttempts)
+        assertTrue(!lastBody.contains("\"reasoning_effort\""))
+    }
+
+    @Test
+    fun `流式请求同样兼容不支持思考强度的服务商`() = runBlocking {
+        rejectReasoning = true
+        streamBody = listOf(
+            """data: {"model":"model-a","choices":[{"delta":{"content":"ok"}}]}""",
+            "data: [DONE]",
+            "",
+        ).joinToString("\n")
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertTrue(events.last() is AiStreamEvent.Completed)
+        assertTrue(sawReasoningLow)
+        assertEquals(2, chatAttempts)
+        assertTrue(!lastBody.contains("\"reasoning_effort\""))
     }
 
     @Test
@@ -166,6 +195,22 @@ class OpenAiCompatibleProviderTest {
 
     private fun provider() = OpenAiCompatibleProvider(allowHttpForTests = true)
     private fun config() = AiProviderConfig("http://127.0.0.1:${server.address.port}/v1", "model-a", "test-key")
+
+    private fun handleChat(exchange: com.sun.net.httpserver.HttpExchange) {
+        lastAuthorization = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+        lastSession = exchange.requestHeaders.getFirst("x-opencode-session").orEmpty()
+        lastUserAgent = exchange.requestHeaders.getFirst("User-Agent").orEmpty()
+        lastBody = exchange.requestBody.bufferedReader().use { it.readText() }
+        chatAttempts++
+        if (lastBody.contains("\"reasoning_effort\":\"low\"")) sawReasoningLow = true
+        if (rejectReasoning && lastBody.contains("\"reasoning_effort\"")) {
+            val bytes = """{"error":{"message":"Unsupported parameter: reasoning_effort"}}""".toByteArray()
+            exchange.sendResponseHeaders(400, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+            return
+        }
+        respond(exchange)
+    }
 
     private fun respond(exchange: com.sun.net.httpserver.HttpExchange) {
         val response = streamBody ?: body

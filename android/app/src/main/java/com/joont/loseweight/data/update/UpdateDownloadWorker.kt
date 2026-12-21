@@ -105,7 +105,7 @@ class UpdateDownloadWorker(appContext: Context, params: WorkerParameters) : Coro
         return when (result) {
             is UpdateDownloadResult.Ready -> {
                 postCompletion(context, version, result.localPath)
-                Result.success(workDataOf(KEY_LOCAL_PATH to result.localPath))
+                Result.success(workDataOf(KEY_LOCAL_PATH to result.localPath, KEY_VERSION to version))
             }
             UpdateDownloadResult.Failed -> Result.failure()
         }

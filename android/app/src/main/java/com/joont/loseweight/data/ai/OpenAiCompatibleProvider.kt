@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -49,23 +50,37 @@ class OpenAiCompatibleProvider(
     ): AiCompletionResult = withContext(Dispatchers.IO) {
         val endpoint = endpoint(config.baseUrl, "/chat/completions") ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
         if (config.model.isBlank()) return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
-        val payload = json.encodeToString(
-            ChatRequest(
-                model = config.model,
-                messages = messages.map { ChatMessageDto(it.role, it.content) },
-                temperature = 0.2,
-            ),
-        )
-        when (val raw = request(config, endpoint, method = "POST", body = payload)) {
-            is RawResult.Failure -> AiCompletionResult.Failure(raw.kind)
-            is RawResult.Success -> {
-                val dto = runCatching { json.decodeFromString<ChatResponseDto>(raw.body) }.getOrNull()
-                    ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
-                val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
-                if (content.isBlank()) AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
-                else AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
+        var includeReasoning = true
+        while (true) {
+            val payload = json.encodeToString(
+                ChatRequest(
+                    model = config.model,
+                    messages = messages.map { ChatMessageDto(it.role, it.content) },
+                    temperature = 0.2,
+                    reasoningEffort = if (includeReasoning) DEFAULT_REASONING_EFFORT else null,
+                ),
+            )
+            when (val raw = request(config, endpoint, method = "POST", body = payload)) {
+                is RawResult.Failure -> {
+                    if (includeReasoning && raw.reasoningRejected) {
+                        includeReasoning = false
+                        continue
+                    }
+                    return@withContext AiCompletionResult.Failure(raw.kind)
+                }
+                is RawResult.Success -> {
+                    val dto = runCatching { json.decodeFromString<ChatResponseDto>(raw.body) }.getOrNull()
+                        ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                    return@withContext if (content.isBlank()) {
+                        AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    } else {
+                        AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
+                    }
+                }
             }
         }
+        AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
     }
 
     override fun stream(
@@ -77,40 +92,13 @@ class OpenAiCompatibleProvider(
             emit(AiStreamEvent.Failure(AiProvider.ErrorKind.CONFIG))
             return@flow
         }
-        val payload = json.encodeToString(
-            ChatRequest(
-                model = config.model,
-                messages = messages.map { ChatMessageDto(it.role, it.content) },
-                temperature = 0.2,
-                stream = true,
-            ),
-        )
-        var connection: HttpURLConnection? = null
+        val opened = openStreamConnection(config, endpoint, messages)
+        if (opened is StreamConnectionResult.Failure) {
+            emit(AiStreamEvent.Failure(opened.kind))
+            return@flow
+        }
+        val connection = (opened as StreamConnectionResult.Ready).connection
         try {
-            currentCoroutineContext().ensureActive()
-            connection = endpoint.openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.connectTimeout = connectTimeoutMs
-            connection.readTimeout = readTimeoutMs
-            connection.instanceFollowRedirects = false
-            connection.setRequestProperty("Accept", "text/event-stream")
-            connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
-            connection.setRequestProperty("User-Agent", "LossWeight-Android")
-            config.sessionId?.takeIf(String::isNotBlank)?.let { sessionId ->
-                connection.setRequestProperty("x-opencode-session", sessionId)
-            }
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            currentCoroutineContext().ensureActive()
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                val errorBody = runCatching {
-                    connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { reader -> readLimited(reader, MAX_ERROR_CHARS) }
-                }.getOrNull()
-                emit(AiStreamEvent.Failure(errorKind(code, errorBody)))
-                return@flow
-            }
             val contentType = connection.contentType.orEmpty()
             connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                 if (contentType.contains("text/event-stream", ignoreCase = true)) {
@@ -161,9 +149,72 @@ class OpenAiCompatibleProvider(
         } catch (e: Exception) {
             emit(AiStreamEvent.Failure(AiProvider.ErrorKind.NETWORK))
         } finally {
-            connection?.disconnect()
+            connection.disconnect()
         }
     }.flowOn(Dispatchers.IO)
+
+    private sealed interface StreamConnectionResult {
+        data class Ready(val connection: HttpURLConnection) : StreamConnectionResult
+        data class Failure(val kind: AiProvider.ErrorKind) : StreamConnectionResult
+    }
+
+    private suspend fun openStreamConnection(
+        config: AiProviderConfig,
+        endpoint: URL,
+        messages: List<AiChatMessage>,
+    ): StreamConnectionResult {
+        var includeReasoning = true
+        while (true) {
+            var connection: HttpURLConnection? = null
+            try {
+                currentCoroutineContext().ensureActive()
+                val payload = json.encodeToString(
+                    ChatRequest(
+                        model = config.model,
+                        messages = messages.map { ChatMessageDto(it.role, it.content) },
+                        temperature = 0.2,
+                        stream = true,
+                        reasoningEffort = if (includeReasoning) DEFAULT_REASONING_EFFORT else null,
+                    ),
+                )
+                connection = endpoint.openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"
+                connection.connectTimeout = connectTimeoutMs
+                connection.readTimeout = readTimeoutMs
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("Accept", "text/event-stream")
+                connection.setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+                connection.setRequestProperty("User-Agent", "LossWeight-Android")
+                config.sessionId?.takeIf(String::isNotBlank)?.let { sessionId ->
+                    connection.setRequestProperty("x-opencode-session", sessionId)
+                }
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                currentCoroutineContext().ensureActive()
+                val code = connection.responseCode
+                if (code !in 200..299) {
+                    val errorBody = runCatching {
+                        connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { reader -> readLimited(reader, MAX_ERROR_CHARS) }
+                    }.getOrNull()
+                    connection.disconnect()
+                    connection = null
+                    if (includeReasoning && isReasoningRejected(code, errorBody)) {
+                        includeReasoning = false
+                        continue
+                    }
+                    return StreamConnectionResult.Failure(errorKind(code, errorBody))
+                }
+                return StreamConnectionResult.Ready(connection)
+            } catch (e: CancellationException) {
+                connection?.disconnect()
+                throw e
+            } catch (_: Exception) {
+                connection?.disconnect()
+                return StreamConnectionResult.Failure(AiProvider.ErrorKind.NETWORK)
+            }
+        }
+    }
 
     override suspend fun test(config: AiProviderConfig): AiConnectionTestResult =
         when (
@@ -178,7 +229,10 @@ class OpenAiCompatibleProvider(
 
     private sealed interface RawResult {
         data class Success(val body: String) : RawResult
-        data class Failure(val kind: AiProvider.ErrorKind) : RawResult
+        data class Failure(
+            val kind: AiProvider.ErrorKind,
+            val reasoningRejected: Boolean = false,
+        ) : RawResult
     }
 
     private suspend fun request(
@@ -213,7 +267,10 @@ class OpenAiCompatibleProvider(
                 val errorBody = runCatching {
                     connection.errorStream?.bufferedReader(Charsets.UTF_8)?.use { reader -> readLimited(reader, MAX_ERROR_CHARS) }
                 }.getOrNull()
-                return RawResult.Failure(errorKind(code, errorBody))
+                return RawResult.Failure(
+                    kind = errorKind(code, errorBody),
+                    reasoningRejected = isReasoningRejected(code, errorBody),
+                )
             }
             val stream = connection.inputStream
             val text = stream.bufferedReader(Charsets.UTF_8).use { reader ->
@@ -236,6 +293,17 @@ class OpenAiCompatibleProvider(
         code == 429 -> AiProvider.ErrorKind.RATE_LIMIT
         code in 500..599 -> AiProvider.ErrorKind.SERVER
         else -> AiProvider.ErrorKind.INVALID_RESPONSE
+    }
+
+    private fun isReasoningRejected(code: Int, errorBody: String?): Boolean {
+        if (code != 400 && code != 422) return false
+        if (errorBody.isNullOrBlank()) return true
+        val normalized = errorBody.lowercase()
+        return "reasoning_effort" in normalized ||
+            "reasoning effort" in normalized ||
+            ("reasoning" in normalized && ("unsupported" in normalized || "unknown" in normalized)) ||
+            "unsupported parameter" in normalized ||
+            "unknown field" in normalized
     }
 
     private fun readLimited(reader: java.io.Reader, limit: Int): String? {
@@ -267,6 +335,7 @@ class OpenAiCompatibleProvider(
         val messages: List<ChatMessageDto>,
         val temperature: Double,
         val stream: Boolean? = null,
+        @SerialName("reasoning_effort") val reasoningEffort: String? = null,
     )
     @Serializable private data class ChatResponseDto(
         val model: String? = null,
@@ -284,5 +353,6 @@ class OpenAiCompatibleProvider(
     private companion object {
         const val MAX_RESPONSE_CHARS = 1_000_000
         const val MAX_ERROR_CHARS = 8_192
+        const val DEFAULT_REASONING_EFFORT = "low"
     }
 }
