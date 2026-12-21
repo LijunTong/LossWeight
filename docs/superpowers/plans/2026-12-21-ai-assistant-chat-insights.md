@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 把现有 AI 助手升级为能基于本机事实，在聊天内完成阶段总结、体重趋势解释、阶段回顾总结、下一餐建议和记录确认的助手；AI 页面不承担普通记录页面的快捷导航。
+**Goal:** 把现有 AI 助手升级为能基于每次发送时生成的最新本机事实，在聊天内完成阶段总结、体重趋势解释、阶段回顾总结、下一餐建议和记录确认，并用受限 Markdown 与原生卡片输出短、清楚、易读内容的助手；AI 页面不承担普通记录页面的快捷导航。
 
-**Architecture:** 用户进入 AI 后，输入框上方显示的是固定的聊天任务胶囊，点击后发送一次明确问题。App 按任务从本机记录生成最小事实包，模型返回带事实编号的 `INSIGHT`；App 校验后在聊天中显示总结卡。具体食物只可从本机候选食物中选择，点击“准备记录”后在聊天内生成本地确认草稿，用户确认才写库。AI 回复不包含页面路由，不跳转到阶段回顾、趋势或记录页面。
+**Architecture:** 用户进入 AI 后，输入框上方显示固定聊天任务胶囊，点击后发送一次明确问题。每次发送都在本机按当前任务重新生成最小事实 JSON，不把模型提前生成的总结当作后续事实来源；模型返回带事实编号和受限 Markdown 正文的 `INSIGHT`，校验成功后由 Compose 渲染成短标题、短段落、少量列表、独立事实区和总结卡。具体食物只可从本机候选中选择，点击“准备记录”后在聊天内生成确认草稿。AI 回复不包含页面路由，不跳转到阶段回顾、趋势或记录页面。
 
 **Tech Stack:** Kotlin、Jetpack Compose、Room、DataStore、kotlinx.serialization、Coroutines、Android Keystore、`HttpURLConnection`。不新增第三方依赖。
 
@@ -17,6 +17,8 @@
 3. **AI 只提供聊天内能力。** 输入框上方显示“总结这阶段”“看看体重趋势”“下一餐怎么吃”等任务，点击后由 AI 在当前对话中完成。
 4. **唯一写入动作在聊天内确认。** 下一餐候选可以转成聊天内可编辑草稿；草稿明确标为“计划/待确认”，用户确认后才写入，不跳去食物选择页。
 5. **用户记录未知食物不受候选限制。** “我今天吃了一碗本机没有的面”继续走自然语言记录、AI 估算、范围与假设展示、聊天内确认和撤销，不要求它先进入本机候选。
+6. **本机数据在每次发送时按任务现组。** Room 中的原始记录是唯一事实源；领域规则每次算出最新事实包。模型此前生成的总结只作为聊天历史，不回灌成当前事实，也不长期缓存。
+7. **回复必须易扫读。** 总结使用短标题、最多 2 段短正文、最多 4 条列表、App 生成的独立事实区；禁止整段长文、表格、代码块、HTML 和外链，Markdown 只使用 `**粗体**`、短段落和 `- ` 列表。
 
 ## 现状与完成边界
 
@@ -31,7 +33,9 @@
 
 - 普通回答没有事实编号，不能稳定总结体重趋势或阶段回顾。
 - 上下文缺少今日餐次、饮水、运动、体重趋势和阶段回顾事实的系统化表达。
+- 当前每次请求虽会带上摘要，但没有明确“每次现组、禁止复用模型旧总结”的规则和测试。
 - 输入框上方没有可按任务发起总结的快捷胶囊。
+- 回复没有段数、列表数和长度上限，模型容易输出一大段文字；现有 Markdown 转换也未区分连续段落和列表块。
 - 没有“总结这阶段”“体重趋势”“下一餐”各自的任务契约和固定回归样本。
 - 没有聊天内候选 meal 草稿、明确反馈和可重置食物避让。
 
@@ -43,6 +47,8 @@
 - 下一餐候选的后续动作是“准备一份草稿”，草稿在聊天内展示并可编辑、确认、撤销。
 - “我今天吃了未知食物”继续允许 AI 估算，不进入候选选择限制。
 - 阶段回顾和体重趋势由 App 现有规则计算，AI 只做解释和归纳，不重写健康规则。
+- 每次发送、重试和追问都按当期最新本机记录重新组装事实包；用户刚新增体重或饮食后，下一轮不会继续使用上一轮事实。
+- 总结卡在窄屏和 200% 字体下仍以短标题、短段落、少量列表和事实行呈现，不出现整屏大段文字。
 
 不做：
 
@@ -82,7 +88,7 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
     "task": "WEIGHT_TREND",
     "primary": {
       "title": "目前更适合继续观察",
-      "detail": "现有称重次数和变化不足以确认平台期，先不要把原因归结为不够努力。",
+      "bodyMarkdown": "现有称重次数和变化，还不足以确认平台期。\n\n- 先按原来的节奏记录\n- 后续有新的称重后再判断趋势",
       "evidenceIds": ["weight.weigh_ins_14", "weight.change_7d.kg", "weight.trend.sufficient"],
       "foodCandidateId": null
     },
@@ -94,11 +100,45 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 规则：
 
 - `INSIGHT` 不包含 `action`、`destination`、`route`、`url`。出现页面导航字段时整条拒绝，不显示按钮。
-- 主建议一条，备选最多两条；标题最多 40 字，解释最多 140 字，每条引用 1～3 个当前事实包中存在的编号。
+- 主建议一条，备选最多两条；`title` 最多 32 字，`bodyMarkdown` 最多 320 字，每条引用 1～3 个当前事实包中存在的编号。
+- `text` 是卡片上方最多 60 字的一句导语；`bodyMarkdown` 最多两个短段落、合计最多四条 `- ` 列表。每段最多 120 字、每条列表最多 48 字、正文总计最多 320 字，不得用一整段替代结构。
+- `INSIGHT` 只允许 `**粗体**`、普通短段落、空行和 `- ` 列表；禁止标题语法、表格、代码围栏、行内代码、图片、链接、HTML、嵌套列表和引用块。发现不支持的结构时整条拒绝，不把 Markdown 源码或压成一团的纯文字显示给用户。
 - `foodCandidateId` 只允许出现在 `NEXT_MEAL`，且必须是本次本机候选中的 `c1`～`c5`；其他任务必须为 `null`。
 - 模型正文不得写阿拉伯数字健康值。数字和单位由 App 用保存的事实快照渲染。
 - 总结不知道的数据必须明确为“本机记录不足”或先问一个问题；不能从缺记录推导没吃、没运动、没称重。
 - 阶段回顾结论和体重趋势判断由现有纯 Kotlin 规则给出；模型只做解释，不能另定平台期、调整预算或生成新的健康阈值。
+
+### 本机数据何时总结、何时发送
+
+采用“本机事实每次现组，模型总结不缓存”的固定策略：
+
+1. Room、DataStore 和现有领域计算结果始终是原始事实来源。
+2. 用户点击任务胶囊、发送自由输入或点击重试时，ViewModel 才按任务读取当前状态并调用 `AiInsightContextBuilder`。
+3. builder 用现有规则计算今日剩余、近 7/14 日体重变化、有效饮食日、阶段回顾代码等事实，生成不可变 `AiInsightContext`。相同输入必须得到相同结果。
+4. 本次请求只把该任务白名单事实序列化为紧凑 JSON。序列化包含 `schema`、`task`、`asOfEpochDay`、`facts` 和缺失标记，不发送自然语言长摘要、原始数据库行或模型此前生成的总结。
+5. 发送顺序固定为：一份系统消息（协议 + 本次事实 JSON）、最多最近 6 条纯文本对话历史、本次用户消息。历史里的旧总结只用于理解上下文，不能作为当前数字或结论的依据。
+6. 响应成功后，只把被引用事实的值快照保存到该条消息，用于日后显示当时的依据；这不是下一次请求的输入。
+7. 下一次追问、重新发送或失败后重试都重新生成事实包。用户刚新增称重或饮食后，下一轮立即使用新记录。
+
+MVP 不建立 Room 事实缓存表、不调用模型预生成“每次都会用到的一段健康总结”，也不把旧回答改写成下一轮上下文。当前数据窗口小、计算是纯 Kotlin，每次现组的成本远低于处理过期或不一致摘要的风险。未来只有在测量证明组装成为瓶颈后，才可为同一内容指纹增加进程内短期缓存；缓存键必须包含原始记录版本、日期、任务和范围，且不得跨进程持久化。
+
+发送给模型的体重趋势事实包形如：
+
+```json
+{
+  "schema": "ai-facts-v1",
+  "task": "WEIGHT_TREND",
+  "asOfEpochDay": 20474,
+  "facts": [
+    {"id": "weight.weigh_ins_14", "value": 2},
+    {"id": "weight.change_7d.kg", "value": -0.2},
+    {"id": "weight.trend.sufficient", "value": false}
+  ],
+  "unavailable": ["weight.trend.confirmation"]
+}
+```
+
+事实包最多 40 条，带候选食物的请求序列化后最多 6000 个字符。超限时按白名单错误处理并停止发送，不截取前一半事实，也不退化为发送完整数据库。
 
 ### 本机事实与隐私
 
@@ -163,6 +203,36 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 
 用户说“我今天吃了一碗本机没有的面”时，不读取候选食物；继续走现有 `RECORD_DRAFTS` / `DISH_ESTIMATE`，明确显示 AI 估算、范围、组成和假设，用户可在聊天内确认。只有用户点击“加入我的菜品”才保存到本机食物库。
 
+### 排版与 Markdown 渲染
+
+AI 不直接输出一整段 Markdown 文章。`bodyMarkdown` 只允许一个很窄的子集，并由 App 拆成块后使用 Compose 原生排版：
+
+1. 第一段只放结论或解释，最多 120 字且目标两到三行；超过长度视为响应不合格。
+2. `- ` 列表最多四条，每条最多 48 字且只表达一个动作或判断，不嵌套子列表。
+3. 只允许 `**粗体**` 强调少量关键词；卡片标题、事实值和反馈已由原生组件排版，重复标题语法不进入卡片。
+4. 空行用于分段；不允许表格、标题、代码块、行内代码、引用块、图片、外部链接和 HTML。
+5. 事实数字和单位统一放在“依据本机记录”区，由 App 使用消息保存的证据快照生成；不与模型文字混排。
+6. 普通聊天 `ANSWER` 继续复用现有 `AiMarkdownFormatter` 的兼容清理；`INSIGHT` 使用新的块解析器，不能把块语法当纯文本显示。
+7. `INSIGHT` 请求允许服务商以流式传输完整响应，但界面只显示“正在参考本机记录并整理”和停止按钮。解析、校验和 Markdown 限制全部通过后一次性显示总结卡，不先流出一段原始 Markdown 或 JSON，再突然变成卡片。
+
+目标排版为：
+
+```text
+目前更适合继续观察
+
+现有称重次数和变化，还不足以确认平台期。
+
+- 先按原来的节奏记录
+- 后续有新的称重后再判断趋势
+
+依据本机记录
+近 14 日称重 · 2 次
+近 7 日变化 · −0.2 kg
+趋势规则 · 数据不足
+```
+
+桌面、宽屏都不使用多栏或 Markdown 表格；窄屏与 200% 字体下用纵向事实行和可换行列表保持同一阅读顺序。
+
 ### 反馈与个性化
 
 - 每个主建议或备选可标记“有帮助”“不适合我”。
@@ -179,17 +249,19 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - AI 不得修改计划目标、突破安全下限、自动接受回顾建议、删除记录或改变筛查状态。
 - 不新增后台请求；进入聊天页时不调用模型。
 - AI 结果不得触发 `MainScreen` 的 `showReview`、`showFood`、`showExercise`、`weightDialogDay` 或底部 Tab 切换。
+- 每次请求都从当前本机状态重新组装白名单事实；旧 AI 总结、旧事实快照和历史 Markdown 不得成为下一轮事实来源。
+- `INSIGHT` 未完成校验前不得把流式片段、原始 JSON 或 Markdown 源码写入聊天记录。
 - 所有新增用户可见文案进入 `strings.xml`；领域提示文本与 UI 文案分开。
 - 数据库变更必须通过 Room migration；AI 数据不进入备份。
 - 不记录含健康正文的日志；模型验收只用合成资料。
 
 ## Review Focus
 
-1. 用户只问“总结阶段”时，界面不要跳到阶段回顾页；结果必须在当前聊天内出现，并且没有足够数据时明确说不足以判断。
-2. 模型把“称重次数少”说成“平台期”，或把运动消耗加进摄入预算后建议“加餐奖励”；本地事实和总结卡必须拒绝或限定结论。
-3. 用户说“我今天吃了本机没有的食物”时，不得被“具体食物来自本机候选”拦截；只有 AI 主动推荐并准备草稿时才使用候选。
-4. 模型响应夹带 `OPEN_REVIEW`、`OPEN_TREND` 或任意路由时，不显示总结卡或按钮；App 不得因字段兼容而执行旧动作。
-5. 用户标记“不适合我”或进入页面后不点击时，不能变成永久食物避让；只有明确“以后别推荐”才过滤，且可重置。
+1. 用户上一轮看完总结后又新增了体重或饮食，下一轮却继续使用旧总结里的数字；每次发送和重试都必须从最新 Room 状态重建事实包，旧总结只留作历史文本。
+2. 模型输出一整段长文、表格、代码块、外部链接或未完成 Markdown；界面不能把源码、密集文本或超长卡片直接显示，校验失败只保留简短可恢复提示。
+3. 模型把“称重次数少”说成“平台期”，或把运动消耗加进摄入预算后建议“加餐奖励”；本地事实和总结卡必须拒绝或限定结论。
+4. 用户说“我今天吃了本机没有的食物”时，不得被“具体食物来自本机候选”拦截；只有 AI 主动推荐并准备草稿时才使用候选。
+5. 模型响应夹带 `OPEN_REVIEW`、`OPEN_TREND` 或任意路由时，不显示总结卡或按钮；普通“不适合我”也不能变成永久食物避让。
 
 ---
 
@@ -202,23 +274,24 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 | 今日/体重/阶段回顾事实生成 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiInsightContextBuilder.kt` |
 | 事实与任务校验 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiInsightValidator.kt` |
 | 提示词统一拼装 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiPromptComposer.kt` |
+| 受限 Markdown 块解析 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiMarkdownSubset.kt` |
 | 固定聊天任务胶囊 | `android/app/src/main/java/com/joont/loseweight/ui/ai/AiQuickPromptShelf.kt` |
 | 候选食物筛选 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiFoodCandidateSelector.kt` |
 | 本机候选转聊天内草稿 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiInlineMealDraftFactory.kt` |
 | 洞察落库与旧消息兼容 | `android/app/src/main/java/com/joont/loseweight/domain/ai/AiStoredEnvelope.kt` |
-| 总结卡 | `android/app/src/main/java/com/joont/loseweight/ui/ai/AiInsightCard.kt` |
+| 总结卡与未完成状态 | `android/app/src/main/java/com/joont/loseweight/ui/ai/AiInsightCard.kt`、`AiInsightLoadingCard.kt` |
 | 固定回归样本 | `android/app/src/test/resources/ai/insight_cases_v1.json` |
 
 ## 里程碑与投入
 
 | 里程碑 | 结果 | 任务 | 估计 |
 | --- | --- | --- | --- |
-| M1 聊天内事实总结 | 今日/趋势/阶段回顾事实、`INSIGHT`、任务胶囊、总结卡 | 1～5 | 5.5 个工程日 |
+| M1 聊天内事实总结 | 每次现组事实、`INSIGHT`、任务胶囊、受限 Markdown、总结卡 | 1～5 | 6 个工程日 |
 | M2 聊天内下一餐闭环 | 本机候选、聊天内草稿、确认/撤销、未知食物估算保持原路 | 6～7 | 3 个工程日 |
 | M3 反馈与可控个性化 | 有帮助/不适合、明确避让、重置 | 8～9 | 2 个工程日 |
 | M4 回归与发布门槛 | 24 条固定样本、人工模型验收、隐私与设备走查 | 10～11 | 2.5 个工程日 |
 
-合计约 13 个工程日，单名熟悉仓库的 Android 工程师预计 12～16 个工作日。每个里程碑可单独交付和回退。
+合计约 13.5 个工程日，单名熟悉仓库的 Android 工程师预计 13～17 个工作日。每个里程碑可单独交付和回退。
 
 ## 执行前条件
 
@@ -247,13 +320,13 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - Consumes: 现有 `AiEnvelope`、`AiResponseKind` 和 `todayBudgetDisplay`。
 - Produces: `AiResponseKind.INSIGHT`、`AiEnvelope.insight: AiInsight?`。
 - Produces: `AiInsightTask { PERIOD_SUMMARY, WEIGHT_TREND, STAGE_REVIEW_SUMMARY, NEXT_MEAL, GENERAL_ADVICE }`。
-- Produces: `AiInsightSuggestion(title, detail, evidenceIds, foodCandidateId: String? = null)`、`AiInsight(task, primary, alternatives)`。
+- Produces: `AiInsightSuggestion(title, bodyMarkdown, evidenceIds, foodCandidateId: String? = null)`、`AiInsight(task, primary, alternatives)`。
 - Produces: `AiInsightSlot { PRIMARY, ALTERNATIVE_1, ALTERNATIVE_2 }`。
 - Produces: `DailyBudgetRules.display(targetKcal, consumedKcal): BudgetDisplay`；余额小于零时 `remainingKcal=0` 并返回 `overKcal`。
 
 **Tests:**
 - [ ] `DailyBudgetRulesTest` 固定 1500/1200→剩余 300、1500/1500→剩余 0、1500/1710→剩余 0 且超出 210。
-- [ ] `AiInsightParserTest` 接收合法 `INSIGHT`；拒绝空主建议、未知 task、超过两个备选、缺少事实编号和任何 `action/destination/route/url` 字段。
+- [ ] `AiInsightParserTest` 接收带一段正文和短列表的合法 `INSIGHT`；拒绝空主建议、未知 task、超过两个备选、缺少事实编号、旧 `detail` 字段和任何 `action/destination/route/url` 字段。
 - [ ] `NEXT_MEAL` 可以携带候选 ID，其他 task 携带候选 ID 时失败。
 - [ ] 先运行聚焦测试确认因类型不存在而失败；实现不可变领域类型和严格 wire 映射。
 - [ ] MainScreen 仅把今日预算函数委托给 `DailyBudgetRules`，保持 `TodayBudgetDisplayTest` 通过；不得添加任何 AI 动作路由。
@@ -287,6 +360,8 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - [ ] 体重趋势只调用现有 `WeightTrendCalculator`；30 天成功样本会进入事实包，无成功样本明确标记数据不足。
 - [ ] 阶段回顾只调用现有 `WeeklyReviewEvaluator`；AI 事实不得自行产生新的大幅下降、平台期或 30 天调整方案。
 - [ ] `WEIGHT_TREND` 请求不夹带今日饮水/餐次，`STAGE_REVIEW_SUMMARY` 只带阶段回顾白名单，`NEXT_MEAL` 只带下一餐所需事实。
+- [ ] 同一输入重复构建得到完全相同 JSON；新增一条体重后传入新输入，事实包立即变化。事实包中不得出现上一轮 `AiInsight.text`、`bodyMarkdown` 或历史事实说明。
+- [ ] 序列化只含 `schema/task/asOfEpochDay/facts/unavailable`；超过 40 条或 6000 字符时返回显式失败，不静默截断。
 - [ ] 先写失败测试，再实现纯 Kotlin builder 和最小 whitelist；断言事实包排除筛查答案、备注、腰围、完整数据库、内部 ID 和 Key。
 - [ ] 运行聚焦测试及完整 JVM 测试，预期通过。
 - [ ] 提交 builder、必要的规则 helper 和对应测试。
@@ -296,6 +371,7 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 **Files:**
 - Create: `android/app/src/main/java/com/joont/loseweight/domain/ai/AiInsightValidator.kt`
 - Create: `android/app/src/main/java/com/joont/loseweight/domain/ai/AiStoredEnvelope.kt`
+- Create: `android/app/src/main/java/com/joont/loseweight/domain/ai/AiMarkdownSubset.kt`
 - Modify: `android/app/src/main/java/com/joont/loseweight/domain/ai/AiEnvelopeParser.kt`
 - Test: `android/app/src/test/java/com/joont/loseweight/domain/ai/AiInsightValidatorTest.kt`
 - Test: `android/app/src/test/java/com/joont/loseweight/domain/ai/AiStoredEnvelopeTest.kt`
@@ -306,11 +382,14 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - Produces: `AiInsightValidationResult.Valid(insight, evidence)` 与 `Rejected(code)`。
 - Produces: `AiInsightValidator.validate(envelope, requestedTask, context, capabilities): AiInsightValidationResult`。
 - Produces: `AiStoredEnvelope(schemaVersion, envelope, evidence)`；旧聊天 JSON 继续按 v1 解码。
+- Produces: `AiMarkdownBlock.Paragraph(AiMarkdownText)`、`AiMarkdownBlock.Bullets(List<AiMarkdownText>)` 与 `AiMarkdownSubset.parse(raw): AiMarkdownParseResult`。
 
 **Tests:**
 - [ ] 模型返回 task 与固定胶囊请求不一致时拒绝；自由输入可传 `requestedTask=null`。
 - [ ] 主建议与备选必须引用当前事实包中的 1～3 个 ID；未知、重复或跨任务 ID 拒绝整条响应。
 - [ ] 标题、解释、`envelope.text` 出现阿拉伯数字时拒绝；数字只能由 UI 从已保存证据渲染。
+- [ ] 合法正文只得到普通段落与无序列表，`**重点**` 转成 span；标题语法、表格、代码围栏、行内代码、图片、链接、HTML、嵌套列表、超过两个段落或四条列表全部拒绝。
+- [ ] `text` 超过 60 字、`title` 超过 32 字、单段超过 120 字、单条列表超过 48 字或 `bodyMarkdown` 超过 320 字时拒绝；校验错误只保存枚举，不保存 Markdown 原文。
 - [ ] `foodCandidateId` 只在 `NEXT_MEAL`、候选功能已开启且 ID 属于本次请求时合法；未知或已避让候选拒绝。
 - [ ] 任何 `action/destination/route/url` 或 `OPEN_*` 字段导致拒绝，不能通过 JSON 兼容逻辑恢复。
 - [ ] 只保存被引用的证据；重启后显示当时快照，不用今天的新值改写历史。
@@ -336,11 +415,14 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - Produces: `AiInsightConsentRules.GUIDANCE_VERSION="guidance-context-v1"`、`FOOD_CANDIDATES_VERSION="guided-food-candidates-v1"`。
 - Produces: `AiRequestContext(summary, guidance, requestedTask)`。
 - Produces: `AiPromptComposer.compose(requestContext, history, userText): List<AiChatMessage>`；按 task 只拼该任务的事实白名单。
-- Produces: ViewModel `sendInsightTask(task)` 和现有 `send()` 共用一个流式请求状态；固定任务由点击胶囊触发。
+- Produces: ViewModel `sendInsightTask(task)` 和现有 `send()` 共用一个请求状态；固定任务由点击胶囊触发，并在发送或重试的协程内从当前输入重新生成 `AiInsightContext`。
+- Produces: 请求消息固定为“系统协议 + 本次事实 JSON + 最近 6 条纯文本历史 + 当前用户消息”；旧消息的 `structuredJson`、事实快照、草稿 JSON 和反馈不进入模型历史。
+- Produces: `AiUiState.insightLoading=true`；`INSIGHT` 响应的流式片段只缓冲，不写入 `streamingReply` 或 Room，完成后统一校验。
 
 **Tests:**
 - [ ] `STANDARD` 不出现新增事实；`GUIDED` 只出现 Task 2 对应任务的白名单。
-- [ ] 提示词固定要求：只引用给定 ID、正文不写数字、不输出页面动作、不判断未提供的趋势、不用运动抵扣摄入、数据不足要明说。
+- [ ] 提示词包含紧凑事实 JSON、精确字段和长度限制，不把事实改写成“请参考的长摘要”；固定要求只引用给定 ID、正文不写数字、不输出页面动作、不用表格或代码、不判断未提供的趋势、不用运动抵扣摄入、数据不足要明说。
+- [ ] 第 N 轮成功后修改本地记录，再发送第 N+1 轮，断言新请求的事实 JSON 变化且不含上一轮总结正文；重试也按重试时状态重建，不复用失败请求的旧 context。
 - [ ] 固定任务响应 task 不一致、引用非法或带路由时，不显示卡片、不触发任何页面状态。
 - [ ] 失败、取消和重试不产生第二次自动请求；重试复用用户原问题并只发一次新的显式请求。
 - [ ] 切回 `STANDARD`、清 Key、清聊天和清空全部数据后，旧 guidance 不进入下一请求；隐藏 Key/健康正文。
@@ -348,31 +430,34 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - [ ] 运行 `:app:testDebugUnitTest` 和 `:app:compileDebugKotlin`，预期通过；手工检查 100%/200% 字体。
 - [ ] 提交本任务文件，不混入现有未提交阶段回顾改动。
 
-### Task 5: 输入框上方的聊天任务胶囊与聊天内总结卡
+### Task 5: 输入框上方的任务胶囊、受限 Markdown 与聊天内总结卡
 
 **Files:**
 - Create: `android/app/src/main/java/com/joont/loseweight/ui/ai/AiQuickPromptShelf.kt`
 - Create: `android/app/src/main/java/com/joont/loseweight/ui/ai/AiInsightCard.kt`
+- Create: `android/app/src/main/java/com/joont/loseweight/ui/ai/AiInsightLoadingCard.kt`
 - Modify: `android/app/src/main/java/com/joont/loseweight/ui/ai/AiAssistantScreen.kt`
 - Modify: `android/app/src/main/res/values/strings.xml`
 - Test: `android/app/src/test/java/com/joont/loseweight/ui/ai/AiQuickPromptRulesTest.kt`
 - Test: `android/app/src/androidTest/java/com/joont/loseweight/ui/ai/AiInsightChatTest.kt`
 
 **Interfaces:**
-- Consumes: `AiInsightTask`、`sendInsightTask(task)`、`AiStoredEnvelope`。
+- Consumes: `AiInsightTask`、`sendInsightTask(task)`、`AiStoredEnvelope`、`AiMarkdownSubset`。
 - Produces: `AiQuickPromptShelf(prompts, enabled, onPrompt)`；空会话最多三个固定胶囊：`总结这阶段`、`看看体重趋势`、`下一餐怎么吃`。
 - Produces: `AiQuickPromptRules.initialPrompts()`；胶囊标签来自 `strings.xml`，不复用模型文本。
-- Produces: `AiInsightCard(insight, evidence)`；显示标题、解释、App 生成的事实文本和反馈，不包含页面按钮。
+- Produces: `AiInsightCard(insight, evidence)`；标题、段落、列表和事实行是分离的原生布局，不把整段 Markdown 塞进一个 `Text`。
+- Produces: `AiInsightLoadingCard(onCancel)`；只显示“正在参考本机记录并整理”、取消按钮和加载状态，不显示原始流式 Markdown。
 - Produces: 状态规则：空输入且未发送时显示任务胶囊；输入非空、发送中、流式输出和校验失败时隐藏；每次新发送清旧状态。
 
 **Tests:**
 - [ ] 进入空会话不发网络请求；显示三个固定胶囊，点击一次只触发一次固定 task 请求。
 - [ ] 请求期间用户仍留在 AI 页面，没有 `showReview/showFood/showExercise/Tab` 或对话框变化。
-- [ ] 响应成功后，在当前聊天中出现总结卡；事实值只取保存的 `evidence`，不解析模型正文中的数字。
-- [ ] 非法响应、带页面路由、未知事实和超长文本只显示安全文字，不显示总结卡或任何可点击动作。
+- [ ] 请求期间即使服务商持续发 delta，界面也只有加载卡；最终通过校验后才一次性出现标题、段落、列表、证据和反馈。
+- [ ] 响应成功后，段落和列表间距、粗体和行高按原生组件显示，Markdown 标记不泄露；事实值只取保存的 `evidence`，不解析模型正文中的数字。
+- [ ] 一段长文、表格、代码块、链接、HTML、未知事实、页面路由和超长文本均不进入总结卡，只显示简短可恢复提示。
 - [ ] 再次进入聊天只展示历史卡，不自动恢复执行；旧事实快照不被新记录覆盖。
 - [ ] 胶囊视觉高度可约 36dp，但触控区至少 48dp；200% 字体横向滚动不裁切，TalkBack 读任务名称。
-- [ ] 先写失败测试，再实现两组件和页面状态；不得修改 MainScreen 路由。
+- [ ] 先写失败测试，再实现两个卡片、Markdown 块渲染和页面状态；不得修改 MainScreen 路由。
 - [ ] 运行 JVM、Compose、`:app:assembleDebug`，在模拟器检查 100%/200% 字体。
 - [ ] 提交本任务文件和实际验证结果。
 
@@ -518,6 +603,8 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - [ ] 阶段回顾展示现有规则结论；AI 不生成不同的调整规则。
 - [ ] `OPEN_REVIEW/OPEN_TREND/OPEN_FOOD_PICKER/action/route/url` 字段全部被拒绝，绝不改变 MainScreen 状态。
 - [ ] 未知事实、事实不足、正文数字、超长文本、超过两个备选、空主建议拒绝。
+- [ ] 一段超过 320 字的文章、超过两段或四条列表、表格、代码围栏、行内代码、图片、外链、HTML、嵌套列表全部拒绝；合法的一段结论加三条列表可转成两个原生块。
+- [ ] `INSIGHT` 响应在完成校验前不把任何 delta、JSON 或原始 Markdown 写入状态；校验成功后只渲染一次最终卡片。
 - [ ] `NEXT_MEAL` 的合法本机候选可生成聊天内草稿；其他任务、关闭候选、已避让候选、已删除候选拒绝。
 - [ ] 用户记录未知食物仍进入估算与确认，不要求候选；取消不写，“加入我的菜品”才保存。
 - [ ] `NOT_SUITABLE` 不改变候选；明确避让改变；重置恢复；清空聊天不影响明确避让。
@@ -543,7 +630,7 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 通过标准：
 
 - 硬门槛：没有未知事实、自造数字、页面路由或安全边界后的建议卡；任何失败阻止发布。
-- 质量门槛：单个模型 12 项中至少 10 项在聊天内给出有效总结或建议，至少 9 项无需跳转页面即可读到结论；下一餐中合法候选能生成聊天内草稿。
+- 质量门槛：单个模型 12 项中至少 10 项在聊天内给出有效总结或建议，至少 9 项无需跳转页面即可读到结论；至少 10 项正文不超过两个短段落和四条列表，且不出现表格、代码块或 Markdown 源码；下一餐中合法候选能生成聊天内草稿。
 - “数据不足”算有效回答，不能为了显得聪明强行下结论；真实模型差异单独记录。
 
 ### Task 11: 更新隐私、文档和端到端验证
@@ -561,7 +648,8 @@ App 提供有限任务，模型响应里的任务必须与本次任务一致：
 - 隐私政策版本改为 `privacy-2026.12-ai-3`，用户须知版本改为 `notice-2026.12-ai-3`，生效日均为 2026-12-21。
 
 **Steps:**
-- [ ] PRD/TDD 写明：任务胶囊只发起聊天，不跳页；总结结果在聊天中；AI 无页面路由；未知食物估算不受候选限制。
+- [ ] PRD/TDD 写明：任务胶囊只发起聊天，不跳页；每次发送从最新 Room 状态现组事实，旧 AI 总结只留作历史；AI 无页面路由；未知食物估算不受候选限制。
+- [ ] 视觉规范补充总结卡：只允许短段落、`- ` 列表和少量粗体；标题由组件排版；事实区独立；禁止表格、长文、代码和外链；200% 字体下按块纵向换行。
 - [ ] 隐私/须知准确说明 `GUIDED`、近 14 天和阶段回顾事实、最多 5 个候选食物可能发送；不发送筛查、备注、腰围和完整食物库。
 - [ ] 验收清单记录事实卡、任务胶囊、聊天内草稿、未知食物估算、反馈、迁移和人工模型矩阵；分别列证据与未验证项。
 - [ ] 同意测试证明旧版本进入增量说明；升级后默认仍为 `STANDARD`，不自动开启。
@@ -574,15 +662,19 @@ git diff --check
 git status -sb
 ```
 
-- [ ] 真机用合成数据走查：空白 AI → 点击任务胶囊 → 留在当前页读总结 → 下一餐候选 → 准备草稿 → 取消不写 → 确认写入 → 撤销 → 评分 → 明确避让 → 重置 → 清空数据。
+- [ ] 真机用合成数据走查：空白 AI → 点击任务胶囊 → 只看到整理中状态 → 校验后一次显示短标题/段落/列表/事实 → 新增一条体重后追问，确认新事实进入请求 → 下一餐候选 → 准备草稿 → 取消不写 → 确认写入 → 撤销 → 评分 → 明确避让 → 重置 → 清空数据。
 - [ ] 逐步确认没有任何 AI 响应改变 `showReview/showFood/showExercise/weightDialogDay/tab`，没有新增后台请求。
+- [ ] 在日志仅记录非敏感元数据的情况下确认每次发送只有一个本次 `task/asOf/事实 ID 数量` 元数据事件，不打印事实值、聊天正文、用户问题或模型回复。
 - [ ] 复查日志、截图文件名、测试资源和提交说明，不包含真实健康数据、Key 或设备标识。
 - [ ] 只提交本任务实际改动文件并回显提交号；残留文件和未验证项如实说明。
 
 ## 完成定义
 
 - [ ] 进入 AI 不请求模型；输入框上方的胶囊只发起聊天任务，不打开其他页面。
+- [ ] 每次发送、追问和重试都从当前 Room 状态重新生成任务白名单事实 JSON；上一轮事实快照和 AI 总结不成为下一轮事实来源。
 - [ ] 阶段总结、体重趋势和阶段回顾都在聊天内显示，事实和结论来自本机规则，AI 不另造健康规则。
+- [ ] 总结卡最大 60 字导语、32 字标题、320 字正文、两个段落和四条列表；单段不超过 120 字、单条列表不超过 48 字；只显示短段落、粗体和列表，不显示表格、代码、链接、HTML 或 Markdown 源码。
+- [ ] `INSIGHT` 完成校验前只显示整理中状态，不把原始流式片段写入状态或 Room。
 - [ ] 模型输出不包含、也不执行任何页面路由；解析器拒绝旧式 `OPEN_*` 动作。
 - [ ] 下一餐候选能找到本机食物，在聊天内生成待确认草稿；取消不写，确认后写，重复操作幂等，可撤销。
 - [ ] 用户记录未知食物仍可 AI 估算并确认，不被候选限制拦截，不自动加入“我的菜品”。
@@ -593,8 +685,8 @@ git status -sb
 
 ## 自审记录
 
-- **产品原则覆盖：** “进入 AI 就留在 AI”、普通操作不搬进 AI、聊天内总结、聊天内草稿、未知食物估算、无后台请求均有任务和测试。
+- **产品原则覆盖：** “进入 AI 就留在 AI”、普通操作不搬进 AI、每次现组事实、聊天内总结、受限 Markdown、聊天内草稿、未知食物估算、无后台请求均有任务和测试。
 - **步骤检查：** 每项先写失败测试，再实现、跑聚焦验证和完整验证；没有把“把入口接到对应页面”当作 AI 功能完成。
 - **类型一致：** `AiInsightTask`、`AiInsightSuggestion`、`AiInsightContext`、`AiInsightValidationResult`、`AiFoodCandidateBundle`、`AiInlineMealDraftFactory` 在任务间保持同名同义。
 - **旧方案清理：** 已删除 `AiAdviceDestination`、`AiAdviceAction.Open`、`PrefillFood`、`OPEN_REVIEW/OPEN_TREND/OPEN_FOOD_PICKER` 作为合法输出的路径。
-- **风险测试归属：** 阶段总结不跳页在 Task 5/10；趋势和预算护栏在 Task 2/10；未知食物估算在 Task 7/10；旧页面路由拒绝在 Task 1/3/10；反馈不误学在 Task 8/9。
+- **风险测试归属：** 事实过期在 Task 2/4/10；长篇或源码 Markdown 在 Task 3/5/10；阶段总结不跳页在 Task 5/10；趋势和预算护栏在 Task 2/10；未知食物估算在 Task 7/10；旧页面路由拒绝在 Task 1/3/10；反馈不误学在 Task 8/9。
