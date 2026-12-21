@@ -177,7 +177,8 @@ fun MainScreen(
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(s.message, s.canUndoWater) {
+    LaunchedEffect(s.message, s.canUndoWater, meSub) {
+        if (meSub != null) return@LaunchedEffect
         val message = s.message ?: return@LaunchedEffect
         val canUndo = s.canUndoWater
         val result = infoSnackbar.showSnackbar(
@@ -2093,15 +2094,22 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
 @Composable
 private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBack: () -> Unit, onReview: () -> Unit) {
     BackHandler(onBack = onBack)
-    Surface(Modifier.fillMaxSize(), color = Bg) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = AppSpacing.DetailBottom),
-        ) {
-            DetailPageHeader(sub.title, onBack)
-            Spacer(Modifier.height(16.dp))
-            when (sub) {
-                MeSub.PLAN -> PlanDetailScreen(s, vm, onReview)
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(s.message) {
+        val message = s.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(message)
+        vm.clearMessage()
+    }
+    Box(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = Bg) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = AppSpacing.DetailBottom),
+            ) {
+                DetailPageHeader(sub.title, onBack)
+                Spacer(Modifier.height(16.dp))
+                when (sub) {
+                    MeSub.PLAN -> PlanDetailScreen(s, vm, onReview)
                 MeSub.DATA -> {
                     var clearAsk by remember { mutableStateOf(false) }
                     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -2233,6 +2241,18 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                     }
                 }
             }
+            }
+        }
+        SnackbarHost(
+            snackbar,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
+        ) { data ->
+            Snackbar(
+                data,
+                containerColor = BrandSurface,
+                contentColor = OnBrand,
+                shape = RoundedCornerShape(16.dp),
+            )
         }
     }
 }
@@ -2241,7 +2261,6 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
 private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: () -> Unit) {
     var confirmReset by remember { mutableStateOf(false) }
     var resetBusy by remember { mutableStateOf(false) }
-    var resetFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val plan = s.planFor()
     if (plan == null) {
         InfoCard("还没有进行中的计划", "先完成筛查并生成计划，或从「我的」重新开始。")
@@ -2436,15 +2455,6 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
                 enabled = !resetBusy,
             )
         }
-        resetFeedback?.let { (message, success) ->
-            Spacer(Modifier.height(8.dp))
-            Text(
-                message,
-                color = if (success) Success else Danger,
-                style = AppText.Caption,
-                fontWeight = FontWeight.Medium,
-            )
-        }
     }
 
     DetailActionFooter("阶段回顾", onReview)
@@ -2466,15 +2476,7 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
                     {
                         confirmReset = false
                         resetBusy = true
-                        resetFeedback = null
-                        vm.resetPlan { error ->
-                            resetBusy = false
-                            resetFeedback = if (error == null) {
-                                "计划已从今天重新计算，当前为第 1 周。" to true
-                            } else {
-                                error to false
-                            }
-                        }
+                        vm.resetPlan { resetBusy = false }
                     },
                     filled = true,
                 )
