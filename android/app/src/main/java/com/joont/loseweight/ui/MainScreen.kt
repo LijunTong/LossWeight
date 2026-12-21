@@ -2409,19 +2409,21 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
     }
 
     Spacer(Modifier.height(18.dp))
-    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Standard) {
         Text("重新开始计划", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             "将结束当前计划，按当前身体档案和最新体重从今天重新生成 12 周计划。历史饮食、体重和运动记录都会保留。",
             color = Muted,
             style = AppText.Caption,
         )
-        Spacer(Modifier.height(10.dp))
-        SecondaryButton("从今天重置计划", { confirmReset = true }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            CompactButton("从今天重置计划", { confirmReset = true }, compact = true)
+        }
     }
 
-    DetailActionFooter("本周回顾", onReview)
+    DetailActionFooter("阶段回顾", onReview)
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
@@ -2824,7 +2826,7 @@ private fun MeRecordCard(
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CompactButton("计划详情", onPlanDetail, Modifier.weight(1f), filled = true, fillWidth = true)
-                CompactButton("本周回顾", onReview, Modifier.weight(1f), fillWidth = true)
+                CompactButton("阶段回顾", onReview, Modifier.weight(1f), fillWidth = true)
             }
         } else {
             SoftCard(
@@ -2834,12 +2836,12 @@ private fun MeRecordCard(
                 Text(if (profile == null) "先记录，慢慢了解自己" else "你的 12 周计划还在等你", color = Ink, style = AppText.Title, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    if (profile == null) "这里会一直为你保留每天的小变化。" else "准备好后，从每周回顾开始看看自己的节奏。",
+                    if (profile == null) "这里会一直为你保留每天的小变化。" else "准备好后，从阶段回顾开始看看自己的节奏。",
                     color = Muted, style = AppText.Subtitle,
                 )
             }
             Spacer(Modifier.height(10.dp))
-            PrimaryButton(if (profile == null) "重新筛查" else "开始本周回顾", if (profile == null) onRedoScreening else onReview)
+            PrimaryButton(if (profile == null) "重新筛查" else "开始阶段回顾", if (profile == null) onRedoScreening else onReview)
         }
     }
 }
@@ -2886,7 +2888,7 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
         "称重" -> "每周 1–3 次，选相近的时间"
         "喝水" -> "慢慢喝，不用等口渴"
         "腰围（周日）" -> "每周日最多一次，按你的节奏"
-        else -> "每 14 天邀请你看一次本周回顾"
+        else -> "每 14 天邀请你看一次阶段回顾"
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         AppIcon(glyph, tint, Modifier.size(18.dp), 1.8.dp)

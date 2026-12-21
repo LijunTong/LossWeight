@@ -84,7 +84,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            DetailPageHeader("本周回顾", onClose, Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = 8.dp))
+            DetailPageHeader("阶段回顾", onClose, Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = 8.dp))
             if (session == null || advice == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (s.reviewBusy) {
@@ -129,10 +129,22 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        listOf(0 to "本周", 1 to "上周", 2 to "2 周前", 3 to "3 周前").forEach { (offset, label) ->
+                        listOf(
+                            0 to "最近 14 天",
+                            1 to "前 7 天",
+                            2 to "14–20 天前",
+                            3 to "21–27 天前",
+                        ).forEach { (offset, label) ->
                             SelectPill(label, selectedOffset == offset, onClick = { selectedOffset = offset })
                         }
                     }
+                    Text(
+                        "按今天向前滚动取数，不按自然周；体重变化比较最近 7 天与前 7 天。",
+                        color = Muted,
+                        fontSize = 10.5.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 8.dp),
+                    )
 
                     val statsChange = if (selectedOffset == 0) advice.evidence.weeklyChangeKg else summary?.weightChangeKg
                     val statsChangeSub = when {
@@ -197,7 +209,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                     else -> "${e.proteinTargetDays} / ${e.effectiveDietDays} 天 · 还需要多注意"
                                 },
                             )
-                            EvidenceLine("近 14 天活动", "${e.exerciseMinutes} 分钟 · 不计入摄入预算")
+                            EvidenceLine("近 7 天活动", "${e.exerciseMinutes} 分钟 · 不计入摄入预算")
                         } else {
                             val w = summary
                             EvidenceLine("这一周平均体重", w?.averageWeightKg?.let { "${String.format(Locale.US, "%.2f", it)} kg" } ?: "记录不足")

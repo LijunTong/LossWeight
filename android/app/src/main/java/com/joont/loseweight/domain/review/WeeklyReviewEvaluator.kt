@@ -52,7 +52,7 @@ object WeeklyReviewEvaluator {
                 return ReviewAdvice(
                     RuleCode.TOO_FAST,
                     "下降偏快，先稳住",
-                    "本周降幅超过周体重的 1%。先确认是否漏记饮食或身体不适；下一次仍偏快，再考虑温和调高预算。",
+                    "最近 7 天降幅超过体重的 1%。先确认是否漏记饮食或身体不适；下一次仍偏快，再考虑温和调高预算。",
                     evidence,
                 )
             }

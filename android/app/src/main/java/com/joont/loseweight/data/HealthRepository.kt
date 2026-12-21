@@ -559,7 +559,7 @@ class HealthRepository(
     suspend fun skipAdjustment(recordId: String, currentPlan: PlanEntity, nowMillis: Long): String? {
         val rec = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
         if (rec.status != "PROPOSED") return "这条建议已经处理过了。"
-        if (rec.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看本周回顾。"
+        if (rec.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看阶段回顾。"
         db.planAdjustmentDao().decide(recordId, "SKIPPED", null, null, nowMillis)
         return null
     }
@@ -568,9 +568,9 @@ class HealthRepository(
     suspend fun acceptAdjustment(recordId: String, advice: ReviewAdvice, currentPlan: PlanEntity, profile: UserProfileEntity, today: LocalDate, nowMillis: Long): String? {
         val record = db.planAdjustmentDao().getById(recordId) ?: return "没有找到这次回顾记录。"
         if (record.status != "PROPOSED") return "这条建议已经处理过了。"
-        if (record.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看本周回顾。"
+        if (record.fromPlanId != currentPlan.id) return "计划已经变化，请重新查看阶段回顾。"
         if (record.ruleCode != advice.code.name || advice.proposal == null || record.deltaKcal != advice.proposal.deltaKcal) {
-            return "建议内容与记录不一致，请重新查看本周回顾。"
+            return "建议内容与记录不一致，请重新查看阶段回顾。"
         }
         val floor = if (profile.sexForEnergy == EnergySex.MALE.name) 1500 else 1200
         val decision = PlanAdjustmentPolicy.accept(advice, today, currentPlan.targetKcal, floor, profile.currentWeightGoalKg)
@@ -594,7 +594,7 @@ class HealthRepository(
             }
             val active = db.planDao().getActive()
             if (active?.id != currentPlan.id) {
-                error = "当前生效计划已变化，请重新查看本周回顾。"
+                error = "当前生效计划已变化，请重新查看阶段回顾。"
                 return@withTransaction
             }
             db.planDao().updateStatus(currentPlan.id, "SUPERSEDED", nowMillis)
