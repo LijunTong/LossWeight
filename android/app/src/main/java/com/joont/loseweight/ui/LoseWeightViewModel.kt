@@ -206,6 +206,8 @@ class LoseWeightViewModel(
     fun enterManualOnly() = act("已进入仅记录模式") { if (repo.enterManualOnly(now())) null else "筛查状态已变化，请重新筛查。" }
     fun createPlan(input: PlanInput, targets: com.joont.loseweight.domain.model.DailyTargets, name: String) =
         act("你的 12 周计划已生成") { repo.createInitialPlan(input, name, targets, _state.value.today.toEpochDay(), now()) }
+    fun resetPlan() =
+        act("计划已从今天重新计算，当前为第 1 周") { repo.resetPlan(_state.value.today, now()) }
     fun reviseProfile(input: PlanInput, targets: com.joont.loseweight.domain.model.DailyTargets) =
         act("档案已更新") { val p = _state.value.profile; val plan = _state.value.planFor() ?: return@act "当前没有可更新的计划。"; if (plan.formulaVersion != targets.formulaVersion) null else repo.revisePlan(input, targets, _state.value.today, now()) }
 

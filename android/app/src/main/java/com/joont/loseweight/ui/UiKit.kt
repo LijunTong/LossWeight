@@ -91,7 +91,7 @@ fun UserAvatar(
 ) {
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(Amber),
+        modifier.size(size).clip(CircleShape).background(Amber),
         contentAlignment = Alignment.Center,
     ) {
         Text(

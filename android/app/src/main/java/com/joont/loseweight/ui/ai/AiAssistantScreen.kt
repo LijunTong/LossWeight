@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -600,6 +601,7 @@ private fun AiChatContent(
     val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
     var composerFocused by remember { mutableStateOf(false) }
     var draftEditorFocused by remember { mutableStateOf(false) }
+    val listDragging by listState.interactionSource.collectIsDraggedAsState()
     val scrollToLatest: suspend () -> Unit = {
         if (lastItemIndex >= 0) {
             withFrameNanos { }
@@ -617,6 +619,12 @@ private fun AiChatContent(
     }
     LaunchedEffect(composerFocused, imeBottom) {
         if (composerFocused) scrollToLatest()
+    }
+    LaunchedEffect(listDragging) {
+        if (listDragging) {
+            focusManager.clearFocus()
+            draftEditorFocused = false
+        }
     }
     LaunchedEffect(state.lastActionMessage) {
         val message = state.lastActionMessage ?: return@LaunchedEffect

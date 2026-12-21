@@ -56,6 +56,20 @@ const val USER_NOTICE_VERSION = "notice-2026.12-1"
 data class ReviewSaveResult(val id: String, val status: String)
 data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel: String? = null)
 
+internal fun planInputForReset(profile: UserProfileEntity, latestWeightKg: Double?): PlanInput? {
+    val sex = runCatching { EnergySex.valueOf(profile.sexForEnergy) }.getOrNull() ?: return null
+    val activity = runCatching { ActivityLevel.valueOf(profile.activityLevel) }.getOrNull() ?: return null
+    val weight = latestWeightKg?.takeIf { it.isFinite() && it > 0.0 } ?: profile.startWeightKg
+    return PlanInput(
+        age = profile.ageYears,
+        heightCm = profile.heightCm,
+        weightKg = weight,
+        goalWeightKg = profile.currentWeightGoalKg,
+        sex = sex,
+        activity = activity,
+    )
+}
+
 @Serializable private data class SeedPortion(val id: String, val label: String, val grams: Double, val sortOrder: Int = 0, val isDefault: Boolean = false)
 @Serializable private data class SeedFood(
     val id: String, val name: String, val aliases: List<String> = emptyList(), val category: String,
@@ -233,6 +247,47 @@ class HealthRepository(private val context: Context, val db: AppDatabase, val se
             metaDao.put(MetaEntity("goal_weight_kg", input.goalWeightKg.toString()))
         }
         if (name.isNotBlank()) settings.saveDisplayName(name)
+        return null
+    }
+
+    /** 结束当前计划，按当前档案和最新体重从今天重新生成 12 周计划；历史日志保留。 */
+    suspend fun resetPlan(today: LocalDate, nowMillis: Long): String? {
+        val saved = db.screeningDao().get() ?: return "请先完成健康筛查。"
+        val screening = com.joont.loseweight.domain.rules.SavedScreening(
+            saved.status.let { runCatching { ScreeningStatus.valueOf(it) }.getOrDefault(ScreeningStatus.NOT_STARTED) },
+            saved.reasonCodes.split(",").filter { it.isNotBlank() }, saved.rulesVersion, saved.completedAtMillis,
+        ).toResultOrNull()
+        if (!ScreeningRules.canGeneratePlan(screening)) return "健康筛查未通过，不能重新生成减脂计划。"
+        val profile = db.profileDao().get() ?: return "还没有身体档案，不能重新计算计划。"
+        val old = db.planDao().getActive() ?: return "当前没有可重置的计划。"
+        val input = planInputForReset(profile, db.weightDao().getLatest()?.weightKg)
+            ?: return "身体档案信息不完整，请先调整档案。"
+        val outcome = EnergyPlanCalculator.evaluate(input, screeningPassed = true)
+        val targets = (outcome as? PlanOutcome.Eligible)?.targets
+            ?: return (outcome as PlanOutcome.Rejected).message
+        db.withTransaction {
+            db.profileDao().save(profile.copy(startWeightKg = input.weightKg, updatedAtMillis = nowMillis))
+            db.planDao().updateStatus(old.id, "SUPERSEDED", nowMillis)
+            db.planDao().insert(PlanEntity(
+                id = UUID.randomUUID().toString(),
+                status = "ACTIVE",
+                startEpochDay = today.toEpochDay(),
+                durationWeeks = 12,
+                bmrKcal = targets.bmrKcal,
+                tdeeKcal = targets.tdeeKcal,
+                deficitKcal = targets.deficitKcal,
+                targetKcal = targets.kcal,
+                proteinG = targets.proteinG,
+                fatG = targets.fatG,
+                carbsG = targets.carbsG,
+                formulaVersion = targets.formulaVersion,
+                parentPlanId = old.id,
+                createdAtMillis = nowMillis,
+                updatedAtMillis = nowMillis,
+                effectiveFromEpochDay = today.toEpochDay(),
+            ))
+            metaDao.put(MetaEntity("goal_weight_kg", input.goalWeightKg.toString()))
+        }
         return null
     }
 

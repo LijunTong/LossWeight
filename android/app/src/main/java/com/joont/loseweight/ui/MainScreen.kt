@@ -2020,7 +2020,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                                 )
                                 editingGoals = false
                             },
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.BottomCenter,
                     ) {
                         Row(
                             Modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(Amber).padding(horizontal = 13.dp),
@@ -2106,7 +2106,7 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
             DetailPageHeader(sub.title, onBack)
             Spacer(Modifier.height(16.dp))
             when (sub) {
-                MeSub.PLAN -> PlanDetailScreen(s, onReview)
+                MeSub.PLAN -> PlanDetailScreen(s, vm, onReview)
                 MeSub.DATA -> {
                     var clearAsk by remember { mutableStateOf(false) }
                     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -2243,7 +2243,8 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
 }
 
 @Composable
-private fun PlanDetailScreen(s: AppUiState, onReview: () -> Unit) {
+private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: () -> Unit) {
+    var confirmReset by remember { mutableStateOf(false) }
     val plan = s.planFor()
     if (plan == null) {
         InfoCard("还没有进行中的计划", "先完成筛查并生成计划，或从「我的」重新开始。")
@@ -2420,7 +2421,47 @@ private fun PlanDetailScreen(s: AppUiState, onReview: () -> Unit) {
         }
     }
 
+    Spacer(Modifier.height(18.dp))
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        Text("重新开始计划", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "将结束当前计划，按当前身体档案和最新体重从今天重新生成 12 周计划。历史饮食、体重和运动记录都会保留。",
+            color = Muted,
+            style = AppText.Caption,
+        )
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton("从今天重置计划", { confirmReset = true }, Modifier.fillMaxWidth())
+    }
+
     DetailActionFooter("本周回顾", onReview)
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            containerColor = Paper,
+            title = { Text("从今天重置计划？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "当前 12 周进度会结束，并从今天重新计算每日目标。已有记录不会删除。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "确认重置",
+                    {
+                        confirmReset = false
+                        vm.resetPlan()
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = {
+                CompactButton("先不重置", { confirmReset = false })
+            },
+        )
+    }
 }
 
 @Composable
