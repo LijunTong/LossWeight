@@ -69,6 +69,20 @@ object WeightTrendCalculator {
         )
     }
 
+    /**
+     * 只返回窗口内最早与实际最新读数的差值，供 AI 解释原始记录变化。
+     * 它不替代 7 日窗口均值、周变化率或计划调整判断。
+     */
+    fun observedRangeChange(readings: List<WeightReading>, endEpochDay: Long, days: Long = 14L): Double? {
+        require(days > 0) { "窗口天数必须为正" }
+        val start = endEpochDay - days + 1
+        val valid = readings
+            .filter { it.epochDay in start..endEpochDay && it.weightKg.isFinite() && it.weightKg > 0.0 }
+            .sortedBy { it.epochDay }
+        if (valid.size < 2) return null
+        return valid.last().weightKg - valid.first().weightKg
+    }
+
     fun movingAverageSeries(readings: List<WeightReading>, endDate: LocalDate, days: Int): List<Pair<LocalDate, Double?>> {
         require(days >= 0) { "展示天数不能为负" }
         return (0..days).map { offset ->

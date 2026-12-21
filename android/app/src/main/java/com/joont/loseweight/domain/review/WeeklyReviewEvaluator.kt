@@ -152,10 +152,7 @@ object WeeklyReviewEvaluator {
         for (day in planStart..end) {
             val dayLogs = byDay[day] ?: continue
             if (dayLogs.isNotEmpty()) trackedFoodDays++
-            val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
-            val kcal = dayLogs.sumOf { it.kcal }
-            val isEffective = mainMeals >= EFFECTIVE_MAIN_MEALS && kcal >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)
-            if (isEffective) {
+            if (isEffectiveDietDay(dayLogs, input.currentTargetKcal)) {
                 effectiveDietDays++
                 val protein = dayLogs.sumOf { it.proteinG }
                 if (protein >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
@@ -197,8 +194,7 @@ object WeeklyReviewEvaluator {
         var proteinDays = 0
         for (day in start..end) {
             val dayLogs = byDay[day] ?: continue
-            val mainMeals = dayLogs.asSequence().filter { it.mealType != MealType.SNACK }.map { it.mealType }.toSet().size
-            if (mainMeals >= EFFECTIVE_MAIN_MEALS && dayLogs.sumOf { it.kcal } >= ceil(input.currentTargetKcal * EFFECTIVE_DIET_RATIO)) {
+            if (isEffectiveDietDay(dayLogs, input.currentTargetKcal)) {
                 effectiveDays++
                 if (dayLogs.sumOf { it.proteinG } >= input.currentProteinTargetG * EFFECTIVE_PROTEIN_RATIO) proteinDays++
             }
@@ -227,6 +223,17 @@ object WeeklyReviewEvaluator {
 
     fun planDaysCompleted(start: LocalDate, today: LocalDate): Long =
         maxOf(0L, ChronoUnit.DAYS.between(start, today))
+
+    fun isEffectiveDietDay(logs: List<ReviewMealLog>, targetKcal: Int): Boolean {
+        if (logs.isEmpty()) return false
+        val mainMeals = logs.asSequence()
+            .filter { it.mealType != MealType.SNACK }
+            .map { it.mealType }
+            .toSet()
+            .size
+        return mainMeals >= EFFECTIVE_MAIN_MEALS &&
+            logs.sumOf { it.kcal } >= ceil(targetKcal * EFFECTIVE_DIET_RATIO)
+    }
 
     fun reviewCooldownDays(ruleCode: RuleCode): Long =
         if (ruleCode == RuleCode.INSUFFICIENT_DATA) INSUFFICIENT_DATA_RETRY_DAYS else WINDOW_DAYS
