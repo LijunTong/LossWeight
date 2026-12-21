@@ -131,6 +131,24 @@ class AiInsightChatTest {
     }
 
     @Test
+    fun `没有本机数据时显示通用建议标签而不显示校验失败`() {
+        val insight = AiInsight(
+            task = AiInsightTask.NEXT_STEP,
+            primary = AiInsightSuggestion(
+                title = "先选一件容易做到的事",
+                bodyMarkdown = "可以先准备一顿方便的正餐。",
+                evidenceIds = emptyList(),
+            ),
+        )
+        compose.setContent {
+            LoseWeightTheme { AiInsightCard(insight, emptyList()) }
+        }
+        compose.onNodeWithText("通用建议 · 未引用本机记录").assertExists()
+        compose.onNodeWithText("先选一件容易做到的事").assertExists()
+        compose.onNodeWithText("依据本机记录").assertDoesNotExist()
+    }
+
+    @Test
     fun `候选卡可明确选择以后不推荐`() {
         var avoided: String? = null
         val insight = AiInsight(

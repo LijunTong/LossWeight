@@ -29,7 +29,7 @@ object AiPromptComposer {
     private val GUIDED_RULES = """
         当用户询问分析、总结或建议时返回 kind=INSIGHT，并原样返回给定 task；描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE。不能输出 action、destination、route 或 url。
         INSIGHT 包含 task、primary、alternatives；alternatives 最多两个；每条有 title、bodyMarkdown、evidenceIds，foodCandidateId 只能在 NEXT_MEAL 且候选属于本次输入时使用。
-        每条建议只能引用事实包内 1～3 个 evidenceIds；不得引用未提供的编号。
+        每条建议通常只能引用事实包内 1～3 个 evidenceIds；不得引用未提供的编号。仅当前没有可引用的本机记录时，按下方通用建议规则使用空数组。
         正文不得包含阿拉伯数字，所有数字和单位由 App 根据事实包显示。
         正文只允许简短普通段落、**粗体** 和 “- ”列表；不得使用标题、表格、代码、链接、HTML、嵌套列表或引用块。
         text 最多 60 字，title 最多 32 字，正文最多 320 字、两个段落、四条列表，单段最多 120 字、单条列表最多 48 字。
@@ -45,6 +45,13 @@ object AiPromptComposer {
 
     private val FIXED_TASK_RULES = """
         本次是用户点击固定聊天任务发起的请求，必须返回 kind=INSIGHT，并原样返回给定 task。
+    """.trimIndent()
+
+    private val NO_LOCAL_DATA_RULES = """
+        当前没有可引用的本机记录。仍然返回 kind=INSIGHT，不要拒绝回答或声称没有通过校验。
+        evidenceIds 使用空数组；nextStepFocus 写 null。可以提供一到三条不依赖个人数据、低负担、容易开始的一般建议。
+        不能声称用户记录了什么、吃了什么、没有运动或体重如何；不写具体热量、克数、分钟处方，不做诊断，不虚构事实编号。
+        使用普通短段落和少量“- ”列表，保持温和、具体、非评判。
     """.trimIndent()
 
     private val FOOD_CANDIDATE_RULES = """
@@ -69,7 +76,9 @@ object AiPromptComposer {
                 if (requestContext.requestedTask != null) {
                     append("\n").append(FIXED_TASK_RULES)
                 }
-                if (requestContext.requestedTask == AiInsightTask.NEXT_STEP) {
+                if (guidance.allowsGeneralAdvice()) {
+                    append("\n").append(NO_LOCAL_DATA_RULES)
+                } else if (requestContext.requestedTask == AiInsightTask.NEXT_STEP) {
                     append("\n").append(NEXT_STEP_RULES)
                 }
                 append("\n本次任务事实包：\n").append(encoded)

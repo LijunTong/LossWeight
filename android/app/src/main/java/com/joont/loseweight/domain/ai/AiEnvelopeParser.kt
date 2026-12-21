@@ -70,9 +70,6 @@ object AiEnvelopeParser {
             enumValues<NextStepFocus>().firstOrNull { it.name == raw }
         }
         if (focusRaw != null && focus == null) return AiParseResult.Failure("未知的下一步焦点")
-        if (task == AiInsightTask.NEXT_STEP && focus == null) {
-            return AiParseResult.Failure("下一步总结缺少焦点")
-        }
         if (task != AiInsightTask.NEXT_STEP && focus != null) {
             return AiParseResult.Failure("非下一步总结不能携带焦点")
         }
@@ -112,8 +109,11 @@ object AiEnvelopeParser {
         }
         val title = item.string("title")?.trim().orEmpty()
         val body = item.string("bodyMarkdown")?.trim().orEmpty()
-        val evidenceIds = item.strings("evidenceIds").map(String::trim).filter(String::isNotBlank)
-        if (title.isBlank() || body.isBlank() || evidenceIds.isEmpty() || evidenceIds.size > 3) return null
+        val evidenceArray = item["evidenceIds"] as? JsonArray ?: return null
+        val evidenceIds = evidenceArray.mapNotNull {
+            (it as? JsonPrimitive)?.takeIf { value -> value.isString }?.content?.trim()?.takeIf(String::isNotBlank)
+        }
+        if (title.isBlank() || body.isBlank() || evidenceIds.size > 3) return null
         val candidateRaw = item["foodCandidateId"]
         val candidateId = when (candidateRaw) {
             null -> null

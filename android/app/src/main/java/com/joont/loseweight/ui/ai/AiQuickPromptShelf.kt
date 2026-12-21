@@ -31,12 +31,7 @@ object AiQuickPromptRules {
     )
 
     fun isVisible(state: AiUiState): Boolean =
-        state.input.isBlank() &&
-            !state.sending &&
-            state.streamingReply.isBlank() &&
-            !state.insightLoading &&
-            !state.validationFailed &&
-            state.error == null
+        state.input.isBlank()
 }
 
 @Composable

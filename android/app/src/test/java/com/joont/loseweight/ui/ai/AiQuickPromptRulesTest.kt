@@ -21,13 +21,13 @@ class AiQuickPromptRulesTest {
     }
 
     @Test
-    fun `输入发送中生成中范围失败或错误时隐藏胶囊`() {
+    fun `只有用户正在输入时隐藏胶囊发送和错误状态仍保持可见`() {
         assertTrue(AiQuickPromptRules.isVisible(AiUiState()))
         assertFalse(AiQuickPromptRules.isVisible(AiUiState(input = "正在输入")))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(sending = true)))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(streamingReply = "流式")))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(insightLoading = true)))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(validationFailed = true)))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(error = "连接失败")))
+        assertTrue(AiQuickPromptRules.isVisible(AiUiState(sending = true)))
+        assertTrue(AiQuickPromptRules.isVisible(AiUiState(streamingReply = "流式")))
+        assertTrue(AiQuickPromptRules.isVisible(AiUiState(insightLoading = true)))
+        assertTrue(AiQuickPromptRules.isVisible(AiUiState(validationFailed = true)))
+        assertTrue(AiQuickPromptRules.isVisible(AiUiState(error = "连接失败")))
     }
 }

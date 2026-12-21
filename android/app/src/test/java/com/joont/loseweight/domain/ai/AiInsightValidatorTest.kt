@@ -216,6 +216,48 @@ class AiInsightValidatorTest {
         )
     }
 
+    @Test
+    fun `没有本机记录时允许不引用事实的通用建议`() {
+        val noDataContext = AiInsightContext(
+            task = AiInsightTask.NEXT_STEP,
+            asOfEpochDay = 100,
+            facts = emptyList(),
+            nextStep = null,
+        )
+        val general = AiEnvelope(
+            kind = AiResponseKind.INSIGHT,
+            text = "先从容易做到的一步开始。",
+            insight = AiInsight(
+                task = AiInsightTask.NEXT_STEP,
+                primary = AiInsightSuggestion(
+                    title = "先按自己的节奏开始",
+                    bodyMarkdown = "可以先准备一顿方便的正餐。",
+                    evidenceIds = emptyList(),
+                ),
+                nextStepFocus = NextStepFocus.TRACKING,
+            ),
+        )
+        assertTrue(
+            AiInsightValidator.validate(
+                general,
+                AiInsightTask.NEXT_STEP,
+                noDataContext,
+                AiInsightCapabilities(emptySet()),
+            ) is AiInsightValidationResult.Valid,
+        )
+        assertRejected(
+            validate(
+                general.copy(
+                    insight = general.insight!!.copy(
+                        primary = general.insight.primary.copy(evidenceIds = emptyList()),
+                        nextStepFocus = NextStepFocus.KEEP_RHYTHM,
+                    ),
+                ),
+            ),
+            AiInsightRejectCode.INVALID_EVIDENCE_COUNT,
+        )
+    }
+
     private fun validate(envelope: AiEnvelope) = AiInsightValidator.validate(
         envelope,
         AiInsightTask.NEXT_STEP,

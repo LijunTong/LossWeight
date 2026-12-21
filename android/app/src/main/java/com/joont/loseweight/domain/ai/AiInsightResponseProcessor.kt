@@ -15,7 +15,7 @@ sealed interface AiInsightResponseResult {
 }
 
 object AiInsightResponseProcessor {
-    const val FALLBACK_TEXT = "这次回复没有通过本机校验，我没有展示未经核实的内容。你可以重新询问，或继续手动记录。"
+    const val FALLBACK_TEXT = "这次回答格式不太完整，我没有展示未经确认的内容。你可以再问一次，或继续手动记录。"
 
     fun process(
         raw: String,

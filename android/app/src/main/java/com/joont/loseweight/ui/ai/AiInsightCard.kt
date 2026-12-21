@@ -58,6 +58,13 @@ fun AiInsightCard(
                 AiNutritionAssessmentCard(it)
             }
         }
+        if (evidence.isEmpty()) {
+            Text(
+                stringResource(R.string.ai_general_advice),
+                color = InkSoft,
+                style = AppText.Caption,
+            )
+        }
         Text(
             insight.primary.title,
             color = Ink,

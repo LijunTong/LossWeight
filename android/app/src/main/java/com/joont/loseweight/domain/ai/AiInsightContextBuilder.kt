@@ -69,6 +69,13 @@ data class AiInsightContext(
     val unavailable: List<String> = emptyList(),
     val nextStep: NextStepDecision? = null,
 ) {
+    fun allowsGeneralAdvice(): Boolean = facts.none { fact ->
+        fact.kind == AiEvidenceKind.TODAY ||
+            fact.kind == AiEvidenceKind.WEIGHT ||
+            fact.id.startsWith("nutrition.avg_") ||
+            fact.id == "review.rule_code"
+    }
+
     fun serialize(): AiInsightPromptResult {
         if (facts.size > MAX_FACTS) return AiInsightPromptResult.Failure("事实数量超过上限")
         val root = buildJsonObject {

@@ -136,4 +136,28 @@ class AiInsightViewModelTest {
         assertEquals(AiContextScope.GUIDED.name, sanitizeAiContextScope("GUIDED"))
         assertEquals(AiContextScope.DETAILED.name, sanitizeAiContextScope("DETAILED"))
     }
+
+    @Test
+    fun `没有本机数据时仍保存通用建议而不是校验失败提示`() {
+        val noData = AiInsightContext(
+            task = AiInsightTask.NEXT_STEP,
+            asOfEpochDay = 100,
+            facts = emptyList(),
+            nextStep = null,
+        )
+        val raw = """
+            {"kind":"INSIGHT","text":"先从容易做到的一步开始。","insight":{"task":"NEXT_STEP",
+            "nextStepFocus":null,
+            "primary":{"title":"先按自己的节奏开始","bodyMarkdown":"可以先准备一顿方便的正餐。",
+            "evidenceIds":[]},"alternatives":[]}}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(raw, AiInsightTask.NEXT_STEP, noData)
+
+        assertTrue(result is AiInsightResponseResult.Validated)
+        val stored = AiStoredEnvelopeCodec.decode(
+            (result as AiInsightResponseResult.Validated).structuredJson,
+        ) as AiStoredDecodeResult.Success
+        assertTrue(stored.stored.evidence.isEmpty())
+    }
 }

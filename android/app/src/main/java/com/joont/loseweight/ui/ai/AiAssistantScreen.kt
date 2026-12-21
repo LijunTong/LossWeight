@@ -873,6 +873,7 @@ private fun AiChatContent(
             if (AiQuickPromptRules.isVisible(state)) {
                 AiQuickPromptShelf(
                     prompts = AiQuickPromptRules.initialPrompts(),
+                    enabled = !state.sending && !state.insightLoading,
                     onPrompt = { task ->
                         if (state.contextScope == AiContextScope.GUIDED.name) {
                             vm.sendInsightTask(task, contextInput, insightInput)

@@ -61,13 +61,15 @@ object AiInsightValidator {
         if (insight.alternatives.size > 2) {
             return AiInsightValidationResult.Rejected(AiInsightRejectCode.TOO_MANY_SUGGESTIONS)
         }
-        if (insight.task == AiInsightTask.NEXT_STEP && !hasAssessment(context)) {
-            return AiInsightValidationResult.Rejected(AiInsightRejectCode.MISSING_ASSESSMENT)
-        }
-        if (insight.task == AiInsightTask.NEXT_STEP &&
-            insight.nextStepFocus != context.nextStep?.focus
-        ) {
-            return AiInsightValidationResult.Rejected(AiInsightRejectCode.FOCUS_MISMATCH)
+        val suggestions = listOf(insight.primary) + insight.alternatives
+        val generalMode = context.allowsGeneralAdvice() && suggestions.all { it.evidenceIds.isEmpty() }
+        if (insight.task == AiInsightTask.NEXT_STEP && !generalMode) {
+            if (!hasAssessment(context)) {
+                return AiInsightValidationResult.Rejected(AiInsightRejectCode.MISSING_ASSESSMENT)
+            }
+            if (insight.nextStepFocus != context.nextStep?.focus) {
+                return AiInsightValidationResult.Rejected(AiInsightRejectCode.FOCUS_MISMATCH)
+            }
         }
         if (insight.task != AiInsightTask.NEXT_STEP && insight.nextStepFocus != null) {
             return AiInsightValidationResult.Rejected(AiInsightRejectCode.FOCUS_MISMATCH)
@@ -75,9 +77,8 @@ object AiInsightValidator {
 
         val factsById = context.facts.associateBy { it.id }
         val cited = mutableListOf<AiEvidenceFact>()
-        val suggestions = listOf(insight.primary) + insight.alternatives
         for (suggestion in suggestions) {
-            validationError(insight.task, suggestion, factsById, capabilities)?.let {
+            validationError(insight.task, suggestion, factsById, capabilities, generalMode)?.let {
                 return AiInsightValidationResult.Rejected(it)
             }
             suggestion.evidenceIds.forEach { id -> factsById[id]?.let(cited::add) }
@@ -93,6 +94,7 @@ object AiInsightValidator {
         suggestion: AiInsightSuggestion,
         factsById: Map<String, AiEvidenceFact>,
         capabilities: AiInsightCapabilities,
+        allowEmptyEvidence: Boolean,
     ): AiInsightRejectCode? {
         if (suggestion.title.isBlank() || suggestion.bodyMarkdown.isBlank()) {
             return AiInsightRejectCode.EMPTY_SUGGESTION
@@ -103,7 +105,7 @@ object AiInsightValidator {
             return AiInsightRejectCode.NUMERIC_CLAIM
         }
         val evidenceIds = suggestion.evidenceIds
-        if (evidenceIds.isEmpty() || evidenceIds.size > 3) {
+        if ((evidenceIds.isEmpty() && !allowEmptyEvidence) || evidenceIds.size > 3) {
             return AiInsightRejectCode.INVALID_EVIDENCE_COUNT
         }
         if (evidenceIds.distinct().size != evidenceIds.size) {

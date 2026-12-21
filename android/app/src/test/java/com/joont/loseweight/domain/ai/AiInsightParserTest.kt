@@ -80,7 +80,7 @@ class AiInsightParserTest {
     }
 
     @Test
-    fun `下一步必须使用有限焦点且其他任务不能携带焦点`() {
+    fun `下一步焦点只能是有限枚举且可省略供无数据通用建议使用`() {
         val valid = """
             {"kind":"INSIGHT","text":"x","insight":{"task":"NEXT_STEP","nextStepFocus":"TRACKING",
             "primary":{"title":"先补一项记录","bodyMarkdown":"先记录今天的一餐。","evidenceIds":["a"]},
@@ -97,7 +97,22 @@ class AiInsightParserTest {
                 "primary":{"title":"x","bodyMarkdown":"x","evidenceIds":["a"]},"alternatives":[]}}""",
             ) is AiParseResult.Success,
         )
-        assertFailure(valid.replace("\"nextStepFocus\":\"TRACKING\",", ""))
+        assertTrue(
+            AiEnvelopeParser.parse(valid.replace("\"nextStepFocus\":\"TRACKING\",", "")) is AiParseResult.Success,
+        )
+    }
+
+    @Test
+    fun `没有本地数据时允许空事实数组但仍拒绝缺失事实字段`() {
+        val emptyEvidence = """
+            {"kind":"INSIGHT","text":"先从容易做到的一步开始。","insight":{"task":"NEXT_STEP",
+            "nextStepFocus":"TRACKING",
+            "primary":{"title":"先按自己的节奏开始","bodyMarkdown":"可以先准备一顿方便的正餐。","evidenceIds":[]},
+            "alternatives":[]}}
+        """.trimIndent()
+        assertTrue(AiEnvelopeParser.parse(emptyEvidence) is AiParseResult.Success)
+
+        assertFailure(emptyEvidence.replace("\"evidenceIds\":[]", ""))
     }
 
     private fun assertFailure(raw: String) {

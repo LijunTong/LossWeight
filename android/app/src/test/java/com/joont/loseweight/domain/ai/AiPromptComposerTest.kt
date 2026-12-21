@@ -174,4 +174,26 @@ class AiPromptComposerTest {
         assertTrue(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))
         assertFalse(system.contains("本次必须返回 kind=INSIGHT"))
     }
+
+    @Test
+    fun `没有本机事实时提示模型返回不引用数据的通用建议`() {
+        val guidance = AiInsightContextBuilder.build(
+            AiInsightContextInput(),
+            AiInsightTask.NEXT_STEP,
+            today,
+        )
+        val system = AiPromptComposer.compose(
+            AiRequestContext(
+                summary = AiContextSnapshot("", emptyList()),
+                guidance = guidance,
+                requestedTask = AiInsightTask.NEXT_STEP,
+            ),
+            emptyList(),
+            "接下来怎么调",
+        ).first().content
+
+        assertTrue(system.contains("当前没有可引用的本机记录"))
+        assertTrue(system.contains("evidenceIds 使用空数组"))
+        assertTrue(system.contains("不能声称用户记录了什么"))
+    }
 }
