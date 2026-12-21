@@ -252,4 +252,39 @@ class AiInsightViewModelTest {
         assertEquals("AI_RESPONSE_PARSE_FAILED", fallback.diagnosticCode)
         assertEquals("AI 返回的不是有效 JSON", fallback.diagnosticDetail)
     }
+
+    @Test
+    fun `下一餐缺少 insight 包装时按扁平结构生成建议卡`() {
+        val raw = """
+            {"kind":"INSIGHT","text":"下一餐可以安排得简单一点。","task":"NEXT_MEAL",
+            "primary":{"title":"选一份方便的组合","bodyMarkdown":"优先选一份蛋白质和一份主食。",
+            "evidenceIds":["nutrition.avg_kcal_effective"]},"alternatives":[]}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(
+            raw,
+            AiInsightTask.NEXT_MEAL,
+            context.copy(task = AiInsightTask.NEXT_MEAL),
+        )
+
+        val validated = result as AiInsightResponseResult.Validated
+        val stored = AiStoredEnvelopeCodec.decode(validated.structuredJson) as AiStoredDecodeResult.Success
+        assertEquals("选一份方便的组合", stored.stored.envelope.insight!!.primary.title)
+    }
+
+    @Test
+    fun `下一餐只有可读文本时显示普通消息而不是整条兜底`() {
+        val raw = """{"kind":"INSIGHT","text":"下一餐可以选清淡、方便的一份组合。"}"""
+
+        val result = AiInsightResponseProcessor.process(
+            raw,
+            AiInsightTask.NEXT_MEAL,
+            context.copy(task = AiInsightTask.NEXT_MEAL),
+        )
+
+        val plain = result as AiInsightResponseResult.Plain
+        assertEquals("下一餐可以选清淡、方便的一份组合。", plain.displayText)
+        assertEquals("AI_RESPONSE_PARSE_FAILED", plain.diagnosticCode)
+        assertEquals("缺少 AI 总结", plain.diagnosticDetail)
+    }
 }

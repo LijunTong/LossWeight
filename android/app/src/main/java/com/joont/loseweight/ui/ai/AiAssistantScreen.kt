@@ -716,6 +716,9 @@ private fun AiChatContent(
     val imeVisible = imeBottom > 0
     val dismissInteraction = remember { MutableInteractionSource() }
     val streamItemVisible = state.sending
+    val streamingCreatedAtMillis = state.streamingCreatedAtMillis
+        ?: state.messages.lastOrNull()?.createdAtMillis
+        ?: System.currentTimeMillis()
     val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null ||
         state.savingDish || state.savingMenuFor != null
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
@@ -859,10 +862,15 @@ private fun AiChatContent(
                     }
                     if (streamItemVisible) {
                         item(key = "streaming") {
+                            val waitingStatus = stringResource(R.string.ai_thinking_status)
                             if (state.insightLoading) {
-                                AiInsightLoadingCard(vm::cancelStreaming)
+                                AiInsightLoadingCard(streamingCreatedAtMillis)
                             } else {
-                                AiStreamingCard(state.streamingReply)
+                                AiStreamingCard(
+                                    text = state.streamingReply,
+                                    createdAtMillis = streamingCreatedAtMillis,
+                                    waitingStatus = waitingStatus,
+                                )
                             }
                         }
                     }

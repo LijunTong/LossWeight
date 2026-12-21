@@ -22,7 +22,7 @@
     <string name="ai_prompt_weight_trend">看看体重趋势</string>
     <string name="ai_prompt_next_meal">下一餐怎么吃</string>
     <string name="ai_insight_loading">正在参考本机记录并整理</string>
-    <string name="ai_stop">停止</string>
+    <string name="ai_thinking_status">正在思考</string>
     <string name="ai_nutrition_title">热量与营养评估</string>
     <string name="ai_nutrition_effective_days">有效饮食日</string>
     <string name="ai_nutrition_insufficient">有效饮食记录不足，先不计算平均值，也不调整目标。</string>

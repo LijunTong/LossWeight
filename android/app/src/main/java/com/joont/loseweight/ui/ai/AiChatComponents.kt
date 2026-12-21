@@ -157,24 +157,54 @@ internal fun AiEmptyState() {
 }
 
 @Composable
-internal fun AiStreamingCard(text: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        AiMark(size = 28.dp)
-        Spacer(Modifier.width(8.dp))
-        val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
-        Box(
-            Modifier.weight(1f).clip(shape).background(Paper).border(1.dp, Line, shape)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            if (text.isBlank()) {
+internal fun AiStreamingCard(
+    text: String,
+    createdAtMillis: Long,
+    waitingStatus: String,
+) {
+    AiAssistantMessageFrame(createdAtMillis) {
+        if (text.isBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 AiTypingDots()
-            } else {
-                AiMarkdownText(
-                    text,
-                    color = Ink,
-                    style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                    appendCursor = true,
-                )
+                Text(waitingStatus, color = InkSoft, style = AppText.Body)
+            }
+        } else {
+            AiMarkdownText(
+                text,
+                color = Ink,
+                style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                appendCursor = true,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AiAssistantMessageFrame(
+    createdAtMillis: Long,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            Text(
+                formatAiMessageTimestamp(createdAtMillis),
+                color = Muted,
+                style = AppText.Micro,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            AiMark(size = 28.dp, contentDescription = "AI 助手头像")
+            Spacer(Modifier.width(8.dp))
+            val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+            Box(
+                Modifier.weight(1f).clip(shape).background(Paper).border(1.dp, Line, shape)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                content()
             }
         }
     }
@@ -215,7 +245,7 @@ internal fun AiMarkdownText(
 }
 
 @Composable
-private fun AiTypingDots() {
+internal fun AiTypingDots() {
     val transition = rememberInfiniteTransition(label = "aiTyping")
     val alphaA by transition.animateFloat(
         .25f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "aiDotA",
@@ -226,7 +256,11 @@ private fun AiTypingDots() {
     val alphaC by transition.animateFloat(
         .25f, 1f, infiniteRepeatable(tween(620, delayMillis = 240), RepeatMode.Reverse), label = "aiDotC",
     )
-    Row(Modifier.height(21.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(
+        Modifier.height(21.dp).semantics { contentDescription = "AI 正在输入" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
         listOf(alphaA, alphaB, alphaC).forEach { alpha ->
             Box(Modifier.size(6.dp).clip(CircleShape).background(Amber.copy(alpha = alpha)))
         }

@@ -90,6 +90,7 @@ data class AiUiState(
     val input: String = "",
     val sending: Boolean = false,
     val streamingReply: String = "",
+    val streamingCreatedAtMillis: Long? = null,
     val insightLoading: Boolean = false,
     val applyingDraftId: String? = null,
     val undoingDraftId: String? = null,
@@ -460,6 +461,7 @@ class AiAssistantViewModel(
                 loadingEarlierMessages = false,
                 sending = false,
                 streamingReply = "",
+                streamingCreatedAtMillis = null,
                 insightLoading = false,
                 error = null,
                 canRetry = false,
@@ -660,6 +662,7 @@ class AiAssistantViewModel(
                 input = if (clearInput) "" else it.input,
                 sending = true,
                 streamingReply = "",
+                streamingCreatedAtMillis = System.currentTimeMillis(),
                 insightLoading = false,
                 error = null,
                 canRetry = false,
@@ -756,11 +759,14 @@ class AiAssistantViewModel(
                         )
                         logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
                     }
-                    is AiInsightResponseResult.Plain -> repository.appendMessage(
-                        role = "assistant",
-                        text = processed.displayText,
-                        structuredJson = processed.rawContent,
-                    )
+                    is AiInsightResponseResult.Plain -> {
+                        repository.appendMessage(
+                            role = "assistant",
+                            text = processed.displayText,
+                            structuredJson = processed.rawContent,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
                     is AiInsightResponseResult.Fallback -> {
                         repository.appendMessage(
                             role = "assistant",
@@ -776,6 +782,7 @@ class AiAssistantViewModel(
                     it.copy(
                         sending = false,
                         streamingReply = "",
+                        streamingCreatedAtMillis = null,
                         insightLoading = false,
                         error = null,
                         canRetry = false,
@@ -792,6 +799,7 @@ class AiAssistantViewModel(
                     it.copy(
                         sending = false,
                         streamingReply = "",
+                        streamingCreatedAtMillis = null,
                         insightLoading = false,
                         input = if (partial.isBlank()) text else "",
                         error = messageFor(kind),
@@ -805,6 +813,7 @@ class AiAssistantViewModel(
                 it.copy(
                     sending = false,
                     streamingReply = "",
+                    streamingCreatedAtMillis = null,
                     insightLoading = false,
                     lastActionMessage = "已停止生成",
                     error = null,
@@ -826,6 +835,7 @@ class AiAssistantViewModel(
                 it.copy(
                     sending = false,
                     streamingReply = "",
+                    streamingCreatedAtMillis = null,
                     insightLoading = false,
                     input = text,
                     error = messageFor(AiProvider.ErrorKind.NETWORK),

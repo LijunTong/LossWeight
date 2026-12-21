@@ -11,6 +11,8 @@ sealed interface AiInsightResponseResult {
     data class Plain(
         val displayText: String,
         val rawContent: String,
+        val diagnosticCode: String? = null,
+        val diagnosticDetail: String? = null,
     ) : AiInsightResponseResult
 
     data class Fallback(
@@ -31,11 +33,24 @@ object AiInsightResponseProcessor {
     ): AiInsightResponseResult {
         val parsed = when (val result = AiEnvelopeParser.parse(raw, requestedTask)) {
             is AiParseResult.Success -> result
-            is AiParseResult.Failure -> return AiInsightResponseResult.Fallback(
-                displayText = FALLBACK_TEXT,
-                diagnosticCode = "AI_RESPONSE_PARSE_FAILED",
-                diagnosticDetail = result.reason,
-            )
+            is AiParseResult.Failure -> {
+                val readable = requestedTask != null &&
+                    result.reason in INSIGHT_TEXT_FALLBACK_REASONS
+                val displayText = if (readable) AiSafeDisplayText.fromRaw(raw) else AiSafeDisplayText.INVALID_FORMAT_MESSAGE
+                if (displayText != AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
+                    return AiInsightResponseResult.Plain(
+                        displayText = displayText,
+                        rawContent = "",
+                        diagnosticCode = "AI_RESPONSE_PARSE_FAILED",
+                        diagnosticDetail = result.reason,
+                    )
+                }
+                return AiInsightResponseResult.Fallback(
+                    displayText = FALLBACK_TEXT,
+                    diagnosticCode = "AI_RESPONSE_PARSE_FAILED",
+                    diagnosticDetail = result.reason,
+                )
+            }
         }
         val envelope = parsed.envelope
         if (envelope.kind != AiResponseKind.INSIGHT) {
@@ -165,4 +180,8 @@ object AiInsightResponseProcessor {
     private const val MAX_LEAD_LENGTH = 60
     private const val MAX_TITLE_LENGTH = 32
     private const val MAX_BODY_LENGTH = 320
+    private val INSIGHT_TEXT_FALLBACK_REASONS = setOf(
+        "缺少 AI 总结",
+        "主建议无效",
+    )
 }

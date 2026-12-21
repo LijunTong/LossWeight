@@ -42,6 +42,35 @@ class AiInsightParserTest {
     }
 
     @Test
+    fun `兼容 kind 为 INSIGHT 但缺少 insight 包装的扁平结构`() {
+        val raw = """
+            {"kind":"INSIGHT","text":"下一餐可以安排得简单一点。","task":"NEXT_MEAL",
+            "primary":{"title":"选一份方便的组合","bodyMarkdown":"优先选一份蛋白质和一份主食。",
+            "evidenceIds":[]},"alternatives":[]}
+        """.trimIndent()
+
+        val result = AiEnvelopeParser.parse(raw, AiInsightTask.NEXT_MEAL)
+
+        val envelope = (result as AiParseResult.Success).envelope
+        assertEquals(AiResponseKind.INSIGHT, envelope.kind)
+        assertEquals(AiInsightTask.NEXT_MEAL, envelope.insight!!.task)
+        assertEquals("选一份方便的组合", envelope.insight!!.primary.title)
+    }
+
+    @Test
+    fun `兼容根级 title 与 bodyMarkdown 的下一餐回答`() {
+        val raw = """
+            {"kind":"INSIGHT","text":"下一餐可以这样安排。","title":"简单吃一顿",
+            "bodyMarkdown":"选一份方便的蛋白质，再配一份主食。","evidenceIds":[]}
+        """.trimIndent()
+
+        val envelope = (AiEnvelopeParser.parse(raw, AiInsightTask.NEXT_MEAL) as AiParseResult.Success).envelope
+
+        assertEquals(AiInsightTask.NEXT_MEAL, envelope.insight!!.task)
+        assertEquals("简单吃一顿", envelope.insight!!.primary.title)
+    }
+
+    @Test
     fun `拒绝空主建议和未知任务但忽略无效备选`() {
         assertFailure(
             """{"kind":"INSIGHT","text":"x","insight":{"task":"WEIGHT_TREND","primary":{},"alternatives":[]}}""",

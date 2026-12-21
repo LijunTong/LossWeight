@@ -4,6 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.joont.loseweight.domain.ai.AiEvidenceFact
@@ -73,23 +77,47 @@ class AiInsightChatTest {
     }
 
     @Test
-    fun `整理中卡片只显示当前状态并可停止`() {
-        var stopped = false
-        var loading by mutableStateOf(true)
+    fun `整理中消息显示时间头像三点和状态且卡片内没有停止按钮`() {
         compose.setContent {
             LoseWeightTheme {
-                if (loading) {
-                    AiInsightLoadingCard(onCancel = {
-                        stopped = true
-                        loading = false
-                    })
-                }
+                AiInsightLoadingCard(createdAtMillis = 1_700_000_000_000L)
             }
         }
+
+        compose.onNodeWithContentDescription("AI 助手头像").assertExists()
+        compose.onNodeWithContentDescription("AI 正在输入").assertExists()
         compose.onNodeWithText("正在参考本机记录并整理").assertExists()
-        compose.onNodeWithText("停止").performClick()
-        compose.waitForIdle()
-        assertTrue(stopped)
+        compose.onNodeWithText("停止").assertDoesNotExist()
+        compose.onNode(
+            SemanticsMatcher("消息包含时分时间") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { text -> Regex("""\b\d{2}:\d{2}\b""").containsMatchIn(text.text) } == true
+            },
+        ).assertExists()
+    }
+
+    @Test
+    fun `普通对话等待消息显示时间头像三点和正在思考`() {
+        compose.setContent {
+            LoseWeightTheme {
+                AiStreamingCard(
+                    text = "",
+                    createdAtMillis = 1_700_000_000_000L,
+                    waitingStatus = "正在思考",
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("AI 助手头像").assertExists()
+        compose.onNodeWithContentDescription("AI 正在输入").assertExists()
+        compose.onNodeWithText("正在思考").assertExists()
+        compose.onNode(
+            SemanticsMatcher("消息包含时分时间") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { text -> Regex("""\b\d{2}:\d{2}\b""").containsMatchIn(text.text) } == true
+            },
+        ).assertExists()
+        compose.onNodeWithText("停止").assertDoesNotExist()
     }
 
     @Test

@@ -70,6 +70,9 @@ object AiEnvelopeParser {
             return AiParseResult.Failure("AI 总结包含页面路由或动作字段")
         }
         val insightObject = root["insight"] as? JsonObject
+            ?: root["advice"] as? JsonObject
+            ?: root["recommendation"] as? JsonObject
+            ?: root.takeIf { it.hasFlatInsightFields() }
             ?: return AiParseResult.Failure("缺少 AI 总结")
         val taskRaw = insightObject.string("task")?.trim()?.uppercase()
         val task = taskRaw?.let { raw ->
@@ -302,6 +305,8 @@ object AiEnvelopeParser {
     }
     private fun JsonObject.hasInsightSuggestionFields(): Boolean =
         firstString("title", "heading") != null && firstString("bodyMarkdown", "body", "detail", "description") != null
+    private fun JsonObject.hasFlatInsightFields(): Boolean =
+        string("task") != null || this["primary"] is JsonObject || hasInsightSuggestionFields()
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
     private fun JsonObject.int(key: String): Int? {
         val primitive = this[key] as? JsonPrimitive ?: return null
