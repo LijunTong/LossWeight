@@ -94,6 +94,34 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `说明类型携带饮水草稿时仍生成确认卡并兼容字段别名`() {
+        val raw = """{"kind":"ANSWER","text":"已识别到记录，请确认后记录","drafts":[
+          {"type":"WATER_INTAKE","amountMl":250.0,"date":"昨天"}
+        ]}"""
+
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+
+        assertEquals(AiResponseKind.RECORD_DRAFTS, envelope.kind)
+        val water = envelope.drafts.single() as WaterDraft
+        assertEquals(250, water.ml)
+        assertEquals("昨天", water.date)
+    }
+
+    @Test
+    fun `缺少类型时从 records 别名识别喝水草稿并支持字符串与升换算`() {
+        val raw = """{"text":"","records":[
+          {"type":"DRINK","amount":"250ml"},
+          {"type":"WATER","amount":0.25,"unit":"L"}
+        ]}"""
+
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+
+        assertEquals(AiResponseKind.RECORD_DRAFTS, envelope.kind)
+        assertEquals("已识别到记录，请确认后记录", envelope.text)
+        assertEquals(listOf(250, 250), envelope.drafts.map { (it as WaterDraft).ml })
+    }
+
+    @Test
     fun `解析菜品估算并保留假设`() {
         val raw = """{"kind":"DISH_ESTIMATE","text":"按标准碗估算","dish":{
           "name":"炸酱面","servingLabel":"1 标准碗","servingGrams":450,"totalGrams":450,

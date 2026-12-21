@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import com.joont.loseweight.domain.model.MealType
+import kotlin.math.roundToInt
 
 object AiEnvelopeParser {
     private val json = Json { ignoreUnknownKeys = true }
@@ -15,9 +16,20 @@ object AiEnvelopeParser {
         val payload = stripFence(raw.trim())
         val root = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
             ?: return AiParseResult.Failure("AI 返回的不是有效 JSON")
-        val kind = root.string("kind")?.toEnumOrNull<AiResponseKind>()
-            ?: return AiParseResult.Failure("未知的 AI 返回类型")
         val text = (root.string("text") ?: root.string("content"))?.trim().orEmpty()
+        val draftArray = root.draftArray()
+        val declaredKind = root.string("kind")?.toResponseKindOrNull()
+        val kind = when {
+            draftArray != null && draftArray.isNotEmpty() &&
+                (declaredKind == null || declaredKind == AiResponseKind.ANSWER || declaredKind == AiResponseKind.CLARIFICATION) ->
+                AiResponseKind.RECORD_DRAFTS
+            else -> declaredKind
+        } ?: return AiParseResult.Failure("未知的 AI 返回类型")
+        if (kind == AiResponseKind.RECORD_DRAFTS) {
+            val drafts = draftArray ?: return AiParseResult.Failure("缺少记录草稿")
+            val display = text.ifBlank { "已识别到记录，请确认后记录" }
+            return parseDrafts(drafts, display)
+        }
         if (text.isBlank()) return AiParseResult.Failure("AI 返回缺少说明文字")
         return when (kind) {
             AiResponseKind.ANSWER -> AiParseResult.Success(AiEnvelope(kind, text))
@@ -32,18 +44,17 @@ object AiEnvelopeParser {
                 else AiParseResult.Success(AiEnvelope(kind, text, safety = safety))
             }
             AiResponseKind.OUT_OF_SCOPE -> AiParseResult.Success(AiEnvelope(kind, text))
-            AiResponseKind.RECORD_DRAFTS -> parseDrafts(root, text)
+            AiResponseKind.RECORD_DRAFTS -> parseDrafts(draftArray ?: JsonArray(emptyList()), text)
             AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
         }
     }
 
-    private fun parseDrafts(root: JsonObject, text: String): AiParseResult {
-        val array = root["drafts"] as? JsonArray ?: return AiParseResult.Failure("缺少记录草稿")
+    private fun parseDrafts(array: JsonArray, text: String): AiParseResult {
         if (array.isEmpty()) return AiParseResult.Failure("记录草稿为空")
         val drafts = array.map { element ->
             val item = element as? JsonObject ?: return AiParseResult.Failure("记录草稿格式错误")
-            when (item.string("type")?.uppercase()) {
-                "FOOD" -> {
+            when (item.string("type")?.trim()?.uppercase()) {
+                "FOOD", "MEAL", "FOOD_ITEM" -> {
                     val nestedItems = item.itemObjects()
                     val name = item.string("name")?.trim().orEmpty().ifBlank {
                         val names = nestedItems.mapNotNull { it.string("name")?.trim()?.takeIf(String::isNotBlank) }
@@ -54,7 +65,7 @@ object AiEnvelopeParser {
                         }
                     }
                     if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
-                    val grams = item.number("grams") ?: item.itemGrams()
+                    val grams = item.number("grams") ?: item.number("amountGrams") ?: item.number("weightGrams") ?: item.itemGrams()
                     if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
                     val kcal = item.nutritionNumber("kcal")
                     if (kcal != null && kcal !in 0.0..5000.0) return AiParseResult.Failure("热量超出范围")
@@ -80,18 +91,24 @@ object AiEnvelopeParser {
                         assumptions = item.strings("assumptions"),
                     )
                 }
-                "WEIGHT" -> {
+                "WEIGHT", "BODY_WEIGHT" -> {
                     val kg = item.number("kg") ?: item.number("valueKg") ?: item.number("weightKg")
                         ?: return AiParseResult.Failure("体重缺失")
                     if (kg !in 20.0..300.0) return AiParseResult.Failure("体重超出范围")
                     WeightDraft(item.normalizeDate(), kg, item.string("note"))
                 }
-                "WATER" -> {
-                    val ml = item.int("ml") ?: return AiParseResult.Failure("饮水量缺失")
+                "WATER", "WATER_INTAKE", "WATER_LOG", "WATER_RECORD", "DRINK", "HYDRATION", "饮水", "喝水", "水" -> {
+                    val measure = item.waterMeasure() ?: return AiParseResult.Failure("饮水量缺失")
+                    val unit = (measure.unit ?: item.string("unit")).orEmpty().trim().lowercase()
+                    val ml = if (unit in setOf("l", "liter", "litre", "升")) {
+                        (measure.amount * 1000.0).roundToInt()
+                    } else {
+                        measure.amount.roundToInt()
+                    }
                     if (ml !in 50..1000) return AiParseResult.Failure("饮水量超出范围")
                     WaterDraft(item.normalizeDate(), ml)
                 }
-                "EXERCISE" -> {
+                "EXERCISE", "WORKOUT", "ACTIVITY" -> {
                     val name = item.string("name")?.trim().orEmpty()
                     val duration = item.int("durationMin") ?: return AiParseResult.Failure("运动时长缺失")
                     if (name.isBlank() || duration !in 1..1440) return AiParseResult.Failure("运动草稿无效")
@@ -178,7 +195,10 @@ object AiEnvelopeParser {
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
-    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+    private fun JsonObject.int(key: String): Int? {
+        val primitive = this[key] as? JsonPrimitive ?: return null
+        return primitive.intOrNull ?: primitive.doubleOrNull?.takeIf { it % 1.0 == 0.0 }?.roundToInt()
+    }
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
     private fun JsonObject.itemGrams(): Double? {
@@ -205,5 +225,37 @@ object AiEnvelopeParser {
         }
     }
 
-    private inline fun <reified T : Enum<T>> String.toEnumOrNull(): T? = enumValues<T>().firstOrNull { it.name == uppercase() }
+    private data class RawMeasure(val amount: Double, val unit: String?)
+
+    private val measurePattern = Regex("""^\s*(\d+(?:\.\d+)?)\s*(ml|毫升|l|liter|litre|升)?\s*$""", RegexOption.IGNORE_CASE)
+
+    private fun JsonObject.waterMeasure(): RawMeasure? {
+        val keys = listOf(
+            "ml", "amountMl", "amount_ml", "volumeMl", "volume_ml",
+            "waterMl", "water_ml", "valueMl", "amount", "quantity", "value",
+        )
+        keys.forEach { key ->
+            val primitive = this[key] as? JsonPrimitive ?: return@forEach
+            primitive.doubleOrNull?.takeIf { it.isFinite() }?.let { return RawMeasure(it, null) }
+            val text = primitive.takeIf { it.isString }?.content ?: return@forEach
+            measurePattern.matchEntire(text)?.let { match ->
+                val amount = match.groupValues[1].toDoubleOrNull() ?: return@let
+                return RawMeasure(amount, match.groupValues[2].takeIf(String::isNotBlank))
+            }
+        }
+        return null
+    }
+
+    private fun JsonObject.draftArray(): JsonArray? =
+        when (val value = this["drafts"] ?: this["records"] ?: this["entries"] ?: this["draft"] ?: this["record"]) {
+            is JsonArray -> value
+            is JsonObject -> JsonArray(listOf(value))
+            else -> null
+        }
+
+    private fun String.toResponseKindOrNull(): AiResponseKind? = when (trim().uppercase()) {
+        "RECORD", "RECORD_DRAFT", "RECORDS", "LOG_DRAFTS" -> AiResponseKind.RECORD_DRAFTS
+        "DISH", "DISH_ESTIMATE_DRAFT", "MEAL_ESTIMATE" -> AiResponseKind.DISH_ESTIMATE
+        else -> enumValues<AiResponseKind>().firstOrNull { it.name == trim().uppercase() }
+    }
 }

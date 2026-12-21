@@ -95,6 +95,7 @@ import com.joont.loseweight.ui.DangerCompactButton
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.SoftCard
+import com.joont.loseweight.ui.UserAvatar
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AmberInk
@@ -691,15 +692,21 @@ private fun AiChatContent(
                             }
                             Spacer(Modifier.height(4.dp))
                             if (entry.role == "user") {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.Top,
+                                ) {
                                     val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
                                     Box(
-                                        Modifier.fillMaxWidth(.84f).clip(shape).background(AccentSoft)
+                                        Modifier.weight(1f, fill = false).clip(shape).background(AccentSoft)
                                             .border(1.dp, Amber.copy(alpha = .16f), shape)
                                             .padding(horizontal = 13.dp, vertical = 10.dp),
                                     ) {
                                         Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
                                     }
+                                    Spacer(Modifier.width(8.dp))
+                                    UserAvatar(s.prefs.displayName, size = 32.dp)
                                 }
                             } else {
                                 AiAssistantCard(

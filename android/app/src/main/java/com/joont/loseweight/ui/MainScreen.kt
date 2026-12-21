@@ -2713,13 +2713,7 @@ private fun MeRecordCard(
                 .semantics { contentDescription = "修改称呼" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Amber),
-                contentAlignment = Alignment.Center,
-            ) {
-                val initial = s.prefs.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
-                Text(initial, color = AmberInk, fontFamily = DisplayFont, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
+            UserAvatar(s.prefs.displayName)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(

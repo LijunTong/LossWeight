@@ -84,6 +84,27 @@ object AppText {
 }
 
 @Composable
+fun UserAvatar(
+    name: String,
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier,
+) {
+    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "我"
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * 0.34f)).background(Amber),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            initial,
+            color = AmberInk,
+            fontFamily = DisplayFont,
+            fontSize = (size.value * 0.41f).sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
 fun AppIcon(
     glyph: AppGlyph,
     tint: Color,
