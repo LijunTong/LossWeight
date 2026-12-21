@@ -1,8 +1,5 @@
 package com.joont.loseweight.ui.ai
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -10,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiEvidenceKind
 import com.joont.loseweight.domain.ai.AiInsight
@@ -18,7 +16,6 @@ import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidate
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,19 +24,70 @@ class AiInsightChatTest {
     val compose = createComposeRule()
 
     @Test
-    fun `任务胶囊点击只发起对应聊天任务`() {
-        var selected: AiInsightTask? = null
+    fun `输入框左侧加号打开建议问题入口`() {
+        var opened = 0
         compose.setContent {
             LoseWeightTheme {
-                AiQuickPromptShelf(
-                    prompts = AiQuickPromptRules.initialPrompts(),
-                    onPrompt = { selected = it },
+                AiComposer(
+                    input = "",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = { opened += 1 },
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
                 )
             }
         }
-        compose.onNodeWithText("接下来怎么调").assertExists().performClick()
+        compose.onNodeWithContentDescription("打开建议问题").performClick()
         compose.waitForIdle()
-        assertEquals(AiInsightTask.NEXT_STEP, selected)
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `选择建议问题后使用对应任务和完整问题发送`() {
+        val prompt = AiQuickPromptRules.initialPrompts()
+            .first { it.labelRes == R.string.ai_prompt_diet_habits }
+        var selectedTask: AiInsightTask? = null
+        var selectedPrompt = ""
+        compose.setContent {
+            LoseWeightTheme {
+                AiQuickPromptList(listOf(prompt)) { task, text ->
+                    selectedTask = task
+                    selectedPrompt = text
+                }
+            }
+        }
+
+        compose.onNodeWithText("调整饮食习惯").performClick()
+        compose.waitForIdle()
+        assertEquals(AiInsightTask.NEXT_STEP, selectedTask)
+        assertEquals("你觉得我这几天的饮食习惯有什么需要改变的吗？", selectedPrompt)
+    }
+
+    @Test
+    fun `自由输入个人分析前先确认是否发送本机摘要`() {
+        var confirmed = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiLocalAnalysisConsentDialog(
+                    onConfirm = { confirmed += 1 },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("要结合本机记录分析吗？").assertExists()
+        compose.onNodeWithText("发送摘要并分析").performClick()
+        compose.waitForIdle()
+        assertEquals(1, confirmed)
     }
 
     @Test

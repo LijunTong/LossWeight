@@ -106,6 +106,7 @@ data class AiUiState(
     val insightRatings: Map<String, String> = emptyMap(),
     val avoidedFoodIds: Set<String> = emptySet(),
     val lastActionMessage: String? = null,
+    val pendingLocalAnalysisText: String? = null,
 )
 
 class AiAssistantViewModel(
@@ -261,7 +262,15 @@ class AiAssistantViewModel(
 
     fun updateInput(value: String) {
         retryRequest = null
-        _state.update { it.copy(input = value, error = null, canRetry = false, validationFailed = false) }
+        _state.update {
+            it.copy(
+                input = value,
+                error = null,
+                canRetry = false,
+                validationFailed = false,
+                pendingLocalAnalysisText = null,
+            )
+        }
     }
 
     fun saveConfiguration(
@@ -471,6 +480,7 @@ class AiAssistantViewModel(
                 validationFailed = false,
                 insightRatings = emptyMap(),
                 lastActionMessage = null,
+                pendingLocalAnalysisText = null,
             )
         }
         viewModelScope.launch { repository.clearMessages() }
@@ -585,6 +595,17 @@ class AiAssistantViewModel(
             }
             return
         }
+        if (AiRequestPlanner.plan(text, requestedTask = null).requiresLocalDataConsent) {
+            _state.update {
+                it.copy(
+                    pendingLocalAnalysisText = text,
+                    error = null,
+                    canRetry = false,
+                    lastActionMessage = null,
+                )
+            }
+            return
+        }
         beginSend(
             text = text,
             contextInput = contextInput,
@@ -600,6 +621,7 @@ class AiAssistantViewModel(
         task: AiInsightTask,
         contextInput: AiHealthContextInput,
         insightInput: AiInsightContextInput,
+        promptText: String? = null,
     ) {
         val state = _state.value
         if (state.sending) return
@@ -608,7 +630,7 @@ class AiAssistantViewModel(
             return
         }
         beginSend(
-            text = insightTaskPrompt(task),
+            text = promptText?.trim()?.takeIf(String::isNotBlank) ?: insightTaskPrompt(task),
             contextInput = contextInput,
             insightInput = insightInput,
             history = aiRequestHistory(state.messages),
@@ -616,6 +638,24 @@ class AiAssistantViewModel(
             requestedTask = task,
             clearInput = true,
         )
+    }
+
+    fun confirmPendingLocalAnalysis(
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput,
+    ) {
+        val prompt = _state.value.pendingLocalAnalysisText?.trim().orEmpty()
+        if (prompt.isBlank()) return
+        sendInsightTask(
+            task = AiRequestPlanner.taskForLocalAnalysis(prompt),
+            contextInput = contextInput,
+            insightInput = insightInput,
+            promptText = prompt,
+        )
+    }
+
+    fun dismissPendingLocalAnalysis() {
+        _state.update { it.copy(pendingLocalAnalysisText = null) }
     }
 
     fun retryLastSend(
@@ -670,6 +710,7 @@ class AiAssistantViewModel(
                 error = null,
                 canRetry = false,
                 lastActionMessage = null,
+                pendingLocalAnalysisText = null,
             )
         }
         sendJob = launchStreaming(
@@ -693,12 +734,12 @@ class AiAssistantViewModel(
         var userMessageId = existingUserMessageId
         try {
             if (userMessageId == null) userMessageId = repository.appendMessage("user", text).id
-            val scope = when (_state.value.contextScope) {
-                AiContextScope.DETAILED.name -> AiContextScope.DETAILED
-                AiContextScope.GUIDED.name -> AiContextScope.GUIDED
-                else -> AiContextScope.STANDARD
+            val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
+                AiContextScope.DETAILED
+            } else {
+                AiContextScope.STANDARD
             }
-            val requestPlan = AiRequestPlanner.plan(text, scope, requestedTask)
+            val requestPlan = AiRequestPlanner.plan(text, requestedTask)
             val guidance = requestPlan.guidanceTask?.let { task ->
                 AiInsightContextBuilder.build(
                     insightInput ?: AiInsightContextInput(),
@@ -715,7 +756,6 @@ class AiAssistantViewModel(
                 AiContextSnapshot("", emptyList())
             }
             val candidates = if (
-                scope == AiContextScope.GUIDED &&
                 _state.value.foodCandidatesEnabled &&
                 requestedTask == AiInsightTask.NEXT_MEAL
             ) {

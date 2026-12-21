@@ -274,6 +274,7 @@ internal fun AiComposer(
     sending: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    onOpenPrompts: () -> Unit,
     model: String,
     models: List<AiModelOption>,
     loadingModels: Boolean,
@@ -307,6 +308,13 @@ internal fun AiComposer(
             .padding(start = 14.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        IconActionButton(
+            AppGlyph.PLUS,
+            "打开建议问题",
+            onOpenPrompts,
+            enabled = !sending,
+            tint = Amber,
+        )
         BasicTextField(
             value = textValue,
             onValueChange = {

@@ -1,14 +1,17 @@
 package com.joont.loseweight.ui.ai
 
+import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiInsightTask
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiQuickPromptRulesTest {
     @Test
-    fun `空会话提供四个固定聊天任务`() {
+    fun `快捷建议可扩展到多个分析问题且每项有独立标签和发送文本`() {
+        val prompts = AiQuickPromptRules.initialPrompts()
+
+        assertTrue(prompts.size >= 8)
         assertEquals(
             listOf(
                 AiInsightTask.NEXT_STEP,
@@ -16,18 +19,11 @@ class AiQuickPromptRulesTest {
                 AiInsightTask.WEIGHT_TREND,
                 AiInsightTask.NEXT_MEAL,
             ),
-            AiQuickPromptRules.initialPrompts().map { it.task },
+            prompts.take(4).map { it.task },
         )
-    }
-
-    @Test
-    fun `只有用户正在输入时隐藏胶囊发送和错误状态仍保持可见`() {
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState()))
-        assertFalse(AiQuickPromptRules.isVisible(AiUiState(input = "正在输入")))
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState(sending = true)))
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState(streamingReply = "流式")))
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState(insightLoading = true)))
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState(validationFailed = true)))
-        assertTrue(AiQuickPromptRules.isVisible(AiUiState(error = "连接失败")))
+        assertEquals(prompts.size, prompts.map { it.labelRes }.distinct().size)
+        assertEquals(prompts.size, prompts.map { it.promptRes }.distinct().size)
+        assertTrue(prompts.any { it.labelRes == R.string.ai_prompt_diet_habits })
+        assertTrue(prompts.any { it.promptRes == R.string.ai_prompt_diet_habits_send })
     }
 }

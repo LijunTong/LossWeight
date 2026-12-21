@@ -400,13 +400,6 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
                 CompactButton(
-                    stringResource(R.string.ai_context_guided),
-                    { scope = AiContextScope.GUIDED.name },
-                    Modifier.weight(1f),
-                    filled = scope == AiContextScope.GUIDED.name,
-                    fillWidth = true,
-                )
-                CompactButton(
                     stringResource(R.string.ai_context_detailed),
                     { scope = AiContextScope.DETAILED.name },
                     Modifier.weight(1f),
@@ -430,15 +423,10 @@ private fun AiSetupContent(
                         confirmFoodCandidates = true
                     }
                 },
-                enabled = scope == AiContextScope.GUIDED.name,
                 fillWidth = true,
             )
             Text(
-                if (scope == AiContextScope.GUIDED.name) {
-                    "开启后，下一餐问题最多附带 5 个本机候选食物的名称、默认份量和该份营养。"
-                } else {
-                    "先选择建议模式，才能开启具体食物候选。"
-                },
+                "开启后，下一餐快捷任务最多附带 5 个本机候选食物的名称、默认份量和该份营养。",
                 color = Muted,
                 style = AppText.Caption,
             )
@@ -709,7 +697,7 @@ private fun AiChatContent(
     onFocusComposerHandled: () -> Unit,
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
-    var pendingInsightTask by remember { mutableStateOf<AiInsightTask?>(null) }
+    var showPromptSheet by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(s, state.avoidedFoodIds)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
@@ -880,25 +868,13 @@ private fun AiChatContent(
             }
         }
         if (!draftEditorFocused) {
-            if (AiQuickPromptRules.isVisible(state)) {
-                AiQuickPromptShelf(
-                    prompts = AiQuickPromptRules.initialPrompts(),
-                    enabled = !state.sending && !state.insightLoading,
-                    onPrompt = { task ->
-                        if (state.contextScope == AiContextScope.GUIDED.name) {
-                            vm.sendInsightTask(task, contextInput, insightInput)
-                        } else {
-                            pendingInsightTask = task
-                        }
-                    },
-                )
-            }
             AiComposer(
                 input = state.input,
                 onInputChange = vm::updateInput,
                 sending = state.sending,
                 onSend = { vm.send(contextInput, insightInput) },
                 onStop = vm::cancelStreaming,
+                onOpenPrompts = { showPromptSheet = true },
                 model = state.model,
                 models = state.modelCatalog.visible,
                 loadingModels = state.loadingModels,
@@ -922,38 +898,20 @@ private fun AiChatContent(
             )
         }
     }
-    pendingInsightTask?.let { task ->
-        AlertDialog(
-            onDismissRequest = { pendingInsightTask = null },
-            containerColor = Paper,
-            title = { Text("开启建议模式？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    "会随本次问题发送今日计划、餐次、饮水、运动、体重趋势和阶段回顾摘要，用来在聊天中给出事实依据。发送给当前配置的 AI 服务商，不发送筛查答案、备注和完整数据库。",
-                    color = InkSoft,
-                    style = AppText.Body,
-                )
+    if (showPromptSheet) {
+        AiQuickPromptSheet(
+            prompts = AiQuickPromptRules.initialPrompts(),
+            onDismiss = { showPromptSheet = false },
+            onPrompt = { task, prompt ->
+                showPromptSheet = false
+                vm.sendInsightTask(task, contextInput, insightInput, promptText = prompt)
             },
-            confirmButton = {
-                CompactButton(
-                    "开启并询问",
-                    {
-                        pendingInsightTask = null
-                        vm.saveConfiguration(
-                            providerId = state.providerId,
-                            baseUrl = state.baseUrl,
-                            model = state.model,
-                            contextScope = AiContextScope.GUIDED.name,
-                        ) {
-                            vm.sendInsightTask(task, contextInput, insightInput)
-                        }
-                    },
-                    filled = true,
-                )
-            },
-            dismissButton = {
-                CompactButton("暂不", { pendingInsightTask = null })
-            },
+        )
+    }
+    state.pendingLocalAnalysisText?.let {
+        AiLocalAnalysisConsentDialog(
+            onConfirm = { vm.confirmPendingLocalAnalysis(contextInput, insightInput) },
+            onDismiss = vm::dismissPendingLocalAnalysis,
         )
     }
     if (confirmClearChat) {
@@ -979,6 +937,31 @@ private fun AiChatContent(
             },
         )
     }
+}
+
+@Composable
+internal fun AiLocalAnalysisConsentDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Paper,
+        title = { Text("要结合本机记录分析吗？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+        text = {
+            Text(
+                "这个问题需要你最近的饮食、体重或计划摘要，才能给出有针对性的分析。只有你确认后才会发送给当前 AI 服务商；不会发送筛查答案、备注或完整数据库。",
+                color = InkSoft,
+                style = AppText.Body,
+            )
+        },
+        confirmButton = {
+            CompactButton("发送摘要并分析", onConfirm, filled = true)
+        },
+        dismissButton = {
+            CompactButton("先不发送", onDismiss)
+        },
+    )
 }
 
 @Composable

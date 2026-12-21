@@ -293,7 +293,6 @@ class SettingsStore(private val context: Context) {
 }
 
 internal fun sanitizeAiContextScope(value: String?): String = when (value) {
-    AiContextScope.GUIDED.name -> AiContextScope.GUIDED.name
     AiContextScope.DETAILED.name -> AiContextScope.DETAILED.name
     else -> AiContextScope.STANDARD.name
 }
