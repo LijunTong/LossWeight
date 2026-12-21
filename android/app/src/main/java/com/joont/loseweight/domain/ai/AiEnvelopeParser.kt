@@ -13,6 +13,8 @@ import kotlin.math.roundToInt
 object AiEnvelopeParser {
     private val json = Json { ignoreUnknownKeys = true }
 
+    fun parseStored(raw: String): AiStoredDecodeResult = AiStoredEnvelopeCodec.decode(raw)
+
     fun parse(raw: String): AiParseResult {
         val payload = stripFence(raw.trim())
         val root = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
