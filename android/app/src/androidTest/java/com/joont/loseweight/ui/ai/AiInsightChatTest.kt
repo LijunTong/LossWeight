@@ -1,0 +1,373 @@
+package com.joont.loseweight.ui.ai
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.joont.loseweight.R
+import com.joont.loseweight.domain.ai.AiEvidenceFact
+import com.joont.loseweight.domain.ai.AiEvidenceKind
+import com.joont.loseweight.domain.ai.AiInsight
+import com.joont.loseweight.domain.ai.AiInsightSuggestion
+import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiFoodCandidate
+import com.joont.loseweight.ui.theme.LoseWeightTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class AiInsightChatTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun `输入框左侧加号打开建议问题入口`() {
+        var opened = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiComposer(
+                    input = "",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = { opened += 1 },
+                    expanded = false,
+                    onExpand = {},
+                    onCollapse = {},
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("打开建议问题").performClick()
+        compose.waitForIdle()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `输入框空时显示模型选择并隐藏展开按钮`() {
+        compose.setContent {
+            LoseWeightTheme {
+                AiComposer(
+                    input = "",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = {},
+                    expanded = false,
+                    onExpand = {},
+                    onCollapse = {},
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("选择模型，当前 mode").assertExists()
+        compose.onNodeWithContentDescription("展开全屏输入").assertDoesNotExist()
+    }
+
+    @Test
+    fun `输入框可展开全屏编辑并保留原草稿收起`() {
+        compose.setContent {
+            LoseWeightTheme {
+                var expanded by remember { mutableStateOf(false) }
+                AiComposer(
+                    input = "完整写下这一餐吃了什么",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = {},
+                    expanded = expanded,
+                    onExpand = { expanded = true },
+                    onCollapse = { expanded = false },
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("选择模型，当前 mode").assertDoesNotExist()
+        compose.onNodeWithContentDescription("展开全屏输入").assertExists()
+        compose.onNodeWithContentDescription("展开全屏输入").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("展开输入").assertExists()
+        compose.onNodeWithText("写完再发送，换行不会提交").assertExists()
+        compose.onNode(hasSetTextAction()).assertTextContains("完整写下这一餐吃了什么")
+        compose.onNodeWithText("收起").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("展开全屏输入").assertExists()
+    }
+
+    @Test
+    fun `选择建议问题后使用对应任务和完整问题发送`() {
+        val prompt = AiQuickPromptRules.initialPrompts()
+            .first { it.labelRes == R.string.ai_prompt_diet_habits }
+        var selectedTask: AiInsightTask? = null
+        var selectedPrompt = ""
+        compose.setContent {
+            LoseWeightTheme {
+                AiQuickPromptList(listOf(prompt)) { task, text ->
+                    selectedTask = task
+                    selectedPrompt = text
+                }
+            }
+        }
+
+        compose.onNodeWithText("调整饮食习惯").performClick()
+        compose.waitForIdle()
+        assertEquals(AiInsightTask.NEXT_STEP, selectedTask)
+        assertEquals("你觉得我这几天的饮食习惯有什么需要改变的吗？", selectedPrompt)
+    }
+
+    @Test
+    fun `AI返回本机记录标记后在消息内显示摘要确认卡`() {
+        var confirmed = 0
+        var dismissed = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiLocalAnalysisPromptCard(
+                    onConfirm = { confirmed += 1 },
+                    onDismiss = { dismissed += 1 },
+                )
+            }
+        }
+
+        compose.onNodeWithText("要结合本机记录继续分析吗？").assertExists()
+        compose.onNodeWithText("发送摘要并分析").performClick()
+        compose.onNodeWithText("先不发送").performClick()
+        compose.waitForIdle()
+        assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun `总结卡显示原生段落列表和事实不泄露标记`() {
+        val evidence = AiEvidenceFact(
+            "nutrition.avg_kcal_effective",
+            AiEvidenceKind.NUTRITION,
+            numberValue = 1450.0,
+            observedEpochDay = 100,
+        )
+        val insight = AiInsight(
+            task = AiInsightTask.WEIGHT_TREND,
+            primary = AiInsightSuggestion(
+                title = "更适合继续观察",
+                bodyMarkdown = "现有记录还不足。\n\n- 按原节奏记录\n- **之后再判断**",
+                evidenceIds = listOf("nutrition.avg_kcal_effective"),
+            ),
+            alternatives = listOf(
+                AiInsightSuggestion(
+                    title = "也可以这样安排",
+                    bodyMarkdown = "也可以继续记录。",
+                    evidenceIds = listOf("nutrition.avg_kcal_effective"),
+                ),
+            ),
+        )
+        compose.setContent {
+            LoseWeightTheme { AiInsightCard(insight, listOf(evidence)) }
+        }
+        compose.onNodeWithText("更适合继续观察").assertExists()
+        compose.onNodeWithText("按原节奏记录").assertExists()
+        compose.onNodeWithText("之后再判断").assertExists()
+        compose.onNodeWithText("有效记录日平均热量 · 1450 kcal").assertExists()
+        compose.onNodeWithText("**之后再判断**").assertDoesNotExist()
+        compose.onNodeWithText("也可以这样安排").assertExists()
+    }
+
+    @Test
+    fun `整理中消息显示时间头像三点和状态且卡片内没有停止按钮`() {
+        compose.setContent {
+            LoseWeightTheme {
+                AiInsightLoadingCard(createdAtMillis = 1_700_000_000_000L)
+            }
+        }
+
+        compose.onNodeWithContentDescription("AI 助手头像").assertExists()
+        compose.onNodeWithContentDescription("AI 正在输入").assertExists()
+        compose.onNodeWithText("正在参考本机记录并整理").assertExists()
+        compose.onNodeWithText("停止").assertDoesNotExist()
+        compose.onNode(
+            SemanticsMatcher("消息包含时分时间") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { text -> Regex("""\b\d{2}:\d{2}\b""").containsMatchIn(text.text) } == true
+            },
+        ).assertExists()
+    }
+
+    @Test
+    fun `普通对话等待消息显示时间头像三点和正在思考`() {
+        compose.setContent {
+            LoseWeightTheme {
+                AiStreamingCard(
+                    text = "",
+                    createdAtMillis = 1_700_000_000_000L,
+                    waitingStatus = "正在思考",
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("AI 助手头像").assertExists()
+        compose.onNodeWithContentDescription("AI 正在输入").assertExists()
+        compose.onNodeWithText("正在思考").assertExists()
+        compose.onNode(
+            SemanticsMatcher("消息包含时分时间") { node ->
+                node.config.getOrNull(SemanticsProperties.Text)
+                    ?.any { text -> Regex("""\b\d{2}:\d{2}\b""").containsMatchIn(text.text) } == true
+            },
+        ).assertExists()
+        compose.onNodeWithText("停止").assertDoesNotExist()
+    }
+
+    @Test
+    fun `总结卡暂不显示有帮助和不适合我按钮`() {
+        val insight = AiInsight(
+            task = AiInsightTask.WEIGHT_TREND,
+            primary = AiInsightSuggestion(
+                title = "先观察",
+                bodyMarkdown = "现有数据不足。",
+                evidenceIds = listOf("a"),
+            ),
+        )
+        val evidence = AiEvidenceFact("a", AiEvidenceKind.WEIGHT, numberValue = 1.0, observedEpochDay = 100)
+        compose.setContent {
+            LoseWeightTheme {
+                AiInsightCard(
+                    insight = insight,
+                    evidence = listOf(evidence),
+                )
+            }
+        }
+        compose.onNodeWithText("有帮助").assertDoesNotExist()
+        compose.onNodeWithText("不适合我").assertDoesNotExist()
+    }
+
+    @Test
+    fun `没有本机数据时显示通用建议标签而不显示校验失败`() {
+        val insight = AiInsight(
+            task = AiInsightTask.NEXT_STEP,
+            primary = AiInsightSuggestion(
+                title = "先选一件容易做到的事",
+                bodyMarkdown = "可以先准备一顿方便的正餐。",
+                evidenceIds = emptyList(),
+            ),
+        )
+        compose.setContent {
+            LoseWeightTheme { AiInsightCard(insight, emptyList()) }
+        }
+        compose.onNodeWithText("通用建议 · 未引用本机记录").assertExists()
+        compose.onNodeWithText("先选一件容易做到的事").assertExists()
+        compose.onNodeWithText("依据本机记录").assertDoesNotExist()
+    }
+
+    @Test
+    fun `候选卡可明确选择以后不推荐`() {
+        var avoided: String? = null
+        val insight = AiInsight(
+            task = AiInsightTask.NEXT_MEAL,
+            primary = AiInsightSuggestion(
+                title = "先从本机食物里选",
+                bodyMarkdown = "点开后还能修改。",
+                evidenceIds = listOf("a"),
+                foodCandidateId = "c1",
+            ),
+        )
+        val evidence = AiEvidenceFact("a", AiEvidenceKind.TODAY, numberValue = 1.0, observedEpochDay = 100)
+        compose.setContent {
+            LoseWeightTheme {
+                AiInsightCard(
+                    insight = insight,
+                    evidence = listOf(evidence),
+                    candidates = listOf(AiFoodCandidate("c1", "鸡胸肉", "一份", 100.0, 165, 31.0, 3.6, 0.0)),
+                    onAvoidFood = { avoided = it },
+                )
+            }
+        }
+        compose.onNodeWithText("以后别推荐这个食物").performClick()
+        compose.waitForIdle()
+        assertEquals("c1", avoided)
+    }
+
+    @Test
+    fun `长按聊天消息可复制或删除`() {
+        var copied = 0
+        var deleted = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiMessageLongPressSurface(
+                    onCopy = { copied += 1 },
+                    onDelete = { deleted += 1 },
+                ) {
+                    Text("测试消息")
+                }
+            }
+        }
+
+        val surface = compose.onNodeWithContentDescription("长按可复制或删除消息")
+        surface.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("复制").performClick()
+        compose.waitForIdle()
+        assertEquals(1, copied)
+
+        surface.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("删除").performClick()
+        compose.waitForIdle()
+        assertEquals(1, deleted)
+    }
+
+    @Test
+    fun `记录与保存完成行同时显示结果计数和撤销`() {
+        var undone = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiAppliedRecordFooter(
+                    recordedCount = 3,
+                    savedCount = 1,
+                    undoing = false,
+                    enabled = true,
+                    onUndo = { undone += 1 },
+                )
+            }
+        }
+
+        compose.onNodeWithText("已记录 3 条 · 已保存 1 条").assertExists()
+        compose.onNodeWithText("撤销").performClick()
+        compose.waitForIdle()
+        assertEquals(1, undone)
+    }
+}

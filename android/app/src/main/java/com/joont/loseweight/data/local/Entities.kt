@@ -250,6 +250,25 @@ data class AiMessageEntity(
     @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
 )
 
+@Entity(
+    tableName = "ai_insight_feedback",
+    primaryKeys = ["message_id", "slot"],
+)
+data class AiInsightFeedbackEntity(
+    @ColumnInfo(name = "message_id") val messageId: String,
+    val slot: String,
+    @ColumnInfo(name = "draft_prepared_at_millis") val draftPreparedAtMillis: Long? = null,
+    val rating: String? = null,
+    @ColumnInfo(name = "rated_at_millis") val ratedAtMillis: Long? = null,
+)
+
+@Entity(tableName = "ai_food_avoidance")
+data class AiFoodAvoidanceEntity(
+    @ColumnInfo(name = "food_id") @PrimaryKey val foodId: String,
+    @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
+    @ColumnInfo(name = "source_message_id") val sourceMessageId: String?,
+)
+
 @Serializable
 @Entity(
     tableName = "recipe_component",
@@ -270,6 +289,22 @@ data class RecipeComponentEntity(
 data class MetaEntity(
     @PrimaryKey val key: String,
     val value: String,
+)
+
+@Entity(
+    tableName = "diagnostic_log",
+    indices = [Index("created_at_millis")],
+)
+data class DiagnosticLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
+    val level: String,
+    val area: String,
+    val code: String,
+    val stage: String,
+    val detail: String?,
+    @ColumnInfo(name = "error_type") val errorType: String?,
+    @ColumnInfo(name = "app_version") val appVersion: String,
 )
 
 data class FoodWithPortions(

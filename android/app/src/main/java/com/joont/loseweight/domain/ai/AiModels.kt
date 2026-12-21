@@ -5,6 +5,7 @@ enum class AiResponseKind {
     CLARIFICATION,
     RECORD_DRAFTS,
     DISH_ESTIMATE,
+    INSIGHT,
     SAFETY_BOUNDARY,
     OUT_OF_SCOPE,
 }
@@ -13,9 +14,12 @@ data class AiEnvelope(
     val kind: AiResponseKind,
     val text: String,
     val clarification: String? = null,
+    val clarificationKey: String? = null,
+    val clarificationTask: AiInsightTask? = null,
     val drafts: List<AiRecordDraft> = emptyList(),
     val dish: DishEstimateDraft? = null,
     val safety: String? = null,
+    val insight: AiInsight? = null,
 )
 
 sealed interface AiRecordDraft {
@@ -90,6 +94,7 @@ sealed interface AiParseResult {
 
 enum class AiContextScope {
     STANDARD,
+    GUIDED,
     DETAILED,
 }
 

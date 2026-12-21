@@ -1,5 +1,6 @@
 package com.joont.loseweight.ui.ai
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -20,8 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -68,12 +72,14 @@ import androidx.compose.ui.unit.sp
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
+import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.IconCircleButton
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.softShadow
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AmberInk
+import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Danger
 import com.joont.loseweight.ui.theme.Faint
@@ -157,24 +163,54 @@ internal fun AiEmptyState() {
 }
 
 @Composable
-internal fun AiStreamingCard(text: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        AiMark(size = 28.dp)
-        Spacer(Modifier.width(8.dp))
-        val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
-        Box(
-            Modifier.weight(1f).clip(shape).background(Paper).border(1.dp, Line, shape)
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-        ) {
-            if (text.isBlank()) {
+internal fun AiStreamingCard(
+    text: String,
+    createdAtMillis: Long,
+    waitingStatus: String,
+) {
+    AiAssistantMessageFrame(createdAtMillis) {
+        if (text.isBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 AiTypingDots()
-            } else {
-                AiMarkdownText(
-                    text,
-                    color = Ink,
-                    style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                    appendCursor = true,
-                )
+                Text(waitingStatus, color = InkSoft, style = AppText.Body)
+            }
+        } else {
+            AiMarkdownText(
+                text,
+                color = Ink,
+                style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                appendCursor = true,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AiAssistantMessageFrame(
+    createdAtMillis: Long,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            Text(
+                formatAiMessageTimestamp(createdAtMillis),
+                color = Muted,
+                style = AppText.Micro,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            AiMark(size = 28.dp, contentDescription = "AI 助手头像")
+            Spacer(Modifier.width(8.dp))
+            val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+            Box(
+                Modifier.weight(1f).clip(shape).background(Paper).border(1.dp, Line, shape)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                content()
             }
         }
     }
@@ -215,7 +251,7 @@ internal fun AiMarkdownText(
 }
 
 @Composable
-private fun AiTypingDots() {
+internal fun AiTypingDots() {
     val transition = rememberInfiniteTransition(label = "aiTyping")
     val alphaA by transition.animateFloat(
         .25f, 1f, infiniteRepeatable(tween(620), RepeatMode.Reverse), label = "aiDotA",
@@ -226,7 +262,11 @@ private fun AiTypingDots() {
     val alphaC by transition.animateFloat(
         .25f, 1f, infiniteRepeatable(tween(620, delayMillis = 240), RepeatMode.Reverse), label = "aiDotC",
     )
-    Row(Modifier.height(21.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(
+        Modifier.height(21.dp).semantics { contentDescription = "AI 正在输入" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
         listOf(alphaA, alphaB, alphaC).forEach { alpha ->
             Box(Modifier.size(6.dp).clip(CircleShape).background(Amber.copy(alpha = alpha)))
         }
@@ -240,6 +280,10 @@ internal fun AiComposer(
     sending: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    onOpenPrompts: () -> Unit,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onCollapse: () -> Unit,
     model: String,
     models: List<AiModelOption>,
     loadingModels: Boolean,
@@ -267,12 +311,101 @@ internal fun AiComposer(
         focusRequester.requestFocus()
         onAutoFocusConsumed()
     }
+    LaunchedEffect(expanded) {
+        if (!expanded) return@LaunchedEffect
+        withFrameNanos { }
+        focusRequester.requestFocus()
+    }
+    BackHandler(enabled = expanded, onBack = onCollapse)
+
+    if (expanded) {
+        Column(
+            Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding(),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, top = 10.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("展开输入", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold)
+                    Text("写完再发送，换行不会提交", color = Muted, style = AppText.Caption)
+                }
+                CompactButton("收起", onCollapse, compact = true)
+            }
+            Column(
+                Modifier.fillMaxWidth().weight(1f)
+                    .padding(start = 14.dp, end = 14.dp, bottom = if (imeVisible) 6.dp else 10.dp)
+                    .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
+                    .padding(start = 8.dp, top = 12.dp, end = 6.dp, bottom = 6.dp),
+            ) {
+                BasicTextField(
+                    value = textValue,
+                    onValueChange = {
+                        textValue = it
+                        onInputChange(it.text)
+                    },
+                    textStyle = TextStyle(color = Ink, fontSize = 16.sp, lineHeight = 24.sp),
+                    cursorBrush = SolidColor(Amber),
+                    maxLines = Int.MAX_VALUE,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { onFocusChanged(it.isFocused) }
+                        .padding(horizontal = 8.dp),
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.TopStart) {
+                            if (input.isEmpty()) {
+                                Text("把想说的完整写下来…", color = Muted, style = AppText.Body.copy(fontSize = 15.sp))
+                            }
+                            inner()
+                        }
+                    },
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconActionButton(
+                        AppGlyph.PLUS,
+                        "打开建议问题",
+                        onOpenPrompts,
+                        enabled = !sending,
+                        tint = Amber,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    AiModelChip(
+                        model = model,
+                        models = models,
+                        loading = loadingModels,
+                        onLoadModels = onLoadModels,
+                        onSelectModel = onSelectModel,
+                    )
+                    Spacer(Modifier.width(2.dp))
+                    AiSendButton(
+                        enabled = sending || input.isNotBlank(),
+                        sending = sending,
+                        onSend = onSend,
+                        onStop = onStop,
+                    )
+                }
+            }
+        }
+        return
+    }
+
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = if (imeVisible) 6.dp else 8.dp)
             .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
-            .padding(start = 14.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
+            .padding(start = 7.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
+        IconActionButton(
+            AppGlyph.PLUS,
+            "打开建议问题",
+            onOpenPrompts,
+            enabled = !sending,
+            tint = Amber,
+        )
         BasicTextField(
             value = textValue,
             onValueChange = {
@@ -300,13 +433,23 @@ internal fun AiComposer(
                 }
             },
         )
-        AiModelChip(
-            model = model,
-            models = models,
-            loading = loadingModels,
-            onLoadModels = onLoadModels,
-            onSelectModel = onSelectModel,
-        )
+        if (input.isNotEmpty()) {
+            IconActionButton(
+                AppGlyph.EXPAND,
+                "展开全屏输入",
+                onExpand,
+                enabled = !sending,
+                tint = InkSoft,
+            )
+        } else {
+            AiModelChip(
+                model = model,
+                models = models,
+                loading = loadingModels,
+                onLoadModels = onLoadModels,
+                onSelectModel = onSelectModel,
+            )
+        }
         Spacer(Modifier.width(2.dp))
         AiSendButton(
             enabled = sending || input.isNotBlank(),

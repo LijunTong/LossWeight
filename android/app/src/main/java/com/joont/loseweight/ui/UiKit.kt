@@ -64,7 +64,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class AppGlyph {
-    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
+    HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, EXPAND, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, OPEN_EXTERNAL, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
 }
@@ -173,6 +173,19 @@ fun AppIcon(
                 drawCircle(tint, w * .07f, at(.78f, .78f))
             }
             AppGlyph.PLUS -> { line(.5f, .18f, .5f, .82f); line(.18f, .5f, .82f, .5f) }
+            AppGlyph.EXPAND -> {
+                line(.2f, .8f, .8f, .2f)
+                path {
+                    moveTo(w * .52f, h * .2f)
+                    lineTo(w * .8f, h * .2f)
+                    lineTo(w * .8f, h * .48f)
+                }
+                path {
+                    moveTo(w * .48f, h * .8f)
+                    lineTo(w * .2f, h * .8f)
+                    lineTo(w * .2f, h * .52f)
+                }
+            }
             AppGlyph.ARROW_RIGHT -> {
                 line(.16f, .5f, .84f, .5f)
                 path { moveTo(w * .58f, h * .24f); lineTo(w * .84f, h * .5f); lineTo(w * .58f, h * .76f) }

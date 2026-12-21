@@ -382,6 +382,9 @@ interface AiMessageDao {
     @Query("SELECT * FROM ai_message WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): AiMessageEntity?
 
+    @Query("DELETE FROM ai_message WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
     @Query(
         "UPDATE ai_message SET applied_at_millis = :appliedAtMillis, applied_entry_ids_json = :entryIdsJson " +
             "WHERE id = :id AND applied_at_millis IS NULL",
@@ -393,6 +396,36 @@ interface AiMessageDao {
 
     @Query("DELETE FROM ai_message WHERE conversation_id = :conversationId")
     suspend fun clearConversation(conversationId: String)
+}
+
+@Dao
+interface AiInsightFeedbackDao {
+    @Query("SELECT * FROM ai_insight_feedback")
+    fun observeAll(): Flow<List<AiInsightFeedbackEntity>>
+
+    @Query("SELECT * FROM ai_insight_feedback WHERE message_id = :messageId AND slot = :slot LIMIT 1")
+    suspend fun get(messageId: String, slot: String): AiInsightFeedbackEntity?
+
+    @Upsert
+    suspend fun upsert(entity: AiInsightFeedbackEntity)
+
+    @Query("DELETE FROM ai_insight_feedback WHERE message_id = :messageId")
+    suspend fun deleteForMessage(messageId: String)
+
+    @Query("DELETE FROM ai_insight_feedback")
+    suspend fun clearAll()
+}
+
+@Dao
+interface AiFoodAvoidanceDao {
+    @Query("SELECT food_id FROM ai_food_avoidance")
+    suspend fun getAllFoodIds(): List<String>
+
+    @Upsert
+    suspend fun upsert(entity: AiFoodAvoidanceEntity)
+
+    @Query("DELETE FROM ai_food_avoidance")
+    suspend fun clearAll()
 }
 
 @Dao

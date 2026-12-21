@@ -25,8 +25,11 @@ import androidx.room.RoomDatabase
         MetaEntity::class,
         AiMessageEntity::class,
         RecipeComponentEntity::class,
+        AiInsightFeedbackEntity::class,
+        AiFoodAvoidanceEntity::class,
+        DiagnosticLogEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -44,13 +47,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
     abstract fun aiMessageDao(): AiMessageDao
     abstract fun recipeComponentDao(): RecipeComponentDao
+    abstract fun aiInsightFeedbackDao(): AiInsightFeedbackDao
+    abstract fun aiFoodAvoidanceDao(): AiFoodAvoidanceDao
+    abstract fun diagnosticLogDao(): DiagnosticLogDao
 
     companion object {
         const val DATABASE_NAME = "loseweight.db"
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

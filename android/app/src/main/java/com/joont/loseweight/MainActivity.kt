@@ -46,8 +46,20 @@ class MainActivity : ComponentActivity() {
             }
         }
         val app = application as LoseWeightApp
-        viewModel = ViewModelProvider(this, LoseWeightViewModel.Factory(app.container.repository, app.container.updateRepository, app.container.updateWorkController, app.container.stepSensorSource))[LoseWeightViewModel::class.java]
-        aiViewModel = ViewModelProvider(this, AiAssistantViewModel.Factory(app.container.aiRepository))[AiAssistantViewModel::class.java]
+        viewModel = ViewModelProvider(
+            this,
+            LoseWeightViewModel.Factory(
+                app.container.repository,
+                app.container.updateRepository,
+                app.container.updateWorkController,
+                app.container.stepSensorSource,
+                app.container.diagnostics,
+            ),
+        )[LoseWeightViewModel::class.java]
+        aiViewModel = ViewModelProvider(
+            this,
+            AiAssistantViewModel.Factory(app.container.aiRepository, app.container.diagnostics),
+        )[AiAssistantViewModel::class.java]
         val reduceMotion = Settings.Global.getFloat(
             contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,

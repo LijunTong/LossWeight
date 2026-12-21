@@ -13,31 +13,56 @@ import kotlin.math.roundToInt
 object AiEnvelopeParser {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(raw: String): AiParseResult {
+    fun parseStored(raw: String): AiStoredDecodeResult = AiStoredEnvelopeCodec.decode(raw)
+
+    fun parse(
+        raw: String,
+        fallbackInsightTask: AiInsightTask? = null,
+    ): AiParseResult {
         val payload = stripFence(raw.trim())
         val root = runCatching { json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
             ?: return AiParseResult.Failure("AI 返回的不是有效 JSON")
         val text = (root.string("text") ?: root.string("content"))?.trim().orEmpty()
         val draftArray = root.draftArray()
-        val declaredKind = root.string("kind")?.toResponseKindOrNull()
+        val rawKind = root.string("kind")?.trim()
+        val declaredKind = rawKind?.toResponseKindOrNull()
         val kind = when {
             draftArray != null && draftArray.isNotEmpty() &&
                 (declaredKind == null || declaredKind == AiResponseKind.ANSWER || declaredKind == AiResponseKind.CLARIFICATION) ->
                 AiResponseKind.RECORD_DRAFTS
-            else -> declaredKind
+            declaredKind != null -> declaredKind
+            rawKind == null && root["insight"] is JsonObject -> AiResponseKind.INSIGHT
+            else -> null
         } ?: return AiParseResult.Failure("未知的 AI 返回类型")
         if (kind == AiResponseKind.RECORD_DRAFTS) {
             val drafts = draftArray ?: return AiParseResult.Failure("缺少记录草稿")
             val display = text.ifBlank { "已识别到记录，请确认后记录" }
             return parseDrafts(drafts, display)
         }
-        if (text.isBlank()) return AiParseResult.Failure("AI 返回缺少说明文字")
+        if (text.isBlank() && kind != AiResponseKind.INSIGHT) {
+            return AiParseResult.Failure("AI 返回缺少说明文字")
+        }
         return when (kind) {
             AiResponseKind.ANSWER -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.CLARIFICATION -> {
                 val question = root.string("clarification")?.trim().orEmpty()
-                if (question.isBlank()) AiParseResult.Failure("澄清问题为空")
-                else AiParseResult.Success(AiEnvelope(kind, text, clarification = question))
+                val key = root.string("key")?.trim()?.uppercase()?.takeIf(String::isNotBlank)
+                val task = root.string("task")?.trim()?.uppercase()?.let { raw ->
+                    enumValues<AiInsightTask>().firstOrNull { it.name == raw }
+                }
+                if (question.isBlank() && key != LOCAL_DATA_REQUIRED_KEY) {
+                    AiParseResult.Failure("澄清问题为空")
+                } else {
+                    AiParseResult.Success(
+                        AiEnvelope(
+                            kind = kind,
+                            text = text,
+                            clarification = question.takeIf(String::isNotBlank),
+                            clarificationKey = key,
+                            clarificationTask = task,
+                        ),
+                    )
+                }
             }
             AiResponseKind.SAFETY_BOUNDARY -> {
                 val safety = root.string("safety")?.trim().orEmpty()
@@ -47,7 +72,82 @@ object AiEnvelopeParser {
             AiResponseKind.OUT_OF_SCOPE -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.RECORD_DRAFTS -> parseDrafts(draftArray ?: JsonArray(emptyList()), text)
             AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
+            AiResponseKind.INSIGHT -> parseInsight(root, text, fallbackInsightTask)
         }
+    }
+
+    private fun parseInsight(
+        root: JsonObject,
+        text: String,
+        fallbackTask: AiInsightTask?,
+    ): AiParseResult {
+        if (root.containsForbiddenInsightField()) {
+            return AiParseResult.Failure("AI 总结包含页面路由或动作字段")
+        }
+        val insightObject = root["insight"] as? JsonObject
+            ?: root["advice"] as? JsonObject
+            ?: root["recommendation"] as? JsonObject
+            ?: root.takeIf { it.hasFlatInsightFields() }
+            ?: return AiParseResult.Failure("缺少 AI 总结")
+        val taskRaw = insightObject.string("task")?.trim()?.uppercase()
+        val task = taskRaw?.let { raw ->
+            enumValues<AiInsightTask>().firstOrNull { it.name == raw }
+        } ?: fallbackTask ?: return AiParseResult.Failure("未知的 AI 总结任务")
+        val focusRaw = insightObject.string("nextStepFocus")?.trim()
+        val focus = focusRaw?.uppercase()?.let { raw ->
+            enumValues<NextStepFocus>().firstOrNull { it.name == raw }
+        }
+        val primaryObject = insightObject["primary"] as? JsonObject
+            ?: insightObject.takeIf { it.hasInsightSuggestionFields() }
+        val primary = parseInsightSuggestion(primaryObject, task)
+            ?: return AiParseResult.Failure("主建议无效")
+        val alternativesRaw = insightObject["alternatives"]
+        val alternativesArray = when (alternativesRaw) {
+            null -> JsonArray(emptyList())
+            is JsonArray -> alternativesRaw
+            else -> JsonArray(emptyList())
+        }
+        val alternatives = alternativesArray.take(10).mapNotNull { element ->
+            parseInsightSuggestion(element as? JsonObject, task)
+        }
+        return AiParseResult.Success(
+            AiEnvelope(
+                kind = AiResponseKind.INSIGHT,
+                text = text.ifBlank { primary.title },
+                insight = AiInsight(
+                    task = task,
+                    primary = primary,
+                    alternatives = alternatives,
+                    nextStepFocus = focus.takeIf { task == AiInsightTask.NEXT_STEP },
+                ),
+            ),
+        )
+    }
+
+    private fun parseInsightSuggestion(
+        item: JsonObject?,
+        task: AiInsightTask,
+    ): AiInsightSuggestion? {
+        item ?: return null
+        val title = item.firstString("title", "heading").orEmpty()
+        val body = item.firstString("bodyMarkdown", "body", "detail", "description").orEmpty()
+        val evidenceIds = item.stringArray("evidenceIds", "evidence_ids", "evidence")
+            .map { it.trim() }
+            .filter(String::isNotBlank)
+            .take(10)
+        if (title.isBlank() || body.isBlank()) return null
+        val candidateRaw = item["foodCandidateId"]
+        val candidateId = when (candidateRaw) {
+            null -> null
+            is JsonPrimitive -> if (candidateRaw.isString) candidateRaw.content.trim().takeIf(String::isNotBlank) else null
+            else -> null
+        }
+        return AiInsightSuggestion(
+            title = title,
+            bodyMarkdown = body,
+            evidenceIds = evidenceIds,
+            foodCandidateId = candidateId.takeIf { task == AiInsightTask.NEXT_MEAL },
+        )
     }
 
     private fun parseDrafts(array: JsonArray, text: String): AiParseResult {
@@ -211,6 +311,17 @@ object AiEnvelopeParser {
     }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.firstString(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+        string(key)?.trim()?.takeIf(String::isNotBlank)
+    }
+    private fun JsonObject.stringArray(vararg keys: String): List<String> {
+        val array = keys.firstNotNullOfOrNull { key -> this[key] as? JsonArray } ?: return emptyList()
+        return array.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
+    }
+    private fun JsonObject.hasInsightSuggestionFields(): Boolean =
+        firstString("title", "heading") != null && firstString("bodyMarkdown", "body", "detail", "description") != null
+    private fun JsonObject.hasFlatInsightFields(): Boolean =
+        string("task") != null || this["primary"] is JsonObject || hasInsightSuggestionFields()
     private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
     private fun JsonObject.int(key: String): Int? {
         val primitive = this[key] as? JsonPrimitive ?: return null
@@ -218,6 +329,19 @@ object AiEnvelopeParser {
     }
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+    private fun JsonObject.containsForbiddenInsightField(): Boolean = entries.any { (rawKey, value) ->
+        val key = rawKey.trim().lowercase()
+        val compact = key.replace("_", "").replace("-", "")
+        val forbidden = key in FORBIDDEN_INSIGHT_KEYS ||
+            compact in FORBIDDEN_COMPACT_INSIGHT_KEYS ||
+            key.startsWith("open_") ||
+            key.startsWith("open-")
+        forbidden || when (value) {
+            is JsonObject -> value.containsForbiddenInsightField()
+            is JsonArray -> value.any { element -> element is JsonObject && element.containsForbiddenInsightField() }
+            else -> false
+        }
+    }
     private fun JsonObject.itemGrams(): Double? {
         val items = itemObjects()
         val grams = items.mapNotNull { item ->
@@ -281,4 +405,25 @@ object AiEnvelopeParser {
         "DISH", "DISH_ESTIMATE_DRAFT", "MEAL_ESTIMATE" -> AiResponseKind.DISH_ESTIMATE
         else -> enumValues<AiResponseKind>().firstOrNull { it.name == trim().uppercase() }
     }
+
+    private val FORBIDDEN_INSIGHT_KEYS = setOf(
+        "action",
+        "actions",
+        "destination",
+        "destinations",
+        "route",
+        "routes",
+        "url",
+        "urls",
+        "uri",
+        "uris",
+    )
+    private val FORBIDDEN_COMPACT_INSIGHT_KEYS = setOf(
+        "openscreen",
+        "openreview",
+        "opentrend",
+        "openfoodpicker",
+    )
+
+    const val LOCAL_DATA_REQUIRED_KEY = "LOCAL_DATA_REQUIRED"
 }

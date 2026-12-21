@@ -1,9 +1,13 @@
 package com.joont.loseweight.ui.ai
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -47,15 +51,20 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,10 +76,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.data.local.FoodWithPortions
+import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiInsightContextInput
+import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiInsightPlanFacts
+import com.joont.loseweight.domain.ai.AiInsightTodayFacts
+import com.joont.loseweight.domain.ai.AiMarkdownFormatter
+import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
+import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
@@ -83,11 +100,17 @@ import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.ExerciseDraft
 import com.joont.loseweight.domain.ai.FoodDraft
 import com.joont.loseweight.domain.ai.LocalFoodSnapshot
+import com.joont.loseweight.domain.ai.NextStepDecisionEngine
+import com.joont.loseweight.domain.ai.NextStepExerciseFacts
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.WeightReading
+import com.joont.loseweight.domain.review.NutritionAssessmentEvaluator
+import com.joont.loseweight.domain.review.NutritionAssessmentInput
+import com.joont.loseweight.domain.review.NutritionAssessmentMealLog
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
@@ -112,7 +135,9 @@ import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.OnBrand
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -177,6 +202,8 @@ private fun AiSetupContent(
     var menu by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
+    var confirmFoodCandidates by remember { mutableStateOf(false) }
+    var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
         baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
@@ -374,19 +401,50 @@ private fun AiSetupContent(
             Spacer(Modifier.height(12.dp))
             Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CompactButton(
-                    "标准摘要",
+                    stringResource(R.string.ai_context_standard),
                     { scope = AiContextScope.STANDARD.name },
                     Modifier.weight(1f),
                     filled = scope == AiContextScope.STANDARD.name,
                     fillWidth = true,
                 )
                 CompactButton(
-                    "近 14 天摘要",
+                    stringResource(R.string.ai_context_detailed),
                     { scope = AiContextScope.DETAILED.name },
                     Modifier.weight(1f),
                     filled = scope == AiContextScope.DETAILED.name,
+                    fillWidth = true,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "普通知识问题不附本机摘要；个人分析问题会先发送问题文本，由 AI 判断是否需要本机记录，返回需要后再由你确认是否发送摘要。",
+                color = Muted,
+                style = AppText.Caption,
+            )
+            Spacer(Modifier.height(8.dp))
+            CompactButton(
+                if (state.foodCandidatesEnabled) "本机食物候选：已开启" else "开启本机食物候选",
+                {
+                    if (state.foodCandidatesEnabled) {
+                        vm.saveFoodCandidatesEnabled(false)
+                    } else {
+                        confirmFoodCandidates = true
+                    }
+                },
+                fillWidth = true,
+            )
+            Text(
+                "开启后，下一餐快捷任务最多附带 5 个本机候选食物的名称、默认份量和该份营养。",
+                color = Muted,
+                style = AppText.Caption,
+            )
+            if (state.avoidedFoodIds.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                CompactButton(
+                    "重置建议偏好",
+                    { confirmResetAdvicePreferences = true },
                     fillWidth = true,
                 )
             }
@@ -433,6 +491,56 @@ private fun AiSetupContent(
                 vm.renameModel(option.id, name)
                 editingModel = null
             },
+        )
+    }
+    if (confirmFoodCandidates) {
+        AlertDialog(
+            onDismissRequest = { confirmFoodCandidates = false },
+            containerColor = Paper,
+            title = { Text("发送本机食物候选？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "仅在用户点击“下一餐怎么吃”时，从本机筛选最多 5 个候选，发送名称、默认份量、克数和该份营养。不会发送内部食物 ID、完整食物库或搜索历史。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "确认开启",
+                    {
+                        confirmFoodCandidates = false
+                        vm.saveFoodCandidatesEnabled(true)
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = { CompactButton("暂不", { confirmFoodCandidates = false }) },
+        )
+    }
+    if (confirmResetAdvicePreferences) {
+        AlertDialog(
+            onDismissRequest = { confirmResetAdvicePreferences = false },
+            containerColor = Paper,
+            title = { Text("重置建议偏好？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "会清除“以后别推荐”的食物列表，不删除聊天、健康记录、模型设置或 API Key。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "确认重置",
+                    {
+                        confirmResetAdvicePreferences = false
+                        vm.clearAdvicePreferences()
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = { CompactButton("取消", { confirmResetAdvicePreferences = false }) },
         )
     }
 }
@@ -599,20 +707,47 @@ private fun AiChatContent(
     onFocusComposerHandled: () -> Unit,
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
+    var confirmDeleteMessage by remember { mutableStateOf<AiChatEntry?>(null) }
+    var showPromptSheet by remember { mutableStateOf(false) }
+    var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
+    val insightInput = rememberAiInsightContextInput(s, state.avoidedFoodIds)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
     val actionSnackbar = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val copyMessage: (AiChatEntry) -> Unit = { entry ->
+        context.getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("聊天消息", aiMessageCopyText(entry, s.today)))
+        coroutineScope.launch {
+            actionSnackbar.showSnackbar("已复制消息")
+        }
+    }
+    val sendCurrent = {
+        composerExpanded = false
+        focusManager.clearFocus()
+        vm.send(contextInput, insightInput)
+    }
+    val collapseComposer = {
+        focusManager.clearFocus()
+        composerExpanded = false
+    }
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     val imeVisible = imeBottom > 0
     val dismissInteraction = remember { MutableInteractionSource() }
     val streamItemVisible = state.sending
+    val streamingCreatedAtMillis = state.streamingCreatedAtMillis
+        ?: state.messages.lastOrNull()?.createdAtMillis
+        ?: System.currentTimeMillis()
     val mutationBusy = state.applyingDraftId != null || state.undoingDraftId != null ||
         state.savingDish || state.savingMenuFor != null
     val earlierItemCount = if (state.hasEarlierMessages) 1 else 0
-    val lastItemIndex = earlierItemCount + state.messages.size - 1 + (if (streamItemVisible) 1 else 0)
+    val localAnalysisPromptVisible = state.pendingLocalAnalysis != null
+    val lastItemIndex = earlierItemCount + state.messages.size - 1 +
+        (if (streamItemVisible) 1 else 0) + (if (localAnalysisPromptVisible) 1 else 0)
     var composerFocused by remember { mutableStateOf(false) }
     var draftEditorFocused by remember { mutableStateOf(false) }
     val listDragging by listState.interactionSource.collectIsDraggedAsState()
@@ -628,7 +763,12 @@ private fun AiChatContent(
             if (overflow > 0) listState.scrollBy(overflow.toFloat())
         }
     }
-    LaunchedEffect(state.messages.lastOrNull()?.id, streamItemVisible, state.streamingReply.length) {
+    LaunchedEffect(
+        state.messages.lastOrNull()?.id,
+        streamItemVisible,
+        state.streamingReply.length,
+        state.pendingLocalAnalysis?.clarificationMessageId,
+    ) {
         scrollToLatest()
     }
     LaunchedEffect(composerFocused, imeBottom) {
@@ -662,7 +802,7 @@ private fun AiChatContent(
                 if (state.canRetry) {
                     CompactButton(
                         "重试",
-                        { vm.retryLastSend(contextInput) },
+                        { vm.retryLastSend(contextInput, insightInput) },
                         compact = true,
                         filled = true,
                         enabled = !state.sending,
@@ -720,46 +860,81 @@ private fun AiChatContent(
                                     verticalAlignment = Alignment.Top,
                                 ) {
                                     val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
-                                    Box(
-                                        Modifier.weight(1f, fill = false).clip(shape).background(AccentSoft)
-                                            .border(1.dp, Amber.copy(alpha = .16f), shape)
-                                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                                    AiMessageLongPressSurface(
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        onCopy = { copyMessage(entry) },
+                                        onDelete = { confirmDeleteMessage = entry },
                                     ) {
-                                        Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                        Box(
+                                            Modifier.clip(shape).background(AccentSoft)
+                                                .border(1.dp, Amber.copy(alpha = .16f), shape)
+                                                .padding(horizontal = 13.dp, vertical = 10.dp),
+                                        ) {
+                                            Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                        }
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    UserAvatar(s.prefs.displayName, size = 32.dp)
+                                    UserAvatar(s.prefs.displayName, size = 28.dp)
                                 }
                             } else {
-                                AiAssistantCard(
-                                    entry,
-                                    s,
-                                    foodSnapshots,
-                                    localFoodIndex,
-                                    applying = state.applyingDraftId == entry.id,
-                                    undoing = state.undoingDraftId == entry.id,
-                                    mutationBusy = mutationBusy,
-                                    savingDish = state.savingDish,
-                                    onDraftFocusChanged = { draftEditorFocused = it },
-                                    onRetryNutrition = { vm.sendNutritionRetry(contextInput) },
-                                    vm = vm,
-                                )
+                                AiMessageLongPressSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onCopy = { copyMessage(entry) },
+                                    onDelete = { confirmDeleteMessage = entry },
+                                ) {
+                                    AiAssistantCard(
+                                        entry,
+                                        s,
+                                        foodSnapshots,
+                                        localFoodIndex,
+                                        applying = state.applyingDraftId == entry.id,
+                                        undoing = state.undoingDraftId == entry.id,
+                                        mutationBusy = mutationBusy,
+                                        savingDish = state.savingDish,
+                                        onDraftFocusChanged = { draftEditorFocused = it },
+                                        onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
+                                        vm = vm,
+                                    )
+                                }
                             }
                         }
                     }
                     if (streamItemVisible) {
-                        item(key = "streaming") { AiStreamingCard(state.streamingReply) }
+                        item(key = "streaming") {
+                            val waitingStatus = stringResource(R.string.ai_thinking_status)
+                            if (state.insightLoading) {
+                                AiInsightLoadingCard(streamingCreatedAtMillis)
+                            } else {
+                                AiStreamingCard(
+                                    text = state.streamingReply,
+                                    createdAtMillis = streamingCreatedAtMillis,
+                                    waitingStatus = waitingStatus,
+                                )
+                            }
+                        }
+                    }
+                    if (state.pendingLocalAnalysis != null) {
+                        item(key = "localDataRequest") {
+                            AiLocalAnalysisPromptCard(
+                                onConfirm = { vm.confirmPendingLocalAnalysis(contextInput, insightInput) },
+                                onDismiss = vm::dismissPendingLocalAnalysis,
+                            )
+                        }
                     }
                 }
             }
         }
-        if (!draftEditorFocused) {
+        if (!draftEditorFocused && !composerExpanded) {
             AiComposer(
                 input = state.input,
                 onInputChange = vm::updateInput,
                 sending = state.sending,
-                onSend = { vm.send(contextInput) },
+                onSend = sendCurrent,
                 onStop = vm::cancelStreaming,
+                onOpenPrompts = { showPromptSheet = true },
+                expanded = false,
+                onExpand = { composerExpanded = true },
+                onCollapse = collapseComposer,
                 model = state.model,
                 models = state.modelCatalog.visible,
                 loadingModels = state.loadingModels,
@@ -770,6 +945,27 @@ private fun AiChatContent(
                 onAutoFocusConsumed = onFocusComposerHandled,
             )
         }
+        }
+        if (composerExpanded) {
+            AiComposer(
+                input = state.input,
+                onInputChange = vm::updateInput,
+                sending = state.sending,
+                onSend = sendCurrent,
+                onStop = vm::cancelStreaming,
+                onOpenPrompts = { showPromptSheet = true },
+                expanded = true,
+                onExpand = { composerExpanded = true },
+                onCollapse = collapseComposer,
+                model = state.model,
+                models = state.modelCatalog.visible,
+                loadingModels = state.loadingModels,
+                onLoadModels = vm::loadChatModels,
+                onSelectModel = vm::selectChatModel,
+                onFocusChanged = { composerFocused = it },
+                autoFocus = false,
+                onAutoFocusConsumed = {},
+            )
         }
         SnackbarHost(
             actionSnackbar,
@@ -782,6 +978,17 @@ private fun AiChatContent(
                 shape = RoundedCornerShape(16.dp),
             )
         }
+    }
+    if (showPromptSheet) {
+        AiQuickPromptSheet(
+            prompts = AiQuickPromptRules.initialPrompts(),
+            onDismiss = { showPromptSheet = false },
+            onPrompt = { task, prompt ->
+                composerExpanded = false
+                showPromptSheet = false
+                vm.sendInsightTask(task, contextInput, insightInput, promptText = prompt)
+            },
+        )
     }
     if (confirmClearChat) {
         AlertDialog(
@@ -806,6 +1013,130 @@ private fun AiChatContent(
             },
         )
     }
+    confirmDeleteMessage?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteMessage = null },
+            containerColor = Paper,
+            title = { Text("删除这条聊天记录？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    if (entry.applied) {
+                        "这条消息对应的健康记录已经写入。删除只移除聊天消息，不会删除健康记录或我的菜品，删除后将无法从这里撤销。"
+                    } else {
+                        "只删除这条聊天消息，不会影响健康记录、我的菜品或 AI 设置，删除后无法恢复。"
+                    },
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                DangerCompactButton("确认删除", {
+                    confirmDeleteMessage = null
+                    vm.deleteMessage(entry)
+                })
+            },
+            dismissButton = {
+                CompactButton("取消", { confirmDeleteMessage = null })
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun AiMessageLongPressSurface(
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val hapticFeedback = LocalHapticFeedback.current
+    Box(
+        modifier
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = null,
+                role = Role.Button,
+                onLongClickLabel = "复制或删除消息",
+                onLongClick = {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuExpanded = true
+                },
+                onClick = {},
+            )
+            .semantics { contentDescription = "长按可复制或删除消息" },
+    ) {
+        content()
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = Paper,
+        ) {
+            DropdownMenuItem(
+                text = { Text("复制", color = Ink, style = AppText.Body) },
+                onClick = {
+                    menuExpanded = false
+                    onCopy()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("删除", color = Danger, style = AppText.Body) },
+                onClick = {
+                    menuExpanded = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AiLocalAnalysisPromptCard(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    Row(
+        Modifier.fillMaxWidth().padding(start = 36.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        SoftCard(
+            Modifier.weight(1f),
+            shape = RoundedCornerShape(topStart = 5.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp),
+            color = AccentSoft,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(
+                "要结合本机记录继续分析吗？",
+                color = Ink,
+                style = AppText.Subtitle,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "AI 已说明需要更多本机信息。只有你确认后，才会把最近饮食、体重或计划摘要发给当前服务商；不会发送筛查答案、备注或完整数据库。",
+                color = InkSoft,
+                style = AppText.Body,
+            )
+            Spacer(Modifier.height(10.dp))
+            if (largeText) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CompactButton("发送摘要并分析", onConfirm, filled = true, fillWidth = true)
+                    CompactButton("先不发送", onDismiss, fillWidth = true)
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CompactButton("先不发送", onDismiss, Modifier.weight(1f), fillWidth = true)
+                    CompactButton("发送摘要并分析", onConfirm, Modifier.weight(1f), filled = true, fillWidth = true)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -827,7 +1158,13 @@ private fun AiAssistantCard(
         AiMark(size = 28.dp)
         Spacer(Modifier.width(8.dp))
         val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
-        SoftCard(Modifier.weight(1f), shape = shape, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
+        val isAppliedRecord = entry.applied && entry.envelope?.kind == AiResponseKind.RECORD_DRAFTS
+        val cardPadding = if (isAppliedRecord) {
+            PaddingValues(start = 14.dp, top = 11.dp, end = 14.dp, bottom = 4.dp)
+        } else {
+            PaddingValues(horizontal = 14.dp, vertical = 11.dp)
+        }
+        SoftCard(Modifier.weight(1f), shape = shape, contentPadding = cardPadding) {
             AiMarkdownText(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
@@ -880,34 +1217,28 @@ private fun AiAssistantCard(
                         editedDrafts[index] = draft
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (entry.applied) 12.dp else 8.dp))
                 if (entry.applied) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        val hasUnmatchedFood = preparedDrafts.filterIsInstance<FoodDraft>().any {
-                            it.matchedFoodId.isNullOrBlank()
-                        }
-                        if (hasUnmatchedFood) {
-                            CompactButton(
-                                text = if (entry.menuAdded) "已加入我的菜品" else "加入我的菜品",
-                                onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = preparedDrafts)) },
-                                modifier = Modifier.weight(1f),
-                                leadingGlyph = if (entry.menuAdded) AppGlyph.CHECK else null,
-                                filled = !entry.menuAdded,
-                                enabled = !entry.menuAdded && !mutationBusy,
-                                fillWidth = true,
-                            )
-                        }
-                        CompactButton(
-                            if (undoing) "正在撤销…" else "撤销",
-                            { confirmUndo = true },
-                            compact = true,
-                            enabled = !mutationBusy,
-                        )
+                    val unmatchedFoodCount = preparedDrafts.filterIsInstance<FoodDraft>().count {
+                        it.matchedFoodId.isNullOrBlank()
                     }
+                    if (unmatchedFoodCount > 0 && !entry.menuAdded) {
+                        CompactButton(
+                            text = "加入我的菜品",
+                            onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = preparedDrafts)) },
+                            filled = true,
+                            enabled = !mutationBusy,
+                            fillWidth = true,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    AiAppliedRecordFooter(
+                        recordedCount = preparedDrafts.size,
+                        savedCount = unmatchedFoodCount.takeIf { entry.menuAdded && it > 0 },
+                        undoing = undoing,
+                        enabled = !mutationBusy,
+                        onUndo = { confirmUndo = true },
+                    )
                 } else {
                     if (missingNutrition) {
                         Text("AI 没有返回完整营养值，本次不会写入记录。", color = Danger, style = AppText.Caption)
@@ -1039,9 +1370,54 @@ private fun AiAssistantCard(
                     }
                 }
             }
+            AiResponseKind.INSIGHT -> {
+                val insight = envelope.insight ?: return@SoftCard
+                Spacer(Modifier.height(10.dp))
+                AiInsightCard(
+                    insight = insight,
+                    evidence = entry.evidence,
+                    candidates = entry.foodCandidates?.publicCandidates.orEmpty(),
+                    onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
+                    onAvoidFood = { candidateId -> vm.avoidInsightFood(entry, candidateId) },
+                )
+            }
             else -> Unit
             }
         }
+    }
+}
+
+@Composable
+internal fun AiAppliedRecordFooter(
+    recordedCount: Int,
+    savedCount: Int?,
+    undoing: Boolean,
+    enabled: Boolean,
+    onUndo: () -> Unit,
+) {
+    val status = if (savedCount != null) {
+        "已记录 $recordedCount 条 · 已保存 $savedCount 条"
+    } else {
+        "已记录 $recordedCount 条"
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            status,
+            color = InkSoft,
+            style = AppText.Label,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        CompactButton(
+            if (undoing) "正在撤销…" else "撤销",
+            onUndo,
+            compact = true,
+            enabled = enabled,
+        )
     }
 }
 
@@ -1347,6 +1723,28 @@ private fun DishResolution.toFoodDraft(today: LocalDate, meal: MealType): AiEnve
     )
 }
 
+internal fun aiMessageCopyText(entry: AiChatEntry, today: LocalDate): String {
+    val parts = mutableListOf<String>()
+    entry.text.trim().takeIf(String::isNotBlank)?.let(parts::add)
+    val envelope = entry.envelope
+    when (envelope?.kind) {
+        AiResponseKind.RECORD_DRAFTS -> envelope.drafts.forEach { parts += describeDraft(it, today) }
+        AiResponseKind.DISH_ESTIMATE -> envelope.dish?.let { dish ->
+            parts += listOfNotNull(dish.name, dish.servingLabel).joinToString(" · ")
+        }
+        AiResponseKind.INSIGHT -> envelope.insight?.let { insight ->
+            (listOf(insight.primary) + insight.alternatives).forEach { suggestion ->
+                val body = AiMarkdownFormatter.format(suggestion.bodyMarkdown).text
+                parts += listOf(suggestion.title, body)
+                    .filter(String::isNotBlank)
+                    .joinToString("\n")
+            }
+        }
+        else -> Unit
+    }
+    return parts.map(String::trim).filter(String::isNotBlank).distinct().joinToString("\n\n")
+}
+
 private fun describeDraft(draft: AiRecordDraft, today: LocalDate): String {
     val date = AiDraftDateRules.parse(draft.date, today)
     val prefix = date?.let { "${it.monthValue}月${it.dayOfMonth}日 · " } ?: "日期待调整 · "
@@ -1435,5 +1833,128 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
             recentDietDays.values.sumOf { entries -> entries.sumOf { it.proteinG } } / recentDietDays.size
         },
         exerciseMinutes14 = recentExercises.sumOf { it.durationMin }.takeIf { recentExercises.isNotEmpty() },
+    )
+}
+
+@Composable
+private fun rememberAiInsightContextInput(
+    s: com.joont.loseweight.ui.AppUiState,
+    avoidedFoodIds: Set<String>,
+): AiInsightContextInput = remember(
+    s.planFor(),
+    s.entries,
+    s.water,
+    s.exercises,
+    s.weights,
+    s.reviewSession,
+    s.reviewDue,
+    s.manualOnly,
+    s.foods,
+    s.favorites,
+    s.foodUsage,
+    s.prefs.aiFoodCandidatesEnabled,
+    avoidedFoodIds,
+    s.today,
+) {
+    val plan = s.planFor()
+    val todayFood = s.entries.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val start14 = s.today.minusDays(13).toEpochDay()
+    val recentFood = s.entries.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
+    val todayWater = s.water.filter { it.epochDay == s.today.toEpochDay() }
+    val todayExercises = s.exercises.filter { it.loggedEpochDay == s.today.toEpochDay() }
+    val recentExercises = s.exercises.filter { it.loggedEpochDay in start14..s.today.toEpochDay() }
+    val assessment = plan?.let { activePlan ->
+        NutritionAssessmentEvaluator.assess(
+            NutritionAssessmentInput(
+                evaluationDate = s.today,
+                planStartDate = LocalDate.ofEpochDay(activePlan.effectiveFromEpochDay),
+                targetKcal = activePlan.targetKcal,
+                targetProteinG = activePlan.proteinG,
+                targetFatG = activePlan.fatG,
+                targetCarbsG = activePlan.carbsG,
+                mealLogs = recentFood.map { entry ->
+                    NutritionAssessmentMealLog(
+                        epochDay = entry.loggedEpochDay,
+                        mealType = MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK,
+                        kcal = entry.kcal,
+                        proteinG = entry.proteinG,
+                        fatG = entry.fatG,
+                        carbsG = entry.carbsG,
+                    )
+                },
+            ),
+        )
+    }
+    val nextStep = assessment?.let {
+        NextStepDecisionEngine.decide(
+            assessment = it,
+            reviewAdvice = s.reviewSession?.advice,
+            safetyBlocked = s.manualOnly,
+            exerciseFacts = NextStepExerciseFacts(
+                recordedMinutes14 = recentExercises.sumOf { exercise -> exercise.durationMin }
+                    .takeIf { recentExercises.isNotEmpty() },
+                hasEnoughData = recentExercises.isNotEmpty(),
+            ),
+            reviewDue = s.reviewDue,
+        )
+    }
+    val meal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
+    val usageByFood = s.foodUsage.associateBy { it.foodId }
+    val rankedSources = s.foods.mapNotNull { item ->
+        val food = item.food
+        if (food.isArchived) return@mapNotNull null
+        val portion = item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
+            ?: return@mapNotNull null
+        val aliases = food.aliases.split("|").map(String::trim).filter(String::isNotBlank)
+        AiFoodCandidateSource(
+            foodId = food.id,
+            name = food.name,
+            portionLabel = portion.label,
+            defaultGrams = portion.grams,
+            kcalPer100g = food.kcalPer100g,
+            proteinPer100g = food.proteinPer100g,
+            fatPer100g = food.fatPer100g,
+            carbsPer100g = food.carbsPer100g,
+            favorite = food.id in s.favorites,
+            mealRank = MealSuggestionRules.commonFoodRank(meal, food.name, aliases, food.category),
+            usageCount = usageByFood[food.id]?.usageCount ?: 0,
+        )
+    }.sortedWith(
+        compareByDescending<AiFoodCandidateSource> { it.favorite }
+            .thenByDescending { it.mealRank }
+            .thenByDescending { it.usageCount }
+            .thenBy { it.name },
+    )
+    val candidates = AiFoodCandidateSelector.selectForTask(
+        task = com.joont.loseweight.domain.ai.AiInsightTask.NEXT_MEAL,
+        enabled = s.prefs.aiFoodCandidatesEnabled,
+        rankedSources = rankedSources,
+        avoidedFoodIds = avoidedFoodIds,
+    )
+    AiInsightContextInput(
+        plan = plan?.let {
+            AiInsightPlanFacts(
+                targetKcal = it.targetKcal,
+                proteinG = it.proteinG,
+                fatG = it.fatG,
+                carbsG = it.carbsG,
+                startEpochDay = it.effectiveFromEpochDay,
+                reviewDue = s.reviewDue,
+            )
+        },
+        today = AiInsightTodayFacts(
+            consumedKcal = todayFood.sumOf { it.kcal }.takeIf { todayFood.isNotEmpty() },
+            proteinG = todayFood.sumOf { it.proteinG }.takeIf { todayFood.isNotEmpty() },
+            recordedMeals = todayFood.mapNotNull { entry ->
+                MealType.entries.firstOrNull { it.name == entry.mealType }
+            }.toSet(),
+            waterMl = todayWater.sumOf { it.amountMl }.takeIf { todayWater.isNotEmpty() },
+            exerciseMinutes = todayExercises.sumOf { it.durationMin }.takeIf { todayExercises.isNotEmpty() },
+        ),
+        weightReadings = s.weights.map { WeightReading(it.epochDay, it.weightKg) },
+        review = s.reviewSession?.advice,
+        nutritionAssessment = assessment,
+        nextStep = nextStep,
+        foodCandidates = candidates,
     )
 }

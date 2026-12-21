@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +84,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.joont.loseweight.BuildConfig
+import com.joont.loseweight.R
 import com.joont.loseweight.data.backup.BackupCodec
 import com.joont.loseweight.data.ThemeMode
 import com.joont.loseweight.data.ThemePalette
@@ -94,6 +96,7 @@ import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.rules.ExerciseCalculator
+import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
@@ -128,7 +131,7 @@ enum class MainTab(val label: String) {
 private data class DeleteRequest(val title: String, val message: String, val onConfirm: () -> Unit)
 
 private enum class MeSub(val title: String) {
-    DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"),
+    DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"), DIAGNOSTICS("系统日志"),
 }
 
 @Composable
@@ -958,18 +961,10 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
     }
 }
 
-internal data class TodayBudgetDisplay(
-    val remainingKcal: Int,
-    val overKcal: Int?,
-)
+internal typealias TodayBudgetDisplay = DailyBudgetRules.BudgetDisplay
 
-internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay {
-    val balance = targetKcal - consumedKcal
-    return TodayBudgetDisplay(
-        remainingKcal = balance.coerceAtLeast(0),
-        overKcal = (-balance).takeIf { balance < 0 },
-    )
-}
+internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay =
+    DailyBudgetRules.display(targetKcal, consumedKcal)
 
 @Composable
 private fun NextMealCard(onAskAi: () -> Unit) {
@@ -2139,6 +2134,16 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传") { onSub(MeSub.DATA) }
             HairlineDivider()
             InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.REMINDERS) }
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.diagnostic_log_title),
+                AppGlyph.INFO,
+                stringResource(R.string.diagnostic_log_entry_summary),
+                trailingText = stringResource(
+                    R.string.diagnostic_log_days,
+                    s.prefs.diagnosticLogRetentionDays,
+                ),
+            ) { onSub(MeSub.DIAGNOSTICS) }
         }
         Spacer(Modifier.height(14.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
@@ -2179,7 +2184,10 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = AppSpacing.DetailBottom),
             ) {
-                DetailPageHeader(sub.title, onBack)
+                DetailPageHeader(
+                    if (sub == MeSub.DIAGNOSTICS) stringResource(R.string.diagnostic_log_title) else sub.title,
+                    onBack,
+                )
                 Spacer(Modifier.height(16.dp))
                 when (sub) {
                     MeSub.PLAN -> PlanDetailScreen(s, vm, onReview)
@@ -2313,6 +2321,13 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         TimeDialog(minutesToClock(s.prefs.reminderMinutes(kind)), onDismiss = { timeKind = null }, onSave = { v -> timeKind = null; vm.saveReminder(kind, s.prefs.isReminderEnabled(kind), v) })
                     }
                 }
+                MeSub.DIAGNOSTICS -> DiagnosticLogSettings(
+                    retentionDays = s.prefs.diagnosticLogRetentionDays,
+                    busy = s.diagnosticBusy,
+                    suggestedFileName = vm.suggestedDiagnosticLogFileName(),
+                    onRetentionChange = vm::setDiagnosticLogRetention,
+                    onExport = vm::exportDiagnosticLogs,
+                )
             }
             }
         }

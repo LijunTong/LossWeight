@@ -37,6 +37,13 @@ class BackupValidatorTest {
     }
 
     @Test
+    fun diagnosticRetentionMustBeSevenThirtyOrNinetyDays() {
+        assertNull(BackupValidator.validate(BackupPayload(settings = AppPreferences(diagnosticLogRetentionDays = 7))))
+        assertNull(BackupValidator.validate(BackupPayload(settings = AppPreferences(diagnosticLogRetentionDays = 90))))
+        assertNotNull(BackupValidator.validate(BackupPayload(settings = AppPreferences(diagnosticLogRetentionDays = 14))))
+    }
+
+    @Test
     fun manualExerciseWithoutWeightSnapshotIsAccepted() {
         val entry = ExerciseEntryEntity(
             id = "e1", loggedEpochDay = 20_000L, exerciseTypeId = "strength", nameSnapshot = "力量训练",

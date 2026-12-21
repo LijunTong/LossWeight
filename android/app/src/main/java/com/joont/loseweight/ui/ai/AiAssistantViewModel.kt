@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
 import com.joont.loseweight.data.ai.AiMenuSaveResult
 import com.joont.loseweight.data.ai.AiRepository
+import com.joont.loseweight.data.diagnostics.DiagnosticLogArea
+import com.joont.loseweight.data.diagnostics.DiagnosticLogCode
+import com.joont.loseweight.data.diagnostics.DiagnosticLogLevel
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStage
+import com.joont.loseweight.data.diagnostics.DiagnosticLogStore
 import com.joont.loseweight.data.local.AiMessageEntity
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
@@ -12,19 +17,37 @@ import com.joont.loseweight.domain.ai.AiContextBuilder
 import com.joont.loseweight.domain.ai.AiContextSnapshot
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
+import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiHealthContextInput
+import com.joont.loseweight.domain.ai.AiInsightContext
+import com.joont.loseweight.domain.ai.AiInsightContextInput
+import com.joont.loseweight.domain.ai.AiInsightContextBuilder
+import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
+import com.joont.loseweight.domain.ai.AiInsightResponseResult
+import com.joont.loseweight.domain.ai.AiInsightSlot
+import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiFoodCandidateBundle
+import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
+import com.joont.loseweight.domain.ai.AiFoodCandidateSource
+import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
+import com.joont.loseweight.domain.ai.AiPromptComposer
+import com.joont.loseweight.domain.ai.AiRecordRecoveryRules
+import com.joont.loseweight.domain.ai.AiRequestPlanner
+import com.joont.loseweight.domain.ai.AiRequestContext
 import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.AiScopeGuard
 import com.joont.loseweight.domain.ai.AiSafeDisplayText
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
+import com.joont.loseweight.domain.ai.AiStoredDecodeResult
+import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.DishNutritionResolver
@@ -46,6 +69,8 @@ data class AiChatEntry(
     val createdAtMillis: Long,
     val rawContent: String? = null,
     val envelope: AiEnvelope? = null,
+    val evidence: List<AiEvidenceFact> = emptyList(),
+    val foodCandidates: AiFoodCandidateBundle? = null,
     val applied: Boolean = false,
     val menuAdded: Boolean = false,
 )
@@ -55,6 +80,7 @@ data class AiUiState(
     val baseUrl: String = "",
     val model: String = "",
     val contextScope: String = AiContextScope.STANDARD.name,
+    val foodCandidatesEnabled: Boolean = false,
     val hasKey: Boolean = false,
     val consentFingerprint: String = "",
     val modelCatalog: AiModelCatalog = AiModelCatalog(),
@@ -67,18 +93,57 @@ data class AiUiState(
     val input: String = "",
     val sending: Boolean = false,
     val streamingReply: String = "",
+    val streamingCreatedAtMillis: Long? = null,
+    val insightLoading: Boolean = false,
     val applyingDraftId: String? = null,
     val undoingDraftId: String? = null,
     val savingDish: Boolean = false,
     val savingMenuFor: String? = null,
+    val preparingDraftFor: String? = null,
     val error: String? = null,
     val canRetry: Boolean = false,
+    val validationFailed: Boolean = false,
+    val insightRatings: Map<String, String> = emptyMap(),
+    val avoidedFoodIds: Set<String> = emptySet(),
     val lastActionMessage: String? = null,
+    val pendingLocalAnalysis: PendingLocalAnalysisRequest? = null,
 )
 
-class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
+data class PendingLocalAnalysisRequest(
+    val prompt: String,
+    val task: AiInsightTask,
+    val userMessageId: String,
+    val clarificationMessageId: String,
+)
+
+internal fun pendingLocalAnalysisRequest(
+    processed: AiInsightResponseResult.Plain,
+    requestedTask: AiInsightTask?,
+    recoveredAsRecord: Boolean,
+    prompt: String,
+    userMessageId: String,
+    clarificationMessageId: String,
+): PendingLocalAnalysisRequest? {
+    if (requestedTask != null || recoveredAsRecord || !processed.requiresLocalData) return null
+    return PendingLocalAnalysisRequest(
+        prompt = prompt,
+        task = processed.clarificationTask ?: AiRequestPlanner.taskForLocalAnalysis(prompt),
+        userMessageId = userMessageId,
+        clarificationMessageId = clarificationMessageId,
+    )
+}
+
+class AiAssistantViewModel(
+    private val repository: AiRepository,
+    private val diagnostics: DiagnosticLogStore,
+) : ViewModel() {
     private data class CachedEntry(val signature: String, val entry: AiChatEntry)
-    private data class RetryRequest(val text: String, val userMessageId: String)
+    private data class RetryRequest(
+        val text: String,
+        val userMessageId: String,
+        val requestedTask: AiInsightTask? = null,
+    )
+
     private data class PreparedConfiguration(
         val providerId: String,
         val baseUrl: String,
@@ -97,6 +162,38 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
     private var conversationId: String = "default"
     private val entryCache = mutableMapOf<String, CachedEntry>()
 
+    private fun log(
+        level: DiagnosticLogLevel,
+        code: DiagnosticLogCode,
+        stage: DiagnosticLogStage,
+        detail: String? = null,
+        error: Throwable? = null,
+    ) {
+        viewModelScope.launch {
+            diagnostics.record(level, DiagnosticLogArea.AI, code, stage, detail, error)
+        }
+    }
+
+    private fun logInsightDiagnostic(
+        code: String?,
+        detail: String?,
+    ) {
+        val diagnosticCode = code?.let { raw ->
+            DiagnosticLogCode.entries.firstOrNull { it.name == raw }
+        } ?: return
+        val stage = if (diagnosticCode == DiagnosticLogCode.AI_RESPONSE_PARSE_FAILED) {
+            DiagnosticLogStage.RESPONSE_PARSE
+        } else {
+            DiagnosticLogStage.RESPONSE_VALIDATE
+        }
+        val level = if (diagnosticCode == DiagnosticLogCode.AI_RESPONSE_VALIDATION_DEGRADED) {
+            DiagnosticLogLevel.WARN
+        } else {
+            DiagnosticLogLevel.ERROR
+        }
+        log(level, diagnosticCode, stage, detail)
+    }
+
     init {
         viewModelScope.launch {
             val config = repository.config()
@@ -112,11 +209,26 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     model = config.model,
                     modelCatalog = config.modelCatalog,
                     contextScope = config.contextScope,
+                    foodCandidatesEnabled = config.foodCandidatesEnabled,
                     hasKey = config.hasKey,
                     consentFingerprint = config.consentFingerprint,
                 )
             }
             startObservingConversation(loadedConversationId)
+        }
+        viewModelScope.launch {
+            repository.insightFeedback.collect { rows ->
+                _state.update { current ->
+                    current.copy(
+                        insightRatings = rows.mapNotNull { row ->
+                            row.rating?.let { adviceFeedbackKey(row.messageId, row.slot) to it }
+                        }.toMap(),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(avoidedFoodIds = repository.avoidedFoodIds()) }
         }
     }
 
@@ -127,7 +239,12 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         entryCache.clear()
         retryRequest = null
         _state.update {
-            it.copy(messages = emptyList(), hasEarlierMessages = false, loadingEarlierMessages = false)
+            it.copy(
+                messages = emptyList(),
+                hasEarlierMessages = false,
+                loadingEarlierMessages = false,
+                pendingLocalAnalysis = null,
+            )
         }
         messagesJob = viewModelScope.launch {
             repository.messages(id).collect { entities ->
@@ -165,7 +282,8 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         ).joinToString("|")
         val cached = entryCache[entity.id]
         if (cached?.signature == signature) return cached.entry
-        val envelope = entity.structuredJson?.let { raw ->
+        val stored = entity.structuredJson?.let(AiEnvelopeParser::parseStored)
+        val envelope = (stored as? AiStoredDecodeResult.Success)?.stored?.envelope ?: entity.structuredJson?.let { raw ->
             (AiEnvelopeParser.parse(raw) as? AiParseResult.Success)?.envelope
         }
         val entry = AiChatEntry(
@@ -180,6 +298,8 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             createdAtMillis = entity.createdAtMillis,
             rawContent = entity.structuredJson,
             envelope = envelope,
+            evidence = (stored as? AiStoredDecodeResult.Success)?.stored?.evidence.orEmpty(),
+            foodCandidates = (stored as? AiStoredDecodeResult.Success)?.stored?.foodCandidates,
             applied = entity.appliedAtMillis != null,
             menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
         )
@@ -196,7 +316,15 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun updateInput(value: String) {
         retryRequest = null
-        _state.update { it.copy(input = value, error = null, canRetry = false) }
+        _state.update {
+            it.copy(
+                input = value,
+                error = null,
+                canRetry = false,
+                validationFailed = false,
+                pendingLocalAnalysis = null,
+            )
+        }
     }
 
     fun saveConfiguration(
@@ -251,8 +379,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         )
                     }
                 }
-                is AiModelsResult.Failure -> _state.update {
-                    it.copy(loadingModels = false, error = messageFor(result.kind))
+                is AiModelsResult.Failure -> {
+                    log(
+                        DiagnosticLogLevel.ERROR,
+                        DiagnosticLogCode.AI_MODELS_LOAD_FAILED,
+                        DiagnosticLogStage.MODEL_LIST,
+                        result.kind.name,
+                    )
+                    _state.update { it.copy(loadingModels = false, error = messageFor(result.kind)) }
                 }
             }
         }
@@ -280,8 +414,14 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 is AiConnectionTestResult.Success -> _state.update {
                     it.copy(testing = false, modelTestMessage = "连接成功 · ${result.model}")
                 }
-                is AiConnectionTestResult.Failure -> _state.update {
-                    it.copy(testing = false, error = messageFor(result.kind))
+                is AiConnectionTestResult.Failure -> {
+                    log(
+                        DiagnosticLogLevel.ERROR,
+                        DiagnosticLogCode.AI_CONNECTION_TEST_FAILED,
+                        DiagnosticLogStage.CONNECTION_TEST,
+                        result.kind.name,
+                    )
+                    _state.update { it.copy(testing = false, error = messageFor(result.kind)) }
                 }
             }
         }
@@ -339,7 +479,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 repository.saveKey(prepared.key)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_KEY_SAVE_FAILED,
+                    DiagnosticLogStage.KEY_SAVE,
+                    error = error,
+                )
                 _state.update { state -> state.copy(error = "API Key 保存失败，请重试") }
                 return false
             }
@@ -387,6 +533,29 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
     }
 
+    fun saveFoodCandidatesEnabled(enabled: Boolean) {
+        _state.update { it.copy(foodCandidatesEnabled = enabled, error = null) }
+        viewModelScope.launch { repository.saveFoodCandidatesEnabled(enabled) }
+    }
+
+    fun rateInsight(messageId: String, slot: AiInsightSlot, rating: String) {
+        viewModelScope.launch { repository.rateInsight(messageId, slot, rating) }
+    }
+
+    fun avoidInsightFood(entry: AiChatEntry, candidateId: String) {
+        val foodId = entry.foodCandidates?.foodIdsByCandidateId?.get(candidateId) ?: run {
+            _state.update { it.copy(error = "这份食物候选已失效，请重新询问") }
+            return
+        }
+        _state.update { it.copy(avoidedFoodIds = it.avoidedFoodIds + foodId) }
+        viewModelScope.launch { repository.avoidFood(foodId, entry.id) }
+    }
+
+    fun clearAdvicePreferences() {
+        _state.update { it.copy(avoidedFoodIds = emptySet()) }
+        viewModelScope.launch { repository.clearFoodAvoidance() }
+    }
+
     fun clearChat() {
         sendJob?.cancel()
         retryRequest = null
@@ -398,12 +567,59 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 loadingEarlierMessages = false,
                 sending = false,
                 streamingReply = "",
+                streamingCreatedAtMillis = null,
+                insightLoading = false,
                 error = null,
                 canRetry = false,
+                validationFailed = false,
+                insightRatings = emptyMap(),
                 lastActionMessage = null,
+                pendingLocalAnalysis = null,
             )
         }
         viewModelScope.launch { repository.clearMessages() }
+    }
+
+    fun deleteMessage(entry: AiChatEntry) {
+        val state = _state.value
+        if (state.applyingDraftId == entry.id || state.undoingDraftId == entry.id) {
+            _state.update { it.copy(lastActionMessage = "正在处理这条记录，请稍后再删除") }
+            return
+        }
+        entryCache.remove(entry.id)
+        viewModelScope.launch {
+            try {
+                if (!repository.deleteMessage(entry.id)) {
+                    _state.update { it.copy(error = "这条聊天记录已不存在") }
+                    return@launch
+                }
+                if (retryRequest?.userMessageId == entry.id) retryRequest = null
+                _state.update { current ->
+                    current.copy(
+                        messages = current.messages.filterNot { it.id == entry.id },
+                        pendingLocalAnalysis = current.pendingLocalAnalysis?.takeUnless {
+                            it.userMessageId == entry.id || it.clarificationMessageId == entry.id
+                        },
+                        lastActionMessage = if (entry.applied) {
+                            "已删除聊天消息；健康记录未删除"
+                        } else {
+                            "已删除聊天记录"
+                        },
+                        error = null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_CHAT_MESSAGE_DELETE_FAILED,
+                    DiagnosticLogStage.CHAT_HISTORY,
+                    error = error,
+                )
+                _state.update { it.copy(error = "删除聊天记录失败，请重试") }
+            }
+        }
     }
 
     fun resetAfterLocalDataCleared() {
@@ -438,7 +654,13 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_CHAT_HISTORY_LOAD_FAILED,
+                    DiagnosticLogStage.CHAT_HISTORY,
+                    error = error,
+                )
                 if (conversationId != requestedConversationId) return@launch
                 _state.update {
                     it.copy(
@@ -494,7 +716,10 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun consumeLastActionMessage() = _state.update { it.copy(lastActionMessage = null) }
 
-    fun send(contextInput: AiHealthContextInput) {
+    fun send(
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput? = null,
+    ) {
         val state = _state.value
         val text = state.input.trim()
         if (text.isBlank() || state.sending) return
@@ -513,23 +738,73 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             }
             return
         }
-        val history = aiRequestHistory(state.messages)
         val requestConversationId = conversationId
-        retryRequest = null
-        _state.update {
-            it.copy(
-                input = "",
-                sending = true,
-                streamingReply = "",
-                error = null,
-                canRetry = false,
-                lastActionMessage = null,
-            )
-        }
-        sendJob = launchStreaming(text, contextInput, history, existingUserMessageId = null, conversationId = requestConversationId)
+        beginSend(
+            text = text,
+            contextInput = contextInput,
+            insightInput = insightInput,
+            history = aiRequestHistory(state.messages),
+            existingUserMessageId = null,
+            requestedTask = null,
+            conversationId = requestConversationId,
+            clearInput = true,
+        )
     }
 
-    fun retryLastSend(contextInput: AiHealthContextInput) {
+    fun sendInsightTask(
+        task: AiInsightTask,
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput,
+        promptText: String? = null,
+    ) {
+        val state = _state.value
+        if (state.sending) return
+        if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
+            _state.update { it.copy(error = "请先完成 AI 服务配置", canRetry = false) }
+            return
+        }
+        beginSend(
+            text = promptText?.trim()?.takeIf(String::isNotBlank) ?: insightTaskPrompt(task),
+            contextInput = contextInput,
+            insightInput = insightInput,
+            history = aiRequestHistory(state.messages),
+            existingUserMessageId = null,
+            requestedTask = task,
+            conversationId = conversationId,
+            clearInput = true,
+        )
+    }
+
+    fun confirmPendingLocalAnalysis(
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput,
+    ) {
+        val state = _state.value
+        val pending = state.pendingLocalAnalysis ?: return
+        val history = aiRequestHistory(
+            state.messages,
+            excludedIds = setOf(pending.userMessageId, pending.clarificationMessageId),
+        )
+        beginSend(
+            text = pending.prompt,
+            contextInput = contextInput,
+            insightInput = insightInput,
+            history = history,
+            existingUserMessageId = pending.userMessageId,
+            requestedTask = pending.task,
+            conversationId = conversationId,
+            clearInput = false,
+        )
+    }
+
+    fun dismissPendingLocalAnalysis() {
+        _state.update { it.copy(pendingLocalAnalysis = null) }
+    }
+
+    fun retryLastSend(
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput? = null,
+    ) {
         val request = retryRequest ?: return
         val state = _state.value
         if (state.sending) return
@@ -538,42 +813,74 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             _state.update { it.copy(error = "请先完成 AI 服务配置", canRetry = false) }
             return
         }
-        val history = aiRequestHistory(state.messages, excludedIds = setOf(request.userMessageId))
         val requestConversationId = conversationId
-        retryRequest = null
-        _state.update {
-            it.copy(
-                input = "",
-                sending = true,
-                streamingReply = "",
-                error = null,
-                canRetry = false,
-                lastActionMessage = null,
-            )
-        }
-        sendJob = launchStreaming(
-            request.text,
-            contextInput,
-            history,
+        beginSend(
+            text = request.text,
+            contextInput = contextInput,
+            insightInput = insightInput,
+            history = aiRequestHistory(state.messages, excludedIds = setOf(request.userMessageId)),
             existingUserMessageId = request.userMessageId,
+            requestedTask = request.requestedTask,
             conversationId = requestConversationId,
+            clearInput = true,
         )
     }
 
-    fun sendNutritionRetry(contextInput: AiHealthContextInput) {
+    fun sendNutritionRetry(
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput? = null,
+    ) {
         if (_state.value.sending) return
         updateInput("请重新估算刚才食物的完整营养值，必须包含 kcal、proteinG、fatG、carbsG 四项，不能省略。")
-        send(contextInput)
+        send(contextInput, insightInput)
+    }
+
+    private fun beginSend(
+        text: String,
+        contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput?,
+        history: List<AiChatMessage>,
+        existingUserMessageId: String?,
+        requestedTask: AiInsightTask?,
+        conversationId: String,
+        clearInput: Boolean,
+    ) {
+        retryRequest = null
+        _state.update {
+            it.copy(
+                input = if (clearInput) "" else it.input,
+                sending = true,
+                streamingReply = "",
+                streamingCreatedAtMillis = System.currentTimeMillis(),
+                insightLoading = false,
+                error = null,
+                canRetry = false,
+                lastActionMessage = null,
+                pendingLocalAnalysis = null,
+            )
+        }
+        sendJob = launchStreaming(
+            text = text,
+            contextInput = contextInput,
+            insightInput = insightInput,
+            history = history,
+            existingUserMessageId = existingUserMessageId,
+            requestedTask = requestedTask,
+            conversationId = conversationId,
+        )
     }
 
     private fun launchStreaming(
         text: String,
         contextInput: AiHealthContextInput,
+        insightInput: AiInsightContextInput?,
         history: List<AiChatMessage>,
         existingUserMessageId: String?,
+        requestedTask: AiInsightTask?,
         conversationId: String,
     ): Job = viewModelScope.launch {
         var userMessageId = existingUserMessageId
+        var pendingLocalAnalysis: PendingLocalAnalysisRequest? = null
         try {
             if (userMessageId == null) userMessageId = repository.appendMessage(conversationId, "user", text).id
             val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
@@ -581,10 +888,37 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             } else {
                 AiContextScope.STANDARD
             }
-            val snapshot = AiContextBuilder.build(contextInput, scope)
-            val messages = listOf(
-                AiChatMessage("system", AiRepository.SYSTEM_PROMPT + "\n本机摘要：\n" + snapshot.text.ifBlank { "未提供" }),
-            ) + history + AiChatMessage("user", text)
+            val requestPlan = AiRequestPlanner.plan(text, requestedTask)
+            val guidance = requestPlan.guidanceTask?.let { task ->
+                AiInsightContextBuilder.build(
+                    insightInput ?: AiInsightContextInput(),
+                    task,
+                    LocalDate.now(),
+                )
+            }
+            val snapshot = if (requestPlan.includeHealthSummary) {
+                AiContextBuilder.build(
+                    contextInput,
+                    if (scope == AiContextScope.DETAILED) AiContextScope.DETAILED else AiContextScope.STANDARD,
+                )
+            } else {
+                AiContextSnapshot("", emptyList())
+            }
+            val candidates = if (
+                _state.value.foodCandidatesEnabled &&
+                requestedTask == AiInsightTask.NEXT_MEAL
+            ) {
+                insightInput?.foodCandidates
+            } else {
+                null
+            }
+            val messages = AiPromptComposer.compose(
+                AiRequestContext(snapshot, guidance, requestedTask, candidates),
+                history,
+                text,
+            )
+            val bufferInsight = requestPlan.shouldBufferResponse
+            _state.update { it.copy(insightLoading = bufferInsight) }
             val extractor = AiStreamingTextExtractor()
             var completedContent: String? = null
             var failure: AiProvider.ErrorKind? = null
@@ -592,7 +926,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 when (event) {
                     is AiStreamEvent.Delta -> {
                         val visibleDelta = extractor.accept(event.text)
-                        if (visibleDelta.isNotEmpty()) {
+                        if (!bufferInsight && visibleDelta.isNotEmpty()) {
                             _state.update { it.copy(streamingReply = it.streamingReply + visibleDelta) }
                         }
                     }
@@ -600,37 +934,94 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     is AiStreamEvent.Failure -> failure = event.kind
                 }
             }
+            failure?.let { kind ->
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_PROVIDER_FAILED,
+                    DiagnosticLogStage.PROVIDER_STREAM,
+                    kind.name,
+                )
+            }
             val content = completedContent
             if (content != null) {
-                val parsed = AiEnvelopeParser.parse(content)
-                val success = parsed as? AiParseResult.Success
-                val display = success?.envelope?.text?.let(AiSafeDisplayText::fromRaw)
-                    ?: AiSafeDisplayText.fromRaw(content)
-                repository.appendMessage(
-                    conversationId = conversationId,
-                    role = "assistant",
-                    text = display,
-                    structuredJson = content.takeIf { success != null },
-                )
+                val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance, candidates)
+                when (processed) {
+                    is AiInsightResponseResult.Validated -> {
+                        repository.appendMessage(
+                            conversationId = conversationId,
+                            role = "assistant",
+                            text = processed.displayText,
+                            structuredJson = processed.structuredJson,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
+                    is AiInsightResponseResult.Plain -> {
+                        val recovered = AiRecordRecoveryRules.recover(
+                            userText = text,
+                            assistantText = processed.displayText,
+                            existingStructuredJson = processed.rawContent,
+                        )
+                        val assistantMessage = if (recovered != null) {
+                            repository.appendMessage(
+                                conversationId = conversationId,
+                                role = "assistant",
+                                text = recovered.text,
+                                structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(recovered),
+                            )
+                        } else {
+                            repository.appendMessage(
+                                conversationId = conversationId,
+                                role = "assistant",
+                                text = processed.displayText,
+                                structuredJson = processed.rawContent,
+                            )
+                        }
+                        pendingLocalAnalysis = pendingLocalAnalysisRequest(
+                            processed = processed,
+                            requestedTask = requestedTask,
+                            recoveredAsRecord = recovered != null,
+                            prompt = text,
+                            userMessageId = userMessageId,
+                            clarificationMessageId = assistantMessage.id,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
+                    is AiInsightResponseResult.Fallback -> {
+                        repository.appendMessage(
+                            conversationId = conversationId,
+                            role = "assistant",
+                            text = processed.displayText,
+                            structuredJson = null,
+                        )
+                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                    }
+                }
+                val validationFailed = processed is AiInsightResponseResult.Fallback
                 retryRequest = null
                 _state.update {
                     it.copy(
                         sending = false,
                         streamingReply = "",
+                        streamingCreatedAtMillis = null,
+                        insightLoading = false,
                         error = null,
                         canRetry = false,
+                        validationFailed = validationFailed,
+                        pendingLocalAnalysis = pendingLocalAnalysis,
                     )
                 }
             } else {
                 val partial = _state.value.streamingReply
                 val kind = failure ?: AiProvider.ErrorKind.INVALID_RESPONSE
                 val messageId = userMessageId
-                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId) else null
+                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId, requestedTask) else null
                 val canRetry = retryRequest != null
                 _state.update {
                     it.copy(
                         sending = false,
                         streamingReply = "",
+                        streamingCreatedAtMillis = null,
+                        insightLoading = false,
                         input = if (partial.isBlank()) text else "",
                         error = messageFor(kind),
                         canRetry = canRetry,
@@ -643,20 +1034,30 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 it.copy(
                     sending = false,
                     streamingReply = "",
+                    streamingCreatedAtMillis = null,
+                    insightLoading = false,
                     lastActionMessage = "已停止生成",
                     error = null,
                     canRetry = false,
                 )
             }
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            log(
+                DiagnosticLogLevel.ERROR,
+                DiagnosticLogCode.AI_PROVIDER_FAILED,
+                DiagnosticLogStage.PROVIDER_STREAM,
+                error = error,
+            )
             val messageId = userMessageId
             val canRetry = messageId != null
-            retryRequest = messageId?.let { RetryRequest(text, it) }
+            retryRequest = messageId?.let { RetryRequest(text, it, requestedTask) }
             _state.update {
                 it.copy(
                     sending = false,
                     streamingReply = "",
+                    streamingCreatedAtMillis = null,
+                    insightLoading = false,
                     input = text,
                     error = messageFor(AiProvider.ErrorKind.NETWORK),
                     canRetry = canRetry,
@@ -680,8 +1081,26 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         _state.update { it.copy(lastActionMessage = "已记录 ${result.entryIds.size} 条", error = null) }
                     }
                     AiApplyResult.AlreadyApplied -> _state.update { it.copy(error = "这份草稿已经记录过") }
-                    is AiApplyResult.Rejected -> _state.update { it.copy(error = result.message) }
+                    is AiApplyResult.Rejected -> {
+                        log(
+                            DiagnosticLogLevel.WARN,
+                            DiagnosticLogCode.AI_RECORD_APPLY_FAILED,
+                            DiagnosticLogStage.RECORD_APPLY,
+                            result.message,
+                        )
+                        _state.update { it.copy(error = result.message) }
+                    }
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_RECORD_APPLY_FAILED,
+                    DiagnosticLogStage.RECORD_APPLY,
+                    error = error,
+                )
+                _state.update { it.copy(error = "记录失败，请重试") }
             } finally {
                 _state.update { it.copy(applyingDraftId = null) }
             }
@@ -694,8 +1113,26 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 val error = repository.undoDraft(entry.id)
+                if (error != null) {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_RECORD_UNDO_FAILED,
+                        DiagnosticLogStage.RECORD_UNDO,
+                        error,
+                    )
+                }
                 if (error == null) refreshEntry(entry.id)
                 _state.update { it.copy(lastActionMessage = if (error == null) "已撤销本次 AI 记录" else null, error = error) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_RECORD_UNDO_FAILED,
+                    DiagnosticLogStage.RECORD_UNDO,
+                    error = error,
+                )
+                _state.update { it.copy(error = "撤销失败，请重试") }
             } finally {
                 _state.update { it.copy(undoingDraftId = null) }
             }
@@ -722,14 +1159,77 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                             )
                         }
                     }
-                    is AiMenuSaveResult.Rejected -> _state.update { it.copy(error = result.message) }
+                    is AiMenuSaveResult.Rejected -> {
+                        log(
+                            DiagnosticLogLevel.WARN,
+                            DiagnosticLogCode.AI_MENU_SAVE_FAILED,
+                            DiagnosticLogStage.MENU_SAVE,
+                            result.message,
+                        )
+                        _state.update { it.copy(error = result.message) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_MENU_SAVE_FAILED,
+                    DiagnosticLogStage.MENU_SAVE,
+                    error = error,
+                )
                 _state.update { it.copy(error = "保存失败，请重试") }
             } finally {
                 _state.update { it.copy(savingMenuFor = null) }
+            }
+        }
+    }
+
+    fun prepareInlineDraft(entry: AiChatEntry, candidateId: String, today: LocalDate) {
+        if (_state.value.preparingDraftFor != null) return
+        val bundle = entry.foodCandidates
+        if (bundle == null || bundle.publicCandidates.none { it.candidateId == candidateId }) {
+            _state.update { it.copy(error = "这份食物候选已失效，请重新询问") }
+            return
+        }
+        _state.update { it.copy(preparingDraftFor = entry.id, error = null, lastActionMessage = null) }
+        viewModelScope.launch {
+            try {
+                val draft = AiInlineMealDraftFactory.create(
+                    bundle,
+                    candidateId,
+                    today,
+                    com.joont.loseweight.domain.rules.MealSuggestionRules.mealForHour(
+                        java.time.LocalTime.now().hour,
+                    ),
+                )
+                val error = repository.appendInlineMealDraft(entry.id, draft)
+                if (error != null) {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                        DiagnosticLogStage.DRAFT_PREPARE,
+                        error,
+                    )
+                }
+                _state.update {
+                    it.copy(
+                        error = error,
+                        lastActionMessage = if (error == null) "草稿已准备好，确认后才会写入" else null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                    DiagnosticLogStage.DRAFT_PREPARE,
+                    error = error,
+                )
+                _state.update { it.copy(error = "草稿准备失败，请重试", lastActionMessage = null) }
+            } finally {
+                _state.update { it.copy(preparingDraftFor = null) }
             }
         }
     }
@@ -744,11 +1244,23 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     _state.update { it.copy(lastActionMessage = "已保存为我的菜品", error = null) }
                     onSaved()
                 } else {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_DISH_SAVE_FAILED,
+                        DiagnosticLogStage.DISH_SAVE,
+                        error,
+                    )
                     _state.update { it.copy(error = error) }
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_DISH_SAVE_FAILED,
+                    DiagnosticLogStage.DISH_SAVE,
+                    error = error,
+                )
                 _state.update { it.copy(error = "保存失败，请重试") }
             } finally {
                 _state.update { it.copy(savingDish = false) }
@@ -758,7 +1270,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     private fun hasActiveMutation(state: AiUiState): Boolean =
         state.applyingDraftId != null || state.undoingDraftId != null ||
-            state.savingDish || state.savingMenuFor != null
+            state.savingDish || state.savingMenuFor != null || state.preparingDraftFor != null
 
     fun resolveDish(entry: AiChatEntry, foods: List<LocalFoodSnapshot>, existing: LocalFoodSnapshot? = null): DishResolution? {
         val dish = entry.envelope?.dish ?: return null
@@ -789,11 +1301,34 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         -> false
     }
 
-    class Factory(private val repository: AiRepository) : androidx.lifecycle.ViewModelProvider.Factory {
+    private fun insightTaskPrompt(task: AiInsightTask): String = when (task) {
+        AiInsightTask.PERIOD_SUMMARY -> "总结这阶段"
+        AiInsightTask.WEIGHT_TREND -> "看看体重趋势"
+        AiInsightTask.STAGE_REVIEW_SUMMARY -> "总结阶段回顾"
+        AiInsightTask.NEXT_MEAL -> "下一餐怎么吃"
+        AiInsightTask.NEXT_STEP -> "接下来怎么调"
+        AiInsightTask.GENERAL_ADVICE -> "请结合我的本机记录给出建议"
+    }
+
+    class Factory(
+        private val repository: AiRepository,
+        private val diagnostics: DiagnosticLogStore,
+    ) : androidx.lifecycle.ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = AiAssistantViewModel(repository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T =
+            AiAssistantViewModel(repository, diagnostics) as T
     }
 }
 
 internal fun preferredModel(current: String, models: List<String>): String =
     current.trim().takeIf { it in models } ?: models.firstOrNull().orEmpty()
+
+internal fun foodCandidateBundleFor(
+    task: AiInsightTask,
+    enabled: Boolean,
+    rankedSources: List<AiFoodCandidateSource>,
+    avoidedFoodIds: Set<String>,
+): AiFoodCandidateBundle? =
+    AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds)
+
+internal fun adviceFeedbackKey(messageId: String, slot: String): String = "$messageId|$slot"
