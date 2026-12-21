@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.longClick
@@ -319,6 +320,35 @@ class AiInsightChatTest {
         compose.onNodeWithText("以后别推荐这个食物").performClick()
         compose.waitForIdle()
         assertEquals("c1", avoided)
+    }
+
+    @Test
+    fun `已避让的候选显示为已避开并禁用`() {
+        var avoided: String? = null
+        val insight = AiInsight(
+            task = AiInsightTask.NEXT_MEAL,
+            primary = AiInsightSuggestion(
+                title = "先从本机食物里选",
+                bodyMarkdown = "点开后还能修改。",
+                evidenceIds = listOf("a"),
+                foodCandidateId = "c1",
+            ),
+        )
+        val evidence = AiEvidenceFact("a", AiEvidenceKind.TODAY, numberValue = 1.0, observedEpochDay = 100)
+        compose.setContent {
+            LoseWeightTheme {
+                AiInsightCard(
+                    insight = insight,
+                    evidence = listOf(evidence),
+                    candidates = listOf(AiFoodCandidate("c1", "鸡胸肉", "一份", 100.0, 165, 31.0, 3.6, 0.0)),
+                    avoidedCandidateIds = setOf("c1"),
+                    onAvoidFood = { avoided = it },
+                )
+            }
+        }
+        compose.onNodeWithText("已避开，不再推荐").assertIsNotEnabled()
+        compose.onNodeWithText("以后别推荐这个食物").assertDoesNotExist()
+        assertEquals(null, avoided)
     }
 
     @Test

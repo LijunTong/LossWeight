@@ -39,7 +39,7 @@ internal fun aiRequestHistory(
         .filterNot { it.id in excludedIds }
         .toList()
         .takeLast(limit)
-        .map { AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.rawContent ?: it.text) }
+        .map { AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.text) }
 
 internal fun formatAiMessageTimestamp(
     createdAtMillis: Long,

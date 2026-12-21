@@ -107,6 +107,7 @@
     <string name="ai_feedback_helpful_selected">有帮助 · 已选择</string>
     <string name="ai_feedback_not_suitable_selected">不适合我 · 已选择</string>
     <string name="ai_food_avoid">以后别推荐这个食物</string>
+    <string name="ai_food_avoided">已避开，不再推荐</string>
     <string name="ai_candidate_prepare">准备一份草稿</string>
     <string name="diagnostic_log_title">系统日志</string>
     <string name="diagnostic_log_entry_summary">仅导出用于排查的脱敏错误信息</string>

@@ -37,11 +37,17 @@ import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
 import com.joont.loseweight.ui.theme.Muted
 
+internal fun avoidedCandidateIds(
+    foodIdsByCandidateId: Map<String, String>,
+    avoidedFoodIds: Set<String>,
+): Set<String> = foodIdsByCandidateId.filterValues { it in avoidedFoodIds }.keys
+
 @Composable
 fun AiInsightCard(
     insight: AiInsight,
     evidence: List<AiEvidenceFact>,
     candidates: List<AiFoodCandidate> = emptyList(),
+    avoidedCandidateIds: Set<String> = emptySet(),
     onPrepareDraft: ((String) -> Unit)? = null,
     onAvoidFood: ((String) -> Unit)? = null,
 ) {
@@ -115,10 +121,12 @@ fun AiInsightCard(
                             )
                         }
                         onAvoidFood?.let { avoid ->
+                            val avoided = candidate.candidateId in avoidedCandidateIds
                             CompactButton(
-                                stringResource(R.string.ai_food_avoid),
-                                { avoid(candidate.candidateId) },
+                                stringResource(if (avoided) R.string.ai_food_avoided else R.string.ai_food_avoid),
+                                { if (!avoided) avoid(candidate.candidateId) },
                                 compact = true,
+                                enabled = !avoided,
                             )
                         }
                     }

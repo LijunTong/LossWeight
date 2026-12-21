@@ -893,6 +893,7 @@ private fun AiChatContent(
                                         savingDish = state.savingDish,
                                         onDraftFocusChanged = { draftEditorFocused = it },
                                         onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
+                                        avoidedFoodIds = state.avoidedFoodIds,
                                         vm = vm,
                                     )
                                 }
@@ -1151,6 +1152,7 @@ private fun AiAssistantCard(
     savingDish: Boolean,
     onDraftFocusChanged: (Boolean) -> Unit,
     onRetryNutrition: () -> Unit,
+    avoidedFoodIds: Set<String>,
     vm: AiAssistantViewModel,
 ) {
     var confirmUndo by remember(entry.id) { mutableStateOf(false) }
@@ -1372,11 +1374,16 @@ private fun AiAssistantCard(
             }
             AiResponseKind.INSIGHT -> {
                 val insight = envelope.insight ?: return@SoftCard
+                val avoidedCandidates = avoidedCandidateIds(
+                    entry.foodCandidates?.foodIdsByCandidateId.orEmpty(),
+                    avoidedFoodIds,
+                )
                 Spacer(Modifier.height(10.dp))
                 AiInsightCard(
                     insight = insight,
                     evidence = entry.evidence,
                     candidates = entry.foodCandidates?.publicCandidates.orEmpty(),
+                    avoidedCandidateIds = avoidedCandidates,
                     onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
                     onAvoidFood = { candidateId -> vm.avoidInsightFood(entry, candidateId) },
                 )

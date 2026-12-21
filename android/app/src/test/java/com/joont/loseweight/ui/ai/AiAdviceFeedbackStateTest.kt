@@ -29,6 +29,18 @@ class AiAdviceFeedbackStateTest {
         assertTrue(bundle.foodIdsByCandidateId.containsValue("a"))
     }
 
+    @Test
+    fun `已避让的食物候选会被标记且重置后恢复`() {
+        val sources = listOf(source("a"), source("b"))
+        val bundle = foodCandidateBundleFor(AiInsightTask.NEXT_MEAL, true, sources, emptySet())!!
+
+        assertEquals(
+            setOf("c1"),
+            avoidedCandidateIds(bundle.foodIdsByCandidateId, setOf("a")),
+        )
+        assertTrue(avoidedCandidateIds(bundle.foodIdsByCandidateId, emptySet()).isEmpty())
+    }
+
     private fun source(id: String) = AiFoodCandidateSource(
         foodId = id,
         name = id,

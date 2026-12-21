@@ -51,6 +51,28 @@ class AiConversationWindowTest {
     }
 
     @Test
+    fun `发送历史只取可读文本而不回灌协议响应与内部存储信封`() {
+        val storedInsight =
+            """{"schemaVersion":2,"response":{"kind":"INSIGHT","text":"先按当前节奏观察。"},"evidence":[]}"""
+        val rawAnswer = """{"kind":"ANSWER","text":"直接回答"}"""
+        val entries = listOf(
+            entry("u1", 1),
+            entry("a2", 2, "先按当前节奏观察。").copy(rawContent = storedInsight),
+            entry("u3", 3),
+            entry("a4", 4, "直接回答").copy(rawContent = rawAnswer),
+            entry("a5", 5, "这次回答格式不太完整").copy(rawContent = ""),
+        )
+
+        val history = aiRequestHistory(entries, limit = 10)
+
+        assertEquals(
+            listOf("u1", "先按当前节奏观察。", "u3", "直接回答", "这次回答格式不太完整"),
+            history.map { it.content },
+        )
+        assertFalse(history.any { "schemaVersion" in it.content || "\"evidence\"" in it.content })
+    }
+
+    @Test
     fun `聊天时间今天只显示时分而更早消息显示昨天或日期`() {
         val zone = ZoneId.of("Asia/Shanghai")
         fun millis(year: Int, month: Int, day: Int, hour: Int, minute: Int) =

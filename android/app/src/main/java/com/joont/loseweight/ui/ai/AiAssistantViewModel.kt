@@ -547,8 +547,37 @@ class AiAssistantViewModel(
             _state.update { it.copy(error = "这份食物候选已失效，请重新询问") }
             return
         }
-        _state.update { it.copy(avoidedFoodIds = it.avoidedFoodIds + foodId) }
-        viewModelScope.launch { repository.avoidFood(foodId, entry.id) }
+        if (foodId in _state.value.avoidedFoodIds) return
+        _state.update {
+            it.copy(
+                avoidedFoodIds = it.avoidedFoodIds + foodId,
+                error = null,
+                lastActionMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repository.avoidFood(foodId, entry.id)
+                _state.update {
+                    it.copy(lastActionMessage = "以后不会再推荐这个食物，可在设置里重置偏好")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_FOOD_AVOIDANCE_FAILED,
+                    DiagnosticLogStage.FOOD_AVOIDANCE,
+                    error = error,
+                )
+                _state.update {
+                    it.copy(
+                        avoidedFoodIds = it.avoidedFoodIds - foodId,
+                        error = "避让没有保存成功，请重试",
+                    )
+                }
+            }
+        }
     }
 
     fun clearAdvicePreferences() {
