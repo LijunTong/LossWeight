@@ -172,6 +172,7 @@ fun MainScreen(
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
     var showAi by rememberSaveable { mutableStateOf(false) }
+    var focusAiComposer by rememberSaveable { mutableStateOf(false) }
     val infoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
@@ -193,7 +194,15 @@ fun MainScreen(
     LaunchedEffect(Unit) { vm.checkForUpdate() }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
     if (showAi) {
-        AiAssistantScreen(s, aiVm) { showAi = false }
+        AiAssistantScreen(
+            s,
+            aiVm,
+            focusComposerOnOpen = focusAiComposer,
+            onFocusComposerHandled = { focusAiComposer = false },
+        ) {
+            showAi = false
+            focusAiComposer = false
+        }
         return
     }
     if (showPlanSetup) {
@@ -363,9 +372,13 @@ fun MainScreen(
                                 onRecord = { tab = MainTab.RECORD },
                                 onCreatePlan = { showPlanSetup = true },
                                 onSteps = { showSteps = true },
-                                onAi = { showAi = true },
+                                onAi = {
+                                    focusAiComposer = false
+                                    showAi = true
+                                },
                                 onAskAiNextMeal = {
                                     aiVm.updateInput("下一餐吃什么")
+                                    focusAiComposer = true
                                     showAi = true
                                 },
                             )
@@ -380,7 +393,11 @@ fun MainScreen(
                 visible = showRecordMenu,
                 onDismiss = { showRecordMenu = false },
                 onFood = { showRecordMenu = false; foodMeal = null; showFood = true },
-                onAi = { showRecordMenu = false; showAi = true },
+                onAi = {
+                    showRecordMenu = false
+                    focusAiComposer = false
+                    showAi = true
+                },
                 onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
                 onWeight = { showRecordMenu = false; weightDialogDay = s.today },
                 onExercise = { showRecordMenu = false; showExercise = true },
@@ -424,6 +441,7 @@ fun MainScreen(
         onDismiss = { showFood = false; foodMeal = null },
         onAiEstimate = { prompt ->
             aiVm.updateInput(prompt)
+            focusAiComposer = false
             showAi = true
         },
     )

@@ -33,13 +33,17 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +53,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -240,10 +246,27 @@ internal fun AiComposer(
     onLoadModels: () -> Unit,
     onSelectModel: (String) -> Unit,
     onFocusChanged: (Boolean) -> Unit,
+    autoFocus: Boolean,
+    onAutoFocusConsumed: () -> Unit,
 ) {
     val shape = RoundedCornerShape(22.dp)
     val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var textValue by remember {
+        mutableStateOf(TextFieldValue(input, selection = TextRange(input.length)))
+    }
+    LaunchedEffect(input) {
+        if (textValue.text != input) {
+            textValue = TextFieldValue(input, selection = TextRange(input.length))
+        }
+    }
+    LaunchedEffect(autoFocus) {
+        if (!autoFocus) return@LaunchedEffect
+        withFrameNanos { }
+        focusRequester.requestFocus()
+        onAutoFocusConsumed()
+    }
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = if (imeVisible) 6.dp else 8.dp)
             .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
@@ -251,8 +274,11 @@ internal fun AiComposer(
         verticalAlignment = Alignment.Bottom,
     ) {
         BasicTextField(
-            value = input,
-            onValueChange = onInputChange,
+            value = textValue,
+            onValueChange = {
+                textValue = it
+                onInputChange(it.text)
+            },
             textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 21.sp),
             cursorBrush = SolidColor(Amber),
             maxLines = 4,
@@ -264,6 +290,7 @@ internal fun AiComposer(
                 }
             }),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp)
+                .focusRequester(focusRequester)
                 .onFocusChanged { onFocusChanged(it.isFocused) }
                 .padding(vertical = 13.dp),
             decorationBox = { inner ->

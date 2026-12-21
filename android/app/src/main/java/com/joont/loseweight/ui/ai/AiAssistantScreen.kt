@@ -119,6 +119,8 @@ import kotlin.math.roundToInt
 fun AiAssistantScreen(
     s: com.joont.loseweight.ui.AppUiState,
     vm: AiAssistantViewModel,
+    focusComposerOnOpen: Boolean,
+    onFocusComposerHandled: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsState()
@@ -139,7 +141,15 @@ fun AiAssistantScreen(
             onCancel = onBack,
         )
     } else {
-        AiChatContent(s, state, vm, onBack, onEditConfig = { editingConfig = true })
+        AiChatContent(
+            s,
+            state,
+            vm,
+            onBack,
+            onEditConfig = { editingConfig = true },
+            focusComposerOnOpen = focusComposerOnOpen,
+            onFocusComposerHandled = onFocusComposerHandled,
+        )
     }
 }
 
@@ -584,6 +594,8 @@ private fun AiChatContent(
     vm: AiAssistantViewModel,
     onBack: () -> Unit,
     onEditConfig: () -> Unit,
+    focusComposerOnOpen: Boolean,
+    onFocusComposerHandled: () -> Unit,
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
@@ -751,6 +763,8 @@ private fun AiChatContent(
                 onLoadModels = vm::loadChatModels,
                 onSelectModel = vm::selectChatModel,
                 onFocusChanged = { composerFocused = it },
+                autoFocus = focusComposerOnOpen,
+                onAutoFocusConsumed = onFocusComposerHandled,
             )
         }
         }
