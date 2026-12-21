@@ -82,6 +82,7 @@ class AiPromptComposerTest {
         assertTrue(system.contains("不能输出 action、destination、route 或 url"))
         assertTrue(system.contains("运动消耗不得加回摄入预算"))
         assertTrue(system.contains("一般营养、食物作用或减脂知识问题仍返回 ANSWER"))
+        assertTrue(system.contains("没有 RECORD_DRAFTS 和 drafts 时不得声称已记录或已保存"))
     }
 
     @Test

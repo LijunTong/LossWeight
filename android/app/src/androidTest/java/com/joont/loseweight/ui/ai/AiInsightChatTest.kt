@@ -121,9 +121,7 @@ class AiInsightChatTest {
     }
 
     @Test
-    fun `总结卡反馈选中后显示文字和图标而非只换颜色`() {
-        var helpful = 0
-        var notSuitable = 0
+    fun `总结卡暂不显示有帮助和不适合我按钮`() {
         val insight = AiInsight(
             task = AiInsightTask.WEIGHT_TREND,
             primary = AiInsightSuggestion(
@@ -133,29 +131,16 @@ class AiInsightChatTest {
             ),
         )
         val evidence = AiEvidenceFact("a", AiEvidenceKind.WEIGHT, numberValue = 1.0, observedEpochDay = 100)
-        var rating by mutableStateOf<String?>(null)
         compose.setContent {
             LoseWeightTheme {
                 AiInsightCard(
                     insight = insight,
                     evidence = listOf(evidence),
-                    rating = rating,
-                    onHelpful = {
-                        helpful += 1
-                        rating = "HELPFUL"
-                    },
-                    onNotSuitable = {
-                        notSuitable += 1
-                        rating = "NOT_SUITABLE"
-                    },
                 )
             }
         }
-        compose.onNodeWithText("有帮助").performClick()
-        compose.waitForIdle()
-        assertEquals(1, helpful)
-        assertEquals(0, notSuitable)
-        compose.onNodeWithText("有帮助 · 已选择").assertExists()
+        compose.onNodeWithText("有帮助").assertDoesNotExist()
+        compose.onNodeWithText("不适合我").assertDoesNotExist()
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.joont.loseweight.domain.ai.AiContextBuilder
 import com.joont.loseweight.domain.ai.AiContextSnapshot
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiEnvelope
+import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiInsightContext
@@ -37,6 +38,7 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiPromptComposer
+import com.joont.loseweight.domain.ai.AiRecordRecoveryRules
 import com.joont.loseweight.domain.ai.AiRequestPlanner
 import com.joont.loseweight.domain.ai.AiRequestContext
 import com.joont.loseweight.domain.ai.AiResponseKind
@@ -764,11 +766,24 @@ class AiAssistantViewModel(
                         logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
                     }
                     is AiInsightResponseResult.Plain -> {
-                        repository.appendMessage(
-                            role = "assistant",
-                            text = processed.displayText,
-                            structuredJson = processed.rawContent,
+                        val recovered = AiRecordRecoveryRules.recover(
+                            userText = text,
+                            assistantText = processed.displayText,
+                            existingStructuredJson = processed.rawContent,
                         )
+                        if (recovered != null) {
+                            repository.appendMessage(
+                                role = "assistant",
+                                text = recovered.text,
+                                structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(recovered),
+                            )
+                        } else {
+                            repository.appendMessage(
+                                role = "assistant",
+                                text = processed.displayText,
+                                structuredJson = processed.rawContent,
+                            )
+                        }
                         logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
                     }
                     is AiInsightResponseResult.Fallback -> {

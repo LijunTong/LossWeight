@@ -75,7 +75,6 @@ import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightTask
-import com.joont.loseweight.domain.ai.AiInsightSlot
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
@@ -856,9 +855,6 @@ private fun AiChatContent(
                                     undoing = state.undoingDraftId == entry.id,
                                     mutationBusy = mutationBusy,
                                     savingDish = state.savingDish,
-                                    insightRating = state.insightRatings[
-                                        adviceFeedbackKey(entry.id, AiInsightSlot.PRIMARY.name),
-                                    ],
                                     onDraftFocusChanged = { draftEditorFocused = it },
                                     onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
                                     vm = vm,
@@ -995,7 +991,6 @@ private fun AiAssistantCard(
     undoing: Boolean,
     mutationBusy: Boolean,
     savingDish: Boolean,
-    insightRating: String?,
     onDraftFocusChanged: (Boolean) -> Unit,
     onRetryNutrition: () -> Unit,
     vm: AiAssistantViewModel,
@@ -1225,9 +1220,6 @@ private fun AiAssistantCard(
                     evidence = entry.evidence,
                     candidates = entry.foodCandidates?.publicCandidates.orEmpty(),
                     onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
-                    rating = insightRating,
-                    onHelpful = { vm.rateInsight(entry.id, AiInsightSlot.PRIMARY, "HELPFUL") },
-                    onNotSuitable = { vm.rateInsight(entry.id, AiInsightSlot.PRIMARY, "NOT_SUITABLE") },
                     onAvoidFood = { candidateId -> vm.avoidInsightFood(entry, candidateId) },
                 )
             }
