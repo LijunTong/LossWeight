@@ -112,7 +112,7 @@ object AiEnvelopeParser {
         }
         val title = item.string("title")?.trim().orEmpty()
         val body = item.string("bodyMarkdown")?.trim().orEmpty()
-        val evidenceIds = item.strings("evidenceIds").map(String::trim).filter(String::isNotBlank).distinct()
+        val evidenceIds = item.strings("evidenceIds").map(String::trim).filter(String::isNotBlank)
         if (title.isBlank() || body.isBlank() || evidenceIds.isEmpty() || evidenceIds.size > 3) return null
         val candidateRaw = item["foodCandidateId"]
         val candidateId = when (candidateRaw) {
