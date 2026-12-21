@@ -4,9 +4,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiEvidenceKind
@@ -35,6 +41,9 @@ class AiInsightChatTest {
                     onSend = {},
                     onStop = {},
                     onOpenPrompts = { opened += 1 },
+                    expanded = false,
+                    onExpand = {},
+                    onCollapse = {},
                     model = "model",
                     models = emptyList(),
                     loadingModels = false,
@@ -49,6 +58,43 @@ class AiInsightChatTest {
         compose.onNodeWithContentDescription("打开建议问题").performClick()
         compose.waitForIdle()
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun `输入框可展开全屏编辑并保留原草稿收起`() {
+        compose.setContent {
+            LoseWeightTheme {
+                var expanded by remember { mutableStateOf(false) }
+                AiComposer(
+                    input = "完整写下这一餐吃了什么",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = {},
+                    expanded = expanded,
+                    onExpand = { expanded = true },
+                    onCollapse = { expanded = false },
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("展开全屏输入").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("展开输入").assertExists()
+        compose.onNodeWithText("写完再发送，换行不会提交").assertExists()
+        compose.onNode(hasSetTextAction()).assertTextContains("完整写下这一餐吃了什么")
+        compose.onNodeWithText("收起").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("展开全屏输入").assertExists()
     }
 
     @Test
@@ -235,5 +281,26 @@ class AiInsightChatTest {
         compose.onNodeWithText("以后别推荐这个食物").performClick()
         compose.waitForIdle()
         assertEquals("c1", avoided)
+    }
+
+    @Test
+    fun `记录与保存完成行同时显示结果计数和撤销`() {
+        var undone = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiAppliedRecordFooter(
+                    recordedCount = 3,
+                    savedCount = 1,
+                    undoing = false,
+                    enabled = true,
+                    onUndo = { undone += 1 },
+                )
+            }
+        }
+
+        compose.onNodeWithText("已记录 3 条 · 已保存 1 条").assertExists()
+        compose.onNodeWithText("撤销").performClick()
+        compose.waitForIdle()
+        assertEquals(1, undone)
     }
 }

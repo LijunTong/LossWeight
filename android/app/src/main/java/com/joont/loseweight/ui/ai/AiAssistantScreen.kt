@@ -698,6 +698,7 @@ private fun AiChatContent(
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
     var showPromptSheet by remember { mutableStateOf(false) }
+    var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(s, state.avoidedFoodIds)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
@@ -705,6 +706,15 @@ private fun AiChatContent(
     val listState = rememberLazyListState()
     val actionSnackbar = remember { SnackbarHostState() }
     val focusManager = LocalFocusManager.current
+    val sendCurrent = {
+        composerExpanded = false
+        focusManager.clearFocus()
+        vm.send(contextInput, insightInput)
+    }
+    val collapseComposer = {
+        focusManager.clearFocus()
+        composerExpanded = false
+    }
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     val imeVisible = imeBottom > 0
     val dismissInteraction = remember { MutableInteractionSource() }
@@ -867,14 +877,17 @@ private fun AiChatContent(
                 }
             }
         }
-        if (!draftEditorFocused) {
+        if (!draftEditorFocused && !composerExpanded) {
             AiComposer(
                 input = state.input,
                 onInputChange = vm::updateInput,
                 sending = state.sending,
-                onSend = { vm.send(contextInput, insightInput) },
+                onSend = sendCurrent,
                 onStop = vm::cancelStreaming,
                 onOpenPrompts = { showPromptSheet = true },
+                expanded = false,
+                onExpand = { composerExpanded = true },
+                onCollapse = collapseComposer,
                 model = state.model,
                 models = state.modelCatalog.visible,
                 loadingModels = state.loadingModels,
@@ -885,6 +898,27 @@ private fun AiChatContent(
                 onAutoFocusConsumed = onFocusComposerHandled,
             )
         }
+        }
+        if (composerExpanded) {
+            AiComposer(
+                input = state.input,
+                onInputChange = vm::updateInput,
+                sending = state.sending,
+                onSend = sendCurrent,
+                onStop = vm::cancelStreaming,
+                onOpenPrompts = { showPromptSheet = true },
+                expanded = true,
+                onExpand = { composerExpanded = true },
+                onCollapse = collapseComposer,
+                model = state.model,
+                models = state.modelCatalog.visible,
+                loadingModels = state.loadingModels,
+                onLoadModels = vm::loadChatModels,
+                onSelectModel = vm::selectChatModel,
+                onFocusChanged = { composerFocused = it },
+                autoFocus = false,
+                onAutoFocusConsumed = {},
+            )
         }
         SnackbarHost(
             actionSnackbar,
@@ -903,6 +937,7 @@ private fun AiChatContent(
             prompts = AiQuickPromptRules.initialPrompts(),
             onDismiss = { showPromptSheet = false },
             onPrompt = { task, prompt ->
+                composerExpanded = false
                 showPromptSheet = false
                 vm.sendInsightTask(task, contextInput, insightInput, promptText = prompt)
             },
@@ -983,7 +1018,13 @@ private fun AiAssistantCard(
         AiMark(size = 28.dp)
         Spacer(Modifier.width(8.dp))
         val shape = RoundedCornerShape(topStart = 5.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
-        SoftCard(Modifier.weight(1f), shape = shape, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
+        val isAppliedRecord = entry.applied && entry.envelope?.kind == AiResponseKind.RECORD_DRAFTS
+        val cardPadding = if (isAppliedRecord) {
+            PaddingValues(start = 14.dp, top = 11.dp, end = 14.dp, bottom = 4.dp)
+        } else {
+            PaddingValues(horizontal = 14.dp, vertical = 11.dp)
+        }
+        SoftCard(Modifier.weight(1f), shape = shape, contentPadding = cardPadding) {
             AiMarkdownText(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
@@ -1036,34 +1077,28 @@ private fun AiAssistantCard(
                         editedDrafts[index] = draft
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(if (entry.applied) 12.dp else 8.dp))
                 if (entry.applied) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        val hasUnmatchedFood = preparedDrafts.filterIsInstance<FoodDraft>().any {
-                            it.matchedFoodId.isNullOrBlank()
-                        }
-                        if (hasUnmatchedFood) {
-                            CompactButton(
-                                text = if (entry.menuAdded) "已加入我的菜品" else "加入我的菜品",
-                                onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = preparedDrafts)) },
-                                modifier = Modifier.weight(1f),
-                                leadingGlyph = if (entry.menuAdded) AppGlyph.CHECK else null,
-                                filled = !entry.menuAdded,
-                                enabled = !entry.menuAdded && !mutationBusy,
-                                fillWidth = true,
-                            )
-                        }
-                        CompactButton(
-                            if (undoing) "正在撤销…" else "撤销",
-                            { confirmUndo = true },
-                            compact = true,
-                            enabled = !mutationBusy,
-                        )
+                    val unmatchedFoodCount = preparedDrafts.filterIsInstance<FoodDraft>().count {
+                        it.matchedFoodId.isNullOrBlank()
                     }
+                    if (unmatchedFoodCount > 0 && !entry.menuAdded) {
+                        CompactButton(
+                            text = "加入我的菜品",
+                            onClick = { vm.saveRecordedFoodsToMenu(entry.id, envelope.copy(drafts = preparedDrafts)) },
+                            filled = true,
+                            enabled = !mutationBusy,
+                            fillWidth = true,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    AiAppliedRecordFooter(
+                        recordedCount = preparedDrafts.size,
+                        savedCount = unmatchedFoodCount.takeIf { entry.menuAdded && it > 0 },
+                        undoing = undoing,
+                        enabled = !mutationBusy,
+                        onUndo = { confirmUndo = true },
+                    )
                 } else {
                     if (missingNutrition) {
                         Text("AI 没有返回完整营养值，本次不会写入记录。", color = Danger, style = AppText.Caption)
@@ -1209,6 +1244,40 @@ private fun AiAssistantCard(
             else -> Unit
             }
         }
+    }
+}
+
+@Composable
+internal fun AiAppliedRecordFooter(
+    recordedCount: Int,
+    savedCount: Int?,
+    undoing: Boolean,
+    enabled: Boolean,
+    onUndo: () -> Unit,
+) {
+    val status = if (savedCount != null) {
+        "已记录 $recordedCount 条 · 已保存 $savedCount 条"
+    } else {
+        "已记录 $recordedCount 条"
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            status,
+            color = InkSoft,
+            style = AppText.Label,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        CompactButton(
+            if (undoing) "正在撤销…" else "撤销",
+            onUndo,
+            compact = true,
+            enabled = enabled,
+        )
     }
 }
 
