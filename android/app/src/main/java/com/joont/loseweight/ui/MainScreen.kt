@@ -98,6 +98,7 @@ import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
+import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
@@ -179,6 +180,7 @@ fun MainScreen(
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
     var showAi by rememberSaveable { mutableStateOf(false) }
     var focusAiComposer by rememberSaveable { mutableStateOf(false) }
+    var currentMeal by remember { mutableStateOf(MealSuggestionRules.mealForHour(LocalTime.now().hour)) }
     val infoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
@@ -203,10 +205,14 @@ fun MainScreen(
         while (true) {
             delay(30_000)
             vm.refreshToday()
+            currentMeal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.checkForUpdate() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        vm.refreshToday()
+        currentMeal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
+    }
     var lastKnownTodayEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
     LaunchedEffect(s.today) {
         val newToday = s.today.toEpochDay()
@@ -406,8 +412,9 @@ fun MainScreen(
                                     focusAiComposer = false
                                     showAi = true
                                 },
-                                onAskAiNextMeal = {
-                                    aiVm.updateInput("下一餐吃什么")
+                                meal = currentMeal,
+                                onAskAiMeal = {
+                                    aiVm.updateInput("${currentMeal.label}吃什么")
                                     focusAiComposer = true
                                     showAi = true
                                 },
@@ -726,7 +733,8 @@ private fun TodayScreen(
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
     onAi: () -> Unit,
-    onAskAiNextMeal: () -> Unit,
+    meal: MealType,
+    onAskAiMeal: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
@@ -757,7 +765,7 @@ private fun TodayScreen(
         TodayStatusStrip(s, water, exercises, onRecord, onSteps)
         if (plan != null) {
             Spacer(Modifier.height(9.dp))
-            NextMealCard(onAskAiNextMeal)
+            NextMealCard(meal, onAskAiMeal)
         }
         Spacer(Modifier.height(9.dp))
         MealIntakeCard(entries, plan?.targetKcal)
@@ -967,7 +975,7 @@ internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudget
     DailyBudgetRules.display(targetKcal, consumedKcal)
 
 @Composable
-private fun NextMealCard(onAskAi: () -> Unit) {
+private fun NextMealCard(meal: MealType, onAskAi: () -> Unit) {
     SoftCard(
         Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), color = Paper,
         onClick = onAskAi,
@@ -978,7 +986,7 @@ private fun NextMealCard(onAskAi: () -> Unit) {
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "下一餐吃什么？问问 AI",
+                    stringResource(R.string.today_ask_ai_meal, meal.label),
                     color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )

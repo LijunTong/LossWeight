@@ -60,6 +60,7 @@ data class AiInsightContextInput(
     val nutritionAssessment: NutritionAssessment? = null,
     val nextStep: NextStepDecision? = null,
     val foodCandidates: AiFoodCandidateBundle? = null,
+    val foodCandidatesByMeal: Map<MealType, AiFoodCandidateBundle> = emptyMap(),
 )
 
 data class AiInsightContext(

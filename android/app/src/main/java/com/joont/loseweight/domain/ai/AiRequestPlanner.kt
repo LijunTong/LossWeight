@@ -1,5 +1,7 @@
 package com.joont.loseweight.domain.ai
 
+import com.joont.loseweight.domain.rules.MealSuggestionRules
+
 data class AiRequestPlan(
     val includeHealthSummary: Boolean,
     val guidanceTask: AiInsightTask?,
@@ -43,6 +45,13 @@ object AiRequestPlanner {
                 shouldBufferResponse = false,
             )
         }
+        if (MealSuggestionRules.questionMeal(normalized) != null) {
+            return AiRequestPlan(
+                includeHealthSummary = true,
+                guidanceTask = AiInsightTask.NEXT_MEAL,
+                shouldBufferResponse = true,
+            )
+        }
         return AiRequestPlan(
             includeHealthSummary = false,
             guidanceTask = null,
@@ -53,6 +62,8 @@ object AiRequestPlanner {
     fun taskForLocalAnalysis(userText: String): AiInsightTask {
         val normalized = userText.trim().lowercase()
         return when {
+            MealSuggestionRules.questionMeal(normalized) != null ->
+                AiInsightTask.NEXT_MEAL
             listOf("下一餐", "下一顿", "还能吃", "还能喝").any(normalized::contains) ->
                 AiInsightTask.NEXT_MEAL
             listOf(

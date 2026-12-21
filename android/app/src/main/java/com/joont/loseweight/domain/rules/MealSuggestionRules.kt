@@ -27,6 +27,10 @@ object MealSuggestionRules {
         MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK,
     )
 
+    private val MEAL_QUESTION = Regex(
+        """(早餐|早饭|早上|午餐|午饭|中饭|中午|晚餐|晚饭|晚上|加餐|夜宵).{0,6}(?:吃什么|吃啥|吃点什么|吃点啥|吃些什么|吃哪些|怎么吃)""",
+    )
+
     fun categoryBonus(meal: MealType, category: String): Int =
         CATEGORY_WEIGHTS[meal]?.get(category) ?: 0
 
@@ -66,6 +70,16 @@ object MealSuggestionRules {
         in 10..13 -> MealType.LUNCH
         in 14..16 -> MealType.SNACK
         else -> MealType.DINNER
+    }
+
+    fun questionMeal(text: String): MealType? {
+        val meal = MEAL_QUESTION.find(text.trim())?.groupValues?.get(1) ?: return null
+        return when (meal) {
+            "早餐", "早饭", "早上" -> MealType.BREAKFAST
+            "午餐", "午饭", "中饭", "中午" -> MealType.LUNCH
+            "晚餐", "晚饭", "晚上" -> MealType.DINNER
+            else -> MealType.SNACK
+        }
     }
 
     fun frequentForMeal(

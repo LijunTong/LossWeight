@@ -76,6 +76,24 @@ class AiRequestPlannerTest {
             AiInsightTask.NEXT_MEAL,
             AiRequestPlanner.taskForLocalAnalysis("我今天还能吃多少？"),
         )
+        assertEquals(
+            AiInsightTask.NEXT_MEAL,
+            AiRequestPlanner.taskForLocalAnalysis("早餐吃什么"),
+        )
+        assertEquals(
+            AiInsightTask.NEXT_MEAL,
+            AiRequestPlanner.taskForLocalAnalysis("晚餐吃什么？"),
+        )
+    }
+
+    @Test
+    fun `具体餐次问题直接携带本机摘要进入餐次建议`() {
+        listOf("早餐吃什么", "午餐吃什么", "晚餐吃点什么好？", "加餐吃什么").forEach { question ->
+            val plan = AiRequestPlanner.plan(question, requestedTask = null)
+            assertTrue(question, plan.includeHealthSummary)
+            assertEquals(question, AiInsightTask.NEXT_MEAL, plan.guidanceTask)
+            assertTrue(question, plan.shouldBufferResponse)
+        }
     }
 
     @Test

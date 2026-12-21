@@ -89,6 +89,29 @@ class AiPromptComposerTest {
     }
 
     @Test
+    fun `指定餐次时提示词要求只回答该餐`() {
+        val guidance = AiInsightContextBuilder.build(
+            AiInsightContextInput(
+                plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, true),
+                today = AiInsightTodayFacts(consumedKcal = 800, recordedMeals = setOf(MealType.BREAKFAST)),
+            ),
+            AiInsightTask.NEXT_MEAL,
+            today,
+        )
+        val request = AiRequestContext(
+            summary = AiContextSnapshot("标准摘要", listOf("每日目标")),
+            guidance = guidance,
+            requestedTask = AiInsightTask.NEXT_MEAL,
+            meal = MealType.BREAKFAST,
+        )
+
+        val system = AiPromptComposer.compose(request, emptyList(), "早餐吃什么").first().content
+
+        assertTrue(system.contains("本次用户明确询问早餐"))
+        assertTrue(system.contains("只针对早餐"))
+    }
+
+    @Test
     fun `下一步提示词只能解释既定焦点并禁止改目标`() {
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(

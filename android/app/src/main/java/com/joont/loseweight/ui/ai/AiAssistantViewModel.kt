@@ -53,6 +53,7 @@ import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.DishNutritionResolver
 import com.joont.loseweight.domain.ai.LocalFoodSnapshot
 import com.joont.loseweight.domain.ai.AiRecordDraft
+import com.joont.loseweight.domain.rules.MealSuggestionRules
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -60,6 +61,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 
 data class AiChatEntry(
@@ -910,6 +912,7 @@ class AiAssistantViewModel(
     ): Job = viewModelScope.launch {
         var userMessageId = existingUserMessageId
         var pendingLocalAnalysis: PendingLocalAnalysisRequest? = null
+        var effectiveTask: AiInsightTask? = null
         try {
             if (userMessageId == null) userMessageId = repository.appendMessage(conversationId, "user", text).id
             val scope = if (_state.value.contextScope == AiContextScope.DETAILED.name) {
@@ -918,7 +921,14 @@ class AiAssistantViewModel(
                 AiContextScope.STANDARD
             }
             val requestPlan = AiRequestPlanner.plan(text, requestedTask)
-            val guidance = requestPlan.guidanceTask?.let { task ->
+            effectiveTask = requestedTask ?: requestPlan.guidanceTask
+            val askedMeal = MealSuggestionRules.questionMeal(text)
+            val requestedMeal = if (effectiveTask == AiInsightTask.NEXT_MEAL) {
+                askedMeal ?: MealSuggestionRules.mealForHour(LocalTime.now().hour)
+            } else {
+                null
+            }
+            val guidance = effectiveTask?.let { task ->
                 AiInsightContextBuilder.build(
                     insightInput ?: AiInsightContextInput(),
                     task,
@@ -935,14 +945,14 @@ class AiAssistantViewModel(
             }
             val candidates = if (
                 _state.value.foodCandidatesEnabled &&
-                requestedTask == AiInsightTask.NEXT_MEAL
+                effectiveTask == AiInsightTask.NEXT_MEAL
             ) {
-                insightInput?.foodCandidates
+                insightInput?.foodCandidatesByMeal?.get(requestedMeal) ?: insightInput?.foodCandidates
             } else {
                 null
             }
             val messages = AiPromptComposer.compose(
-                AiRequestContext(snapshot, guidance, requestedTask, candidates),
+                AiRequestContext(snapshot, guidance, effectiveTask, candidates, askedMeal),
                 history,
                 text,
             )
@@ -975,12 +985,10 @@ class AiAssistantViewModel(
             if (content != null) {
                 val processed = AiInsightResponseProcessor.process(
                     raw = content,
-                    requestedTask = requestedTask,
+                    requestedTask = effectiveTask,
                     context = guidance,
                     foodCandidates = candidates,
-                    allowPlainText = requestedTask == null &&
-                        requestPlan.guidanceTask == null &&
-                        !requestPlan.includeHealthSummary,
+                    allowPlainText = effectiveTask == null && !requestPlan.includeHealthSummary,
                 )
                 when (processed) {
                     is AiInsightResponseResult.Validated -> {
@@ -1015,7 +1023,7 @@ class AiAssistantViewModel(
                         }
                         pendingLocalAnalysis = pendingLocalAnalysisRequest(
                             processed = processed,
-                            requestedTask = requestedTask,
+                            requestedTask = effectiveTask,
                             recoveredAsRecord = recovered != null,
                             prompt = text,
                             userMessageId = userMessageId,
@@ -1051,7 +1059,7 @@ class AiAssistantViewModel(
                 val partial = _state.value.streamingReply
                 val kind = failure ?: AiProvider.ErrorKind.INVALID_RESPONSE
                 val messageId = userMessageId
-                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId, requestedTask) else null
+                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId, effectiveTask) else null
                 val canRetry = retryRequest != null
                 _state.update {
                     it.copy(
@@ -1088,7 +1096,7 @@ class AiAssistantViewModel(
             )
             val messageId = userMessageId
             val canRetry = messageId != null
-            retryRequest = messageId?.let { RetryRequest(text, it, requestedTask) }
+            retryRequest = messageId?.let { RetryRequest(text, it, effectiveTask) }
             _state.update {
                 it.copy(
                     sending = false,
@@ -1232,13 +1240,17 @@ class AiAssistantViewModel(
         _state.update { it.copy(preparingDraftFor = entry.id, error = null, lastActionMessage = null) }
         viewModelScope.launch {
             try {
+                val question = _state.value.messages.let { messages ->
+                    val index = messages.indexOfFirst { it.id == entry.id }
+                    if (index > 0) messages.take(index) else emptyList()
+                }.lastOrNull { it.role == "user" }?.text
+                val meal = question?.let(MealSuggestionRules::questionMeal)
+                    ?: MealSuggestionRules.mealForHour(LocalTime.now().hour)
                 val draft = AiInlineMealDraftFactory.create(
                     bundle,
                     candidateId,
                     today,
-                    com.joont.loseweight.domain.rules.MealSuggestionRules.mealForHour(
-                        java.time.LocalTime.now().hour,
-                    ),
+                    meal,
                 )
                 val error = repository.appendInlineMealDraft(entry.id, draft)
                 if (error != null) {
@@ -1342,7 +1354,7 @@ class AiAssistantViewModel(
         AiInsightTask.PERIOD_SUMMARY -> "总结这阶段"
         AiInsightTask.WEIGHT_TREND -> "看看体重趋势"
         AiInsightTask.STAGE_REVIEW_SUMMARY -> "总结阶段回顾"
-        AiInsightTask.NEXT_MEAL -> "下一餐怎么吃"
+        AiInsightTask.NEXT_MEAL -> "${MealSuggestionRules.mealForHour(LocalTime.now().hour).label}吃什么"
         AiInsightTask.NEXT_STEP -> "接下来怎么调"
         AiInsightTask.GENERAL_ADVICE -> "请结合我的本机记录给出建议"
     }

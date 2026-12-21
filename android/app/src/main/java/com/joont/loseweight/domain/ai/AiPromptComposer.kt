@@ -1,10 +1,13 @@
 package com.joont.loseweight.domain.ai
 
+import com.joont.loseweight.domain.model.MealType
+
 data class AiRequestContext(
     val summary: AiContextSnapshot,
     val guidance: AiInsightContext?,
     val requestedTask: AiInsightTask?,
     val foodCandidates: AiFoodCandidateBundle? = null,
+    val meal: MealType? = null,
 )
 
 object AiPromptComposer {
@@ -90,6 +93,9 @@ object AiPromptComposer {
                     append("\n").append(NO_LOCAL_DATA_RULES)
                 } else if (requestContext.requestedTask == AiInsightTask.NEXT_STEP) {
                     append("\n").append(NEXT_STEP_RULES)
+                }
+                if (requestContext.requestedTask == AiInsightTask.NEXT_MEAL && requestContext.meal != null) {
+                    append("\n本次用户明确询问${requestContext.meal.label}，候选已按${requestContext.meal.label}排序，请只针对${requestContext.meal.label}给出建议，不得改答成其他餐次。")
                 }
                 append("\n本次任务事实包：\n").append(encoded)
             }

@@ -50,7 +50,9 @@ object AiQuickPromptRules {
         AiQuickPrompt(AiInsightTask.NEXT_STEP, R.string.ai_prompt_next_step),
         AiQuickPrompt(AiInsightTask.PERIOD_SUMMARY, R.string.ai_prompt_period_summary),
         AiQuickPrompt(AiInsightTask.WEIGHT_TREND, R.string.ai_prompt_weight_trend),
-        AiQuickPrompt(AiInsightTask.NEXT_MEAL, R.string.ai_prompt_next_meal),
+        AiQuickPrompt(AiInsightTask.NEXT_MEAL, R.string.ai_prompt_meal_breakfast),
+        AiQuickPrompt(AiInsightTask.NEXT_MEAL, R.string.ai_prompt_meal_lunch),
+        AiQuickPrompt(AiInsightTask.NEXT_MEAL, R.string.ai_prompt_meal_dinner),
         AiQuickPrompt(
             AiInsightTask.STAGE_REVIEW_SUMMARY,
             R.string.ai_prompt_stage_review,

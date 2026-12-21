@@ -83,6 +83,21 @@ class MealSuggestionRulesTest {
     }
 
     @Test
+    fun `从具体餐次问题识别早餐午餐晚餐和加餐`() {
+        assertEquals(BREAKFAST, MealSuggestionRules.questionMeal("早餐吃什么"))
+        assertEquals(BREAKFAST, MealSuggestionRules.questionMeal("早上吃点什么好？"))
+        assertEquals(LUNCH, MealSuggestionRules.questionMeal("午餐吃什么"))
+        assertEquals(LUNCH, MealSuggestionRules.questionMeal("午饭怎么吃更合适"))
+        assertEquals(DINNER, MealSuggestionRules.questionMeal("晚餐吃什么"))
+        assertEquals(DINNER, MealSuggestionRules.questionMeal("晚上吃什么比较好"))
+        assertEquals(SNACK, MealSuggestionRules.questionMeal("加餐吃什么"))
+        assertNull(MealSuggestionRules.questionMeal("下一餐怎么吃"))
+        assertNull(MealSuggestionRules.questionMeal("我今天还能吃多少？下一餐怎么安排更合适？"))
+        assertNull(MealSuggestionRules.questionMeal("早餐吃了一个鸡蛋"))
+        assertNull(MealSuggestionRules.questionMeal("不吃早餐有什么影响"))
+    }
+
+    @Test
     fun `常吃按餐次历史统计并计次排序与截断`() {
         val entries = listOf(
             MealFoodUsage("a", "BREAKFAST", 100),
