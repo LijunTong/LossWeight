@@ -59,6 +59,7 @@ data class AiInsightContextInput(
     val review: ReviewAdvice? = null,
     val nutritionAssessment: NutritionAssessment? = null,
     val nextStep: NextStepDecision? = null,
+    val foodCandidates: AiFoodCandidateBundle? = null,
 )
 
 data class AiInsightContext(

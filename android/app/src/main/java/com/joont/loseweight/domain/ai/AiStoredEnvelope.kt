@@ -17,6 +17,7 @@ data class AiStoredEnvelope(
     val schemaVersion: Int,
     val envelope: AiEnvelope,
     val evidence: List<AiEvidenceFact> = emptyList(),
+    val foodCandidates: AiFoodCandidateBundle? = null,
 )
 
 sealed interface AiStoredDecodeResult {
@@ -27,12 +28,36 @@ sealed interface AiStoredDecodeResult {
 object AiStoredEnvelopeCodec {
     private val json = Json { ignoreUnknownKeys = false }
 
-    fun encode(envelope: AiEnvelope, evidence: List<AiEvidenceFact>): String {
+    fun encode(
+        envelope: AiEnvelope,
+        evidence: List<AiEvidenceFact>,
+        foodCandidates: AiFoodCandidateBundle? = null,
+    ): String {
         require(envelope.kind == AiResponseKind.INSIGHT) { "只有洞察需要保存事实快照" }
         return buildJsonObject {
             put("schemaVersion", 2)
             put("response", encodeInsightEnvelope(envelope))
             putJsonArray("evidence") { evidence.forEach { add(encodeFact(it)) } }
+            foodCandidates?.let { bundle ->
+                putJsonArray("foodCandidates") {
+                    bundle.publicCandidates.forEach { candidate ->
+                        add(kotlinx.serialization.json.buildJsonObject {
+                            put("candidateId", candidate.candidateId)
+                            put("name", candidate.name)
+                            put("portionLabel", candidate.portionLabel)
+                            put("grams", candidate.grams)
+                            put("kcal", candidate.kcal)
+                            put("proteinG", candidate.proteinG)
+                            put("fatG", candidate.fatG)
+                            put("carbsG", candidate.carbsG)
+                        })
+                    }
+                }
+                put(
+                    "foodIdsByCandidateId",
+                    buildJsonObject { bundle.foodIdsByCandidateId.forEach { (candidateId, foodId) -> put(candidateId, foodId) } },
+                )
+            }
         }.toString()
     }
 
@@ -46,7 +71,8 @@ object AiStoredEnvelopeCodec {
                 is AiParseResult.Failure -> AiStoredDecodeResult.Failure(parsed.reason)
             }
         }
-        if (version != 2 || root.keys != setOf("schemaVersion", "response", "evidence")) {
+        val allowedKeys = setOf("schemaVersion", "response", "evidence", "foodCandidates", "foodIdsByCandidateId")
+        if (version != 2 || !root.keys.all { it in allowedKeys }) {
             return AiStoredDecodeResult.Failure("不支持的消息版本")
         }
         val response = root["response"] as? JsonObject
@@ -60,7 +86,8 @@ object AiStoredEnvelopeCodec {
         val evidence = evidenceArray.map { element ->
             decodeFact(element as? JsonObject) ?: return AiStoredDecodeResult.Failure("事实快照无效")
         }
-        return AiStoredDecodeResult.Success(AiStoredEnvelope(2, parsed, evidence))
+        val candidates = decodeCandidates(root)
+        return AiStoredDecodeResult.Success(AiStoredEnvelope(2, parsed, evidence, candidates))
     }
 
     private fun encodeInsightEnvelope(envelope: AiEnvelope): JsonObject = buildJsonObject {
@@ -107,6 +134,28 @@ object AiStoredEnvelopeCodec {
         }
         val day = (item["observedEpochDay"] as? JsonPrimitive)?.intOrNull ?: return null
         return AiEvidenceFact(id, kind, number, flag, codes, day.toLong())
+    }
+
+    private fun decodeCandidates(root: JsonObject): AiFoodCandidateBundle? {
+        val array = root["foodCandidates"] as? JsonArray ?: return null
+        val candidates = array.map { element ->
+            val item = element as? JsonObject ?: return null
+            AiFoodCandidate(
+                candidateId = item.string("candidateId") ?: return null,
+                name = item.string("name") ?: return null,
+                portionLabel = item.string("portionLabel") ?: return null,
+                grams = (item["grams"] as? JsonPrimitive)?.doubleOrNull ?: return null,
+                kcal = (item["kcal"] as? JsonPrimitive)?.intOrNull ?: return null,
+                proteinG = (item["proteinG"] as? JsonPrimitive)?.doubleOrNull ?: return null,
+                fatG = (item["fatG"] as? JsonPrimitive)?.doubleOrNull ?: return null,
+                carbsG = (item["carbsG"] as? JsonPrimitive)?.doubleOrNull ?: return null,
+            )
+        }
+        val idsObject = root["foodIdsByCandidateId"] as? JsonObject ?: return null
+        val ids = idsObject.mapNotNull { (key, value) ->
+            (value as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content?.let { key to it }
+        }.toMap()
+        return AiFoodCandidateBundle(candidates, ids)
     }
 
     private fun JsonObject.string(key: String): String? =

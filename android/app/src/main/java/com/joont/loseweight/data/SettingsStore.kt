@@ -45,6 +45,7 @@ data class AppPreferences(
     val aiModel: String = "",
     val aiModelCatalogJson: String = "",
     val aiContextScope: String = AiContextScope.STANDARD.name,
+    val aiFoodCandidatesEnabled: Boolean = false,
     val aiConsentFingerprint: String = "",
 ) {
     fun isReminderEnabled(kind: String): Boolean = when (kind) {
@@ -79,6 +80,7 @@ fun AppPreferences.withoutAiConfiguration(): AppPreferences = copy(
     aiModel = "",
     aiModelCatalogJson = "",
     aiContextScope = AppPreferences().aiContextScope,
+    aiFoodCandidatesEnabled = false,
     aiConsentFingerprint = "",
 )
 
@@ -139,6 +141,7 @@ class SettingsStore(private val context: Context) {
         val aiModel = stringPreferencesKey("ai_model")
         val aiModelCatalogJson = stringPreferencesKey("ai_model_catalog_json")
         val aiContextScope = stringPreferencesKey("ai_context_scope")
+        val aiFoodCandidatesEnabled = booleanPreferencesKey("ai_food_candidates_enabled")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
         val aiSessionId = stringPreferencesKey("ai_session_id")
     }
@@ -172,6 +175,7 @@ class SettingsStore(private val context: Context) {
                 aiModel = p[Keys.aiModel].orEmpty().take(200),
                 aiModelCatalogJson = p[Keys.aiModelCatalogJson].orEmpty().take(100_000),
                 aiContextScope = sanitizeAiContextScope(p[Keys.aiContextScope]),
+                aiFoodCandidatesEnabled = p[Keys.aiFoodCandidatesEnabled] ?: defaults.aiFoodCandidatesEnabled,
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
             )
     }
@@ -222,16 +226,18 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAiModelCatalog(value: String) = edit {
         it[Keys.aiModelCatalogJson] = value.take(100_000)
     }
+    suspend fun saveAiFoodCandidatesEnabled(enabled: Boolean) = edit {
+        it[Keys.aiFoodCandidatesEnabled] = enabled
+    }
     suspend fun replaceAll(value: AppPreferences, preserveAiConfiguration: Boolean = false) = edit {
-        val keptAi = if (preserveAiConfiguration) listOf(
-            Keys.aiProvider to it[Keys.aiProvider],
-            Keys.aiBaseUrl to it[Keys.aiBaseUrl],
-            Keys.aiModel to it[Keys.aiModel],
-            Keys.aiModelCatalogJson to it[Keys.aiModelCatalogJson],
-            Keys.aiContextScope to it[Keys.aiContextScope],
-            Keys.aiConsentFingerprint to it[Keys.aiConsentFingerprint],
-            Keys.aiSessionId to it[Keys.aiSessionId],
-        ) else emptyList()
+        val keptProvider = it[Keys.aiProvider]
+        val keptBaseUrl = it[Keys.aiBaseUrl]
+        val keptModel = it[Keys.aiModel]
+        val keptCatalog = it[Keys.aiModelCatalogJson]
+        val keptScope = it[Keys.aiContextScope]
+        val keptFoodCandidates = it[Keys.aiFoodCandidatesEnabled]
+        val keptConsent = it[Keys.aiConsentFingerprint]
+        val keptSession = it[Keys.aiSessionId]
         it.clear()
         it[Keys.displayName] = value.displayName.take(20)
         it[Keys.breakfastEnabled] = value.breakfastEnabled
@@ -253,13 +259,21 @@ class SettingsStore(private val context: Context) {
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
         if (preserveAiConfiguration) {
-            keptAi.forEach { (key, saved) -> if (saved != null) it[key] = saved }
+            keptProvider?.let { saved -> it[Keys.aiProvider] = saved }
+            keptBaseUrl?.let { saved -> it[Keys.aiBaseUrl] = saved }
+            keptModel?.let { saved -> it[Keys.aiModel] = saved }
+            keptCatalog?.let { saved -> it[Keys.aiModelCatalogJson] = saved }
+            keptScope?.let { saved -> it[Keys.aiContextScope] = saved }
+            keptFoodCandidates?.let { saved -> it[Keys.aiFoodCandidatesEnabled] = saved }
+            keptConsent?.let { saved -> it[Keys.aiConsentFingerprint] = saved }
+            keptSession?.let { saved -> it[Keys.aiSessionId] = saved }
         } else {
             it[Keys.aiProvider] = AiProviderPreset.fromId(value.aiProvider)?.id ?: AiProviderPreset.CUSTOM.id
             it[Keys.aiBaseUrl] = value.aiBaseUrl.trim().trimEnd('/').take(500)
             it[Keys.aiModel] = value.aiModel.trim().take(200)
             it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
             it[Keys.aiContextScope] = sanitizeAiContextScope(value.aiContextScope)
+            it[Keys.aiFoodCandidatesEnabled] = value.aiFoodCandidatesEnabled
             it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
         }
     }

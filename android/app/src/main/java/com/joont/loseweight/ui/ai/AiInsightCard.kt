@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiEvidenceFact
+import com.joont.loseweight.domain.ai.AiFoodCandidate
 import com.joont.loseweight.domain.ai.AiInsight
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiMarkdownBlock
@@ -31,6 +32,7 @@ import com.joont.loseweight.domain.ai.AiMarkdownStyle
 import com.joont.loseweight.domain.ai.AiMarkdownText
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
+import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
 import com.joont.loseweight.ui.theme.Muted
@@ -39,6 +41,8 @@ import com.joont.loseweight.ui.theme.Muted
 fun AiInsightCard(
     insight: AiInsight,
     evidence: List<AiEvidenceFact>,
+    candidates: List<AiFoodCandidate> = emptyList(),
+    onPrepareDraft: ((String) -> Unit)? = null,
     onHelpful: (() -> Unit)? = null,
     onNotSuitable: (() -> Unit)? = null,
 ) {
@@ -59,6 +63,33 @@ fun AiInsightCard(
         )
         if (body is AiMarkdownParseResult.Success) {
             InsightMarkdownBlocks(body.blocks)
+        }
+        insight.primary.foodCandidateId?.let { candidateId ->
+            candidates.firstOrNull { it.candidateId == candidateId }?.let { candidate ->
+                SoftCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "${candidate.name} · ${candidate.portionLabel} · ${candidate.grams.toInt()} g",
+                            color = Ink,
+                            style = AppText.Body,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "蛋白质 ${candidate.proteinG} g · ${candidate.kcal} kcal",
+                            color = InkSoft,
+                            style = AppText.Caption,
+                        )
+                        onPrepareDraft?.let { prepare ->
+                            CompactButton(
+                                stringResource(R.string.ai_candidate_prepare),
+                                { prepare(candidate.candidateId) },
+                                filled = true,
+                                enabled = true,
+                            )
+                        }
+                    }
+                }
+            }
         }
         val visibleEvidence = if (insight.task == AiInsightTask.NEXT_STEP) {
             evidence.filterNot { it.id.startsWith("nutrition.") }

@@ -94,4 +94,5 @@
     <string name="ai_reason_not_enough_readings">称重次数还不足</string>
     <string name="ai_feedback_helpful">有帮助</string>
     <string name="ai_feedback_not_suitable">不适合我</string>
+    <string name="ai_candidate_prepare">准备一份草稿</string>
 </resources>

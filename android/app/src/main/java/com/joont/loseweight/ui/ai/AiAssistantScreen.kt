@@ -77,6 +77,8 @@ import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
+import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
+import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
@@ -125,6 +127,7 @@ import com.joont.loseweight.ui.theme.OnBrand
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -189,6 +192,7 @@ private fun AiSetupContent(
     var menu by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
+    var confirmFoodCandidates by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
         baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
@@ -409,6 +413,28 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            CompactButton(
+                if (state.foodCandidatesEnabled) "本机食物候选：已开启" else "开启本机食物候选",
+                {
+                    if (state.foodCandidatesEnabled) {
+                        vm.saveFoodCandidatesEnabled(false)
+                    } else {
+                        confirmFoodCandidates = true
+                    }
+                },
+                enabled = scope == AiContextScope.GUIDED.name,
+                fillWidth = true,
+            )
+            Text(
+                if (scope == AiContextScope.GUIDED.name) {
+                    "开启后，下一餐问题最多附带 5 个本机候选食物的名称、默认份量和该份营养。"
+                } else {
+                    "先选择建议模式，才能开启具体食物候选。"
+                },
+                color = Muted,
+                style = AppText.Caption,
+            )
             state.modelTestMessage?.let { message ->
                 Spacer(Modifier.height(10.dp))
                 Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
@@ -452,6 +478,31 @@ private fun AiSetupContent(
                 vm.renameModel(option.id, name)
                 editingModel = null
             },
+        )
+    }
+    if (confirmFoodCandidates) {
+        AlertDialog(
+            onDismissRequest = { confirmFoodCandidates = false },
+            containerColor = Paper,
+            title = { Text("发送本机食物候选？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "仅在用户点击“下一餐怎么吃”时，从本机筛选最多 5 个候选，发送名称、默认份量、克数和该份营养。不会发送内部食物 ID、完整食物库或搜索历史。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "确认开启",
+                    {
+                        confirmFoodCandidates = false
+                        vm.saveFoodCandidatesEnabled(true)
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = { CompactButton("暂不", { confirmFoodCandidates = false }) },
         )
     }
 }
@@ -1115,7 +1166,12 @@ private fun AiAssistantCard(
             AiResponseKind.INSIGHT -> {
                 val insight = envelope.insight ?: return@SoftCard
                 Spacer(Modifier.height(10.dp))
-                AiInsightCard(insight, entry.evidence)
+                AiInsightCard(
+                    insight = insight,
+                    evidence = entry.evidence,
+                    candidates = entry.foodCandidates?.publicCandidates.orEmpty(),
+                    onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
+                )
             }
             else -> Unit
             }
@@ -1528,6 +1584,10 @@ private fun rememberAiInsightContextInput(
     s.reviewSession,
     s.reviewDue,
     s.manualOnly,
+    s.foods,
+    s.favorites,
+    s.foodUsage,
+    s.prefs.aiFoodCandidatesEnabled,
     s.today,
 ) {
     val plan = s.planFor()
@@ -1570,6 +1630,39 @@ private fun rememberAiInsightContextInput(
             ),
         )
     }
+    val meal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
+    val usageByFood = s.foodUsage.associateBy { it.foodId }
+    val rankedSources = s.foods.mapNotNull { item ->
+        val food = item.food
+        if (food.isArchived) return@mapNotNull null
+        val portion = item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
+            ?: return@mapNotNull null
+        val aliases = food.aliases.split("|").map(String::trim).filter(String::isNotBlank)
+        AiFoodCandidateSource(
+            foodId = food.id,
+            name = food.name,
+            portionLabel = portion.label,
+            defaultGrams = portion.grams,
+            kcalPer100g = food.kcalPer100g,
+            proteinPer100g = food.proteinPer100g,
+            fatPer100g = food.fatPer100g,
+            carbsPer100g = food.carbsPer100g,
+            favorite = food.id in s.favorites,
+            mealRank = MealSuggestionRules.commonFoodRank(meal, food.name, aliases, food.category),
+            usageCount = usageByFood[food.id]?.usageCount ?: 0,
+        )
+    }.sortedWith(
+        compareByDescending<AiFoodCandidateSource> { it.favorite }
+            .thenByDescending { it.mealRank }
+            .thenByDescending { it.usageCount }
+            .thenBy { it.name },
+    )
+    val candidates = AiFoodCandidateSelector.selectForTask(
+        task = com.joont.loseweight.domain.ai.AiInsightTask.NEXT_MEAL,
+        enabled = s.prefs.aiFoodCandidatesEnabled,
+        rankedSources = rankedSources,
+        avoidedFoodIds = emptySet(),
+    )
     AiInsightContextInput(
         plan = plan?.let {
             AiInsightPlanFacts(
@@ -1594,5 +1687,6 @@ private fun rememberAiInsightContextInput(
         review = s.reviewSession?.advice,
         nutritionAssessment = assessment,
         nextStep = nextStep,
+        foodCandidates = candidates,
     )
 }

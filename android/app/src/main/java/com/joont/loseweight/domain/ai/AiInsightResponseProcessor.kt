@@ -21,6 +21,7 @@ object AiInsightResponseProcessor {
         raw: String,
         requestedTask: AiInsightTask?,
         context: AiInsightContext?,
+        foodCandidates: AiFoodCandidateBundle? = null,
     ): AiInsightResponseResult {
         val parsed = AiEnvelopeParser.parse(raw) as? AiParseResult.Success
             ?: return AiInsightResponseResult.Fallback(FALLBACK_TEXT)
@@ -38,13 +39,15 @@ object AiInsightResponseProcessor {
                 envelope = envelope,
                 requestedTask = requestedTask,
                 context = activeContext,
-                capabilities = AiInsightCapabilities(emptySet()),
+                capabilities = AiInsightCapabilities(
+                    foodCandidates?.publicCandidates?.map { it.candidateId }?.toSet().orEmpty(),
+                ),
             )
         ) {
             is AiInsightValidationResult.Rejected -> AiInsightResponseResult.Fallback(FALLBACK_TEXT)
             is AiInsightValidationResult.Valid -> AiInsightResponseResult.Validated(
                 displayText = envelope.text,
-                structuredJson = AiStoredEnvelopeCodec.encode(envelope, result.evidence),
+                structuredJson = AiStoredEnvelopeCodec.encode(envelope, result.evidence, foodCandidates),
             )
         }
     }

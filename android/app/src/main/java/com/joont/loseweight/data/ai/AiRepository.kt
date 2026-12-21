@@ -20,6 +20,7 @@ import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
+import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
 import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
@@ -74,6 +75,7 @@ data class AiConfigSnapshot(
     val model: String,
     val modelCatalog: AiModelCatalog,
     val contextScope: String,
+    val foodCandidatesEnabled: Boolean,
     val hasKey: Boolean,
     val consentFingerprint: String,
 )
@@ -136,6 +138,7 @@ class AiRepository(
             model = prefs.aiModel,
             modelCatalog = AiModelCatalogStore.decode(prefs.aiModelCatalogJson),
             contextScope = prefs.aiContextScope,
+            foodCandidatesEnabled = prefs.aiFoodCandidatesEnabled,
             hasKey = keyVault.hasKey(),
             consentFingerprint = prefs.aiConsentFingerprint,
         )
@@ -158,6 +161,9 @@ class AiRepository(
     suspend fun saveModelCatalog(catalog: AiModelCatalog) =
         settings.saveAiModelCatalog(AiModelCatalogStore.encode(catalog))
 
+    suspend fun saveFoodCandidatesEnabled(enabled: Boolean) =
+        settings.saveAiFoodCandidatesEnabled(enabled)
+
     suspend fun appendMessage(
         role: String,
         text: String,
@@ -174,6 +180,31 @@ class AiRepository(
         )
         db.aiMessageDao().upsert(message)
         return message
+    }
+
+    suspend fun appendInlineMealDraft(sourceMessageId: String, draft: FoodDraft): String? {
+        val foodId = draft.matchedFoodId ?: return "这份食物缺少本机来源"
+        val food = db.foodDao().getItem(foodId)
+        if (food == null || food.isArchived) return "这份食物已不在本机食物库"
+        if (!NutritionCalculator.isValidGrams(draft.grams ?: 0.0)) return "这份草稿的份量无效"
+        val id = AiInlineMealDraftFactory.messageId(sourceMessageId, foodId)
+        if (db.aiMessageDao().getById(id) != null) return null
+        val envelope = AiEnvelope(
+            kind = com.joont.loseweight.domain.ai.AiResponseKind.RECORD_DRAFTS,
+            text = INLINE_DRAFT_BANNER,
+            drafts = listOf(draft),
+        )
+        db.aiMessageDao().upsert(
+            AiMessageEntity(
+                id = id,
+                conversationId = CONVERSATION_ID,
+                role = "assistant",
+                text = INLINE_DRAFT_BANNER,
+                structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(envelope),
+                createdAtMillis = System.currentTimeMillis(),
+            ),
+        )
+        return null
     }
 
     suspend fun clearMessages() = db.aiMessageDao().clearAll()
@@ -612,6 +643,7 @@ class AiRepository(
     companion object {
         const val CONVERSATION_ID = "default"
         const val CONVERSATION_PAGE_SIZE = 40
+        const val INLINE_DRAFT_BANNER = "这是建议草稿，不代表已经吃过；确认后才会写入"
         val SYSTEM_PROMPT: String get() = AiPromptComposer.BASE_SYSTEM_PROMPT
     }
 }

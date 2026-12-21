@@ -4,6 +4,7 @@ data class AiRequestContext(
     val summary: AiContextSnapshot,
     val guidance: AiInsightContext?,
     val requestedTask: AiInsightTask?,
+    val foodCandidates: AiFoodCandidateBundle? = null,
 )
 
 object AiPromptComposer {
@@ -42,6 +43,11 @@ object AiPromptComposer {
         若 next.focus=PLAN_REVIEW，只能说明阶段回顾已有结论或待确认提案，不能在聊天中替用户接受。
     """.trimIndent()
 
+    private val FOOD_CANDIDATE_RULES = """
+        本次 NEXT_MEAL 可使用字段 foodCandidates 中的候选。foodCandidateId 只能是本次列表的 candidateId，或 null。
+        不得改写候选名称、份量和数值，不得创建列表之外的食物 ID；用户确认后才由 App 生成草稿。
+    """.trimIndent()
+
     fun compose(
         requestContext: AiRequestContext,
         history: List<AiChatMessage>,
@@ -60,6 +66,12 @@ object AiPromptComposer {
                     append("\n").append(NEXT_STEP_RULES)
                 }
                 append("\n本次任务事实包：\n").append(encoded)
+            }
+            if (requestContext.requestedTask == AiInsightTask.NEXT_MEAL) {
+                requestContext.foodCandidates?.let { candidates ->
+                    append("\n").append(FOOD_CANDIDATE_RULES)
+                    append("\n本机食物候选：\n").append(candidates.toPromptJson())
+                }
             }
         }
         return listOf(AiChatMessage("system", system)) + history + AiChatMessage("user", userText)

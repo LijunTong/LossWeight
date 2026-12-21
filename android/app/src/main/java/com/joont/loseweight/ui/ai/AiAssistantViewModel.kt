@@ -23,6 +23,7 @@ import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidateBundle
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
 import com.joont.loseweight.domain.ai.AiFoodCandidateSource
+import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
@@ -60,6 +61,7 @@ data class AiChatEntry(
     val rawContent: String? = null,
     val envelope: AiEnvelope? = null,
     val evidence: List<AiEvidenceFact> = emptyList(),
+    val foodCandidates: AiFoodCandidateBundle? = null,
     val applied: Boolean = false,
     val menuAdded: Boolean = false,
 )
@@ -69,6 +71,7 @@ data class AiUiState(
     val baseUrl: String = "",
     val model: String = "",
     val contextScope: String = AiContextScope.STANDARD.name,
+    val foodCandidatesEnabled: Boolean = false,
     val hasKey: Boolean = false,
     val consentFingerprint: String = "",
     val modelCatalog: AiModelCatalog = AiModelCatalog(),
@@ -86,6 +89,7 @@ data class AiUiState(
     val undoingDraftId: String? = null,
     val savingDish: Boolean = false,
     val savingMenuFor: String? = null,
+    val preparingDraftFor: String? = null,
     val error: String? = null,
     val canRetry: Boolean = false,
     val validationFailed: Boolean = false,
@@ -120,6 +124,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     model = config.model,
                     modelCatalog = config.modelCatalog,
                     contextScope = config.contextScope,
+                    foodCandidatesEnabled = config.foodCandidatesEnabled,
                     hasKey = config.hasKey,
                     consentFingerprint = config.consentFingerprint,
                 )
@@ -178,6 +183,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             rawContent = entity.structuredJson,
             envelope = envelope,
             evidence = (stored as? AiStoredDecodeResult.Success)?.stored?.evidence.orEmpty(),
+            foodCandidates = (stored as? AiStoredDecodeResult.Success)?.stored?.foodCandidates,
             applied = entity.appliedAtMillis != null,
             menuAdded = repository.menuAddedFor(entity.appliedEntryIdsJson),
         )
@@ -339,6 +345,11 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 canRetry = false,
             )
         }
+    }
+
+    fun saveFoodCandidatesEnabled(enabled: Boolean) {
+        _state.update { it.copy(foodCandidatesEnabled = enabled, error = null) }
+        viewModelScope.launch { repository.saveFoodCandidatesEnabled(enabled) }
     }
 
     fun clearChat() {
@@ -590,8 +601,17 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 contextInput,
                 if (scope == AiContextScope.DETAILED) AiContextScope.DETAILED else AiContextScope.STANDARD,
             )
+            val candidates = if (
+                scope == AiContextScope.GUIDED &&
+                _state.value.foodCandidatesEnabled &&
+                requestedTask == AiInsightTask.NEXT_MEAL
+            ) {
+                insightInput?.foodCandidates
+            } else {
+                null
+            }
             val messages = AiPromptComposer.compose(
-                AiRequestContext(snapshot, guidance, requestedTask),
+                AiRequestContext(snapshot, guidance, requestedTask, candidates),
                 history,
                 text,
             )
@@ -614,7 +634,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             }
             val content = completedContent
             if (content != null) {
-                val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance)
+                val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance, candidates)
                 when (processed) {
                     is AiInsightResponseResult.Validated -> repository.appendMessage(
                         role = "assistant",
@@ -760,6 +780,37 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         }
     }
 
+    fun prepareInlineDraft(entry: AiChatEntry, candidateId: String, today: LocalDate) {
+        if (_state.value.preparingDraftFor != null) return
+        val bundle = entry.foodCandidates
+        if (bundle == null || bundle.publicCandidates.none { it.candidateId == candidateId }) {
+            _state.update { it.copy(error = "这份食物候选已失效，请重新询问") }
+            return
+        }
+        _state.update { it.copy(preparingDraftFor = entry.id, error = null, lastActionMessage = null) }
+        viewModelScope.launch {
+            try {
+                val draft = AiInlineMealDraftFactory.create(
+                    bundle,
+                    candidateId,
+                    today,
+                    com.joont.loseweight.domain.rules.MealSuggestionRules.mealForHour(
+                        java.time.LocalTime.now().hour,
+                    ),
+                )
+                val error = repository.appendInlineMealDraft(entry.id, draft)
+                _state.update {
+                    it.copy(
+                        error = error,
+                        lastActionMessage = if (error == null) "草稿已准备好，确认后才会写入" else null,
+                    )
+                }
+            } finally {
+                _state.update { it.copy(preparingDraftFor = null) }
+            }
+        }
+    }
+
     fun saveDish(resolution: DishResolution, onSaved: () -> Unit = {}) {
         if (hasActiveMutation(_state.value)) return
         _state.update { it.copy(savingDish = true, error = null, lastActionMessage = null) }
@@ -784,7 +835,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     private fun hasActiveMutation(state: AiUiState): Boolean =
         state.applyingDraftId != null || state.undoingDraftId != null ||
-            state.savingDish || state.savingMenuFor != null
+            state.savingDish || state.savingMenuFor != null || state.preparingDraftFor != null
 
     fun resolveDish(entry: AiChatEntry, foods: List<LocalFoodSnapshot>, existing: LocalFoodSnapshot? = null): DishResolution? {
         val dish = entry.envelope?.dish ?: return null
