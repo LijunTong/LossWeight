@@ -25,10 +25,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -62,7 +63,6 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -154,6 +154,21 @@ fun MainScreen(
     var meSub by remember { mutableStateOf<MeSub?>(null) }
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
+    val pagerState = rememberPagerState(initialPage = tab.ordinal, pageCount = { MainTab.entries.size })
+    LaunchedEffect(tab, pagerState.isScrollInProgress) {
+        if (!pagerState.isScrollInProgress && pagerState.currentPage != tab.ordinal) {
+            pagerState.animateScrollToPage(tab.ordinal)
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            val visibleTab = MainTab.entries[page]
+            if (tab != visibleTab) {
+                tab = visibleTab
+                showRecordMenu = false
+            }
+        }
+    }
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
@@ -330,47 +345,19 @@ fun MainScreen(
                         trackColor = AccentSoft,
                     )
                 }
-                Box(
-                    Modifier.fillMaxSize()
-                        .then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier)
-                        .pointerInput(tab) {
-                            var dx = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { dx = 0f },
-                                onHorizontalDrag = { _, dragAmount -> dx += dragAmount },
-                                onDragEnd = {
-                                    if (abs(dx) > 64.dp.toPx()) {
-                                        val order = listOf(MainTab.TODAY, MainTab.RECORD, MainTab.TREND, MainTab.ME)
-                                        val index = order.indexOf(tab)
-                                        val target = order.getOrNull(if (dx < 0) index + 1 else index - 1)
-                                        if (target != null) {
-                                            tab = target
-                                            showRecordMenu = false
-                                        }
-                                    }
-                                },
-                            )
-                        },
-                ) {
-                    AnimatedContent(
-                        targetState = tab,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            val forward = targetState.ordinal > initialState.ordinal
-                            (slideInHorizontally(tween(280)) { width -> if (forward) width / 7 else -width / 7 } + fadeIn(tween(230)))
-                                .togetherWith(
-                                    slideOutHorizontally(tween(210)) { width -> if (forward) -width / 11 else width / 11 } + fadeOut(tween(150)),
-                                )
-                        },
-                        label = "mainTab",
-                    ) { currentTab ->
-                        saveableStates.SaveableStateProvider(currentTab.name) {
-                            when (currentTab) {
-                                MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true }, onAi = { showAi = true })
-                                MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                                MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
-                                MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
-                            }
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = !showRecordMenu,
+                    modifier = Modifier.fillMaxSize()
+                        .then(if (showRecordMenu) Modifier.clearAndSetSemantics {} else Modifier),
+                ) { page ->
+                    val currentTab = MainTab.entries[page]
+                    saveableStates.SaveableStateProvider(currentTab.name) {
+                        when (currentTab) {
+                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true }, onAi = { showAi = true })
+                            MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
+                            MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
+                            MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
                         }
                     }
                 }
