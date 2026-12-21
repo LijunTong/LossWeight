@@ -19,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -453,23 +454,11 @@ private fun IdentityPage(
         step = 1,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, enabled = canContinue) },
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column {
-                AgeField(age, onAge)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                AgeStepButton("−", enabled = age.toIntOrNull().let { it == null || it > 1 }) { onAge(((age.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString()) }
-                AgeStepButton("+", enabled = age.toIntOrNull().let { it == null || it < 120 }) { onAge(((age.toIntOrNull() ?: 0) + 1).toString()) }
-            }
-        }
+        AgeStepper(age, onAge)
         Spacer(Modifier.height(26.dp))
         Text("性别", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
-                SelectPill(option.label, sex == option, onClick = { onSex(option) }, compact = true)
-            }
-        }
+        IdentitySexSelector(sex, onSex)
         Spacer(Modifier.height(26.dp))
         QingheField(
             value = name,
@@ -481,23 +470,33 @@ private fun IdentityPage(
     }
 }
 
-/** 年龄：一个大号衬线数字，加减步进贴在数字底部右侧。 */
 @Composable
-private fun AgeField(age: String, onAge: (String) -> Unit) {
+internal fun AgeStepper(age: String, onAge: (String) -> Unit) {
     Text("年龄（周岁）", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
-    BasicTextField(
-        value = age,
-        onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
-        textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 44.sp, color = Ink, lineHeight = 52.sp),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        singleLine = true,
-        cursorBrush = SolidColor(Amber),
-        modifier = Modifier.width(96.dp),
-    )
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        BasicTextField(
+            value = age,
+            onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
+            textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 44.sp, color = Ink, lineHeight = 52.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            cursorBrush = SolidColor(Amber),
+            modifier = Modifier.width(64.dp),
+        )
+        AgeStepButton("−", enabled = age.toIntOrNull().let { it == null || it > 1 }) {
+            onAge(((age.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString())
+        }
+        AgeStepButton("+", enabled = age.toIntOrNull().let { it == null || it < 120 }) {
+            onAge(((age.toIntOrNull() ?: 0) + 1).toString())
+        }
+    }
 }
 
 @Composable
-private fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         Modifier.size(Dimens.TouchMin)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -505,10 +504,58 @@ private fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape),
+            Modifier.size(30.dp).offset(y = (-6).dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+internal fun IdentitySexSelector(
+    selected: EnergySex,
+    onSelect: (EnergySex) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .width(168.dp)
+            .heightIn(min = Dimens.TouchMin)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Paper)
+            .border(1.dp, Line, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
+            val isSelected = selected == option
+            val background by animateColorAsState(
+                if (isSelected) AccentSoft else Color.Transparent,
+                tween(180),
+                label = "identitySexBackground",
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(background)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(option) },
+                    )
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    option.label,
+                    color = if (isSelected) Amber else InkSoft,
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                )
+            }
         }
     }
 }
