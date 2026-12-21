@@ -32,6 +32,7 @@
     <string name="ai_nutrition_avg_carbs">碳水平均</string>
     <string name="ai_nutrition_protein_days">蛋白质达标天数 / 要求</string>
     <string name="ai_evidence_title">依据本机记录</string>
+    <string name="ai_alternatives">备选建议</string>
     <string name="ai_evidence_yes">是</string>
     <string name="ai_evidence_no">否</string>
     <string name="ai_evidence_plan_kcal">每日热量目标</string>

@@ -841,6 +841,10 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         lastActionMessage = if (error == null) "草稿已准备好，确认后才会写入" else null,
                     )
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _state.update { it.copy(error = "草稿准备失败，请重试", lastActionMessage = null) }
             } finally {
                 _state.update { it.copy(preparingDraftFor = null) }
             }

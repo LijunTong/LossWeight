@@ -67,6 +67,27 @@ fun AiInsightCard(
         if (body is AiMarkdownParseResult.Success) {
             InsightMarkdownBlocks(body.blocks)
         }
+        if (insight.alternatives.isNotEmpty()) {
+            Text(
+                stringResource(R.string.ai_alternatives),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            insight.alternatives.forEach { alternative ->
+                Text(
+                    alternative.title,
+                    color = InkSoft,
+                    style = AppText.Body,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val alternativeBody = remember(alternative.bodyMarkdown) {
+                    AiMarkdownSubset.parse(alternative.bodyMarkdown)
+                }
+                if (alternativeBody is AiMarkdownParseResult.Success) {
+                    InsightMarkdownBlocks(alternativeBody.blocks)
+                }
+            }
+        }
         insight.primary.foodCandidateId?.let { candidateId ->
             candidates.firstOrNull { it.candidateId == candidateId }?.let { candidate ->
                 SoftCard(Modifier.fillMaxWidth()) {

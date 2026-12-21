@@ -53,6 +53,13 @@ class AiInsightChatTest {
                 bodyMarkdown = "现有记录还不足。\n\n- 按原节奏记录\n- **之后再判断**",
                 evidenceIds = listOf("nutrition.avg_kcal_effective"),
             ),
+            alternatives = listOf(
+                AiInsightSuggestion(
+                    title = "也可以这样安排",
+                    bodyMarkdown = "也可以继续记录。",
+                    evidenceIds = listOf("nutrition.avg_kcal_effective"),
+                ),
+            ),
         )
         compose.setContent {
             LoseWeightTheme { AiInsightCard(insight, listOf(evidence)) }
@@ -62,6 +69,7 @@ class AiInsightChatTest {
         compose.onNodeWithText("之后再判断").assertExists()
         compose.onNodeWithText("有效记录日平均热量 · 1450 kcal").assertExists()
         compose.onNodeWithText("**之后再判断**").assertDoesNotExist()
+        compose.onNodeWithText("也可以这样安排").assertExists()
     }
 
     @Test

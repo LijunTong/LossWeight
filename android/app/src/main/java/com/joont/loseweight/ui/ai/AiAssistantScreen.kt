@@ -1646,6 +1646,7 @@ private fun rememberAiInsightContextInput(
         NutritionAssessmentEvaluator.assess(
             NutritionAssessmentInput(
                 evaluationDate = s.today,
+                planStartDate = LocalDate.ofEpochDay(activePlan.effectiveFromEpochDay),
                 targetKcal = activePlan.targetKcal,
                 targetProteinG = activePlan.proteinG,
                 targetFatG = activePlan.fatG,
@@ -1673,6 +1674,7 @@ private fun rememberAiInsightContextInput(
                     .takeIf { recentExercises.isNotEmpty() },
                 hasEnoughData = recentExercises.isNotEmpty(),
             ),
+            reviewDue = s.reviewDue,
         )
     }
     val meal = MealSuggestionRules.mealForHour(LocalTime.now().hour)

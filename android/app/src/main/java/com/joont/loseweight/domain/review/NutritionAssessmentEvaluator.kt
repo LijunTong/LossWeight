@@ -15,6 +15,7 @@ data class NutritionAssessmentMealLog(
 
 data class NutritionAssessmentInput(
     val evaluationDate: LocalDate,
+    val planStartDate: LocalDate? = null,
     val targetKcal: Int,
     val targetProteinG: Int,
     val targetFatG: Int,
@@ -40,7 +41,8 @@ data class NutritionAssessment(
 object NutritionAssessmentEvaluator {
     fun assess(input: NutritionAssessmentInput): NutritionAssessment {
         val end = input.evaluationDate.toEpochDay()
-        val start = end - WeeklyReviewEvaluator.WINDOW_DAYS + 1
+        val windowStart = end - WeeklyReviewEvaluator.WINDOW_DAYS + 1
+        val start = input.planStartDate?.toEpochDay()?.let { maxOf(windowStart, it) } ?: windowStart
         val byDay = input.mealLogs
             .filter { it.epochDay in start..end }
             .groupBy { it.epochDay }

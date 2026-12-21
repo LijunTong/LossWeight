@@ -23,6 +23,7 @@ object NextStepDecisionEngine {
         reviewAdvice: ReviewAdvice?,
         safetyBlocked: Boolean,
         exerciseFacts: NextStepExerciseFacts,
+        reviewDue: Boolean = false,
     ): NextStepDecision {
         val reviewCode = reviewAdvice?.code
         val proposalExists = reviewAdvice?.proposal != null
@@ -55,6 +56,15 @@ object NextStepDecisionEngine {
                 assessment = assessment,
                 reviewRuleCode = reviewCode,
                 planProposalExists = proposalExists,
+            )
+        }
+        if (reviewAdvice == null && reviewDue) {
+            return NextStepDecision(
+                focus = NextStepFocus.PLAN_REVIEW,
+                reasonCode = "REVIEW_DUE",
+                assessment = assessment,
+                reviewRuleCode = null,
+                planProposalExists = false,
             )
         }
         val focus = when (reviewCode) {

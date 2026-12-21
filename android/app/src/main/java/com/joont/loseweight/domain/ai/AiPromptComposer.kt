@@ -27,7 +27,7 @@ object AiPromptComposer {
     """.trimIndent()
 
     private val GUIDED_RULES = """
-        本次必须返回 kind=INSIGHT，并原样返回给定 task。不能输出 action、destination、route 或 url。
+        当用户询问分析、总结或建议时返回 kind=INSIGHT，并原样返回给定 task；描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE。不能输出 action、destination、route 或 url。
         INSIGHT 包含 task、primary、alternatives；alternatives 最多两个；每条有 title、bodyMarkdown、evidenceIds，foodCandidateId 只能在 NEXT_MEAL 且候选属于本次输入时使用。
         每条建议只能引用事实包内 1～3 个 evidenceIds；不得引用未提供的编号。
         正文不得包含阿拉伯数字，所有数字和单位由 App 根据事实包显示。
@@ -41,6 +41,10 @@ object AiPromptComposer {
         这是 NEXT_STEP：必须原样返回 nextStepFocus，它只能等于事实包 next.focus。不能重新计算平均值，不能修改热量或营养素目标。
         只能解释 why 当前焦点优先、为什么暂不调整其他方面以及如何开始；脂肪和碳水只作方向信息。
         若 next.focus=PLAN_REVIEW，只能说明阶段回顾已有结论或待确认提案，不能在聊天中替用户接受。
+    """.trimIndent()
+
+    private val FIXED_TASK_RULES = """
+        本次是用户点击固定聊天任务发起的请求，必须返回 kind=INSIGHT，并原样返回给定 task。
     """.trimIndent()
 
     private val FOOD_CANDIDATE_RULES = """
@@ -62,6 +66,9 @@ object AiPromptComposer {
                 val encoded = (guidance.serialize() as? AiInsightPromptResult.Success)?.json
                     ?: error("事实包超过发送上限")
                 append("\n\n").append(GUIDED_RULES)
+                if (requestContext.requestedTask != null) {
+                    append("\n").append(FIXED_TASK_RULES)
+                }
                 if (requestContext.requestedTask == AiInsightTask.NEXT_STEP) {
                     append("\n").append(NEXT_STEP_RULES)
                 }

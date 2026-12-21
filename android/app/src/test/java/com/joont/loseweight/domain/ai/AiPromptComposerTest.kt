@@ -151,4 +151,27 @@ class AiPromptComposerTest {
         assertFalse(messages.first().content.contains(oldSummary))
         assertEquals(oldSummary, messages[1].content)
     }
+
+    @Test
+    fun `建议模式自由输入仍允许记录已经吃过的食物`() {
+        val guidance = AiInsightContextBuilder.build(
+            AiInsightContextInput(
+                plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, false),
+            ),
+            AiInsightTask.GENERAL_ADVICE,
+            today,
+        )
+        val system = AiPromptComposer.compose(
+            AiRequestContext(
+                summary = AiContextSnapshot("标准摘要", listOf()),
+                guidance = guidance,
+                requestedTask = null,
+            ),
+            emptyList(),
+            "我今天吃了一碗本机没有的面",
+        ).first().content
+
+        assertTrue(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))
+        assertFalse(system.contains("本次必须返回 kind=INSIGHT"))
+    }
 }

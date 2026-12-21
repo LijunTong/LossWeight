@@ -116,6 +116,19 @@ class NextStepDecisionEngineTest {
         assertEquals("ON_TRACK", result.reasonCode)
     }
 
+    @Test
+    fun `阶段回顾到期但尚未打开时仍先提示回顾`() {
+        val result = NextStepDecisionEngine.decide(
+            assessment = assessment,
+            reviewAdvice = null,
+            safetyBlocked = false,
+            exerciseFacts = noExercise,
+            reviewDue = true,
+        )
+        assertEquals(NextStepFocus.PLAN_REVIEW, result.focus)
+        assertEquals("REVIEW_DUE", result.reasonCode)
+    }
+
     private fun advice(code: RuleCode, hasProposal: Boolean = false): ReviewAdvice = ReviewAdvice(
         code = code,
         title = code.name,

@@ -118,4 +118,17 @@ class NutritionAssessmentEvaluatorTest {
         )
         assertEquals(7, NutritionAssessmentEvaluator.assess(input(sevenGood)).proteinTargetDays)
     }
+
+    @Test
+    fun `当前计划开始前的有效日志不计入计划内评估`() {
+        val planStart = date.minusDays(2)
+        val logs = (0L..13L).flatMap { effectiveDay(it) }
+
+        val result = NutritionAssessmentEvaluator.assess(
+            input(logs).copy(planStartDate = planStart),
+        )
+
+        assertEquals(3, result.effectiveDietDays)
+        assertFalse(result.dataSufficient)
+    }
 }
