@@ -122,6 +122,22 @@ class AiEnvelopeParserTest {
     }
 
     @Test
+    fun `AI估算食物兼容营养对象与常见字段别名`() {
+        val raw = """{"kind":"RECORD_DRAFTS","text":"识别到一条","drafts":[
+          {"type":"FOOD","meal":"dinner","name":"清蒸鱼","grams":130,
+           "nutrition":{"calories":156,"protein":24.7,"fat":5.2,"carbohydrates":0.0}}
+        ]}"""
+
+        val envelope = (AiEnvelopeParser.parse(raw) as AiParseResult.Success).envelope
+        val food = envelope.drafts.single() as FoodDraft
+
+        assertEquals(156.0, food.kcal!!, 0.0)
+        assertEquals(24.7, food.proteinG!!, 0.0)
+        assertEquals(5.2, food.fatG!!, 0.0)
+        assertEquals(0.0, food.carbsG!!, 0.0)
+    }
+
+    @Test
     fun `解析菜品估算并保留假设`() {
         val raw = """{"kind":"DISH_ESTIMATE","text":"按标准碗估算","dish":{
           "name":"炸酱面","servingLabel":"1 标准碗","servingGrams":450,"totalGrams":450,

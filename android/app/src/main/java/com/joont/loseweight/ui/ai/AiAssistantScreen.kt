@@ -726,6 +726,7 @@ private fun AiChatContent(
                                     undoing = state.undoingDraftId == entry.id,
                                     mutationBusy = mutationBusy,
                                     onDraftFocusChanged = { draftEditorFocused = it },
+                                    onRetryNutrition = { vm.sendNutritionRetry(contextInput) },
                                     vm = vm,
                                 )
                             }
@@ -800,6 +801,7 @@ private fun AiAssistantCard(
     undoing: Boolean,
     mutationBusy: Boolean,
     onDraftFocusChanged: (Boolean) -> Unit,
+    onRetryNutrition: () -> Unit,
     vm: AiAssistantViewModel,
 ) {
     var confirmUndo by remember(entry.id) { mutableStateOf(false) }
@@ -842,6 +844,9 @@ private fun AiAssistantCard(
                     }
                 }
                 val missingFields = preparedDrafts.any { !it.isReadyToApply() }
+                val missingNutrition = preparedDrafts.filterIsInstance<FoodDraft>().any {
+                    it.matchedFoodId.isNullOrBlank() && !it.hasCompleteNutrition()
+                }
                 Spacer(Modifier.height(10.dp))
                 if (entry.applied) {
                     editedDrafts.forEach { draft ->
@@ -886,17 +891,29 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    CompactButton(
-                        when {
-                            applying -> "正在保存 ${editedDrafts.size} 条…"
-                            missingFields -> "补全内容后确认"
-                            else -> "确认记录 ${editedDrafts.size} 条"
-                        },
-                        { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
-                        enabled = !missingFields && !mutationBusy,
-                        filled = true,
-                        fillWidth = true,
-                    )
+                    if (missingNutrition) {
+                        Text("AI 没有返回完整营养值，本次不会写入记录。", color = Danger, style = AppText.Caption)
+                        Spacer(Modifier.height(6.dp))
+                        CompactButton(
+                            "让 AI 重新估算",
+                            onRetryNutrition,
+                            enabled = !mutationBusy,
+                            filled = true,
+                            fillWidth = true,
+                        )
+                    } else {
+                        CompactButton(
+                            when {
+                                applying -> "正在保存 ${editedDrafts.size} 条…"
+                                missingFields -> "补全内容后确认"
+                                else -> "确认记录 ${editedDrafts.size} 条"
+                            },
+                            { vm.confirmDraft(entry, s.today, envelope.copy(drafts = preparedDrafts)) },
+                            enabled = !missingFields && !mutationBusy,
+                            filled = true,
+                            fillWidth = true,
+                        )
+                    }
                 }
                 if (confirmUndo) {
                     AiUndoConfirmDialog(
@@ -1127,18 +1144,25 @@ private fun AiDraftEditorRow(
                         )
                     }
                 }
-                val nutrition = if (localNutrition != null) {
-                    "本机数据 · ${localNutrition.kcal} kcal · 蛋白 ${formatDraftNumber(localNutrition.proteinG)} g · 脂肪 ${formatDraftNumber(localNutrition.fatG)} g · 碳水 ${formatDraftNumber(localNutrition.carbsG)} g"
+                if (localNutrition != null) {
+                    Text(
+                        "本机数据 · ${localNutrition.kcal} kcal · 蛋白 ${formatDraftNumber(localNutrition.proteinG)} g · 脂肪 ${formatDraftNumber(localNutrition.fatG)} g · 碳水 ${formatDraftNumber(localNutrition.carbsG)} g",
+                        color = Muted,
+                        style = AppText.Caption,
+                    )
+                } else if (listOf(draft.kcal, draft.proteinG, draft.fatG, draft.carbsG).all { it != null }) {
+                    Text(
+                        listOfNotNull(
+                            draft.kcal?.let { "${it.roundToInt()} kcal" },
+                            draft.proteinG?.let { "蛋白 ${formatDraftNumber(it)} g" },
+                            draft.fatG?.let { "脂肪 ${formatDraftNumber(it)} g" },
+                            draft.carbsG?.let { "碳水 ${formatDraftNumber(it)} g" },
+                        ).joinToString(" · "),
+                        color = Muted,
+                        style = AppText.Caption,
+                    )
                 } else {
-                    listOfNotNull(
-                        draft.kcal?.let { "${it.roundToInt()} kcal" },
-                        draft.proteinG?.let { "蛋白 ${formatDraftNumber(it)} g" },
-                        draft.fatG?.let { "脂肪 ${formatDraftNumber(it)} g" },
-                        draft.carbsG?.let { "碳水 ${formatDraftNumber(it)} g" },
-                    ).joinToString(" · ")
-                }
-                if (nutrition.isNotBlank()) {
-                    Text(nutrition, color = Muted, style = AppText.Caption)
+                    Text("缺少热量、蛋白质、脂肪或碳水估算。", color = Danger, style = AppText.Caption)
                 }
             }
             is WeightDraft -> {
@@ -1213,15 +1237,19 @@ private fun AiRecordDraft.isReadyToApply(): Boolean = when (this) {
         val localMatch = !matchedFoodId.isNullOrBlank()
         MealType.fromAiValue(meal) != null &&
             grams != null && grams in 1.0..2000.0 &&
-            (localMatch || listOfNotNull(kcal, proteinG, fatG, carbsG).let { values ->
-                values.size == 4 && values.all { it.isFinite() && it >= 0.0 }
-            })
+            (localMatch || hasCompleteNutrition())
     }
     is WeightDraft -> kg.isFinite() && kg in 20.0..300.0
     is WaterDraft -> ml in 50..1000
     is ExerciseDraft -> name.isNotBlank() && durationMin in 1..1440 &&
         (manualKcal == null || manualKcal in 1..3000)
 }
+
+private fun FoodDraft.hasCompleteNutrition(): Boolean =
+    kcal != null && kcal.isFinite() && kcal in 0.0..5000.0 &&
+        proteinG != null && proteinG.isFinite() && proteinG in 0.0..1000.0 &&
+        fatG != null && fatG.isFinite() && fatG in 0.0..1000.0 &&
+        carbsG != null && carbsG.isFinite() && carbsG in 0.0..1000.0
 
 private fun formatDraftNumber(value: Double): String =
     if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)

@@ -453,22 +453,21 @@ private fun IdentityPage(
         step = 1,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, enabled = canContinue) },
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.Bottom) {
             Column {
                 AgeField(age, onAge)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 AgeStepButton("−", enabled = age.toIntOrNull().let { it == null || it > 1 }) { onAge(((age.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString()) }
                 AgeStepButton("+", enabled = age.toIntOrNull().let { it == null || it < 120 }) { onAge(((age.toIntOrNull() ?: 0) + 1).toString()) }
             }
-            Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(26.dp))
         Text("性别", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
-                SelectPill(option.label, sex == option, onClick = { onSex(option) }, modifier = Modifier.weight(1f))
+                SelectPill(option.label, sex == option, onClick = { onSex(option) }, compact = true)
             }
         }
         Spacer(Modifier.height(26.dp))
@@ -493,7 +492,7 @@ private fun AgeField(age: String, onAge: (String) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         cursorBrush = SolidColor(Amber),
-        modifier = Modifier.width(120.dp),
+        modifier = Modifier.width(96.dp),
     )
 }
 

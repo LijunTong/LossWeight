@@ -475,6 +475,12 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         sendJob = launchStreaming(request.text, contextInput, history, existingUserMessageId = request.userMessageId)
     }
 
+    fun sendNutritionRetry(contextInput: AiHealthContextInput) {
+        if (_state.value.sending) return
+        updateInput("请重新估算刚才食物的完整营养值，必须包含 kcal、proteinG、fatG、carbsG 四项，不能省略。")
+        send(contextInput)
+    }
+
     private fun launchStreaming(
         text: String,
         contextInput: AiHealthContextInput,

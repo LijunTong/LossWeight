@@ -93,7 +93,6 @@ import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
-import com.joont.loseweight.domain.rules.NextMealAdvisor
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
@@ -354,7 +353,21 @@ fun MainScreen(
                     val currentTab = MainTab.entries[page]
                     saveableStates.SaveableStateProvider(currentTab.name) {
                         when (currentTab) {
-                            MainTab.TODAY -> TodayScreen(s, plan, entriesToday, waterToday, exercisesToday, onFood = { meal -> foodMeal = meal; showFood = true }, onRecord = { tab = MainTab.RECORD }, onCreatePlan = { showPlanSetup = true }, onSteps = { showSteps = true }, onAi = { showAi = true })
+                            MainTab.TODAY -> TodayScreen(
+                                s,
+                                plan,
+                                entriesToday,
+                                waterToday,
+                                exercisesToday,
+                                onRecord = { tab = MainTab.RECORD },
+                                onCreatePlan = { showPlanSetup = true },
+                                onSteps = { showSteps = true },
+                                onAi = { showAi = true },
+                                onAskAiNextMeal = {
+                                    aiVm.updateInput("下一餐吃什么")
+                                    showAi = true
+                                },
+                            )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
                             MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
                             MainTab.ME -> MeScreen(s, plan, vm, onReview = openReview, onRedoScreening = { redoScreening = true }, onInfo = { infoDoc = it }, onSub = { meSub = it })
@@ -648,11 +661,11 @@ private fun TodayScreen(
     entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
-    onFood: (MealType) -> Unit,
     onRecord: () -> Unit,
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
     onAi: () -> Unit,
+    onAskAiNextMeal: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
@@ -683,7 +696,7 @@ private fun TodayScreen(
         TodayStatusStrip(s, water, exercises, onRecord, onSteps)
         if (plan != null) {
             Spacer(Modifier.height(9.dp))
-            NextMealCard(plan, entries, consumed, onFood, onRecord)
+            NextMealCard(onAskAiNextMeal)
         }
         Spacer(Modifier.height(9.dp))
         MealIntakeCard(entries, plan?.targetKcal)
@@ -831,7 +844,7 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
         phaseLabel != null -> "第 $week 周 · $phaseLabel"
         else -> "第 $week 周"
     }
-    val remaining = plan.targetKcal - consumed
+    val budget = todayBudgetDisplay(plan.targetKcal, consumed)
     SoftCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -848,19 +861,27 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        formatKcal(if (remaining >= 0) remaining else -remaining),
-                        color = Ink, fontFamily = DisplayFont, fontSize = 56.sp,
+                        formatKcal(budget.remainingKcal),
+                        color = if (budget.overKcal != null) Amber else Ink, fontFamily = DisplayFont, fontSize = 56.sp,
                         lineHeight = 60.sp, fontWeight = FontWeight.Normal,
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("kcal", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 12.dp))
+                    Text("kcal 剩余", color = Muted, style = AppText.Label, modifier = Modifier.padding(bottom = 12.dp))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}" +
-                        if (remaining < 0) " · 已超出 ${formatKcal(-remaining)}" else "",
+                    "已摄入 ${formatKcal(consumed)} / 目标 ${formatKcal(plan.targetKcal)}",
                     color = Muted, style = AppText.Label,
                 )
+                budget.overKcal?.let { overKcal ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "已超出 ${formatKcal(overKcal)} kcal",
+                        color = Amber,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
             Spacer(Modifier.width(12.dp))
             BudgetRing(
@@ -879,47 +900,34 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
     }
 }
 
-@Composable
-private fun NextMealCard(plan: PlanEntity, entries: List<FoodEntryEntity>, consumed: Int, onFood: (MealType) -> Unit, onRecord: () -> Unit) {
-    val largeText = LocalDensity.current.fontScale >= 1.4f
-    val suggestion = NextMealAdvisor.advise(
-        targetKcal = plan.targetKcal,
-        consumedKcal = consumed,
-        targetProteinG = plan.proteinG,
-        consumedProteinG = entries.sumOf { it.proteinG },
+internal data class TodayBudgetDisplay(
+    val remainingKcal: Int,
+    val overKcal: Int?,
+)
+
+internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay {
+    val balance = targetKcal - consumedKcal
+    return TodayBudgetDisplay(
+        remainingKcal = balance.coerceAtLeast(0),
+        overKcal = (-balance).takeIf { balance < 0 },
     )
-    val hour = LocalTime.now().hour
-    val isNight = hour < 4 || hour > 20
-    val nextMeal = when (hour) {
-        in 4..9 -> MealType.BREAKFAST
-        in 10..14 -> MealType.LUNCH
-        else -> MealType.DINNER
-    }
+}
+
+@Composable
+private fun NextMealCard(onAskAi: () -> Unit) {
     SoftCard(
         Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), color = Paper,
-        onClick = { if (isNight) onRecord() else onFood(nextMeal) },
+        onClick = onAskAi,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(ApricotSoft), contentAlignment = Alignment.Center) {
-                if (isNight) {
-                    AppIcon(AppGlyph.LEAF, ApricotInk, Modifier.size(17.dp), 1.8.dp)
-                } else {
-                    Text(nextMeal.label.take(1), color = ApricotInk, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AiMark(size = 34.dp, highlighted = true)
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (isNight) "今天记录到这里就好" else suggestion.title,
+                    "下一餐吃什么？问问 AI",
                     color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold,
-                    maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    if (isNight) "夜里想吃东西时，先喝口水，等十分钟再决定。" else suggestion.detail,
-                    color = Muted, style = AppText.Caption,
-                    maxLines = if (largeText) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -2232,6 +2240,8 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
 @Composable
 private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: () -> Unit) {
     var confirmReset by remember { mutableStateOf(false) }
+    var resetBusy by remember { mutableStateOf(false) }
+    var resetFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val plan = s.planFor()
     if (plan == null) {
         InfoCard("还没有进行中的计划", "先完成筛查并生成计划，或从「我的」重新开始。")
@@ -2419,7 +2429,21 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
         )
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            CompactButton("从今天重置计划", { confirmReset = true }, compact = true)
+            CompactButton(
+                if (resetBusy) "正在重置…" else "从今天重置计划",
+                { confirmReset = true },
+                compact = true,
+                enabled = !resetBusy,
+            )
+        }
+        resetFeedback?.let { (message, success) ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message,
+                color = if (success) Success else Danger,
+                style = AppText.Caption,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 
@@ -2441,7 +2465,16 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
                     "确认重置",
                     {
                         confirmReset = false
-                        vm.resetPlan()
+                        resetBusy = true
+                        resetFeedback = null
+                        vm.resetPlan { error ->
+                            resetBusy = false
+                            resetFeedback = if (error == null) {
+                                "计划已从今天重新计算，当前为第 1 周。" to true
+                            } else {
+                                error to false
+                            }
+                        }
                     },
                     filled = true,
                 )

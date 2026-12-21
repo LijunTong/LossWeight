@@ -34,6 +34,7 @@ import com.joont.loseweight.data.local.ExerciseCatalogEntity
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodWithPortions
+import com.joont.loseweight.data.local.UserProfileEntity
 import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
@@ -172,14 +173,35 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
 @Composable
 internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (PlanInput, com.joont.loseweight.domain.model.DailyTargets) -> Unit) {
     val p = s.profile ?: return
+    val initialWeight = s.weights.lastOrNull()?.weightKg ?: p.startWeightKg
+    val initialSex = runCatching { EnergySex.valueOf(p.sexForEnergy) }.getOrNull()
+        ?.takeIf { it != EnergySex.UNSPECIFIED }
+    val initialActivity = runCatching { ActivityLevel.valueOf(p.activityLevel) }.getOrDefault(ActivityLevel.LIGHT)
     var age by remember { mutableStateOf(p.ageYears.toString()) }
     var height by remember { mutableStateOf(p.heightCm.toDisplayText()) }
     var goal by remember { mutableStateOf(p.currentWeightGoalKg.toDisplayText()) }
-    var weight by remember { mutableStateOf(s.weights.lastOrNull()?.weightKg?.toDisplayText() ?: p.startWeightKg.toDisplayText()) }
-    var sex by remember { mutableStateOf(runCatching { EnergySex.valueOf(p.sexForEnergy) }.getOrDefault(EnergySex.FEMALE)) }
-    var activity by remember { mutableStateOf(runCatching { ActivityLevel.valueOf(p.activityLevel) }.getOrDefault(ActivityLevel.LIGHT)) }
+    var weight by remember { mutableStateOf(initialWeight.toDisplayText()) }
+    var sex by remember { mutableStateOf(initialSex) }
+    var activity by remember { mutableStateOf(initialActivity) }
     val a = age.toIntOrNull(); val h = height.toDoubleOrNull(); val w = weight.toDoubleOrNull(); val g = goal.toDoubleOrNull()
-    val outcome = if (a != null && h != null && w != null && g != null) EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, sex, activity), true) else null
+    val selectedSex = sex
+    val outcome = if (a != null && h != null && w != null && g != null && selectedSex != null) {
+        EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, selectedSex, activity), true)
+    } else {
+        null
+    }
+    val hasChanges = profileEditHasChanges(
+        profile = p,
+        initialWeightKg = initialWeight,
+        initialSex = initialSex,
+        age = age,
+        height = height,
+        weight = weight,
+        goal = goal,
+        sex = sex,
+        activity = activity,
+        initialActivity = initialActivity,
+    )
     AlertDialog(
         onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("身体档案", "调整身体档案") },
@@ -197,9 +219,9 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                 Spacer(Modifier.height(12.dp))
                 Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    EnergySex.entries.forEach { option ->
-                        SelectPill(option.label, sex == option, { sex = option }, Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
+                        SelectPill(option.label, sex == option, { sex = option }, compact = true)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -219,21 +241,56 @@ internal fun ProfileEditDialog(s: AppUiState, onCancel: () -> Unit, onDone: (Pla
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                when (outcome) {
-                    is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
-                    is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
-                    null -> NoteBox("请填写完整", "年龄、身高、当前体重与目标体重都需要填写，才能重新估算。")
+                when {
+                    !hasChanges -> Text("没有修改时不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    outcome is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
+                    outcome is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
+                    else -> NoteBox("请填写完整", "年龄、身高、当前体重、目标体重与性别都需要填写，才能重新估算。")
                 }
             }
         },
         confirmButton = {
-            ConfirmButton("保存并重估", enabled = outcome is PlanOutcome.Eligible && a != null && h != null && w != null && g != null) {
+            ConfirmButton(
+                if (hasChanges) "保存并重估" else "没有改动",
+                enabled = hasChanges && outcome is PlanOutcome.Eligible && sex != null &&
+                    a != null && h != null && w != null && g != null,
+            ) {
                 val out = outcome
-                if (out is PlanOutcome.Eligible && a != null && h != null && w != null && g != null) onDone(PlanInput(a, h, w, g, sex, activity), out.targets)
+                val chosenSex = sex
+                if (out is PlanOutcome.Eligible && chosenSex != null && a != null && h != null && w != null && g != null) {
+                    onDone(PlanInput(a, h, w, g, chosenSex, activity), out.targets)
+                }
             }
         },
         dismissButton = { CancelButton("取消", onClick = onCancel) },
     )
+}
+
+internal fun profileEditHasChanges(
+    profile: UserProfileEntity,
+    initialWeightKg: Double,
+    initialSex: EnergySex?,
+    age: String,
+    height: String,
+    weight: String,
+    goal: String,
+    sex: EnergySex?,
+    activity: ActivityLevel,
+    initialActivity: ActivityLevel,
+): Boolean {
+    val ageValue = age.toIntOrNull()
+    val heightValue = height.toDoubleOrNull()
+    val weightValue = weight.toDoubleOrNull()
+    val goalValue = goal.toDoubleOrNull()
+    val baseHeight = profile.heightCm.toDisplayText().toDoubleOrNull() ?: profile.heightCm
+    val baseWeight = initialWeightKg.toDisplayText().toDoubleOrNull() ?: initialWeightKg
+    val baseGoal = profile.currentWeightGoalKg.toDisplayText().toDoubleOrNull() ?: profile.currentWeightGoalKg
+    return ageValue != profile.ageYears ||
+        heightValue == null || abs(heightValue - baseHeight) > 0.001 ||
+        weightValue == null || abs(weightValue - baseWeight) > 0.001 ||
+        goalValue == null || abs(goalValue - baseGoal) > 0.001 ||
+        sex != initialSex ||
+        activity != initialActivity
 }
 
 private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)

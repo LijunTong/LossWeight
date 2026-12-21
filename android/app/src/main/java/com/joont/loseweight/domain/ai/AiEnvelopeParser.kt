@@ -67,15 +67,15 @@ object AiEnvelopeParser {
                     if (name.isBlank()) return AiParseResult.Failure("食物名称为空")
                     val grams = item.number("grams") ?: item.number("amountGrams") ?: item.number("weightGrams") ?: item.itemGrams()
                     if (grams != null && grams !in 1.0..2000.0) return AiParseResult.Failure("食物克数超出范围")
-                    val kcal = item.nutritionNumber("kcal")
+                    val kcal = item.nutritionNumber("kcal", "calories", "energyKcal", "estimatedKcal")
                     if (kcal != null && kcal !in 0.0..5000.0) return AiParseResult.Failure("热量超出范围")
-                    val protein = item.nutritionNumber("proteinG")?.also {
+                    val protein = item.nutritionNumber("proteinG", "protein", "protein_g", "estimatedProteinG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("蛋白质超出范围")
                     }
-                    val fat = item.nutritionNumber("fatG")?.also {
+                    val fat = item.nutritionNumber("fatG", "fat", "fat_g", "estimatedFatG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("脂肪超出范围")
                     }
-                    val carbs = item.nutritionNumber("carbsG")?.also {
+                    val carbs = item.nutritionNumber("carbsG", "carbs", "carbs_g", "carbohydrates", "carbohydratesG", "estimatedCarbsG")?.also {
                         if (it !in 0.0..1000.0) return AiParseResult.Failure("碳水超出范围")
                     }
                     FoodDraft(
@@ -210,12 +210,18 @@ object AiEnvelopeParser {
     }
     private fun JsonObject.itemObjects(): List<JsonObject> =
         (this["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-    private fun JsonObject.nutritionNumber(key: String): Double? {
-        number(key)?.let { return it }
+    private fun JsonObject.nutritionNumber(vararg keys: String): Double? {
+        val scopes = listOf(this) + listOfNotNull(this["nutrition"] as? JsonObject)
+        keys.forEach { key ->
+            scopes.forEach { scope -> scope.number(key)?.let { return it } }
+        }
         val items = itemObjects()
-        if (items.size == 1) return items.first().number(key)
-        val values = items.map { it.number(key) }
-        return if (values.isNotEmpty() && values.all { it != null }) values.sumOf { it ?: 0.0 } else null
+        if (items.size == 1) return items.first().nutritionNumber(*keys)
+        keys.forEach { key ->
+            val values = items.map { it.nutritionNumber(key) }
+            if (values.isNotEmpty() && values.all { it != null }) return values.sumOf { it ?: 0.0 }
+        }
+        return null
     }
     private fun JsonObject.normalizeDate(): String? {
         val value = string("date")?.trim() ?: return null
