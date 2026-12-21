@@ -381,6 +381,9 @@ interface AiMessageDao {
 
 @Dao
 interface AiInsightFeedbackDao {
+    @Query("SELECT * FROM ai_insight_feedback")
+    fun observeAll(): Flow<List<AiInsightFeedbackEntity>>
+
     @Query("SELECT * FROM ai_insight_feedback WHERE message_id = :messageId AND slot = :slot LIMIT 1")
     suspend fun get(messageId: String, slot: String): AiInsightFeedbackEntity?
 

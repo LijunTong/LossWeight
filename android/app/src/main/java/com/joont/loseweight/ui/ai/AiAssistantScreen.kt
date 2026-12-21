@@ -75,6 +75,7 @@ import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiInsightSlot
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
@@ -193,6 +194,7 @@ private fun AiSetupContent(
     var providerMenu by remember { mutableStateOf(false) }
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
     var confirmFoodCandidates by remember { mutableStateOf(false) }
+    var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
         baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
@@ -435,6 +437,14 @@ private fun AiSetupContent(
                 color = Muted,
                 style = AppText.Caption,
             )
+            if (state.avoidedFoodIds.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                CompactButton(
+                    "重置建议偏好",
+                    { confirmResetAdvicePreferences = true },
+                    fillWidth = true,
+                )
+            }
             state.modelTestMessage?.let { message ->
                 Spacer(Modifier.height(10.dp))
                 Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
@@ -503,6 +513,31 @@ private fun AiSetupContent(
                 )
             },
             dismissButton = { CompactButton("暂不", { confirmFoodCandidates = false }) },
+        )
+    }
+    if (confirmResetAdvicePreferences) {
+        AlertDialog(
+            onDismissRequest = { confirmResetAdvicePreferences = false },
+            containerColor = Paper,
+            title = { Text("重置建议偏好？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "会清除“以后别推荐”的食物列表，不删除聊天、健康记录、模型设置或 API Key。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "确认重置",
+                    {
+                        confirmResetAdvicePreferences = false
+                        vm.clearAdvicePreferences()
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = { CompactButton("取消", { confirmResetAdvicePreferences = false }) },
         )
     }
 }
@@ -671,7 +706,7 @@ private fun AiChatContent(
     var confirmClearChat by remember { mutableStateOf(false) }
     var pendingInsightTask by remember { mutableStateOf<AiInsightTask?>(null) }
     val contextInput = rememberAiContext(s)
-    val insightInput = rememberAiInsightContextInput(s)
+    val insightInput = rememberAiInsightContextInput(s, state.avoidedFoodIds)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
@@ -812,6 +847,9 @@ private fun AiChatContent(
                                     undoing = state.undoingDraftId == entry.id,
                                     mutationBusy = mutationBusy,
                                     savingDish = state.savingDish,
+                                    insightRating = state.insightRatings[
+                                        adviceFeedbackKey(entry.id, AiInsightSlot.PRIMARY.name),
+                                    ],
                                     onDraftFocusChanged = { draftEditorFocused = it },
                                     onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
                                     vm = vm,
@@ -942,6 +980,7 @@ private fun AiAssistantCard(
     undoing: Boolean,
     mutationBusy: Boolean,
     savingDish: Boolean,
+    insightRating: String?,
     onDraftFocusChanged: (Boolean) -> Unit,
     onRetryNutrition: () -> Unit,
     vm: AiAssistantViewModel,
@@ -1171,6 +1210,10 @@ private fun AiAssistantCard(
                     evidence = entry.evidence,
                     candidates = entry.foodCandidates?.publicCandidates.orEmpty(),
                     onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
+                    rating = insightRating,
+                    onHelpful = { vm.rateInsight(entry.id, AiInsightSlot.PRIMARY, "HELPFUL") },
+                    onNotSuitable = { vm.rateInsight(entry.id, AiInsightSlot.PRIMARY, "NOT_SUITABLE") },
+                    onAvoidFood = { candidateId -> vm.avoidInsightFood(entry, candidateId) },
                 )
             }
             else -> Unit
@@ -1575,6 +1618,7 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
 @Composable
 private fun rememberAiInsightContextInput(
     s: com.joont.loseweight.ui.AppUiState,
+    avoidedFoodIds: Set<String>,
 ): AiInsightContextInput = remember(
     s.planFor(),
     s.entries,
@@ -1588,6 +1632,7 @@ private fun rememberAiInsightContextInput(
     s.favorites,
     s.foodUsage,
     s.prefs.aiFoodCandidatesEnabled,
+    avoidedFoodIds,
     s.today,
 ) {
     val plan = s.planFor()
@@ -1661,7 +1706,7 @@ private fun rememberAiInsightContextInput(
         task = com.joont.loseweight.domain.ai.AiInsightTask.NEXT_MEAL,
         enabled = s.prefs.aiFoodCandidatesEnabled,
         rankedSources = rankedSources,
-        avoidedFoodIds = emptySet(),
+        avoidedFoodIds = avoidedFoodIds,
     )
     AiInsightContextInput(
         plan = plan?.let {

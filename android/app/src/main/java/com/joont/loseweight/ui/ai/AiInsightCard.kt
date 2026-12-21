@@ -31,6 +31,7 @@ import com.joont.loseweight.domain.ai.AiMarkdownSubset
 import com.joont.loseweight.domain.ai.AiMarkdownStyle
 import com.joont.loseweight.domain.ai.AiMarkdownText
 import com.joont.loseweight.ui.AppText
+import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.Ink
@@ -43,8 +44,10 @@ fun AiInsightCard(
     evidence: List<AiEvidenceFact>,
     candidates: List<AiFoodCandidate> = emptyList(),
     onPrepareDraft: ((String) -> Unit)? = null,
+    rating: String? = null,
     onHelpful: (() -> Unit)? = null,
     onNotSuitable: (() -> Unit)? = null,
+    onAvoidFood: ((String) -> Unit)? = null,
 ) {
     val body = remember(insight.primary.bodyMarkdown) {
         AiMarkdownSubset.parse(insight.primary.bodyMarkdown)
@@ -87,6 +90,13 @@ fun AiInsightCard(
                                 enabled = true,
                             )
                         }
+                        onAvoidFood?.let { avoid ->
+                            CompactButton(
+                                stringResource(R.string.ai_food_avoid),
+                                { avoid(candidate.candidateId) },
+                                compact = true,
+                            )
+                        }
                     }
                 }
             }
@@ -113,9 +123,26 @@ fun AiInsightCard(
         }
         if (onHelpful != null || onNotSuitable != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                onHelpful?.let { CompactButton(stringResource(R.string.ai_feedback_helpful), it, compact = true) }
+                onHelpful?.let {
+                    CompactButton(
+                        stringResource(
+                            if (rating == "HELPFUL") R.string.ai_feedback_helpful_selected else R.string.ai_feedback_helpful,
+                        ),
+                        it,
+                        compact = true,
+                        leadingGlyph = if (rating == "HELPFUL") AppGlyph.CHECK else null,
+                    )
+                }
                 onNotSuitable?.let {
-                    CompactButton(stringResource(R.string.ai_feedback_not_suitable), it, compact = true)
+                    CompactButton(
+                        stringResource(
+                            if (rating == "NOT_SUITABLE") R.string.ai_feedback_not_suitable_selected
+                            else R.string.ai_feedback_not_suitable,
+                        ),
+                        it,
+                        compact = true,
+                        leadingGlyph = if (rating == "NOT_SUITABLE") AppGlyph.CHECK else null,
+                    )
                 }
             }
         }

@@ -125,6 +125,9 @@ class AiRepository(
     val messages: Flow<List<AiMessageEntity>> =
         db.aiMessageDao().observeRecentConversation(CONVERSATION_ID, CONVERSATION_PAGE_SIZE)
 
+    val insightFeedback: Flow<List<AiInsightFeedbackEntity>> =
+        db.aiInsightFeedbackDao().observeAll()
+
     suspend fun messagesBefore(createdAtMillis: Long, id: String, limit: Int = CONVERSATION_PAGE_SIZE): List<AiMessageEntity> =
         db.aiMessageDao().getConversationBefore(CONVERSATION_ID, createdAtMillis, id, limit).asReversed()
 

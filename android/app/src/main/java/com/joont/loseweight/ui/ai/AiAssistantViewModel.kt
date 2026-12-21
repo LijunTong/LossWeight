@@ -19,6 +19,7 @@ import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightContextBuilder
 import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
 import com.joont.loseweight.domain.ai.AiInsightResponseResult
+import com.joont.loseweight.domain.ai.AiInsightSlot
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidateBundle
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
@@ -93,6 +94,8 @@ data class AiUiState(
     val error: String? = null,
     val canRetry: Boolean = false,
     val validationFailed: Boolean = false,
+    val insightRatings: Map<String, String> = emptyMap(),
+    val avoidedFoodIds: Set<String> = emptySet(),
     val lastActionMessage: String? = null,
 )
 
@@ -151,6 +154,20 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                     }
                 }
             }
+        }
+        viewModelScope.launch {
+            repository.insightFeedback.collect { rows ->
+                _state.update { current ->
+                    current.copy(
+                        insightRatings = rows.mapNotNull { row ->
+                            row.rating?.let { adviceFeedbackKey(row.messageId, row.slot) to it }
+                        }.toMap(),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(avoidedFoodIds = repository.avoidedFoodIds()) }
         }
     }
 
@@ -352,6 +369,24 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
         viewModelScope.launch { repository.saveFoodCandidatesEnabled(enabled) }
     }
 
+    fun rateInsight(messageId: String, slot: AiInsightSlot, rating: String) {
+        viewModelScope.launch { repository.rateInsight(messageId, slot, rating) }
+    }
+
+    fun avoidInsightFood(entry: AiChatEntry, candidateId: String) {
+        val foodId = entry.foodCandidates?.foodIdsByCandidateId?.get(candidateId) ?: run {
+            _state.update { it.copy(error = "这份食物候选已失效，请重新询问") }
+            return
+        }
+        _state.update { it.copy(avoidedFoodIds = it.avoidedFoodIds + foodId) }
+        viewModelScope.launch { repository.avoidFood(foodId, entry.id) }
+    }
+
+    fun clearAdvicePreferences() {
+        _state.update { it.copy(avoidedFoodIds = emptySet()) }
+        viewModelScope.launch { repository.clearFoodAvoidance() }
+    }
+
     fun clearChat() {
         sendJob?.cancel()
         retryRequest = null
@@ -367,6 +402,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 error = null,
                 canRetry = false,
                 validationFailed = false,
+                insightRatings = emptyMap(),
                 lastActionMessage = null,
             )
         }
@@ -891,3 +927,5 @@ internal fun foodCandidateBundleFor(
     avoidedFoodIds: Set<String>,
 ): AiFoodCandidateBundle? =
     AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds)
+
+internal fun adviceFeedbackKey(messageId: String, slot: String): String = "$messageId|$slot"
