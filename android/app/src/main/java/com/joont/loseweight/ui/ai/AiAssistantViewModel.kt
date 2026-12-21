@@ -510,6 +510,48 @@ class AiAssistantViewModel(
         viewModelScope.launch { repository.clearMessages() }
     }
 
+    fun deleteMessage(entry: AiChatEntry) {
+        val state = _state.value
+        if (state.applyingDraftId == entry.id || state.undoingDraftId == entry.id) {
+            _state.update { it.copy(lastActionMessage = "正在处理这条记录，请稍后再删除") }
+            return
+        }
+        entryCache.remove(entry.id)
+        viewModelScope.launch {
+            try {
+                if (!repository.deleteMessage(entry.id)) {
+                    _state.update { it.copy(error = "这条聊天记录已不存在") }
+                    return@launch
+                }
+                if (retryRequest?.userMessageId == entry.id) retryRequest = null
+                _state.update { current ->
+                    current.copy(
+                        messages = current.messages.filterNot { it.id == entry.id },
+                        pendingLocalAnalysis = current.pendingLocalAnalysis?.takeUnless {
+                            it.userMessageId == entry.id || it.clarificationMessageId == entry.id
+                        },
+                        lastActionMessage = if (entry.applied) {
+                            "已删除聊天消息；健康记录未删除"
+                        } else {
+                            "已删除聊天记录"
+                        },
+                        error = null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_CHAT_MESSAGE_DELETE_FAILED,
+                    DiagnosticLogStage.CHAT_HISTORY,
+                    error = error,
+                )
+                _state.update { it.copy(error = "删除聊天记录失败，请重试") }
+            }
+        }
+    }
+
     fun resetAfterLocalDataCleared() {
         sendJob?.cancel()
         retryRequest = null

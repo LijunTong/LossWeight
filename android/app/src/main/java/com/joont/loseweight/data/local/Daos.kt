@@ -369,6 +369,9 @@ interface AiMessageDao {
     @Query("SELECT * FROM ai_message WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): AiMessageEntity?
 
+    @Query("DELETE FROM ai_message WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
     @Query(
         "UPDATE ai_message SET applied_at_millis = :appliedAtMillis, applied_entry_ids_json = :entryIdsJson " +
             "WHERE id = :id AND applied_at_millis IS NULL",
@@ -389,6 +392,9 @@ interface AiInsightFeedbackDao {
 
     @Upsert
     suspend fun upsert(entity: AiInsightFeedbackEntity)
+
+    @Query("DELETE FROM ai_insight_feedback WHERE message_id = :messageId")
+    suspend fun deleteForMessage(messageId: String)
 
     @Query("DELETE FROM ai_insight_feedback")
     suspend fun clearAll()

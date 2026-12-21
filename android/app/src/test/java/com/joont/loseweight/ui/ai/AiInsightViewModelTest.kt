@@ -11,6 +11,8 @@ import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
 import com.joont.loseweight.domain.ai.AiInsightResponseResult
 import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiMarkdownParseResult
+import com.joont.loseweight.domain.ai.AiMarkdownSubset
 import com.joont.loseweight.domain.ai.AiStoredEnvelopeCodec
 import com.joont.loseweight.domain.ai.AiStoredDecodeResult
 import com.joont.loseweight.domain.ai.NextStepDecision
@@ -184,6 +186,80 @@ class AiInsightViewModelTest {
                 clarificationMessageId = "a3",
             )?.task,
         )
+    }
+
+    @Test
+    fun `确认后的固定任务再次索要本机记录时不再显示重复请求`() {
+        val repeated = """
+            {"kind":"CLARIFICATION","key":"LOCAL_DATA_REQUIRED","task":"NEXT_MEAL",
+             "text":"这个问题需要结合你的本机记录继续分析。","clarification":"要发送本机摘要并继续分析吗？"}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(
+            repeated,
+            AiInsightTask.NEXT_MEAL,
+            context,
+        )
+
+        assertTrue(result is AiInsightResponseResult.Fallback)
+        assertTrue((result as AiInsightResponseResult.Fallback).displayText.contains("不需要再次发送本机记录"))
+    }
+
+    @Test
+    fun `确认后没有本机数据时模型重复索要或只给承诺都回退为实际通用建议`() {
+        val noData = AiInsightContext(
+            task = AiInsightTask.NEXT_MEAL,
+            asOfEpochDay = 100,
+            facts = emptyList(),
+            nextStep = null,
+        )
+        val responses = listOf(
+            """{"kind":"CLARIFICATION","key":"LOCAL_DATA_REQUIRED","task":"NEXT_MEAL","text":"需要本机记录。","clarification":"再发送一次吗？"}""",
+            """{"kind":"ANSWER","text":"当前没有今天的饮食记录，我先给你一个搭配思路。"}""",
+            "不是 JSON",
+        )
+
+        responses.forEach { raw ->
+            val result = AiInsightResponseProcessor.process(raw, AiInsightTask.NEXT_MEAL, noData)
+            assertTrue(result is AiInsightResponseResult.Validated)
+            val stored = AiStoredEnvelopeCodec.decode(
+                (result as AiInsightResponseResult.Validated).structuredJson,
+            ) as AiStoredDecodeResult.Success
+            val insight = stored.stored.envelope.insight
+            assertEquals(AiInsightTask.NEXT_MEAL, insight?.task)
+            assertTrue(insight?.primary?.bodyMarkdown?.contains("蛋白质") == true)
+            assertTrue(AiMarkdownSubset.parse(insight!!.primary.bodyMarkdown) is AiMarkdownParseResult.Success)
+            assertTrue(stored.stored.evidence.isEmpty())
+        }
+    }
+
+    @Test
+    fun `复制洞察消息包含结构化标题正文并去掉Markdown符号`() {
+        val entry = AiChatEntry(
+            id = "a1",
+            role = "assistant",
+            text = "先看这条建议。",
+            createdAtMillis = 1,
+            envelope = com.joont.loseweight.domain.ai.AiEnvelope(
+                kind = com.joont.loseweight.domain.ai.AiResponseKind.INSIGHT,
+                text = "先看这条建议。",
+                insight = com.joont.loseweight.domain.ai.AiInsight(
+                    task = AiInsightTask.NEXT_STEP,
+                    primary = com.joont.loseweight.domain.ai.AiInsightSuggestion(
+                        title = "先做一件小事",
+                        bodyMarkdown = "- **先记下一顿正餐**",
+                        evidenceIds = emptyList(),
+                    ),
+                ),
+            ),
+        )
+
+        val copied = aiMessageCopyText(entry, java.time.LocalDate.of(2026, 12, 22))
+
+        assertTrue(copied.contains("先看这条建议。"))
+        assertTrue(copied.contains("先做一件小事"))
+        assertTrue(copied.contains("先记下一顿正餐"))
+        assertFalse(copied.contains("**"))
     }
 
     @Test

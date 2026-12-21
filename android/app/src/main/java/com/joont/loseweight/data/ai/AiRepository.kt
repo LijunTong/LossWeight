@@ -267,6 +267,12 @@ class AiRepository(
         db.aiMessageDao().clearAll()
     }
 
+    suspend fun deleteMessage(messageId: String): Boolean = db.withTransaction {
+        if (db.aiMessageDao().getById(messageId) == null) return@withTransaction false
+        db.aiInsightFeedbackDao().deleteForMessage(messageId)
+        db.aiMessageDao().deleteById(messageId) > 0
+    }
+
     suspend fun complete(
         messages: List<AiChatMessage>,
     ): AiCompletionResult {

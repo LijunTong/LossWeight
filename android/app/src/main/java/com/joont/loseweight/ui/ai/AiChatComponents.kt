@@ -433,20 +433,23 @@ internal fun AiComposer(
                 }
             },
         )
-        IconActionButton(
-            AppGlyph.EXPAND,
-            "展开全屏输入",
-            onExpand,
-            enabled = !sending,
-            tint = InkSoft,
-        )
-        AiModelChip(
-            model = model,
-            models = models,
-            loading = loadingModels,
-            onLoadModels = onLoadModels,
-            onSelectModel = onSelectModel,
-        )
+        if (input.isNotEmpty()) {
+            IconActionButton(
+                AppGlyph.EXPAND,
+                "展开全屏输入",
+                onExpand,
+                enabled = !sending,
+                tint = InkSoft,
+            )
+        } else {
+            AiModelChip(
+                model = model,
+                models = models,
+                loading = loadingModels,
+                onLoadModels = onLoadModels,
+                onSelectModel = onSelectModel,
+            )
+        }
         Spacer(Modifier.width(2.dp))
         AiSendButton(
             enabled = sending || input.isNotBlank(),

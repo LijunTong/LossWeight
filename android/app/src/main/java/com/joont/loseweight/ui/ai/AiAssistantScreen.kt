@@ -1,9 +1,13 @@
 package com.joont.loseweight.ui.ai
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -47,14 +51,18 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -77,6 +85,7 @@ import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
+import com.joont.loseweight.domain.ai.AiMarkdownFormatter
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
 import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
@@ -126,6 +135,7 @@ import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.OnBrand
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -697,6 +707,7 @@ private fun AiChatContent(
     onFocusComposerHandled: () -> Unit,
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
+    var confirmDeleteMessage by remember { mutableStateOf<AiChatEntry?>(null) }
     var showPromptSheet by remember { mutableStateOf(false) }
     var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
@@ -705,7 +716,16 @@ private fun AiChatContent(
     val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
     val actionSnackbar = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val copyMessage: (AiChatEntry) -> Unit = { entry ->
+        context.getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("聊天消息", aiMessageCopyText(entry, s.today)))
+        coroutineScope.launch {
+            actionSnackbar.showSnackbar("已复制消息")
+        }
+    }
     val sendCurrent = {
         composerExpanded = false
         focusManager.clearFocus()
@@ -840,30 +860,42 @@ private fun AiChatContent(
                                     verticalAlignment = Alignment.Top,
                                 ) {
                                     val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp)
-                                    Box(
-                                        Modifier.weight(1f, fill = false).clip(shape).background(AccentSoft)
-                                            .border(1.dp, Amber.copy(alpha = .16f), shape)
-                                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                                    AiMessageLongPressSurface(
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        onCopy = { copyMessage(entry) },
+                                        onDelete = { confirmDeleteMessage = entry },
                                     ) {
-                                        Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                        Box(
+                                            Modifier.clip(shape).background(AccentSoft)
+                                                .border(1.dp, Amber.copy(alpha = .16f), shape)
+                                                .padding(horizontal = 13.dp, vertical = 10.dp),
+                                        ) {
+                                            Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                        }
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    UserAvatar(s.prefs.displayName, size = 32.dp)
+                                    UserAvatar(s.prefs.displayName, size = 28.dp)
                                 }
                             } else {
-                                AiAssistantCard(
-                                    entry,
-                                    s,
-                                    foodSnapshots,
-                                    localFoodIndex,
-                                    applying = state.applyingDraftId == entry.id,
-                                    undoing = state.undoingDraftId == entry.id,
-                                    mutationBusy = mutationBusy,
-                                    savingDish = state.savingDish,
-                                    onDraftFocusChanged = { draftEditorFocused = it },
-                                    onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
-                                    vm = vm,
-                                )
+                                AiMessageLongPressSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onCopy = { copyMessage(entry) },
+                                    onDelete = { confirmDeleteMessage = entry },
+                                ) {
+                                    AiAssistantCard(
+                                        entry,
+                                        s,
+                                        foodSnapshots,
+                                        localFoodIndex,
+                                        applying = state.applyingDraftId == entry.id,
+                                        undoing = state.undoingDraftId == entry.id,
+                                        mutationBusy = mutationBusy,
+                                        savingDish = state.savingDish,
+                                        onDraftFocusChanged = { draftEditorFocused = it },
+                                        onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
+                                        vm = vm,
+                                    )
+                                }
                             }
                         }
                     }
@@ -980,6 +1012,83 @@ private fun AiChatContent(
                 CompactButton("取消", { confirmClearChat = false })
             },
         )
+    }
+    confirmDeleteMessage?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteMessage = null },
+            containerColor = Paper,
+            title = { Text("删除这条聊天记录？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    if (entry.applied) {
+                        "这条消息对应的健康记录已经写入。删除只移除聊天消息，不会删除健康记录或我的菜品，删除后将无法从这里撤销。"
+                    } else {
+                        "只删除这条聊天消息，不会影响健康记录、我的菜品或 AI 设置，删除后无法恢复。"
+                    },
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                DangerCompactButton("确认删除", {
+                    confirmDeleteMessage = null
+                    vm.deleteMessage(entry)
+                })
+            },
+            dismissButton = {
+                CompactButton("取消", { confirmDeleteMessage = null })
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun AiMessageLongPressSurface(
+    onCopy: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val hapticFeedback = LocalHapticFeedback.current
+    Box(
+        modifier
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = null,
+                role = Role.Button,
+                onLongClickLabel = "复制或删除消息",
+                onLongClick = {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuExpanded = true
+                },
+                onClick = {},
+            )
+            .semantics { contentDescription = "长按可复制或删除消息" },
+    ) {
+        content()
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = Paper,
+        ) {
+            DropdownMenuItem(
+                text = { Text("复制", color = Ink, style = AppText.Body) },
+                onClick = {
+                    menuExpanded = false
+                    onCopy()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("删除", color = Danger, style = AppText.Body) },
+                onClick = {
+                    menuExpanded = false
+                    onDelete()
+                },
+            )
+        }
     }
 }
 
@@ -1612,6 +1721,28 @@ private fun DishResolution.toFoodDraft(today: LocalDate, meal: MealType): AiEnve
             ),
         ),
     )
+}
+
+internal fun aiMessageCopyText(entry: AiChatEntry, today: LocalDate): String {
+    val parts = mutableListOf<String>()
+    entry.text.trim().takeIf(String::isNotBlank)?.let(parts::add)
+    val envelope = entry.envelope
+    when (envelope?.kind) {
+        AiResponseKind.RECORD_DRAFTS -> envelope.drafts.forEach { parts += describeDraft(it, today) }
+        AiResponseKind.DISH_ESTIMATE -> envelope.dish?.let { dish ->
+            parts += listOfNotNull(dish.name, dish.servingLabel).joinToString(" · ")
+        }
+        AiResponseKind.INSIGHT -> envelope.insight?.let { insight ->
+            (listOf(insight.primary) + insight.alternatives).forEach { suggestion ->
+                val body = AiMarkdownFormatter.format(suggestion.bodyMarkdown).text
+                parts += listOf(suggestion.title, body)
+                    .filter(String::isNotBlank)
+                    .joinToString("\n")
+            }
+        }
+        else -> Unit
+    }
+    return parts.map(String::trim).filter(String::isNotBlank).distinct().joinToString("\n\n")
 }
 
 private fun describeDraft(draft: AiRecordDraft, today: LocalDate): String {

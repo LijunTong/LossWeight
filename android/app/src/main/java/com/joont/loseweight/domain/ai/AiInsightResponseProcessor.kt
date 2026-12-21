@@ -39,6 +39,12 @@ object AiInsightResponseProcessor {
         val parsed = when (val result = AiEnvelopeParser.parse(raw, requestedTask)) {
             is AiParseResult.Success -> result
             is AiParseResult.Failure -> {
+                if (requestedTask != null && context?.allowsGeneralAdvice() == true) {
+                    return AiGeneralAdviceFallback.forTask(
+                        requestedTask,
+                        diagnosticDetail = "PARSE_FAILED:${result.reason}",
+                    )
+                }
                 val readable = result.reason in READABLE_PARSE_FAILURE_REASONS
                 val displayText = if (readable) AiSafeDisplayText.fromRaw(raw) else AiSafeDisplayText.INVALID_FORMAT_MESSAGE
                 if (displayText != AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
@@ -57,6 +63,26 @@ object AiInsightResponseProcessor {
             }
         }
         val envelope = parsed.envelope
+        if (
+            requestedTask != null &&
+            context?.allowsGeneralAdvice() == true &&
+            envelope.kind != AiResponseKind.INSIGHT
+        ) {
+            return AiGeneralAdviceFallback.forTask(
+                requestedTask,
+                diagnosticDetail = "NON_INSIGHT_WITHOUT_LOCAL_DATA:${envelope.kind.name}",
+            )
+        }
+        if (
+            requestedTask != null &&
+            envelope.clarificationKey == AiEnvelopeParser.LOCAL_DATA_REQUIRED_KEY
+        ) {
+            return AiInsightResponseResult.Fallback(
+                displayText = "这次分析没有生成可展示的结果，不需要再次发送本机记录。你可以再试一次，或继续手动记录。",
+                diagnosticCode = "AI_RESPONSE_VALIDATION_FALLBACK",
+                diagnosticDetail = "LOCAL_DATA_REQUEST_AFTER_CONTEXT",
+            )
+        }
         if (envelope.kind != AiResponseKind.INSIGHT) {
             val displayText = AiSafeDisplayText.fromRaw(envelope.text)
             if (displayText == AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
@@ -93,7 +119,21 @@ object AiInsightResponseProcessor {
                 requestedTask = requestedTask,
                 context = activeContext,
                 rejectedCode = result.code,
-            )
+            ).let { recovered ->
+                if (
+                    recovered is AiInsightResponseResult.Fallback &&
+                    requestedTask != null &&
+                    activeContext.allowsGeneralAdvice() &&
+                    result.code in RECOVERABLE_AS_GENERAL_ADVICE
+                ) {
+                    AiGeneralAdviceFallback.forTask(
+                        requestedTask,
+                        diagnosticDetail = "VALIDATION_FAILED:${result.code.name}",
+                    )
+                } else {
+                    recovered
+                }
+            }
             is AiInsightValidationResult.Valid -> AiInsightResponseResult.Validated(
                 displayText = envelope.text,
                 structuredJson = AiStoredEnvelopeCodec.encode(envelope, result.evidence, foodCandidates),

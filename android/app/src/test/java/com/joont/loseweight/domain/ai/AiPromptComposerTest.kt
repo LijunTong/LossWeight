@@ -84,6 +84,8 @@ class AiPromptComposerTest {
         assertTrue(system.contains("运动消耗不得加回摄入预算"))
         assertTrue(system.contains("一般营养、食物作用或减脂知识问题仍返回 ANSWER"))
         assertTrue(system.contains("没有 RECORD_DRAFTS 和 drafts 时不得声称已记录或已保存"))
+        assertFalse(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
+        assertTrue(system.contains("无论任务事实包是否有本机记录，都不得返回 CLARIFICATION"))
     }
 
     @Test
@@ -214,6 +216,8 @@ class AiPromptComposerTest {
         ).first().content
 
         assertTrue(system.contains("当前没有可引用的本机记录"))
+        assertTrue(system.contains("必须返回 kind=INSIGHT"))
+        assertFalse(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
         assertTrue(system.contains("evidenceIds 使用空数组"))
         assertTrue(system.contains("不能声称用户记录了什么"))
     }

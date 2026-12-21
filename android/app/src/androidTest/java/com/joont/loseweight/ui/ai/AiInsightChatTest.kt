@@ -6,9 +6,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +64,36 @@ class AiInsightChatTest {
     }
 
     @Test
+    fun `输入框空时显示模型选择并隐藏展开按钮`() {
+        compose.setContent {
+            LoseWeightTheme {
+                AiComposer(
+                    input = "",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = {},
+                    onStop = {},
+                    onOpenPrompts = {},
+                    expanded = false,
+                    onExpand = {},
+                    onCollapse = {},
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("选择模型，当前 mode").assertExists()
+        compose.onNodeWithContentDescription("展开全屏输入").assertDoesNotExist()
+    }
+
+    @Test
     fun `输入框可展开全屏编辑并保留原草稿收起`() {
         compose.setContent {
             LoseWeightTheme {
@@ -87,6 +120,8 @@ class AiInsightChatTest {
             }
         }
 
+        compose.onNodeWithContentDescription("选择模型，当前 mode").assertDoesNotExist()
+        compose.onNodeWithContentDescription("展开全屏输入").assertExists()
         compose.onNodeWithContentDescription("展开全屏输入").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("展开输入").assertExists()
@@ -284,6 +319,35 @@ class AiInsightChatTest {
         compose.onNodeWithText("以后别推荐这个食物").performClick()
         compose.waitForIdle()
         assertEquals("c1", avoided)
+    }
+
+    @Test
+    fun `长按聊天消息可复制或删除`() {
+        var copied = 0
+        var deleted = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiMessageLongPressSurface(
+                    onCopy = { copied += 1 },
+                    onDelete = { deleted += 1 },
+                ) {
+                    Text("测试消息")
+                }
+            }
+        }
+
+        val surface = compose.onNodeWithContentDescription("长按可复制或删除消息")
+        surface.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("复制").performClick()
+        compose.waitForIdle()
+        assertEquals(1, copied)
+
+        surface.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("删除").performClick()
+        compose.waitForIdle()
+        assertEquals(1, deleted)
     }
 
     @Test
