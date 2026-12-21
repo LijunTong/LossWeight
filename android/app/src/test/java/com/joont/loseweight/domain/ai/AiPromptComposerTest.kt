@@ -31,6 +31,24 @@ class AiPromptComposerTest {
     }
 
     @Test
+    fun `普通知识问题提示为 ANSWER 且不携带本机事实包`() {
+        val messages = AiPromptComposer.compose(
+            AiRequestContext(
+                summary = AiContextSnapshot("", emptyList()),
+                guidance = null,
+                requestedTask = null,
+            ),
+            emptyList(),
+            "咖啡能不能帮助减肥",
+        )
+
+        val system = messages.first().content
+        assertTrue(system.contains("普通回答用 ANSWER"))
+        assertFalse(system.contains("本机摘要："))
+        assertFalse(system.contains("ai-facts-v1"))
+    }
+
+    @Test
     fun `推荐模式只附加当前任务事实和明确输出规则`() {
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(
@@ -63,6 +81,7 @@ class AiPromptComposerTest {
         assertTrue(system.contains("正文只允许"))
         assertTrue(system.contains("不能输出 action、destination、route 或 url"))
         assertTrue(system.contains("运动消耗不得加回摄入预算"))
+        assertTrue(system.contains("一般营养、食物作用或减脂知识问题仍返回 ANSWER"))
     }
 
     @Test

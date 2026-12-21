@@ -37,6 +37,7 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiPromptComposer
+import com.joont.loseweight.domain.ai.AiRequestPlanner
 import com.joont.loseweight.domain.ai.AiRequestContext
 import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.AiScopeGuard
@@ -695,19 +696,22 @@ class AiAssistantViewModel(
                 AiContextScope.GUIDED.name -> AiContextScope.GUIDED
                 else -> AiContextScope.STANDARD
             }
-            val guidance = if (scope == AiContextScope.GUIDED || requestedTask != null) {
+            val requestPlan = AiRequestPlanner.plan(text, scope, requestedTask)
+            val guidance = requestPlan.guidanceTask?.let { task ->
                 AiInsightContextBuilder.build(
                     insightInput ?: AiInsightContextInput(),
-                    requestedTask ?: AiInsightTask.GENERAL_ADVICE,
+                    task,
                     LocalDate.now(),
                 )
-            } else {
-                null
             }
-            val snapshot = AiContextBuilder.build(
-                contextInput,
-                if (scope == AiContextScope.DETAILED) AiContextScope.DETAILED else AiContextScope.STANDARD,
-            )
+            val snapshot = if (requestPlan.includeHealthSummary) {
+                AiContextBuilder.build(
+                    contextInput,
+                    if (scope == AiContextScope.DETAILED) AiContextScope.DETAILED else AiContextScope.STANDARD,
+                )
+            } else {
+                AiContextSnapshot("", emptyList())
+            }
             val candidates = if (
                 scope == AiContextScope.GUIDED &&
                 _state.value.foodCandidatesEnabled &&
@@ -722,7 +726,7 @@ class AiAssistantViewModel(
                 history,
                 text,
             )
-            val bufferInsight = scope == AiContextScope.GUIDED || requestedTask != null
+            val bufferInsight = requestPlan.shouldBufferResponse
             _state.update { it.copy(insightLoading = bufferInsight) }
             val extractor = AiStreamingTextExtractor()
             var completedContent: String? = null

@@ -34,8 +34,7 @@ object AiInsightResponseProcessor {
         val parsed = when (val result = AiEnvelopeParser.parse(raw, requestedTask)) {
             is AiParseResult.Success -> result
             is AiParseResult.Failure -> {
-                val readable = requestedTask != null &&
-                    result.reason in INSIGHT_TEXT_FALLBACK_REASONS
+                val readable = result.reason in READABLE_PARSE_FAILURE_REASONS
                 val displayText = if (readable) AiSafeDisplayText.fromRaw(raw) else AiSafeDisplayText.INVALID_FORMAT_MESSAGE
                 if (displayText != AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
                     return AiInsightResponseResult.Plain(
@@ -180,7 +179,8 @@ object AiInsightResponseProcessor {
     private const val MAX_LEAD_LENGTH = 60
     private const val MAX_TITLE_LENGTH = 32
     private const val MAX_BODY_LENGTH = 320
-    private val INSIGHT_TEXT_FALLBACK_REASONS = setOf(
+    private val READABLE_PARSE_FAILURE_REASONS = setOf(
+        "未知的 AI 返回类型",
         "缺少 AI 总结",
         "主建议无效",
     )

@@ -415,6 +415,12 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "只有询问个人记录、计划或点击固定任务时才附带本机摘要；咖啡、食物作用等一般知识问题不发送本机数据，只显示“正在思考”。",
+                color = Muted,
+                style = AppText.Caption,
+            )
             Spacer(Modifier.height(8.dp))
             CompactButton(
                 if (state.foodCandidatesEnabled) "本机食物候选：已开启" else "开启本机食物候选",

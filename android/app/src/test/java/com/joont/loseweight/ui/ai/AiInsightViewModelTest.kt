@@ -254,6 +254,20 @@ class AiInsightViewModelTest {
     }
 
     @Test
+    fun `普通问题返回未知类型但正文可读时显示普通消息`() {
+        val raw = """
+            {"type":"ANSWER","text":"咖啡不能直接燃烧脂肪，关键还是总热量和添加糖。"}
+        """.trimIndent()
+
+        val result = AiInsightResponseProcessor.process(raw, null, null)
+
+        val plain = result as AiInsightResponseResult.Plain
+        assertEquals("咖啡不能直接燃烧脂肪，关键还是总热量和添加糖。", plain.displayText)
+        assertEquals("AI_RESPONSE_PARSE_FAILED", plain.diagnosticCode)
+        assertEquals("未知的 AI 返回类型", plain.diagnosticDetail)
+    }
+
+    @Test
     fun `下一餐缺少 insight 包装时按扁平结构生成建议卡`() {
         val raw = """
             {"kind":"INSIGHT","text":"下一餐可以安排得简单一点。","task":"NEXT_MEAL",
