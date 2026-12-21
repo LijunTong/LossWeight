@@ -21,6 +21,7 @@ import com.joont.loseweight.domain.review.NutritionAssessment
 import com.joont.loseweight.domain.review.RuleCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -442,5 +443,50 @@ class AiInsightViewModelTest {
         assertEquals("下一餐可以选清淡、方便的一份组合。", plain.displayText)
         assertEquals("AI_RESPONSE_PARSE_FAILED", plain.diagnosticCode)
         assertEquals("缺少 AI 总结", plain.diagnosticDetail)
+    }
+
+    @Test
+    fun `普通问题返回纯文本时直接展示并视为正常回答`() {
+        val raw = "你好，我可以帮你记录饮食和运动，也可以一起聊减脂计划。"
+
+        val result = AiInsightResponseProcessor.process(
+            raw = raw,
+            requestedTask = null,
+            context = null,
+            allowPlainText = true,
+        )
+
+        val plain = result as AiInsightResponseResult.Plain
+        assertEquals(raw, plain.displayText)
+        assertEquals("", plain.rawContent)
+        assertNull(plain.diagnosticCode)
+    }
+
+    @Test
+    fun `关闭纯文本兼容时记录请求仍整条兜底`() {
+        val result = AiInsightResponseProcessor.process(
+            raw = "好的，已经帮你记下了。",
+            requestedTask = null,
+            context = null,
+            allowPlainText = false,
+        )
+
+        val fallback = result as AiInsightResponseResult.Fallback
+        assertEquals("AI_RESPONSE_PARSE_FAILED", fallback.diagnosticCode)
+        assertEquals("AI 返回的不是有效 JSON", fallback.diagnosticDetail)
+    }
+
+    @Test
+    fun `普通问题返回损坏的 JSON 时仍然兜底`() {
+        val result = AiInsightResponseProcessor.process(
+            raw = """{"text":"说到一半""",
+            requestedTask = null,
+            context = null,
+            allowPlainText = true,
+        )
+
+        val fallback = result as AiInsightResponseResult.Fallback
+        assertEquals("AI_RESPONSE_PARSE_FAILED", fallback.diagnosticCode)
+        assertEquals("AI 返回的不是有效 JSON", fallback.diagnosticDetail)
     }
 }

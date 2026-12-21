@@ -35,6 +35,7 @@ object AiInsightResponseProcessor {
         requestedTask: AiInsightTask?,
         context: AiInsightContext?,
         foodCandidates: AiFoodCandidateBundle? = null,
+        allowPlainText: Boolean = false,
     ): AiInsightResponseResult {
         val parsed = when (val result = AiEnvelopeParser.parse(raw, requestedTask)) {
             is AiParseResult.Success -> result
@@ -44,6 +45,15 @@ object AiInsightResponseProcessor {
                         requestedTask,
                         diagnosticDetail = "PARSE_FAILED:${result.reason}",
                     )
+                }
+                if (allowPlainText) {
+                    val displayText = AiSafeDisplayText.fromRaw(raw)
+                    if (displayText != AiSafeDisplayText.INVALID_FORMAT_MESSAGE) {
+                        return AiInsightResponseResult.Plain(
+                            displayText = displayText,
+                            rawContent = "",
+                        )
+                    }
                 }
                 val readable = result.reason in READABLE_PARSE_FAILURE_REASONS
                 val displayText = if (readable) AiSafeDisplayText.fromRaw(raw) else AiSafeDisplayText.INVALID_FORMAT_MESSAGE

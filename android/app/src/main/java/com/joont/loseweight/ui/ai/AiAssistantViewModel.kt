@@ -973,7 +973,15 @@ class AiAssistantViewModel(
             }
             val content = completedContent
             if (content != null) {
-                val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance, candidates)
+                val processed = AiInsightResponseProcessor.process(
+                    raw = content,
+                    requestedTask = requestedTask,
+                    context = guidance,
+                    foodCandidates = candidates,
+                    allowPlainText = requestedTask == null &&
+                        requestPlan.guidanceTask == null &&
+                        !requestPlan.includeHealthSummary,
+                )
                 when (processed) {
                     is AiInsightResponseResult.Validated -> {
                         repository.appendMessage(
