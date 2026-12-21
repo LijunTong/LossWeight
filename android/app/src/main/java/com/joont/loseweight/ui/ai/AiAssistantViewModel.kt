@@ -85,6 +85,7 @@ data class AiUiState(
     val savingMenuFor: String? = null,
     val error: String? = null,
     val canRetry: Boolean = false,
+    val validationFailed: Boolean = false,
     val lastActionMessage: String? = null,
 )
 
@@ -190,7 +191,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
     fun updateInput(value: String) {
         retryRequest = null
-        _state.update { it.copy(input = value, error = null, canRetry = false) }
+        _state.update { it.copy(input = value, error = null, canRetry = false, validationFailed = false) }
     }
 
     fun saveConfiguration(
@@ -351,6 +352,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                 insightLoading = false,
                 error = null,
                 canRetry = false,
+                validationFailed = false,
                 lastActionMessage = null,
             )
         }
@@ -609,7 +611,8 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
             }
             val content = completedContent
             if (content != null) {
-                when (val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance)) {
+                val processed = AiInsightResponseProcessor.process(content, requestedTask, guidance)
+                when (processed) {
                     is AiInsightResponseResult.Validated -> repository.appendMessage(
                         role = "assistant",
                         text = processed.displayText,
@@ -626,6 +629,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         structuredJson = null,
                     )
                 }
+                val validationFailed = processed is AiInsightResponseResult.Fallback
                 retryRequest = null
                 _state.update {
                     it.copy(
@@ -634,6 +638,7 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
                         insightLoading = false,
                         error = null,
                         canRetry = false,
+                        validationFailed = validationFailed,
                     )
                 }
             } else {

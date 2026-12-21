@@ -74,6 +74,7 @@ import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiInsightContextInput
+import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
@@ -617,6 +618,7 @@ private fun AiChatContent(
     onFocusComposerHandled: () -> Unit,
 ) {
     var confirmClearChat by remember { mutableStateOf(false) }
+    var pendingInsightTask by remember { mutableStateOf<AiInsightTask?>(null) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(s)
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
@@ -767,12 +769,30 @@ private fun AiChatContent(
                         }
                     }
                     if (streamItemVisible) {
-                        item(key = "streaming") { AiStreamingCard(state.streamingReply) }
+                        item(key = "streaming") {
+                            if (state.insightLoading) {
+                                AiInsightLoadingCard(vm::cancelStreaming)
+                            } else {
+                                AiStreamingCard(state.streamingReply)
+                            }
+                        }
                     }
                 }
             }
         }
         if (!draftEditorFocused) {
+            if (AiQuickPromptRules.isVisible(state)) {
+                AiQuickPromptShelf(
+                    prompts = AiQuickPromptRules.initialPrompts(),
+                    onPrompt = { task ->
+                        if (state.contextScope == AiContextScope.GUIDED.name) {
+                            vm.sendInsightTask(task, contextInput, insightInput)
+                        } else {
+                            pendingInsightTask = task
+                        }
+                    },
+                )
+            }
             AiComposer(
                 input = state.input,
                 onInputChange = vm::updateInput,
@@ -801,6 +821,40 @@ private fun AiChatContent(
                 shape = RoundedCornerShape(16.dp),
             )
         }
+    }
+    pendingInsightTask?.let { task ->
+        AlertDialog(
+            onDismissRequest = { pendingInsightTask = null },
+            containerColor = Paper,
+            title = { Text("开启建议模式？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "会随本次问题发送今日计划、餐次、饮水、运动、体重趋势和阶段回顾摘要，用来在聊天中给出事实依据。发送给当前配置的 AI 服务商，不发送筛查答案、备注和完整数据库。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    "开启并询问",
+                    {
+                        pendingInsightTask = null
+                        vm.saveConfiguration(
+                            providerId = state.providerId,
+                            baseUrl = state.baseUrl,
+                            model = state.model,
+                            contextScope = AiContextScope.GUIDED.name,
+                        ) {
+                            vm.sendInsightTask(task, contextInput, insightInput)
+                        }
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = {
+                CompactButton("暂不", { pendingInsightTask = null })
+            },
+        )
     }
     if (confirmClearChat) {
         AlertDialog(
@@ -1057,6 +1111,11 @@ private fun AiAssistantCard(
                         )
                     }
                 }
+            }
+            AiResponseKind.INSIGHT -> {
+                val insight = envelope.insight ?: return@SoftCard
+                Spacer(Modifier.height(10.dp))
+                AiInsightCard(insight, entry.evidence)
             }
             else -> Unit
             }
