@@ -37,3 +37,33 @@ enum class AiInsightSlot {
     ALTERNATIVE_1,
     ALTERNATIVE_2,
 }
+
+data class AiFoodCandidateSource(
+    val foodId: String,
+    val name: String,
+    val portionLabel: String,
+    val defaultGrams: Double,
+    val kcalPer100g: Double,
+    val proteinPer100g: Double,
+    val fatPer100g: Double,
+    val carbsPer100g: Double,
+    val favorite: Boolean,
+    val mealRank: Int,
+    val usageCount: Int,
+)
+
+data class AiFoodCandidate(
+    val candidateId: String,
+    val name: String,
+    val portionLabel: String,
+    val grams: Double,
+    val kcal: Int,
+    val proteinG: Double,
+    val fatG: Double,
+    val carbsG: Double,
+)
+
+data class AiFoodCandidateBundle(
+    val publicCandidates: List<AiFoodCandidate>,
+    val foodIdsByCandidateId: Map<String, String>,
+)

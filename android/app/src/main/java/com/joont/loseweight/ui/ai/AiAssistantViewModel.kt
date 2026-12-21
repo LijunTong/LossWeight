@@ -20,6 +20,9 @@ import com.joont.loseweight.domain.ai.AiInsightContextBuilder
 import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
 import com.joont.loseweight.domain.ai.AiInsightResponseResult
 import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.ai.AiFoodCandidateBundle
+import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
+import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
@@ -829,3 +832,11 @@ class AiAssistantViewModel(private val repository: AiRepository) : ViewModel() {
 
 internal fun preferredModel(current: String, models: List<String>): String =
     current.trim().takeIf { it in models } ?: models.firstOrNull().orEmpty()
+
+internal fun foodCandidateBundleFor(
+    task: AiInsightTask,
+    enabled: Boolean,
+    rankedSources: List<AiFoodCandidateSource>,
+    avoidedFoodIds: Set<String>,
+): AiFoodCandidateBundle? =
+    AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds)
