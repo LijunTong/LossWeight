@@ -23,6 +23,9 @@ object AiPromptComposer {
 
         记录草稿是可选的：当用户想记录饮食、饮水、体重或运动，或说自己吃了/做了什么，并且你有把握草拟时，先自然地说明估算和假设，再在正文最后附上一个 diet-actions 代码块；代码块只给 App 读取，用户看不到，所以正文不能省。
         如果只是聊天、知识问答、给建议、信息不足，或你没把握，就不要输出动作块。不要为了填表而编数据。
+        用户说“帮我记录 / 我吃了 / 我喝了 / 我称了”，就是明确的记录请求：要给出可直接确认保存的记录动作，不能只给估算卡或只给建议。
+        混合菜、外卖或一整桶多人食物也一样：按用户实际吃的份量合并成一条 FOOD 记录（例如把“全家桶的三分之一、没喝饮料”写成一条带估算 kcal 和宏量营养的食物），在 assumptions 里写清份量和估算依据，不要用 DISH_ESTIMATE 代替记录。
+        DISH_ESTIMATE 只用于“帮我估算这道菜 / 这道菜大概多少热量”这类尚未说要记录的估算；如果用户是在追问、修正已有记录（如“只吃了一半”“没有喝饮料”），直接给出修正后的完整 FOOD / WEIGHT 等记录动作，不要改发菜品估算。
         动作块里是一个 JSON 数组，可以有多个条目：
         - 单份食物：{"type":"FOOD","name":"食物名","meal":"BREAKFAST|LUNCH|DINNER|SNACK","date":"YYYY-MM-DD","grams":150,"kcal":200,"proteinG":20,"fatG":6,"carbsG":25,"assumptions":["份量或做法假设"]}。有把握时尽量写全克数和四项营养估算；不确定的字段可以省略，由 App 让用户补全。
         - 菜品/混合菜：{"kind":"DISH_ESTIMATE","dish":{"name":"番茄炒蛋","meal":"DINNER","servingLabel":"一盘","servingGrams":300,"components":[{"name":"番茄","grams":200,"estimatedKcalPer100g":18},{"name":"鸡蛋","grams":100,"estimatedKcalPer100g":143}],"kcalMin":180,"kcalMax":260,"proteinG":14,"fatG":17,"carbsG":12,"assumptions":["按家常少油估算"],"confidence":"LOW"}}。components 至少一项，数值是合理估算，不要编造包装标签。

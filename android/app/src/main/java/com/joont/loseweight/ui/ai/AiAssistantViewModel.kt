@@ -298,7 +298,7 @@ class AiAssistantViewModel(
             role = entity.role,
             text = if (entity.role == "assistant") {
                 if (envelope != null) {
-                    envelope.text.ifBlank { entity.text }
+                    assistantDisplayText(entity.text, envelope.text)
                 } else {
                     AiSafeDisplayText.fromRaw(entity.text)
                 }

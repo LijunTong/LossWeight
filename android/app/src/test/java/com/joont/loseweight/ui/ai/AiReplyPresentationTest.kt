@@ -63,6 +63,7 @@ class AiReplyPresentationTest {
         assertEquals(3, parts.size)
         assertEquals("先按一碗来估算，你看要不要改。", parts[0].text)
         assertEquals(AiResponseKind.RECORD_DRAFTS, parts[0].envelope?.kind)
+        assertEquals("先按一碗来估算，你看要不要改。", parts[0].envelope?.text)
         assertEquals(listOf(water), parts[0].envelope?.drafts)
         assertEquals("", parts[1].text)
         assertEquals(AiResponseKind.DISH_ESTIMATE, parts[1].envelope?.kind)
@@ -128,5 +129,14 @@ class AiReplyPresentationTest {
         assertTrue(parts.single().text.contains("先看这里。"))
         assertTrue(parts.single().text.contains("这周的重点"))
         assertTrue(parts.single().text.contains("先保持现在的节奏。"))
+    }
+
+    @Test
+    fun `已有消息正文优先于旧草稿卡里的通用提示`() {
+        assertEquals(
+            "早餐吃了一个鸡蛋，我先按 70 kcal 估算。",
+            assistantDisplayText("早餐吃了一个鸡蛋，我先按 70 kcal 估算。", "已识别到记录，请确认后记录"),
+        )
+        assertEquals("已识别到记录，请确认后记录", assistantDisplayText("", "已识别到记录，请确认后记录"))
     }
 }

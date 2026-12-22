@@ -12,6 +12,9 @@ internal data class AiReplyPart(
     val envelope: AiEnvelope? = null,
 )
 
+internal fun assistantDisplayText(storedText: String, envelopeText: String): String =
+    storedText.ifBlank { envelopeText }
+
 internal fun aiReplyParts(reply: AiParsedReply): List<AiReplyPart> {
     val envelopes = mutableListOf<AiEnvelope>()
     val pendingRecords = mutableListOf<AiRecordDraft>()
@@ -45,7 +48,8 @@ internal fun aiReplyParts(reply: AiParsedReply): List<AiReplyPart> {
         return if (body.isBlank()) emptyList() else listOf(AiReplyPart(body))
     }
     return envelopes.mapIndexed { index, envelope ->
-        AiReplyPart(text = if (index == 0) body else "", envelope = envelope)
+        val partText = if (index == 0) body else ""
+        AiReplyPart(text = partText, envelope = if (index == 0) envelope.copy(text = body) else envelope)
     }
 }
 

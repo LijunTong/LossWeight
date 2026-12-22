@@ -208,6 +208,9 @@ class AiPromptComposerTest {
 
         assertTrue(system.contains("\"type\":\"FOOD\""))
         assertTrue(system.contains("如果只是聊天、知识问答、给建议、信息不足，或你没把握，就不要输出动作块"))
+        assertTrue(system.contains("不能只给估算卡或只给建议"))
+        assertTrue(system.contains("不要用 DISH_ESTIMATE 代替记录"))
+        assertTrue(system.contains("直接给出修正后的完整 FOOD / WEIGHT 等记录动作"))
         assertTrue(system.contains("request_local_data"))
         assertFalse(system.contains("必须返回 kind=INSIGHT"))
         assertFalse(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))

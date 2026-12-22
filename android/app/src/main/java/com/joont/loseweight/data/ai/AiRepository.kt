@@ -49,7 +49,6 @@ import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
-import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -435,13 +434,6 @@ class AiRepository(
                         val existing = db.weightDao().getByDay(day.toEpochDay())
                         val id = existing?.id ?: UUID.randomUUID().toString()
                         val rounded = NutritionCalculator.round1(draft.kg)
-                        val previous = db.weightDao().getAll()
-                            .filter { it.id != existing?.id }
-                            .maxByOrNull { it.epochDay }
-                        val changed = existing == null || NutritionCalculator.round1(existing.weightKg) != rounded
-                        if (changed && WeightTrendCalculator.needsAnomalyConfirmation(rounded, previous?.weightKg, previous == null)) {
-                            return@withTransaction AiApplyResult.Rejected("这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。")
-                        }
                         val applied = WeightEntryEntity(
                             id, day.toEpochDay(), rounded, now, draft.note?.take(200),
                             existing?.createdAtMillis ?: now, now,
