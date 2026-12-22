@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -99,7 +98,6 @@ import com.joont.loseweight.domain.review.WeeklyFocus
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
-import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
@@ -111,7 +109,6 @@ import com.joont.loseweight.ui.ai.AiMark
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import java.io.File
 import kotlinx.coroutines.delay
@@ -185,7 +182,6 @@ fun MainScreen(
     var showAi by rememberSaveable { mutableStateOf(false) }
     var aiEntryPage by rememberSaveable { mutableStateOf(AiEntryPage.CHAT) }
     var focusAiComposer by rememberSaveable { mutableStateOf(false) }
-    var currentMeal by remember { mutableStateOf(MealSuggestionRules.mealForHour(LocalTime.now().hour)) }
     val infoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullState = rememberPullToRefreshState()
@@ -215,13 +211,11 @@ fun MainScreen(
         while (true) {
             delay(30_000)
             vm.refreshToday()
-            currentMeal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.checkForUpdate() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         vm.refreshToday()
-        currentMeal = MealSuggestionRules.mealForHour(LocalTime.now().hour)
     }
     var lastKnownTodayEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
     LaunchedEffect(s.today) {
@@ -429,12 +423,9 @@ fun MainScreen(
                                     focusAiComposer = false
                                     showAi = true
                                 },
-                                meal = currentMeal,
-                                onAskAiMeal = {
-                                    aiVm.updateInput("${currentMeal.label}吃什么")
-                                    aiEntryPage = AiEntryPage.CHAT
-                                    focusAiComposer = true
-                                    showAi = true
+                                onMeal = { meal ->
+                                    foodMeal = meal
+                                    showFood = true
                                 },
                             )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onDeleteFood = ::requestFoodDelete, onDeleteExercise = ::requestExerciseDelete, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
@@ -759,11 +750,12 @@ private fun TodayScreen(
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
     onAi: () -> Unit,
-    meal: MealType,
-    onAskAiMeal: () -> Unit,
+    onMeal: (MealType) -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
+    val steps = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }?.steps ?: 0
+    val exerciseMinutes = exercises.sumOf { it.durationMin }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
         GreetingHeader(name, s.today, onAi)
         if (plan == null) {
@@ -787,144 +779,275 @@ private fun TodayScreen(
         } else {
             BudgetCard(s, plan, entries, consumed, weeklyFocus, onOpenPlanDetail)
         }
-        Spacer(Modifier.height(9.dp))
-        TodayStatusStrip(s, water, exercises, onRecord, onSteps)
-        if (plan != null) {
-            Spacer(Modifier.height(9.dp))
-            NextMealCard(meal, onAskAiMeal)
-        }
-        Spacer(Modifier.height(9.dp))
-        MealIntakeCard(entries, plan?.targetKcal)
+        Spacer(Modifier.height(12.dp))
+        TodaySectionHeading("今日记录", action = "全部记录", onAction = onRecord)
+        Spacer(Modifier.height(4.dp))
+        TodayMealStrip(entries, onMeal)
+        Spacer(Modifier.height(14.dp))
+        TodaySectionHeading("今天的节奏", meta = "记一点，就很好")
+        Spacer(Modifier.height(6.dp))
+        TodayRhythm(
+            waterMl = water,
+            waterGoalMl = s.prefs.waterGoalMl,
+            steps = steps,
+            stepGoal = s.prefs.stepGoal,
+            exerciseMinutes = exerciseMinutes,
+            exerciseGoalMinutes = s.prefs.exerciseGoalMinutes,
+            onRecord = onRecord,
+            onSteps = onSteps,
+        )
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun MealIntakeCard(entries: List<FoodEntryEntity>, targetKcal: Int?) {
-    val grouped = entries.groupBy { it.mealType }
-    val meals = MealType.entries.map { meal -> meal to grouped[meal.name].orEmpty().sumOf { it.kcal } }
-    val recordedCount = meals.count { it.second > 0 }
-    SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 13.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("四餐摄入", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Subtitle, modifier = Modifier.weight(1f))
-            Text("kcal", color = Muted, style = AppText.Micro)
+private fun TodaySectionHeading(
+    title: String,
+    meta: String? = null,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = if (action != null) Dimens.TouchMin else 34.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            color = Ink,
+            fontFamily = DisplayFont,
+            fontSize = 19.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        if (meta != null) {
+            Text(meta, color = Muted, style = AppText.Label)
         }
-        Spacer(Modifier.height(6.dp))
-        meals.forEach { (meal, kcal) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(meal.label, color = if (kcal > 0) Ink else Muted, style = AppText.Caption, modifier = Modifier.widthIn(min = 44.dp))
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(SurfaceSoft)) {
-                    val fraction = if (targetKcal != null && targetKcal > 0) kcal.toFloat() / targetKcal else 0f
-                    if (fraction > 0f) {
-                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(Amber))
-                    }
-                }
-                Text(
-                    "$kcal",
-                    color = if (kcal > 0) InkSoft else Faint,
-                    style = AppText.Caption,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 56.dp),
-                )
+        if (action != null && onAction != null) {
+            Row(
+                Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(action, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(4.dp))
+                AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(13.dp), 1.9.dp)
             }
-        }
-        if (recordedCount == 0) {
-            Spacer(Modifier.height(2.dp))
-            Text("还没有纪录，记一餐就会出现在这里。", color = Muted, style = AppText.Caption)
         }
     }
 }
 
 @Composable
-private fun TodayStatusStrip(
-    s: AppUiState,
-    water: Int,
-    exercises: List<ExerciseEntryEntity>,
+private fun TodayMealStrip(entries: List<FoodEntryEntity>, onMeal: (MealType) -> Unit) {
+    val grouped = entries.groupBy { it.mealType }
+    val meals = TodayMealDisplayOrder.map { meal -> meal to grouped[meal.name].orEmpty().sumOf { it.kcal } }
+    SoftCard(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            meals.forEachIndexed { index, (meal, kcal) ->
+                if (index > 0) {
+                    Box(Modifier.width(1.dp).height(34.dp).background(Line))
+                }
+                Column(
+                    Modifier.weight(1f).heightIn(min = 58.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onMeal(meal) }
+                        .semantics(mergeDescendants = true) {}
+                        .padding(horizontal = 2.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(meal.label, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    if (kcal > 0) {
+                        Text(
+                            "${formatKcal(kcal)} kcal",
+                            color = Amber,
+                            style = AppText.Caption,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        Text("还没记", color = Muted, style = AppText.Caption, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal val TodayMealDisplayOrder = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER)
+
+@Composable
+private fun TodayRhythm(
+    waterMl: Int,
+    waterGoalMl: Int,
+    steps: Int,
+    stepGoal: Int,
+    exerciseMinutes: Int,
+    exerciseGoalMinutes: Int,
     onRecord: () -> Unit,
     onSteps: () -> Unit,
 ) {
-    val largeText = LocalDensity.current.fontScale >= 1.4f
-    val steps = s.steps.firstOrNull { it.epochDay == s.today.toEpochDay() }?.steps ?: 0
-    val exerciseMinutes = exercises.sumOf { it.durationMin }
-    val todayWeight = s.weights.firstOrNull { it.epochDay == s.today.toEpochDay() }
-    val weekStart = s.today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val recordedDays = (0..6).count { offset ->
-        val epochDay = weekStart.plusDays(offset.toLong()).toEpochDay()
-        s.entries.any { it.loggedEpochDay == epochDay } ||
-            s.weights.any { it.epochDay == epochDay } ||
-            s.water.any { it.epochDay == epochDay } ||
-            s.exercises.any { it.loggedEpochDay == epochDay }
+    val largeText = LocalDensity.current.fontScale >= 1.25f
+    val waterGoal = waterGoalMl.coerceAtLeast(1)
+    val stepsGoal = stepGoal.coerceAtLeast(1)
+    val exerciseGoal = exerciseGoalMinutes.coerceAtLeast(1)
+    val waterPercent = rhythmPercent(waterMl, waterGoal)
+    val stepsPercent = rhythmPercent(steps, stepsGoal)
+    val waterCaption = if (waterMl >= waterGoal) {
+        "$waterPercent% · 今天喝够了"
+    } else {
+        "$waterPercent% · 再喝 ${formatKcal(waterGoal - waterMl)} ml"
     }
-    val tiles = listOf(
-        StatusTile("饮水", "$water / ${s.prefs.waterGoalMl} ml", water.toFloat() / s.prefs.waterGoalMl.coerceAtLeast(1), MistStrong),
-        StatusTile(
-            "步数",
-            "$steps / ${s.prefs.stepGoal} 步",
-            steps.toFloat() / s.prefs.stepGoal.coerceAtLeast(1),
-            LimeStrong,
-            actionLabel = "记录",
-            onClick = onSteps,
-        ),
-        StatusTile(
-            "运动",
-            if (exerciseMinutes > 0) "$exerciseMinutes / ${s.prefs.exerciseGoalMinutes} 分钟" else "还没运动",
-            exerciseMinutes.toFloat() / s.prefs.exerciseGoalMinutes.coerceAtLeast(1),
-            Amber,
-        ),
-        StatusTile("体重", todayWeight?.let { "%.1f kg".format(Locale.US, it.weightKg) } ?: "今天还没称", if (todayWeight != null) 1f else 0f, SageTint),
-    )
-    SoftCard(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
-        onClick = onRecord,
-    ) {
+    val stepsCaption = if (steps >= stepsGoal) {
+        "$stepsPercent% · 已达标"
+    } else {
+        "$stepsPercent% · 还差 ${formatKcal(stepsGoal - steps)} 步"
+    }
+    val exerciseCaption = when {
+        exerciseMinutes <= 0 -> "散散步、伸伸腰，动一动就算数"
+        exerciseMinutes >= exerciseGoal -> "今天动了 $exerciseMinutes 分钟 · 已达标"
+        else -> "今天动了 $exerciseMinutes 分钟 · 还差 ${exerciseGoal - exerciseMinutes} 分钟"
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         if (largeText) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp)) {
-                Text("今天还差", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Title)
-                Spacer(Modifier.height(2.dp))
-                Text("本周 $recordedDays 天有记录", color = Muted, style = AppText.Label)
-            }
+            RhythmSmallCard(
+                modifier = Modifier.fillMaxWidth(), glyph = AppGlyph.DROP, glyphTint = MistInk, badgeColor = InfoSoft,
+                title = "饮水", value = formatKcal(waterMl), goal = "/ ${formatKcal(waterGoal)} ml",
+                caption = waterCaption, fraction = waterMl.toFloat() / waterGoal, stacked = true, onClick = onRecord,
+            )
+            RhythmSmallCard(
+                modifier = Modifier.fillMaxWidth(), glyph = AppGlyph.WALK, glyphTint = WarmInk, badgeColor = WarmSoft,
+                title = "步数", value = formatKcal(steps), goal = "/ ${formatKcal(stepsGoal)} 步",
+                caption = stepsCaption, fraction = steps.toFloat() / stepsGoal, stacked = true, onClick = onSteps,
+            )
         } else {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("今天还差", color = Ink, fontWeight = FontWeight.SemiBold, style = AppText.Title, modifier = Modifier.weight(1f))
-                Text("本周 $recordedDays 天有记录", color = Muted, style = AppText.Label)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                RhythmSmallCard(
+                    modifier = Modifier.weight(1f), glyph = AppGlyph.DROP, glyphTint = MistInk, badgeColor = InfoSoft,
+                    title = "饮水", value = formatKcal(waterMl), goal = "/ ${formatKcal(waterGoal)} ml",
+                    caption = waterCaption, fraction = waterMl.toFloat() / waterGoal, stacked = false, onClick = onRecord,
+                )
+                RhythmSmallCard(
+                    modifier = Modifier.weight(1f), glyph = AppGlyph.WALK, glyphTint = WarmInk, badgeColor = WarmSoft,
+                    title = "步数", value = formatKcal(steps), goal = "/ ${formatKcal(stepsGoal)} 步",
+                    caption = stepsCaption, fraction = steps.toFloat() / stepsGoal, stacked = false, onClick = onSteps,
+                )
             }
         }
-        tiles.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { tile -> StatusTileView(tile, Modifier.weight(1f)) }
-            }
-        }
+        RhythmExerciseCard(
+            exerciseMinutes = exerciseMinutes,
+            fraction = exerciseMinutes.toFloat() / exerciseGoal,
+            caption = exerciseCaption,
+            onClick = onRecord,
+        )
     }
 }
 
-private data class StatusTile(
-    val label: String,
-    val value: String,
-    val fraction: Float,
-    val color: Color,
-    val actionLabel: String? = null,
-    val onClick: (() -> Unit)? = null,
-)
+internal fun rhythmPercent(value: Int, goal: Int): Int =
+    (value.coerceAtLeast(0).toDouble() / goal.coerceAtLeast(1) * 100).roundToInt()
 
 @Composable
-private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
-    val clickable = if (tile.onClick != null) Modifier.clickable(role = Role.Button, onClick = tile.onClick) else Modifier
-    Column(modifier.heightIn(min = 74.dp).then(clickable).padding(horizontal = 6.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tile.label, color = Muted, style = AppText.Caption, modifier = Modifier.weight(1f))
-            if (tile.actionLabel != null) {
-                Text(tile.actionLabel, color = Amber, style = AppText.Micro, fontWeight = FontWeight.SemiBold)
+private fun RhythmSmallCard(
+    glyph: AppGlyph,
+    glyphTint: Color,
+    badgeColor: Color,
+    title: String,
+    value: String,
+    goal: String,
+    caption: String,
+    fraction: Float,
+    stacked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SoftCard(
+        modifier = modifier.heightIn(min = 142.dp),
+        shape = RoundedCornerShape(18.dp),
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(glyph, glyphTint, Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
+            Spacer(Modifier.width(7.dp))
+            Text(title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), strokeWidth = 1.9.dp)
+        }
+        Spacer(Modifier.height(11.dp))
+        if (stacked) {
+            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(1.dp))
+            Text(goal, color = Muted, style = AppText.Label)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(5.dp))
+                Text(goal, color = Muted, style = AppText.Micro, modifier = Modifier.padding(bottom = 3.dp))
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Text(tile.value, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Line)) {
-            if (tile.fraction > 0f) {
-                Box(Modifier.fillMaxWidth(tile.fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(tile.color))
+        Spacer(Modifier.height(10.dp))
+        TodayProgressLine(fraction, Amber)
+        Spacer(Modifier.height(7.dp))
+        Text(caption, color = Muted, style = AppText.Caption)
+    }
+}
+
+@Composable
+private fun RhythmExerciseCard(
+    exerciseMinutes: Int,
+    fraction: Float,
+    caption: String,
+    onClick: () -> Unit,
+) {
+    SoftCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(SuccessSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(AppGlyph.EXERCISE, SageDeep, Modifier.size(18.dp), strokeWidth = 2.dp)
             }
+            Spacer(Modifier.width(7.dp))
+            Text("运动", color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (exerciseMinutes > 0) {
+                Text("$exerciseMinutes 分钟", color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+            } else {
+                Text("还没记", color = Muted, style = AppText.Label)
+            }
+            Spacer(Modifier.width(4.dp))
+            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
+        }
+        Spacer(Modifier.height(10.dp))
+        TodayProgressLine(fraction, Amber)
+        Spacer(Modifier.height(8.dp))
+        Text(caption, color = Muted, style = AppText.Caption)
+    }
+}
+
+@Composable
+private fun TodayProgressLine(fraction: Float, color: Color) {
+    Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Line)) {
+        if (fraction > 0f) {
+            Box(
+                Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
+                    .clip(RoundedCornerShape(50)).background(color),
+            )
         }
     }
 }
@@ -1025,29 +1148,6 @@ internal typealias TodayBudgetDisplay = DailyBudgetRules.BudgetDisplay
 
 internal fun todayBudgetDisplay(targetKcal: Int, consumedKcal: Int): TodayBudgetDisplay =
     DailyBudgetRules.display(targetKcal, consumedKcal)
-
-@Composable
-private fun NextMealCard(meal: MealType, onAskAi: () -> Unit) {
-    SoftCard(
-        Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(20.dp), color = Paper,
-        onClick = onAskAi,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AiMark(size = 34.dp, highlighted = true)
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.today_ask_ai_meal, meal.label),
-                    color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(14.dp), 1.9.dp)
-        }
-    }
-}
 
 @Composable
 private fun BudgetRing(proteinG: Double, carbsG: Double, fatG: Double, targetKcal: Int) {

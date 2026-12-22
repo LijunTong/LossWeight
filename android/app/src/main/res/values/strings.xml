@@ -31,7 +31,6 @@
     <string name="ai_prompt_nutrition_gaps_send">根据我的记录看看热量和蛋白质等营养有什么不足。</string>
     <string name="ai_prompt_today_remaining">今天还能吃多少</string>
     <string name="ai_prompt_today_remaining_send">我今天还能吃多少？接下来怎么安排更合适？</string>
-    <string name="today_ask_ai_meal">%1$s吃什么？问问 AI</string>
     <string name="ai_insight_loading">正在参考本机记录并整理</string>
     <string name="ai_thinking_status">正在思考</string>
     <string name="ai_nutrition_title">热量与营养评估</string>
