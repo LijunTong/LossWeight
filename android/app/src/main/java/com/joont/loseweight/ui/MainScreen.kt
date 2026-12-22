@@ -95,6 +95,7 @@ import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
+import com.joont.loseweight.domain.review.WeeklyFocus
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
@@ -297,7 +298,6 @@ fun MainScreen(
             onReview = {
                 reviewFromSub = sub
                 meSub = null
-                reviewFromTab = MainTab.ME
                 showReview = true
             },
         )
@@ -416,6 +416,11 @@ fun MainScreen(
                                 entriesToday,
                                 waterToday,
                                 exercisesToday,
+                                weeklyFocus = remember(s) { vm.weeklyFocus() },
+                                onOpenPlanDetail = {
+                                    reviewFromTab = tab
+                                    meSub = MeSub.PLAN
+                                },
                                 onRecord = { tab = MainTab.RECORD },
                                 onCreatePlan = { showPlanSetup = true },
                                 onSteps = { showSteps = true },
@@ -444,7 +449,7 @@ fun MainScreen(
                                     refreshUpdateOnOpen = doc == InfoDoc.ABOUT
                                     infoDoc = doc
                                 },
-                                onSub = { meSub = it },
+                                onSub = { reviewFromTab = tab; meSub = it },
                                 onOpenAi = { entry ->
                                     aiEntryPage = entry
                                     focusAiComposer = false
@@ -748,6 +753,8 @@ private fun TodayScreen(
     entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
+    weeklyFocus: WeeklyFocus?,
+    onOpenPlanDetail: () -> Unit,
     onRecord: () -> Unit,
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
@@ -778,7 +785,7 @@ private fun TodayScreen(
                 Text("今天已记录 $consumed kcal · ${entries.size} 条", color = Muted, style = AppText.Body)
             }
         } else {
-            BudgetCard(s, plan, entries, consumed)
+            BudgetCard(s, plan, entries, consumed, weeklyFocus, onOpenPlanDetail)
         }
         Spacer(Modifier.height(9.dp))
         TodayStatusStrip(s, water, exercises, onRecord, onSteps)
@@ -923,7 +930,14 @@ private fun StatusTileView(tile: StatusTile, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryEntity>, consumed: Int) {
+private fun BudgetCard(
+    s: AppUiState,
+    plan: PlanEntity,
+    entries: List<FoodEntryEntity>,
+    consumed: Int,
+    weeklyFocus: WeeklyFocus?,
+    onOpenPlanDetail: () -> Unit,
+) {
     val week = PlanPhaseCalculator.weekFor(plan.startEpochDay, s.today.toEpochDay())
     val phaseLabel = PlanPhaseCalculator.phaseForWeek(week)?.label
     val finished = PlanPhaseCalculator.isFinished(plan.startEpochDay, s.today.toEpochDay())
@@ -984,6 +998,25 @@ private fun BudgetCard(s: AppUiState, plan: PlanEntity, entries: List<FoodEntryE
             MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
             MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
             MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
+        }
+        if (weeklyFocus != null) {
+            Spacer(Modifier.height(12.dp))
+            HairlineDivider()
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin)
+                    .clickable(role = Role.Button, onClick = onOpenPlanDetail),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("本周重点", color = Muted, style = AppText.Micro, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(weeklyFocus.title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(8.dp))
+                Text("看看为什么", color = Amber, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(2.dp))
+                AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
+            }
         }
     }
 }
@@ -2397,6 +2430,7 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
         InfoCard("还没有进行中的计划", "先完成筛查并生成计划，或从「我的」重新开始。")
         return
     }
+    val weeklyFocus = remember(s) { vm.weeklyFocus() }
     val profile = s.profile
     val latest = s.weights.lastOrNull()
     val todayEpoch = s.today.toEpochDay()
@@ -2439,6 +2473,26 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
             Text("适应 1–2", color = if (currentWeek <= 2) InkSoft else Muted, style = AppText.Micro)
             Text("稳走 3–8", color = if (currentWeek in 3..8) InkSoft else Muted, style = AppText.Micro)
             Text("巩固 9–12", color = if (currentWeek >= 9) InkSoft else Muted, style = AppText.Micro)
+        }
+    }
+
+    weeklyFocus?.let { focus ->
+        Spacer(Modifier.height(12.dp))
+        SoftCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("本周重点", color = InkSoft, style = AppText.Caption, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp, modifier = Modifier.weight(1f))
+                TinyTag("不调预算", SurfaceSoft, Muted)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(focus.title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(focus.action, color = InkSoft, style = AppText.Body)
+            Spacer(Modifier.height(10.dp))
+            HairlineDivider()
+            Spacer(Modifier.height(8.dp))
+            Text("为什么是它", color = Muted, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(3.dp))
+            Text(focus.reason, color = Muted, style = AppText.Caption)
         }
     }
 

@@ -45,10 +45,13 @@ import com.joont.loseweight.domain.review.ReviewExerciseLog
 import com.joont.loseweight.domain.review.ReviewInput
 import com.joont.loseweight.domain.review.ReviewMealLog
 import com.joont.loseweight.domain.review.RuleCode
+import com.joont.loseweight.domain.review.WeeklyFocus
+import com.joont.loseweight.domain.review.WeeklyFocusRules
 import com.joont.loseweight.domain.review.WeeklyReviewEvaluator
 import com.joont.loseweight.domain.review.WeeklyBehaviorSummary
 import com.joont.loseweight.domain.reminder.ReminderSchedule
 import com.joont.loseweight.domain.rules.CustomFoodDraft
+import com.joont.loseweight.domain.rules.PlanPhaseCalculator
 import com.joont.loseweight.domain.rules.SavedScreening
 import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.WeightReading
@@ -758,6 +761,20 @@ class LoseWeightViewModel(
         if (s.manualOnly) return null
         val plan = s.planFor() ?: return null
         return WeeklyReviewEvaluator.behaviorSummary(reviewInput(s, plan, onDate))
+    }
+
+    /** 这一周先做的一件小事：只看阶段与最近 7 天的记录，不修改预算。 */
+    fun weeklyFocus(onDate: LocalDate = _state.value.today): WeeklyFocus? {
+        val s = _state.value
+        val plan = s.planFor() ?: return null
+        if (s.manualOnly) return null
+        val todayEpochDay = onDate.toEpochDay()
+        val week = PlanPhaseCalculator.weekFor(plan.startEpochDay, todayEpochDay)
+        return WeeklyFocusRules.evaluate(
+            phase = PlanPhaseCalculator.phaseForWeek(week),
+            finished = PlanPhaseCalculator.isFinished(plan.startEpochDay, todayEpochDay),
+            summary = weeklyBehavior(onDate),
+        )
     }
 
     private fun decideReview(accept: Boolean) {
