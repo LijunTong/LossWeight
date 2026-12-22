@@ -48,6 +48,7 @@ import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
 import com.joont.loseweight.domain.ai.AiStoredDecodeResult
 import com.joont.loseweight.domain.ai.AiEvidenceFact
+import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.DishNutritionResolver
@@ -83,6 +84,8 @@ data class AiUiState(
     val model: String = "",
     val contextScope: String = AiContextScope.DETAILED.name,
     val foodCandidatesEnabled: Boolean = false,
+    val preferencesEnabled: Boolean = true,
+    val userPreferences: AiUserPreferences = AiUserPreferences.Empty,
     val hasKey: Boolean = false,
     val consentFingerprint: String = "",
     val modelCatalog: AiModelCatalog = AiModelCatalog(),
@@ -103,6 +106,7 @@ data class AiUiState(
     val savingMenuFor: String? = null,
     val preparingDraftFor: String? = null,
     val error: String? = null,
+    val settingsError: String? = null,
     val canRetry: Boolean = false,
     val validationFailed: Boolean = false,
     val insightRatings: Map<String, String> = emptyMap(),
@@ -212,6 +216,8 @@ class AiAssistantViewModel(
                     modelCatalog = config.modelCatalog,
                     contextScope = config.contextScope,
                     foodCandidatesEnabled = config.foodCandidatesEnabled,
+                    preferencesEnabled = config.preferencesEnabled,
+                    userPreferences = config.preferences,
                     hasKey = config.hasKey,
                     consentFingerprint = config.consentFingerprint,
                 )
@@ -536,8 +542,57 @@ class AiAssistantViewModel(
     }
 
     fun saveFoodCandidatesEnabled(enabled: Boolean) {
-        _state.update { it.copy(foodCandidatesEnabled = enabled, error = null) }
-        viewModelScope.launch { repository.saveFoodCandidatesEnabled(enabled) }
+        val previous = _state.value.foodCandidatesEnabled
+        viewModelScope.launch {
+            try {
+                repository.saveFoodCandidatesEnabled(enabled)
+                _state.update { it.copy(foodCandidatesEnabled = enabled, settingsError = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        foodCandidatesEnabled = previous,
+                        settingsError = "设置没有保存成功，请重试",
+                    )
+                }
+            }
+        }
+    }
+
+    fun saveContextScope(value: String) {
+        val scope = AiContextScope.entries.firstOrNull { it.name == value }?.name ?: AiContextScope.DETAILED.name
+        viewModelScope.launch {
+            try {
+                repository.saveContextScope(scope)
+                _state.update { it.copy(contextScope = scope, settingsError = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(settingsError = "设置没有保存成功，请重试") }
+            }
+        }
+    }
+
+    fun savePreferences(preferences: AiUserPreferences, enabled: Boolean, onSaved: () -> Unit = {}) {
+        val normalized = preferences.normalized()
+        viewModelScope.launch {
+            try {
+                repository.savePreferences(normalized, enabled)
+                _state.update {
+                    it.copy(
+                        userPreferences = normalized,
+                        preferencesEnabled = enabled,
+                        settingsError = null,
+                    )
+                }
+                onSaved()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(settingsError = "偏好没有保存成功，请重试") }
+            }
+        }
     }
 
     fun rateInsight(messageId: String, slot: AiInsightSlot, rating: String) {
@@ -951,8 +1006,11 @@ class AiAssistantViewModel(
             } else {
                 null
             }
+            val effectivePreferences = _state.value.let { current ->
+                current.userPreferences.takeIf { current.preferencesEnabled && it.hasAnyContent }
+            }
             val messages = AiPromptComposer.compose(
-                AiRequestContext(snapshot, guidance, effectiveTask, candidates, askedMeal),
+                AiRequestContext(snapshot, guidance, effectiveTask, candidates, askedMeal, effectivePreferences),
                 history,
                 text,
             )
@@ -1377,7 +1435,8 @@ internal fun foodCandidateBundleFor(
     enabled: Boolean,
     rankedSources: List<AiFoodCandidateSource>,
     avoidedFoodIds: Set<String>,
+    preferences: AiUserPreferences? = null,
 ): AiFoodCandidateBundle? =
-    AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds)
+    AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds, preferences)
 
 internal fun adviceFeedbackKey(messageId: String, slot: String): String = "$messageId|$slot"

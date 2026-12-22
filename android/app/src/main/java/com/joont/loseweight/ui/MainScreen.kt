@@ -104,6 +104,7 @@ import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.ui.theme.*
 import com.joont.loseweight.ui.ai.AiAssistantScreen
+import com.joont.loseweight.ui.ai.AiEntryPage
 import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import com.joont.loseweight.ui.ai.AiMark
 import java.time.DayOfWeek
@@ -179,6 +180,7 @@ fun MainScreen(
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
     var showAi by rememberSaveable { mutableStateOf(false) }
+    var aiEntryPage by rememberSaveable { mutableStateOf(AiEntryPage.CHAT) }
     var focusAiComposer by rememberSaveable { mutableStateOf(false) }
     var currentMeal by remember { mutableStateOf(MealSuggestionRules.mealForHour(LocalTime.now().hour)) }
     val infoSnackbar = remember { SnackbarHostState() }
@@ -231,9 +233,11 @@ fun MainScreen(
             aiVm,
             focusComposerOnOpen = focusAiComposer,
             onFocusComposerHandled = { focusAiComposer = false },
+            entryPage = aiEntryPage,
         ) {
             showAi = false
             focusAiComposer = false
+            aiEntryPage = AiEntryPage.CHAT
         }
         return
     }
@@ -409,12 +413,14 @@ fun MainScreen(
                                 onCreatePlan = { showPlanSetup = true },
                                 onSteps = { showSteps = true },
                                 onAi = {
+                                    aiEntryPage = AiEntryPage.CHAT
                                     focusAiComposer = false
                                     showAi = true
                                 },
                                 meal = currentMeal,
                                 onAskAiMeal = {
                                     aiVm.updateInput("${currentMeal.label}吃什么")
+                                    aiEntryPage = AiEntryPage.CHAT
                                     focusAiComposer = true
                                     showAi = true
                                 },
@@ -432,6 +438,11 @@ fun MainScreen(
                                     infoDoc = doc
                                 },
                                 onSub = { meSub = it },
+                                onOpenAi = { entry ->
+                                    aiEntryPage = entry
+                                    focusAiComposer = false
+                                    showAi = true
+                                },
                             )
                         }
                     }
@@ -443,6 +454,7 @@ fun MainScreen(
                 onFood = { showRecordMenu = false; foodMeal = null; showFood = true },
                 onAi = {
                     showRecordMenu = false
+                    aiEntryPage = AiEntryPage.CHAT
                     focusAiComposer = false
                     showAi = true
                 },
@@ -2029,7 +2041,7 @@ private fun smoothPath(pts: List<Offset>): Path {
 }
 
 @Composable
-private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit) {
+private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit, onOpenAi: (AiEntryPage) -> Unit) {
     var editProfile by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -2044,6 +2056,23 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             onEditName = { editName = true },
             onRedoScreening = onRedoScreening,
         )
+        Spacer(Modifier.height(14.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            MeCardHeader(stringResource(R.string.ai_my_header))
+            InfoLinkRow(
+                stringResource(R.string.ai_my_chat_title),
+                AppGlyph.AI,
+                stringResource(R.string.ai_my_chat_summary),
+            ) { onOpenAi(AiEntryPage.CHAT) }
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_settings_title),
+                AppGlyph.EDIT,
+                stringResource(R.string.ai_my_settings_summary),
+            ) {
+                onOpenAi(AiEntryPage.SETTINGS)
+            }
+        }
         Spacer(Modifier.height(14.dp))
         var editingGoals by remember { mutableStateOf(false) }
         var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }

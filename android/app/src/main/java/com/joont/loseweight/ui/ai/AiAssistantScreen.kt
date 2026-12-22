@@ -14,6 +14,8 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -91,9 +94,11 @@ import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelOption
+import com.joont.loseweight.domain.ai.AiPreferenceOptions
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.ai.AiResponseKind
+import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.ai.DishEstimateDraft
 import com.joont.loseweight.domain.ai.DishNutritionResolver
 import com.joont.loseweight.domain.ai.DishResolution
@@ -117,8 +122,10 @@ import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
 import com.joont.loseweight.ui.DangerCompactButton
+import com.joont.loseweight.ui.DetailPageHeader
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
+import com.joont.loseweight.ui.QingheField
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.UserAvatar
 import com.joont.loseweight.ui.theme.AccentSoft
@@ -127,6 +134,7 @@ import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.BrandSurface
 import com.joont.loseweight.ui.theme.Dimens
+import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Danger
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
@@ -141,39 +149,106 @@ import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
+enum class AiEntryPage {
+    CHAT,
+    SETTINGS,
+    PREFERENCES,
+}
+
+private enum class AiPage {
+    CHAT,
+    SETTINGS,
+    PREFERENCES,
+    SERVICES,
+}
+
 @Composable
 fun AiAssistantScreen(
     s: com.joont.loseweight.ui.AppUiState,
     vm: AiAssistantViewModel,
     focusComposerOnOpen: Boolean,
     onFocusComposerHandled: () -> Unit,
+    entryPage: AiEntryPage = AiEntryPage.CHAT,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsState()
     val configComplete = state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()
+    var page by remember {
+        mutableStateOf(
+            when (entryPage) {
+                AiEntryPage.SETTINGS -> AiPage.SETTINGS
+                AiEntryPage.PREFERENCES -> AiPage.PREFERENCES
+                AiEntryPage.CHAT -> AiPage.CHAT
+            },
+        )
+    }
+    var preferencesFromSettings by remember { mutableStateOf(false) }
     var configSession by remember { mutableStateOf(AiConfigSession()) }
+    val servicesVisible = page == AiPage.SERVICES ||
+        (page == AiPage.CHAT && configSession.showsSetup(configComplete))
+    val pageAfterServices = if (entryPage == AiEntryPage.SETTINGS) AiPage.SETTINGS else AiPage.CHAT
     val leaveConfig = {
-        if (configComplete) configSession = configSession.onSaved() else onBack()
+        if (configComplete || entryPage == AiEntryPage.SETTINGS) {
+            configSession = configSession.onSaved()
+            page = pageAfterServices
+        } else {
+            onBack()
+        }
+    }
+    val closePreferences = {
+        if (preferencesFromSettings) {
+            preferencesFromSettings = false
+            page = AiPage.SETTINGS
+        } else {
+            onBack()
+        }
     }
     BackHandler {
-        if (configSession.showsSetup(configComplete)) leaveConfig() else onBack()
+        when {
+            servicesVisible -> leaveConfig()
+            page == AiPage.PREFERENCES -> closePreferences()
+            else -> onBack()
+        }
     }
-    if (configSession.showsSetup(configComplete)) {
-        AiSetupContent(
+    when {
+        servicesVisible -> AiSetupContent(
             state,
             vm,
             onBack = leaveConfig,
-            onSaved = { configSession = configSession.onSaved() },
+            onSaved = {
+                configSession = configSession.onSaved()
+                page = pageAfterServices
+            },
             onCancel = onBack,
             onInteraction = { configSession = configSession.onInteraction() },
         )
-    } else {
-        AiChatContent(
+        page == AiPage.SETTINGS -> AiSettingsContent(
+            state,
+            vm,
+            onBack = onBack,
+            onEditServices = {
+                configSession = configSession.onInteraction()
+                page = AiPage.SERVICES
+            },
+            onEditPreferences = {
+                preferencesFromSettings = true
+                page = AiPage.PREFERENCES
+            },
+        )
+        page == AiPage.PREFERENCES -> AiPreferencesContent(
+            state,
+            vm,
+            onBack = closePreferences,
+        )
+        else -> AiChatContent(
             s,
             state,
             vm,
             onBack,
-            onEditConfig = { configSession = configSession.onInteraction() },
+            onEditConfig = {
+                configSession = configSession.onInteraction()
+                page = AiPage.SERVICES
+            },
             focusComposerOnOpen = focusComposerOnOpen,
             onFocusComposerHandled = onFocusComposerHandled,
         )
@@ -200,12 +275,9 @@ private fun AiSetupContent(
     var model by remember(state.model) { mutableStateOf(state.model) }
     var key by remember { mutableStateOf("") }
     var keyVisible by remember { mutableStateOf(false) }
-    var scope by remember(state.contextScope) { mutableStateOf(state.contextScope) }
     var menu by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
-    var confirmFoodCandidates by remember { mutableStateOf(false) }
-    var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
     var modelCatalogExpanded by remember { mutableStateOf(false) }
     var wasLoadingModels by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
@@ -231,7 +303,7 @@ private fun AiSetupContent(
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
     ) {
-        AiChatTopBar(onBack = onBack)
+        DetailPageHeader("AI 服务", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
@@ -346,7 +418,7 @@ private fun AiSetupContent(
                         providerId,
                         baseUrl,
                         selected,
-                        scope,
+                        state.contextScope,
                         key.takeIf(String::isNotBlank),
                     )
                 },
@@ -361,7 +433,7 @@ private fun AiSetupContent(
                             providerId,
                             baseUrl,
                             model,
-                            scope,
+                            state.contextScope,
                             key.takeIf(String::isNotBlank),
                         )
                     },
@@ -376,7 +448,7 @@ private fun AiSetupContent(
                             providerId,
                             baseUrl,
                             model,
-                            scope,
+                            state.contextScope,
                             key.takeIf(String::isNotBlank),
                         )
                     },
@@ -439,65 +511,15 @@ private fun AiSetupContent(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("随消息提供的本机健康摘要", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactButton(
-                    stringResource(R.string.ai_context_standard),
-                    { scope = AiContextScope.STANDARD.name },
-                    Modifier.weight(1f),
-                    filled = scope == AiContextScope.STANDARD.name,
-                    fillWidth = true,
-                )
-                CompactButton(
-                    stringResource(R.string.ai_context_detailed),
-                    { scope = AiContextScope.DETAILED.name },
-                    Modifier.weight(1f),
-                    filled = scope == AiContextScope.DETAILED.name,
-                    fillWidth = true,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "普通知识问题不附本机摘要；个人分析问题会先发送问题文本，由 AI 判断是否需要本机记录，返回需要后再由你确认是否发送摘要。",
-                color = Muted,
-                style = AppText.Caption,
-            )
-            Spacer(Modifier.height(8.dp))
-            CompactButton(
-                if (state.foodCandidatesEnabled) "本机食物候选：已开启" else "开启本机食物候选",
-                {
-                    if (state.foodCandidatesEnabled) {
-                        vm.saveFoodCandidatesEnabled(false)
-                    } else {
-                        confirmFoodCandidates = true
-                    }
-                },
-                fillWidth = true,
-            )
-            Text(
-                "开启后，早餐、午餐、晚餐等下一餐快捷任务最多附带 5 个本机候选食物的名称、默认份量和该份营养。",
-                color = Muted,
-                style = AppText.Caption,
-            )
-            if (state.avoidedFoodIds.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                CompactButton(
-                    "重置建议偏好",
-                    { confirmResetAdvicePreferences = true },
-                    fillWidth = true,
-                )
-            }
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                "保存并开始使用",
+                if (state.hasKey) "保存服务配置" else "保存并开始使用",
                 {
                     vm.saveConfiguration(
                         providerId,
                         baseUrl,
                         model,
-                        scope,
+                        state.contextScope,
                         key.takeIf(String::isNotBlank),
                         onSaved = onSaved,
                     )
@@ -508,10 +530,6 @@ private fun AiSetupContent(
             if (!state.hasKey) {
                 Spacer(Modifier.height(8.dp))
                 CompactButton("暂不使用，继续手动记录", onCancel, fillWidth = true)
-            }
-            if (state.hasKey) {
-                Spacer(Modifier.height(8.dp))
-                CompactButton("清除本机 API Key", { vm.clearKey() }, fillWidth = true)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -526,21 +544,218 @@ private fun AiSetupContent(
             },
         )
     }
+}
+
+@Composable
+private fun AiSettingsContent(
+    state: AiUiState,
+    vm: AiAssistantViewModel,
+    onBack: () -> Unit,
+    onEditServices: () -> Unit,
+    onEditPreferences: () -> Unit,
+) {
+    var confirmFoodCandidates by remember { mutableStateOf(false) }
+    var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
+    var confirmClearKey by remember { mutableStateOf(false) }
+    val provider = AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
+    val configured = state.baseUrl.isNotBlank() && state.model.isNotBlank()
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        DetailPageHeader(stringResource(R.string.ai_settings_title), onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            state.settingsError?.let { message ->
+                Text(message, color = Danger, style = AppText.Body)
+                Spacer(Modifier.height(10.dp))
+            }
+            Text(
+                stringResource(R.string.ai_settings_service_section),
+                color = InkSoft,
+                style = AppText.Label,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        if (state.baseUrl.isBlank()) {
+                            stringResource(R.string.ai_settings_service_not_configured)
+                        } else {
+                            provider.displayName
+                        },
+                        color = Ink,
+                        style = AppText.Emphasis,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (state.baseUrl.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            state.baseUrl.removePrefix("https://").trimEnd('/'),
+                            color = Muted,
+                            style = AppText.Caption,
+                        )
+                    }
+                    if (configured) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.ai_settings_model, state.model),
+                            color = InkSoft,
+                            style = AppText.Body,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (state.hasKey) {
+                            stringResource(R.string.ai_settings_key_saved)
+                        } else {
+                            stringResource(R.string.ai_settings_key_missing)
+                        },
+                        color = if (state.hasKey) InkSoft else Muted,
+                        style = AppText.Caption,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            CompactButton(
+                stringResource(
+                    if (state.hasKey) R.string.ai_settings_edit_service else R.string.ai_settings_configure_service,
+                ),
+                onEditServices,
+                fillWidth = true,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                stringResource(R.string.ai_settings_health_section),
+                color = InkSoft,
+                style = AppText.Label,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.ai_settings_context_title),
+                color = Ink,
+                style = AppText.Body,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactButton(
+                    stringResource(R.string.ai_settings_context_standard),
+                    { vm.saveContextScope(AiContextScope.STANDARD.name) },
+                    Modifier.weight(1f),
+                    filled = state.contextScope == AiContextScope.STANDARD.name,
+                    fillWidth = true,
+                )
+                CompactButton(
+                    stringResource(R.string.ai_settings_context_detailed),
+                    { vm.saveContextScope(AiContextScope.DETAILED.name) },
+                    Modifier.weight(1f),
+                    filled = state.contextScope == AiContextScope.DETAILED.name,
+                    fillWidth = true,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.ai_settings_context_hint),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            Spacer(Modifier.height(14.dp))
+            CompactButton(
+                stringResource(
+                    if (state.foodCandidatesEnabled) R.string.ai_settings_food_enabled else R.string.ai_settings_food_disabled,
+                ),
+                {
+                    if (state.foodCandidatesEnabled) {
+                        vm.saveFoodCandidatesEnabled(false)
+                    } else {
+                        confirmFoodCandidates = true
+                    }
+                },
+                fillWidth = true,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.ai_settings_food_hint),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            if (state.avoidedFoodIds.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.ai_settings_avoided, state.avoidedFoodIds.size),
+                    color = InkSoft,
+                    style = AppText.Caption,
+                )
+                Spacer(Modifier.height(4.dp))
+                CompactButton(
+                    stringResource(R.string.ai_settings_reset_avoidance),
+                    { confirmResetAdvicePreferences = true },
+                    fillWidth = true,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                stringResource(R.string.ai_settings_preferences_title),
+                color = Ink,
+                style = AppText.Body,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.ai_settings_preferences_hint),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            Spacer(Modifier.height(6.dp))
+            CompactButton(
+                stringResource(R.string.ai_settings_edit_preferences),
+                onEditPreferences,
+                fillWidth = true,
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                stringResource(R.string.ai_settings_privacy_section),
+                color = InkSoft,
+                style = AppText.Label,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.ai_settings_privacy_hint),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            if (state.hasKey) {
+                Spacer(Modifier.height(10.dp))
+                DangerCompactButton(
+                    stringResource(R.string.ai_settings_clear_key),
+                    { confirmClearKey = true },
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+    }
     if (confirmFoodCandidates) {
         AlertDialog(
             onDismissRequest = { confirmFoodCandidates = false },
             containerColor = Paper,
-            title = { Text("发送本机食物候选？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(R.string.ai_settings_food_confirm_title),
+                    color = Ink,
+                    style = AppText.Emphasis,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
             text = {
                 Text(
-                    "仅在用户点击“早餐吃什么 / 午餐吃什么 / 晚餐吃什么”等下一餐快捷任务时，从本机筛选最多 5 个候选，发送名称、默认份量、克数和该份营养。不会发送内部食物 ID、完整食物库或搜索历史。",
+                    stringResource(R.string.ai_settings_food_confirm_body),
                     color = InkSoft,
                     style = AppText.Body,
                 )
             },
             confirmButton = {
                 CompactButton(
-                    "确认开启",
+                    stringResource(R.string.ai_settings_confirm_enable),
                     {
                         confirmFoodCandidates = false
                         vm.saveFoodCandidatesEnabled(true)
@@ -548,24 +763,33 @@ private fun AiSetupContent(
                     filled = true,
                 )
             },
-            dismissButton = { CompactButton("暂不", { confirmFoodCandidates = false }) },
+            dismissButton = {
+                CompactButton(stringResource(R.string.ai_settings_not_now), { confirmFoodCandidates = false })
+            },
         )
     }
     if (confirmResetAdvicePreferences) {
         AlertDialog(
             onDismissRequest = { confirmResetAdvicePreferences = false },
             containerColor = Paper,
-            title = { Text("重置建议偏好？", color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(R.string.ai_settings_reset_title),
+                    color = Ink,
+                    style = AppText.Emphasis,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
             text = {
                 Text(
-                    "会清除“以后别推荐”的食物列表，不删除聊天、健康记录、模型设置或 API Key。",
+                    stringResource(R.string.ai_settings_reset_body),
                     color = InkSoft,
                     style = AppText.Body,
                 )
             },
             confirmButton = {
                 CompactButton(
-                    "确认重置",
+                    stringResource(R.string.ai_settings_reset_confirm),
                     {
                         confirmResetAdvicePreferences = false
                         vm.clearAdvicePreferences()
@@ -573,10 +797,243 @@ private fun AiSetupContent(
                     filled = true,
                 )
             },
-            dismissButton = { CompactButton("取消", { confirmResetAdvicePreferences = false }) },
+            dismissButton = {
+                CompactButton(
+                    stringResource(R.string.ai_settings_cancel),
+                    { confirmResetAdvicePreferences = false },
+                )
+            },
+        )
+    }
+    if (confirmClearKey) {
+        AlertDialog(
+            onDismissRequest = { confirmClearKey = false },
+            containerColor = Paper,
+            title = {
+                Text(
+                    stringResource(R.string.ai_settings_clear_key_title),
+                    color = Ink,
+                    style = AppText.Emphasis,
+                    fontWeight = FontWeight.Bold,
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.ai_settings_clear_key_body),
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+            },
+            confirmButton = {
+                CompactButton(
+                    stringResource(R.string.ai_settings_clear_key_confirm),
+                    {
+                        confirmClearKey = false
+                        vm.clearKey()
+                    },
+                    filled = true,
+                )
+            },
+            dismissButton = {
+                CompactButton(stringResource(R.string.ai_settings_cancel), { confirmClearKey = false })
+            },
         )
     }
 }
+
+@Composable
+private fun AiPreferencesContent(
+    state: AiUiState,
+    vm: AiAssistantViewModel,
+    onBack: () -> Unit,
+) {
+    var draft by remember(state.userPreferences) { mutableStateOf(state.userPreferences) }
+    val durationOptions = listOf(10, 15, 20, 30, 45, 60).map {
+        it to stringResource(R.string.ai_preferences_duration_minutes, it)
+    }
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        DetailPageHeader(stringResource(R.string.ai_preferences_title), onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            state.settingsError?.let { message ->
+                Text(message, color = Danger, style = AppText.Body)
+                Spacer(Modifier.height(10.dp))
+            }
+            Text(
+                stringResource(R.string.ai_preferences_intro),
+                color = InkSoft,
+                style = AppText.Body,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.ai_preferences_clear_hint),
+                color = Muted,
+                style = AppText.Caption,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.ai_preferences_food_section),
+                color = Ink,
+                fontFamily = DisplayFont,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            PreferenceSection(stringResource(R.string.ai_preferences_spice)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.spiceLevels,
+                    selected = draft.dietSpice.takeIf(String::isNotBlank)?.let(::setOf).orEmpty(),
+                    onToggle = { draft = draft.copy(dietSpice = toggleSingleChoice(draft.dietSpice, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_strict_avoid)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.dietStrictAvoid,
+                    selected = draft.dietStrictAvoid,
+                    onToggle = { draft = draft.copy(dietStrictAvoid = toggleMultiChoice(draft.dietStrictAvoid, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_dislikes)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.dietDislikes,
+                    selected = draft.dietDislikes,
+                    onToggle = { draft = draft.copy(dietDislikes = toggleMultiChoice(draft.dietDislikes, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_flavors)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.dietFlavors,
+                    selected = draft.dietFlavors,
+                    onToggle = { draft = draft.copy(dietFlavors = toggleMultiChoice(draft.dietFlavors, it)) },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = draft.dietNote,
+                onValueChange = { draft = draft.copy(dietNote = it.take(200)) },
+                label = stringResource(R.string.ai_preferences_diet_note),
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.ai_preferences_diet_note_placeholder),
+                singleLine = false,
+            )
+            Spacer(Modifier.height(24.dp))
+            Text(
+                stringResource(R.string.ai_preferences_exercise_section),
+                color = Ink,
+                fontFamily = DisplayFont,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_likes)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.exerciseLikes,
+                    selected = draft.exerciseLikes,
+                    onToggle = { draft = draft.copy(exerciseLikes = toggleMultiChoice(draft.exerciseLikes, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_dislikes)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.exerciseDislikes,
+                    selected = draft.exerciseDislikes,
+                    onToggle = { draft = draft.copy(exerciseDislikes = toggleMultiChoice(draft.exerciseDislikes, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_intensity)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.exerciseIntensities,
+                    selected = draft.exerciseIntensity.takeIf(String::isNotBlank)?.let(::setOf).orEmpty(),
+                    onToggle = {
+                        draft = draft.copy(
+                            exerciseIntensity = toggleSingleChoice(draft.exerciseIntensity, it),
+                        )
+                    },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_conditions)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.exerciseConditions,
+                    selected = draft.exerciseConditions,
+                    onToggle = { draft = draft.copy(exerciseConditions = toggleMultiChoice(draft.exerciseConditions, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_avoid)) {
+                PreferenceChips(
+                    options = AiPreferenceOptions.exerciseAvoid,
+                    selected = draft.exerciseAvoid,
+                    onToggle = { draft = draft.copy(exerciseAvoid = toggleMultiChoice(draft.exerciseAvoid, it)) },
+                )
+            }
+            PreferenceSection(stringResource(R.string.ai_preferences_exercise_duration)) {
+                PreferenceChips(
+                    options = durationOptions.map { it.second },
+                    selected = durationOptions.filter { it.first == draft.exerciseDurationMinutes }.map { it.second }.toSet(),
+                    onToggle = { label ->
+                        val minutes = durationOptions.firstOrNull { it.second == label }?.first
+                        draft = draft.copy(
+                            exerciseDurationMinutes = if (draft.exerciseDurationMinutes == minutes) null else minutes,
+                        )
+                    },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = draft.exerciseNote,
+                onValueChange = { draft = draft.copy(exerciseNote = it.take(200)) },
+                label = stringResource(R.string.ai_preferences_exercise_note),
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.ai_preferences_exercise_note_placeholder),
+                singleLine = false,
+            )
+            Spacer(Modifier.height(20.dp))
+            PrimaryButton(
+                stringResource(R.string.ai_preferences_save),
+                {
+                    vm.savePreferences(draft.normalized(), true) { onBack() }
+                },
+                trailingArrow = false,
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun PreferenceSection(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Text(title, color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
+        content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PreferenceChips(
+    options: List<String>,
+    selected: Collection<String>,
+    onToggle: (String) -> Unit,
+) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEach { option ->
+            val isSelected = option in selected
+            CompactButton(
+                option,
+                { onToggle(option) },
+                Modifier.semantics { this.selected = isSelected },
+                filled = isSelected,
+                compact = true,
+            )
+        }
+    }
+}
+
+private fun toggleSingleChoice(current: String, option: String): String =
+    if (current == option) "" else option
+
+private fun toggleMultiChoice(current: List<String>, option: String): List<String> =
+    if (option in current) current - option else (current + option).take(16)
 
 @Composable
 private fun AiModelDropdownField(
@@ -757,7 +1214,11 @@ private fun AiChatContent(
     var showPromptSheet by remember { mutableStateOf(false) }
     var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
-    val insightInput = rememberAiInsightContextInput(s, state.avoidedFoodIds)
+    val insightInput = rememberAiInsightContextInput(
+        s,
+        state.avoidedFoodIds,
+        state.userPreferences.takeIf { state.preferencesEnabled && it.hasAnyContent },
+    )
     val foodSnapshots = remember(s.foods) { s.foods.map { it.toSnapshot() } }
     val localFoodIndex = remember(foodSnapshots) { AiLocalFoodIndex(foodSnapshots) }
     val listState = rememberLazyListState()
@@ -1893,6 +2354,7 @@ private fun rememberAiContext(s: com.joont.loseweight.ui.AppUiState): AiHealthCo
 private fun rememberAiInsightContextInput(
     s: com.joont.loseweight.ui.AppUiState,
     avoidedFoodIds: Set<String>,
+    preferences: AiUserPreferences?,
 ): AiInsightContextInput = remember(
     s.planFor(),
     s.entries,
@@ -1907,6 +2369,7 @@ private fun rememberAiInsightContextInput(
     s.foodUsage,
     s.prefs.aiFoodCandidatesEnabled,
     avoidedFoodIds,
+    preferences,
     s.today,
 ) {
     val plan = s.planFor()
@@ -1980,7 +2443,7 @@ private fun rememberAiInsightContextInput(
     )
     val candidatesByMeal = if (s.prefs.aiFoodCandidatesEnabled) {
         MealType.entries.associateWith { mealType ->
-            AiFoodCandidateSelector.select(rankedSourcesFor(mealType), avoidedFoodIds)
+            AiFoodCandidateSelector.select(rankedSourcesFor(mealType), avoidedFoodIds, preferences)
         }
     } else {
         emptyMap()

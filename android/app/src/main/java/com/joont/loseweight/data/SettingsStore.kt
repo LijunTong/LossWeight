@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.joont.loseweight.domain.ai.AiContextScope
 import com.joont.loseweight.domain.ai.AiProviderPreset
+import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.data.diagnostics.DiagnosticLogPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -48,6 +49,8 @@ data class AppPreferences(
     val aiModelCatalogJson: String = "",
     val aiContextScope: String = AiContextScope.DETAILED.name,
     val aiFoodCandidatesEnabled: Boolean = false,
+    val aiPreferencesEnabled: Boolean = true,
+    val aiPreferencesJson: String = "",
     val aiConsentFingerprint: String = "",
     val aiConversationId: String = "default",
     @Transient
@@ -86,6 +89,8 @@ fun AppPreferences.withoutAiConfiguration(): AppPreferences = copy(
     aiModelCatalogJson = "",
     aiContextScope = AppPreferences().aiContextScope,
     aiFoodCandidatesEnabled = false,
+    aiPreferencesEnabled = AppPreferences().aiPreferencesEnabled,
+    aiPreferencesJson = "",
     aiConsentFingerprint = "",
     aiConversationId = AppPreferences().aiConversationId,
 )
@@ -149,6 +154,8 @@ class SettingsStore(private val context: Context) {
         val aiContextScope = stringPreferencesKey("ai_context_scope")
         val aiContextScopePreferenceVersion = intPreferencesKey("ai_context_scope_preference_version")
         val aiFoodCandidatesEnabled = booleanPreferencesKey("ai_food_candidates_enabled")
+        val aiPreferencesEnabled = booleanPreferencesKey("ai_preferences_enabled")
+        val aiPreferencesJson = stringPreferencesKey("ai_preferences_json")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
         val aiConversationId = stringPreferencesKey("ai_conversation_id")
         val diagnosticLogRetentionDays = intPreferencesKey("diagnostic_log_retention_days")
@@ -159,6 +166,7 @@ class SettingsStore(private val context: Context) {
         .catch { error -> if (error is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw error }
         .map { p ->
             val defaults = AppPreferences()
+            val storedPreferences = AiUserPreferences.decode(p[Keys.aiPreferencesJson])
             AppPreferences(
                 displayName = p[Keys.displayName] ?: defaults.displayName,
                 breakfastEnabled = p[Keys.breakfastEnabled] ?: defaults.breakfastEnabled,
@@ -188,6 +196,8 @@ class SettingsStore(private val context: Context) {
                     savedVersion = p[Keys.aiContextScopePreferenceVersion] ?: 0,
                 ),
                 aiFoodCandidatesEnabled = p[Keys.aiFoodCandidatesEnabled] ?: defaults.aiFoodCandidatesEnabled,
+                aiPreferencesEnabled = p[Keys.aiPreferencesEnabled] ?: defaults.aiPreferencesEnabled,
+                aiPreferencesJson = AiUserPreferences.encode(storedPreferences),
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
                 aiConversationId = p[Keys.aiConversationId]?.takeIf(String::isNotBlank) ?: "default",
                 diagnosticLogRetentionDays = DiagnosticLogPolicy.sanitizeRetentionDays(p[Keys.diagnosticLogRetentionDays]),
@@ -251,6 +261,14 @@ class SettingsStore(private val context: Context) {
     suspend fun saveAiFoodCandidatesEnabled(enabled: Boolean) = edit {
         it[Keys.aiFoodCandidatesEnabled] = enabled
     }
+    suspend fun saveAiContextScope(value: String) = edit {
+        it[Keys.aiContextScope] = sanitizeAiContextScope(value)
+        it[Keys.aiContextScopePreferenceVersion] = AI_CONTEXT_SCOPE_PREFERENCE_VERSION
+    }
+    suspend fun saveAiPreferences(value: AiUserPreferences, enabled: Boolean) = edit {
+        it[Keys.aiPreferencesEnabled] = enabled
+        it[Keys.aiPreferencesJson] = AiUserPreferences.encode(value)
+    }
     suspend fun saveDiagnosticLogRetentionDays(days: Int) = edit {
         it[Keys.diagnosticLogRetentionDays] = DiagnosticLogPolicy.sanitizeRetentionDays(days)
     }
@@ -262,6 +280,8 @@ class SettingsStore(private val context: Context) {
         val keptScope = it[Keys.aiContextScope]
         val keptScopeVersion = it[Keys.aiContextScopePreferenceVersion]
         val keptFoodCandidates = it[Keys.aiFoodCandidatesEnabled]
+        val keptPreferencesEnabled = it[Keys.aiPreferencesEnabled]
+        val keptPreferencesJson = it[Keys.aiPreferencesJson]
         val keptConsent = it[Keys.aiConsentFingerprint]
         val keptConversationId = it[Keys.aiConversationId]
         val keptSession = it[Keys.aiSessionId]
@@ -285,6 +305,8 @@ class SettingsStore(private val context: Context) {
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
+        it[Keys.aiPreferencesEnabled] = value.aiPreferencesEnabled
+        it[Keys.aiPreferencesJson] = AiUserPreferences.encode(AiUserPreferences.decode(value.aiPreferencesJson))
         it[Keys.diagnosticLogRetentionDays] = DiagnosticLogPolicy.sanitizeRetentionDays(value.diagnosticLogRetentionDays)
         if (preserveAiConfiguration) {
             keptProvider?.let { saved -> it[Keys.aiProvider] = saved }
@@ -294,6 +316,8 @@ class SettingsStore(private val context: Context) {
             keptScope?.let { saved -> it[Keys.aiContextScope] = saved }
             keptScopeVersion?.let { saved -> it[Keys.aiContextScopePreferenceVersion] = saved }
             keptFoodCandidates?.let { saved -> it[Keys.aiFoodCandidatesEnabled] = saved }
+            it[Keys.aiPreferencesEnabled] = keptPreferencesEnabled ?: true
+            it[Keys.aiPreferencesJson] = keptPreferencesJson.orEmpty()
             keptConsent?.let { saved -> it[Keys.aiConsentFingerprint] = saved }
             keptConversationId?.let { saved -> it[Keys.aiConversationId] = saved }
             keptSession?.let { saved -> it[Keys.aiSessionId] = saved }

@@ -1,6 +1,7 @@
 package com.joont.loseweight.data.backup
 
 import com.joont.loseweight.domain.model.ActivityLevel
+import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
@@ -23,6 +24,7 @@ object BackupValidator {
     fun validate(p: BackupPayload): String? {
         val settings = p.settings
         if (settings.displayName.length > 20 || settings.waterGoalMl !in 500..5000 || settings.waterServingMl !in 50..1000 || settings.stepGoal !in 1000..50000 || settings.exerciseGoalMinutes !in 5..300) return RECORD_INVALID
+        if (settings.aiPreferencesJson.length > AiUserPreferences.MAX_STORED_JSON_LENGTH) return RECORD_INVALID
         if (settings.diagnosticLogRetentionDays !in DiagnosticLogPolicy.retentionDayOptions) return RECORD_INVALID
         for (kind in reminderKinds) {
             val minutes = settings.reminderMinutes(kind)

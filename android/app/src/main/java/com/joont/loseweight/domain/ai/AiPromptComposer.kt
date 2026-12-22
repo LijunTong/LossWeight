@@ -8,6 +8,7 @@ data class AiRequestContext(
     val requestedTask: AiInsightTask?,
     val foodCandidates: AiFoodCandidateBundle? = null,
     val meal: MealType? = null,
+    val preferences: AiUserPreferences? = null,
 )
 
 object AiPromptComposer {
@@ -104,6 +105,9 @@ object AiPromptComposer {
                     append("\n").append(FOOD_CANDIDATE_RULES)
                     append("\n本机食物候选：\n").append(candidates.toPromptJson())
                 }
+            }
+            requestContext.preferences?.let { preferences ->
+                AiPreferencePromptFormatter.format(preferences)?.let { append(it) }
             }
         }
         return listOf(AiChatMessage("system", system)) + history + AiChatMessage("user", userText)

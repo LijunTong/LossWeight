@@ -36,6 +36,7 @@ import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiPromptComposer
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.ai.AiStreamEvent
+import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.ExerciseDraft
@@ -81,6 +82,8 @@ data class AiConfigSnapshot(
     val modelCatalog: AiModelCatalog,
     val contextScope: String,
     val foodCandidatesEnabled: Boolean,
+    val preferencesEnabled: Boolean,
+    val preferences: AiUserPreferences,
     val hasKey: Boolean,
     val consentFingerprint: String,
 )
@@ -152,6 +155,8 @@ class AiRepository(
             modelCatalog = AiModelCatalogStore.decode(prefs.aiModelCatalogJson),
             contextScope = prefs.aiContextScope,
             foodCandidatesEnabled = prefs.aiFoodCandidatesEnabled,
+            preferencesEnabled = prefs.aiPreferencesEnabled,
+            preferences = AiUserPreferences.decode(prefs.aiPreferencesJson),
             hasKey = keyVault.hasKey(),
             consentFingerprint = prefs.aiConsentFingerprint,
         )
@@ -180,6 +185,12 @@ class AiRepository(
 
     suspend fun saveFoodCandidatesEnabled(enabled: Boolean) =
         settings.saveAiFoodCandidatesEnabled(enabled)
+
+    suspend fun saveContextScope(value: String) =
+        withContext(Dispatchers.IO) { settings.saveAiContextScope(value) }
+
+    suspend fun savePreferences(preferences: AiUserPreferences, enabled: Boolean) =
+        withContext(Dispatchers.IO) { settings.saveAiPreferences(preferences, enabled) }
 
     suspend fun appendMessage(
         conversationId: String,
