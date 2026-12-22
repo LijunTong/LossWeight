@@ -168,8 +168,6 @@ class AiRepository(
 
     suspend fun saveKey(value: String) = withContext(Dispatchers.IO) { keyVault.saveKey(value) }
 
-    suspend fun clearKey() = withContext(Dispatchers.IO) { keyVault.clear() }
-
     private suspend fun readKey(): String? = withContext(Dispatchers.IO) { keyVault.readKey() }
 
     suspend fun saveConfiguration(

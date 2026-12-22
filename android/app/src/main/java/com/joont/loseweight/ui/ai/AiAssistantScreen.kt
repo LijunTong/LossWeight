@@ -368,8 +368,8 @@ private fun AiSetupContent(
                 { key = it },
                 Modifier.fillMaxWidth(),
                 placeholder = when {
-                    receiverChanged && state.hasKey -> "更换服务商或地址后，请重新输入 Key"
-                    state.hasKey -> "已保存；留空则保持不变"
+                    receiverChanged && state.hasKey -> "请为新服务地址输入 Key"
+                    state.hasKey -> "已保存；留空保持不变"
                     else -> "粘贴 API Key"
                 },
                 keyboardType = KeyboardType.Password,
@@ -398,7 +398,7 @@ private fun AiSetupContent(
             if (receiverChanged && state.hasKey) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "旧 Key 不会发送到新的服务地址，请为新接收方重新输入。",
+                    "旧 Key 不会发送到新地址。",
                     color = Amber,
                     style = AppText.Caption,
                 )
@@ -486,7 +486,7 @@ private fun AiSetupContent(
                 }
                 if (modelCatalogExpanded) {
                     Spacer(Modifier.height(4.dp))
-                    Text("勾选的模型会出现在聊天输入框的切换列表里，至少保留一个。", color = Muted, style = AppText.Caption)
+                    Text("勾选的模型会显示在聊天切换列表，至少保留一个。", color = Muted, style = AppText.Caption)
                     Spacer(Modifier.height(6.dp))
                     SoftCard(
                         Modifier.fillMaxWidth(),
@@ -513,7 +513,7 @@ private fun AiSetupContent(
             }
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                if (state.hasKey) "保存服务配置" else "保存并开始使用",
+                if (state.hasKey) "保存配置" else "保存并开始使用",
                 {
                     vm.saveConfiguration(
                         providerId,
@@ -556,7 +556,6 @@ private fun AiSettingsContent(
 ) {
     var confirmFoodCandidates by remember { mutableStateOf(false) }
     var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
-    var confirmClearKey by remember { mutableStateOf(false) }
     val provider = AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
     val configured = state.baseUrl.isNotBlank() && state.model.isNotBlank()
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
@@ -699,38 +698,18 @@ private fun AiSettingsContent(
                 style = AppText.Body,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.ai_settings_preferences_hint),
-                color = Muted,
-                style = AppText.Caption,
-            )
             Spacer(Modifier.height(6.dp))
             CompactButton(
                 stringResource(R.string.ai_settings_edit_preferences),
                 onEditPreferences,
                 fillWidth = true,
             )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                stringResource(R.string.ai_settings_privacy_section),
-                color = InkSoft,
-                style = AppText.Label,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 stringResource(R.string.ai_settings_privacy_hint),
                 color = Muted,
                 style = AppText.Caption,
             )
-            if (state.hasKey) {
-                Spacer(Modifier.height(10.dp))
-                DangerCompactButton(
-                    stringResource(R.string.ai_settings_clear_key),
-                    { confirmClearKey = true },
-                )
-            }
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -802,40 +781,6 @@ private fun AiSettingsContent(
                     stringResource(R.string.ai_settings_cancel),
                     { confirmResetAdvicePreferences = false },
                 )
-            },
-        )
-    }
-    if (confirmClearKey) {
-        AlertDialog(
-            onDismissRequest = { confirmClearKey = false },
-            containerColor = Paper,
-            title = {
-                Text(
-                    stringResource(R.string.ai_settings_clear_key_title),
-                    color = Ink,
-                    style = AppText.Emphasis,
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Text(
-                    stringResource(R.string.ai_settings_clear_key_body),
-                    color = InkSoft,
-                    style = AppText.Body,
-                )
-            },
-            confirmButton = {
-                CompactButton(
-                    stringResource(R.string.ai_settings_clear_key_confirm),
-                    {
-                        confirmClearKey = false
-                        vm.clearKey()
-                    },
-                    filled = true,
-                )
-            },
-            dismissButton = {
-                CompactButton(stringResource(R.string.ai_settings_cancel), { confirmClearKey = false })
             },
         )
     }

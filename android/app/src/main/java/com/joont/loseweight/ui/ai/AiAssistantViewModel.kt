@@ -525,22 +525,6 @@ class AiAssistantViewModel(
         return true
     }
 
-    fun clearKey() {
-        viewModelScope.launch {
-            repository.clearKey()
-            retryRequest = null
-            _state.update {
-                it.copy(
-                    hasKey = false,
-                    modelCatalog = AiModelCatalog(),
-                    modelTestMessage = null,
-                    error = null,
-                    canRetry = false,
-                )
-            }
-        }
-    }
-
     fun saveFoodCandidatesEnabled(enabled: Boolean) {
         val previous = _state.value.foodCandidatesEnabled
         viewModelScope.launch {

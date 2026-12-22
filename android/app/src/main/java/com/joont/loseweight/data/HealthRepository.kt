@@ -53,9 +53,9 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.UUID
 
-const val PRIVACY_VERSION = "privacy-2026.12-ai-5"
+const val PRIVACY_VERSION = "privacy-2026.12-ai-6"
 const val USER_NOTICE_VERSION = "notice-2026.12-ai-5"
-const val POLICY_EFFECTIVE_DATE = "2026-12-21"
+const val POLICY_EFFECTIVE_DATE = "2026-12-22"
 data class ReviewSaveResult(val id: String, val status: String)
 data class FoodBatchItem(val foodId: String, val grams: Double, val portionLabel: String? = null)
 private class AdjustmentStateConflictException : Exception()
