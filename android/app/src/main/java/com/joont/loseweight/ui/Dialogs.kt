@@ -686,7 +686,13 @@ private fun BudgetPreview(kcal: Int, protein: Int) {
 }
 
 @Composable
-internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWeightViewModel, onDismiss: () -> Unit) {
+internal fun EditFoodLogDialog(
+    s: AppUiState,
+    entry: FoodEntryEntity,
+    vm: LoseWeightViewModel,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
     val source = s.foods.firstOrNull { it.food.id == entry.foodId }?.food
     val initialMeal = remember(entry.id) { MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK }
     var meal by remember(entry.id) { mutableStateOf(initialMeal) }
@@ -726,6 +732,10 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWe
                         }
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton("关闭", onDismiss, trailingArrow = false)
+                        if (onDelete != null) {
+                            Spacer(Modifier.height(4.dp))
+                            DeleteLogButton("删除这条饮食记录", onDelete)
+                        }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                             SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
@@ -783,10 +793,26 @@ internal fun EditFoodLogDialog(s: AppUiState, entry: FoodEntryEntity, vm: LoseWe
                             },
                             enabled = valid && changed, trailingArrow = false,
                         )
+                        if (onDelete != null) {
+                            Spacer(Modifier.height(4.dp))
+                            DeleteLogButton("删除这条饮食记录", onDelete)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** 编辑弹层里的低强调删除入口；真正的删除仍由外层确认框执行。 */
+@Composable
+private fun DeleteLogButton(text: String, onDelete: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin).clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onDelete),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Danger, style = AppText.Label, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -949,7 +975,14 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
 }
 
 @Composable
-internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate, existing: ExerciseEntryEntity? = null, onDismiss: () -> Unit) {
+internal fun ExerciseDialog(
+    s: AppUiState,
+    vm: LoseWeightViewModel,
+    day: LocalDate,
+    existing: ExerciseEntryEntity? = null,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
     var selected by remember(existing?.id) { mutableStateOf(s.catalog.firstOrNull { it.id == existing?.exerciseTypeId }) }
     var minutes by remember(existing?.id) { mutableStateOf(existing?.durationMin?.toString() ?: "30") }
     var intensity by remember(existing?.id) { mutableStateOf(runCatching { ExerciseIntensity.valueOf(existing?.intensity ?: "") }.getOrDefault(ExerciseIntensity.MODERATE)) }
@@ -1056,6 +1089,10 @@ internal fun ExerciseDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDa
                 Spacer(Modifier.height(12.dp))
                 Text("如有不适请停止运动，并咨询专业人士。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(6.dp))
+                if (existing != null && onDelete != null) {
+                    Spacer(Modifier.height(4.dp))
+                    DeleteLogButton("删除这条运动记录", onDelete)
+                }
             }
         },
         confirmButton = {

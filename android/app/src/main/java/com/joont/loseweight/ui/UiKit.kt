@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -535,6 +536,56 @@ fun RootPageHeader(
                 }
             }
             action?.invoke()
+        }
+    }
+}
+
+/** 一级页面内统一的区块标题：标题在卡片外，操作与次要信息放在右侧。 */
+@Composable
+fun PageSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    meta: String? = null,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val hasAction = action != null && onAction != null
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (hasAction || trailing != null) Dimens.TouchMin else 36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            color = Ink,
+            fontFamily = DisplayFont,
+            fontSize = 19.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        if (meta != null) {
+            Text(meta, color = Muted, style = AppText.Label, maxLines = 1)
+        }
+        when {
+            trailing != null -> {
+                if (meta != null) Spacer(Modifier.width(6.dp))
+                trailing()
+            }
+            hasAction -> {
+                if (meta != null) Spacer(Modifier.width(6.dp))
+                Row(
+                    Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button, onClick = onAction!!)
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(action, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(Modifier.width(4.dp))
+                    AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(13.dp), 1.9.dp)
+                }
+            }
         }
     }
 }

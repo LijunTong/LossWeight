@@ -32,12 +32,13 @@ import com.joont.loseweight.ui.theme.Line
 import com.joont.loseweight.ui.theme.Muted
 
 /**
- * 分段圆环：每段按比例占 360°，段间留缝。用于「预算 / 目标」这类
- * 由几部分构成的整体，比单一进度环多一层信息。
+ * 分段圆环：每个槽位有独立的底轨，槽内按完成比例填充，槽间留缝。
+ * 用于「三等分预算环」这类需要同时表达分项目标与完成度的整体。
  */
 @Composable
 fun SegmentedRing(
-    fractions: List<Float>,
+    slotFractions: List<Float>,
+    fillFractions: List<Float>,
     colors: List<Color>,
     modifier: Modifier = Modifier,
     trackColor: Color = Line,
@@ -49,21 +50,26 @@ fun SegmentedRing(
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Butt)
-            drawArc(trackColor, -90f, 360f, false, style = stroke)
             var start = -90f
-            fractions.forEachIndexed { index, raw ->
-                val value = raw.coerceIn(0f, 1f)
-                if (value > 0f) {
-                    val sweep = (360f * value - gapDegrees).coerceAtLeast(1f)
-                    drawArc(
-                        color = colors.getOrElse(index) { colors.lastOrNull() ?: fallbackColor },
-                        startAngle = start,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = stroke,
-                    )
+            slotFractions.forEachIndexed { index, rawSlot ->
+                val slot = rawSlot.coerceIn(0f, 1f)
+                if (slot > 0f) {
+                    val slotSweep = 360f * slot
+                    val trackSweep = (slotSweep - gapDegrees).coerceAtLeast(1f)
+                    val arcStart = start + (slotSweep - trackSweep) / 2f
+                    drawArc(trackColor, arcStart, trackSweep, false, style = stroke)
+                    val fill = (fillFractions.getOrElse(index) { 0f }).coerceIn(0f, 1f)
+                    if (fill > 0f) {
+                        drawArc(
+                            color = colors.getOrElse(index) { colors.lastOrNull() ?: fallbackColor },
+                            startAngle = arcStart,
+                            sweepAngle = (trackSweep * fill).coerceAtLeast(1f),
+                            useCenter = false,
+                            style = stroke,
+                        )
+                    }
                 }
-                start += 360f * value
+                start += 360f * slot
             }
         }
         content()

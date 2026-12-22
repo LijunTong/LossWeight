@@ -38,4 +38,14 @@ class ExitBackGuardTest {
         assertFalse(guard.onBack(2_100))
         assertTrue(guard.onBack(2_900))
     }
+
+    @Test
+    fun `离开主页面后重新计数`() {
+        val guard = ExitBackGuard()
+
+        assertFalse(guard.onBack(1_000))
+        guard.reset()
+        assertFalse(guard.onBack(1_200))
+        assertTrue(guard.onBack(1_800))
+    }
 }

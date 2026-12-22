@@ -49,9 +49,9 @@ internal fun DiagnosticLogSettingsContent(
     onRetentionChange: (Int) -> Unit,
     onExportClick: () -> Unit,
 ) {
+    PageSectionHeader(stringResource(R.string.diagnostic_log_private_title))
+    Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.diagnostic_log_private_title), color = Ink, fontWeight = FontWeight.Bold, style = AppText.Subtitle)
-        Spacer(Modifier.height(5.dp))
         Text(
             stringResource(R.string.diagnostic_log_private_body),
             color = InkSoft,
@@ -59,9 +59,9 @@ internal fun DiagnosticLogSettingsContent(
         )
     }
     Spacer(Modifier.height(12.dp))
+    PageSectionHeader(stringResource(R.string.diagnostic_log_retention_title))
+    Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.diagnostic_log_retention_title), color = Ink, fontWeight = FontWeight.Bold, style = AppText.Subtitle)
-        Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -84,9 +84,9 @@ internal fun DiagnosticLogSettingsContent(
         )
     }
     Spacer(Modifier.height(12.dp))
+    PageSectionHeader(stringResource(R.string.diagnostic_log_export_title))
+    Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.diagnostic_log_export_title), color = Ink, fontWeight = FontWeight.Bold, style = AppText.Subtitle)
-        Spacer(Modifier.height(5.dp))
         Text(
             stringResource(R.string.diagnostic_log_export_body),
             color = InkSoft,

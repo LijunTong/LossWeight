@@ -15,6 +15,11 @@ internal class ExitBackGuard(private val windowMillis: Long = WindowMillis) {
         return false
     }
 
+    /** 离开主 tab 或打开弹层时清除半程返回，避免把不同页面的返回拼成退出。 */
+    fun reset() {
+        firstBackAtMillis = null
+    }
+
     companion object {
         const val WindowMillis = 2_000L
     }
