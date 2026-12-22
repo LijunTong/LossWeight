@@ -2058,19 +2058,20 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         )
         Spacer(Modifier.height(14.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            MeCardHeader(stringResource(R.string.ai_my_header))
-            InfoLinkRow(
-                stringResource(R.string.ai_my_chat_title),
-                AppGlyph.AI,
-                stringResource(R.string.ai_my_chat_summary),
-            ) { onOpenAi(AiEntryPage.CHAT) }
-            HairlineDivider()
             InfoLinkRow(
                 stringResource(R.string.ai_my_settings_title),
                 AppGlyph.EDIT,
                 stringResource(R.string.ai_my_settings_summary),
             ) {
                 onOpenAi(AiEntryPage.SETTINGS)
+            }
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_preferences_title),
+                AppGlyph.APPLE,
+                stringResource(R.string.ai_my_preferences_summary),
+            ) {
+                onOpenAi(AiEntryPage.PREFERENCES)
             }
         }
         Spacer(Modifier.height(14.dp))

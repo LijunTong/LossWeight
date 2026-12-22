@@ -180,9 +180,8 @@
     <string name="ai_preferences_exercise_note">运动备注</string>
     <string name="ai_preferences_exercise_note_placeholder">比如：膝盖不太舒服，晚上九点后不方便出去。</string>
     <string name="ai_preferences_save">保存偏好</string>
-    <string name="ai_my_header">AI 助手</string>
-    <string name="ai_my_chat_title">AI 助手</string>
-    <string name="ai_my_chat_summary">聊天、分析趋势与准备记录草稿</string>
     <string name="ai_my_settings_title">AI 设置</string>
-    <string name="ai_my_settings_summary">服务商、模型、健康摘要与饮食运动偏好</string>
+    <string name="ai_my_settings_summary">服务商、模型与健康摘要</string>
+    <string name="ai_my_preferences_title">运动饮食偏好</string>
+    <string name="ai_my_preferences_summary">忌口、口味与运动偏好，只保存在本机</string>
 </resources>
