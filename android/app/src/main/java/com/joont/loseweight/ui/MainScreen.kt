@@ -1,11 +1,13 @@
 package com.joont.loseweight.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,7 +96,6 @@ import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
-import com.joont.loseweight.domain.review.WeeklyFocus
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
@@ -187,6 +188,10 @@ fun MainScreen(
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val activity = context as? Activity
+    val exitBackGuard = remember { ExitBackGuard() }
+    var exitReminderVisible by remember { mutableStateOf(false) }
+    var exitReminderSequence by remember { mutableIntStateOf(0) }
     val mainPageActive = !showAi && !showPlanSetup && !redoScreening && infoDoc == null && meSub == null && !showReview
     if (mainPageActive) {
         key(tab) {
@@ -365,6 +370,25 @@ fun MainScreen(
             isRefreshing = false
         }
     }
+    val availableUpdate = s.updateCheck.release
+    val hasOpenOverlay = showRecordMenu || showFood || editingFood != null || weightDialogDay != null ||
+        showExercise || showSteps || editingExercise != null || pendingDelete != null ||
+        (availableUpdate != null && availableUpdate.version != promptedUpdateVersion)
+    BackHandler(enabled = mainPageActive && !hasOpenOverlay) {
+        if (exitBackGuard.onBack(SystemClock.elapsedRealtime())) {
+            exitReminderVisible = false
+            activity?.finish()
+        } else {
+            exitReminderSequence += 1
+        }
+    }
+    LaunchedEffect(exitReminderSequence) {
+        if (exitReminderSequence > 0) {
+            exitReminderVisible = true
+            delay(ExitBackGuard.WindowMillis)
+            exitReminderVisible = false
+        }
+    }
     Scaffold(
         containerColor = Bg,
         contentWindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
@@ -375,6 +399,16 @@ fun MainScreen(
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp),
                 ) { data ->
                     Snackbar(data, containerColor = BrandSurface, contentColor = OnBrand, shape = RoundedCornerShape(16.dp))
+                }
+                if (exitReminderVisible) {
+                    Snackbar(
+                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).padding(horizontal = 20.dp),
+                        containerColor = BrandSurface,
+                        contentColor = OnBrand,
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Text(stringResource(R.string.exit_back_hint))
+                    }
                 }
             }
         },
@@ -410,11 +444,6 @@ fun MainScreen(
                                 entriesToday,
                                 waterToday,
                                 exercisesToday,
-                                weeklyFocus = remember(s) { vm.weeklyFocus() },
-                                onOpenPlanDetail = {
-                                    reviewFromTab = tab
-                                    meSub = MeSub.PLAN
-                                },
                                 onRecord = { tab = MainTab.RECORD },
                                 onCreatePlan = { showPlanSetup = true },
                                 onSteps = { showSteps = true },
@@ -474,7 +503,6 @@ fun MainScreen(
             )
         }
     }
-    val availableUpdate = s.updateCheck.release
     if (availableUpdate != null && availableUpdate.version != promptedUpdateVersion) {
         AlertDialog(
             onDismissRequest = { promptedUpdateVersion = availableUpdate.version },
@@ -744,8 +772,6 @@ private fun TodayScreen(
     entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
-    weeklyFocus: WeeklyFocus?,
-    onOpenPlanDetail: () -> Unit,
     onRecord: () -> Unit,
     onCreatePlan: () -> Unit,
     onSteps: () -> Unit,
@@ -777,7 +803,7 @@ private fun TodayScreen(
                 Text("今天已记录 $consumed kcal · ${entries.size} 条", color = Muted, style = AppText.Body)
             }
         } else {
-            BudgetCard(s, plan, entries, consumed, weeklyFocus, onOpenPlanDetail)
+            BudgetCard(s, plan, entries, consumed)
         }
         Spacer(Modifier.height(12.dp))
         TodaySectionHeading("今日记录", action = "全部记录", onAction = onRecord)
@@ -881,7 +907,7 @@ private fun TodayMealStrip(entries: List<FoodEntryEntity>, onMeal: (MealType) ->
     }
 }
 
-internal val TodayMealDisplayOrder = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER)
+internal val TodayMealDisplayOrder = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK)
 
 @Composable
 private fun TodayRhythm(
@@ -1058,8 +1084,6 @@ private fun BudgetCard(
     plan: PlanEntity,
     entries: List<FoodEntryEntity>,
     consumed: Int,
-    weeklyFocus: WeeklyFocus?,
-    onOpenPlanDetail: () -> Unit,
 ) {
     val week = PlanPhaseCalculator.weekFor(plan.startEpochDay, s.today.toEpochDay())
     val phaseLabel = PlanPhaseCalculator.phaseForWeek(week)?.label
@@ -1073,13 +1097,13 @@ private fun BudgetCard(
     SoftCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = Paper,
+        color = AccentSoft,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("今日预算", color = Muted, style = AppText.Label, fontWeight = FontWeight.SemiBold, letterSpacing = .5.sp)
             Spacer(Modifier.weight(1f))
-            TinyTag(stageLabel, Amber.copy(alpha = .14f), Amber)
+            TinyTag(stageLabel, Paper, Amber)
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1121,25 +1145,6 @@ private fun BudgetCard(
             MacroMeter("蛋白质", entries.sumOf { it.proteinG }, plan.proteinG.toDouble(), Protein, Modifier.weight(1f))
             MacroMeter("碳水", entries.sumOf { it.carbsG }, plan.carbsG.toDouble(), LimeStrong, Modifier.weight(1f))
             MacroMeter("脂肪", entries.sumOf { it.fatG }, plan.fatG.toDouble(), Fat, Modifier.weight(1f))
-        }
-        if (weeklyFocus != null) {
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin)
-                    .clickable(role = Role.Button, onClick = onOpenPlanDetail),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("本周重点", color = Muted, style = AppText.Micro, fontWeight = FontWeight.SemiBold, letterSpacing = .6.sp)
-                    Spacer(Modifier.height(2.dp))
-                    Text(weeklyFocus.title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-                }
-                Spacer(Modifier.width(8.dp))
-                Text("看看为什么", color = Amber, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(2.dp))
-                AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
-            }
         }
     }
 }

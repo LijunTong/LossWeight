@@ -21,9 +21,9 @@ class TodayRhythmPercentTest {
     }
 
     @Test
-    fun `四餐列按早餐午餐加餐晚餐排列`() {
+    fun `四餐列按早餐午餐晚餐加餐排列`() {
         assertEquals(
-            listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER),
+            listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK),
             TodayMealDisplayOrder,
         )
     }

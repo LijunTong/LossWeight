@@ -177,4 +177,5 @@
     <string name="ai_my_settings_summary">服务商、模型与健康摘要</string>
     <string name="ai_my_preferences_title">运动饮食偏好</string>
     <string name="ai_my_preferences_summary">忌口、口味与运动偏好，只保存在本机</string>
+    <string name="exit_back_hint">再滑一下即可退出应用</string>
 </resources>
