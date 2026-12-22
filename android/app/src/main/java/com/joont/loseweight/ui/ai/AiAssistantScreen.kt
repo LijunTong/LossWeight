@@ -127,6 +127,7 @@ import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.QingheField
 import com.joont.loseweight.ui.SoftCard
+import com.joont.loseweight.ui.SnackbarMessageEffect
 import com.joont.loseweight.ui.UserAvatar
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
@@ -1232,10 +1233,8 @@ private fun AiChatContent(
             draftEditorFocused = false
         }
     }
-    LaunchedEffect(state.lastActionMessage) {
-        val message = state.lastActionMessage ?: return@LaunchedEffect
+    SnackbarMessageEffect(actionSnackbar, state.lastActionMessage, vm::consumeLastActionMessage) { message ->
         actionSnackbar.showSnackbar(message)
-        vm.consumeLastActionMessage()
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {

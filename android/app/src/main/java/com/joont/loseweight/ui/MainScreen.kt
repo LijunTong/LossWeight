@@ -132,6 +132,8 @@ enum class MainTab(val label: String) {
 
 private data class DeleteRequest(val title: String, val message: String, val onConfirm: () -> Unit)
 
+private data class MainSnackbarMessage(val text: String, val canUndo: Boolean, val today: LocalDate)
+
 private enum class MeSub(val title: String) {
     DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"), DIAGNOSTICS("系统日志"),
 }
@@ -188,17 +190,22 @@ fun MainScreen(
     val pullState = rememberPullToRefreshState()
     val refreshScope = rememberCoroutineScope()
     val context = LocalContext.current
-    LaunchedEffect(s.message, s.canUndoWater, meSub) {
-        if (meSub != null) return@LaunchedEffect
-        val message = s.message ?: return@LaunchedEffect
-        val canUndo = s.canUndoWater
-        val result = infoSnackbar.showSnackbar(
-            message = message,
-            actionLabel = if (canUndo) "撤回" else null,
-            duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-        vm.clearMessage()
-        if (result == SnackbarResult.ActionPerformed && canUndo) vm.undoWater(s.today)
+    val mainPageActive = !showAi && !showPlanSetup && !redoScreening && infoDoc == null && meSub == null && !showReview
+    if (mainPageActive) {
+        key(tab) {
+            SnackbarMessageEffect(
+                snackbarHostState = infoSnackbar,
+                message = s.message?.let { MainSnackbarMessage(it, s.canUndoWater, s.today) },
+                onConsume = vm::clearMessage,
+            ) { notice ->
+                val result = infoSnackbar.showSnackbar(
+                    message = notice.text,
+                    actionLabel = if (notice.canUndo) "撤回" else null,
+                    duration = if (notice.canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed && notice.canUndo) vm.undoWater(notice.today)
+            }
+        }
     }
     // 首次进入主界面检查一次；之后每次回到前台按节流规则刷新。
     LaunchedEffect(Unit) { vm.checkForUpdate() }
@@ -2211,10 +2218,8 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
 private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBack: () -> Unit, onReview: () -> Unit) {
     BackHandler(onBack = onBack)
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(s.message) {
-        val message = s.message ?: return@LaunchedEffect
+    SnackbarMessageEffect(snackbar, s.message, vm::clearMessage) { message ->
         snackbar.showSnackbar(message)
-        vm.clearMessage()
     }
     Box(Modifier.fillMaxSize()) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
