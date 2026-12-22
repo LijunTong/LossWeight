@@ -99,6 +99,7 @@ import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
+import com.joont.loseweight.domain.suggestion.DailySuggestion
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.DailyBudgetRules
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
@@ -164,6 +165,8 @@ fun MainScreen(
     var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
     var refreshUpdateOnOpen by remember { mutableStateOf(false) }
     var meSub by remember { mutableStateOf<MeSub?>(null) }
+    var showSuggestions by rememberSaveable { mutableStateOf(false) }
+    var returnToSuggestionsAfterAi by remember { mutableStateOf(false) }
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
     val pagerState = rememberPagerState(initialPage = tab.ordinal, pageCount = { MainTab.entries.size })
@@ -196,7 +199,7 @@ fun MainScreen(
     val exitBackGuard = remember { ExitBackGuard() }
     var exitReminderVisible by remember { mutableStateOf(false) }
     var exitReminderSequence by remember { mutableIntStateOf(0) }
-    val mainPageActive = !showAi && !showPlanSetup && !redoScreening && infoDoc == null && meSub == null && !showReview
+    val mainPageActive = !showAi && !showPlanSetup && !redoScreening && infoDoc == null && meSub == null && !showReview && !showSuggestions
     LaunchedEffect(mainPageActive) {
         if (!mainPageActive) {
             exitBackGuard.reset()
@@ -256,6 +259,10 @@ fun MainScreen(
             showAi = false
             focusAiComposer = false
             aiEntryPage = AiEntryPage.CHAT
+            if (returnToSuggestionsAfterAi) {
+                returnToSuggestionsAfterAi = false
+                showSuggestions = true
+            }
         }
         return
     }
@@ -309,6 +316,22 @@ fun MainScreen(
                 reviewFromSub = sub
                 meSub = null
                 showReview = true
+            },
+        )
+        return
+    }
+    if (showSuggestions) {
+        SuggestionScreen(
+            s,
+            plan = s.planFor(),
+            onBack = { showSuggestions = false },
+            onAskAi = { prompt ->
+                aiVm.updateInput(prompt)
+                aiEntryPage = AiEntryPage.CHAT
+                focusAiComposer = true
+                returnToSuggestionsAfterAi = true
+                showSuggestions = false
+                showAi = true
             },
         )
         return
@@ -453,6 +476,7 @@ fun MainScreen(
                                     foodMeal = meal
                                     showFood = true
                                 },
+                                onSuggestion = { showSuggestions = true },
                             )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
         MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it })
@@ -467,6 +491,11 @@ fun MainScreen(
                                     infoDoc = doc
                                 },
                                 onSub = { reviewFromTab = tab; meSub = it },
+                                onOpenAi = { entry ->
+                                    aiEntryPage = entry
+                                    focusAiComposer = false
+                                    showAi = true
+                                },
                             )
                         }
                     }
@@ -803,6 +832,7 @@ private fun TodayScreen(
     onSteps: () -> Unit,
     onAi: () -> Unit,
     onMeal: (MealType) -> Unit,
+    onSuggestion: () -> Unit,
 ) {
     val consumed = entries.sumOf { it.kcal }
     val name = s.prefs.displayName
@@ -837,6 +867,12 @@ private fun TodayScreen(
         PageSectionHeader("今日记录", action = "全部记录", onAction = onRecord)
         Spacer(Modifier.height(4.dp))
         TodayMealStrip(entries, onMeal)
+        todaySuggestions(s, plan).firstOrNull()?.let { suggestion ->
+            Spacer(Modifier.height(14.dp))
+            PageSectionHeader(stringResource(R.string.suggestion_section_title))
+            Spacer(Modifier.height(4.dp))
+            TodaySuggestionCard(suggestion, onSuggestion)
+        }
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("今天的节奏", meta = "记一点，就很好")
         Spacer(Modifier.height(6.dp))
@@ -2123,7 +2159,7 @@ private fun smoothPath(pts: List<Offset>): Path {
 }
 
 @Composable
-private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit) {
+private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit, onOpenAi: (AiEntryPage) -> Unit) {
     val profile = s.profile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
         RootPageHeader("我的", subtitle = "计划、目标与设置")
@@ -2157,6 +2193,22 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 AppGlyph.DROP,
                 "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
             ) { onSub(MeSub.GOALS) }
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_preferences_title),
+                AppGlyph.APPLE,
+                stringResource(R.string.ai_my_preferences_summary),
+            ) {
+                onOpenAi(AiEntryPage.PREFERENCES)
+            }
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_settings_title),
+                AppGlyph.EDIT,
+                stringResource(R.string.ai_my_settings_summary),
+            ) {
+                onOpenAi(AiEntryPage.SETTINGS)
+            }
             HairlineDivider()
             InfoLinkRow(
                 "显示与配色",

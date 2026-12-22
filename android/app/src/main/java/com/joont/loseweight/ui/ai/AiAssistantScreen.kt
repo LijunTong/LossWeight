@@ -243,14 +243,6 @@ fun AiAssistantScreen(
             state,
             vm,
             onBack = onBack,
-            onEditServices = {
-                configSession = configSession.onInteraction()
-                page = AiPage.SERVICES
-            },
-            onEditPreferences = {
-                preferencesFromSettings = true
-                page = AiPage.PREFERENCES
-            },
         )
         page == AiPage.PREFERENCES -> AiPreferencesContent(
             state,
@@ -589,24 +581,9 @@ private fun AiSettingsContent(
     state: AiUiState,
     vm: AiAssistantViewModel,
     onBack: () -> Unit,
-    onEditServices: () -> Unit,
-    onEditPreferences: () -> Unit,
 ) {
     var confirmFoodCandidates by remember { mutableStateOf(false) }
     var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
-    val provider = AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
-    val serviceTitle = if (state.baseUrl.isBlank()) {
-        stringResource(R.string.ai_settings_service_not_configured)
-    } else {
-        provider.displayName
-    }
-    val serviceSubtitle = listOfNotNull(
-        state.model.takeIf(String::isNotBlank)?.let { stringResource(R.string.ai_settings_model, it) },
-        state.baseUrl.takeIf(String::isNotBlank)?.removePrefix("https://")?.trimEnd('/'),
-        stringResource(
-            if (state.hasKey) R.string.ai_settings_key_saved else R.string.ai_settings_key_missing,
-        ),
-    ).joinToString("\n")
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         DetailPageHeader(stringResource(R.string.ai_settings_title), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -614,22 +591,6 @@ private fun AiSettingsContent(
                 Text(message, color = Danger, style = AppText.Body)
                 Spacer(Modifier.height(10.dp))
             }
-            PageSectionHeader(stringResource(R.string.ai_settings_service_section))
-            SoftCard(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-            ) {
-                AiSettingsLinkRow(
-                    title = serviceTitle,
-                    subtitle = serviceSubtitle,
-                    trailingText = stringResource(
-                        if (state.hasKey) R.string.ai_settings_edit_service else R.string.ai_settings_configure_service,
-                    ),
-                    onClick = onEditServices,
-                )
-            }
-            Spacer(Modifier.height(18.dp))
             PageSectionHeader(stringResource(R.string.ai_settings_health_section))
             SoftCard(
                 Modifier.fillMaxWidth(),
@@ -692,19 +653,6 @@ private fun AiSettingsContent(
                         )
                     }
                 }
-            }
-            Spacer(Modifier.height(18.dp))
-            PageSectionHeader(stringResource(R.string.ai_settings_preferences_section))
-            SoftCard(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-            ) {
-                AiSettingsLinkRow(
-                    title = stringResource(R.string.ai_settings_preferences_title),
-                    subtitle = stringResource(R.string.ai_service_shortcut_preferences_summary),
-                    onClick = onEditPreferences,
-                )
             }
             Spacer(Modifier.height(14.dp))
             Text(

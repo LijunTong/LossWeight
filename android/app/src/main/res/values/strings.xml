@@ -178,11 +178,20 @@
     <string name="ai_food_candidates_title">本机食物候选</string>
     <string name="ai_food_candidates_hint">想吃哪个就准备哪个，确认后才会写入记录。</string>
     <string name="ai_food_candidates_preparing">正在准备…</string>
-    <string name="ai_service_shortcut_settings_summary">服务、健康摘要与建议</string>
+    <string name="ai_service_shortcut_settings_summary">健康摘要与食物候选</string>
     <string name="ai_service_shortcut_preferences_summary">口味、忌口与运动习惯</string>
     <string name="ai_my_settings_title">AI 设置</string>
     <string name="ai_my_settings_summary">服务商、模型与健康摘要</string>
     <string name="ai_my_preferences_title">运动饮食偏好</string>
     <string name="ai_my_preferences_summary">忌口、口味与运动偏好，只保存在本机</string>
     <string name="exit_back_hint">再滑一下即可退出应用</string>
+    <string name="suggestion_section_title">今日建议</string>
+    <string name="suggestion_page_title">建议</string>
+    <string name="suggestion_page_intro">根据今天的记录，挑几件可以顺手做的小事。不改变你的每日预算。</string>
+    <string name="suggestion_primary_label">先做这一件</string>
+    <string name="suggestion_reason_label">为什么</string>
+    <string name="suggestion_more_heading">也可以顺手做</string>
+    <string name="suggestion_ask_ai">问问 AI</string>
+    <string name="suggestion_ask_ai_hint">把这条建议带进对话，接着聊聊。</string>
+    <string name="suggestion_ask_ai_prompt">我想聊聊今天的建议「%1$s」。%2$s 你觉得我接下来可以怎么做？</string>
 </resources>
