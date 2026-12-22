@@ -73,6 +73,21 @@ class AiConversationWindowTest {
     }
 
     @Test
+    fun `发送历史跳过仅承载动作卡的空正文消息`() {
+        val entries = listOf(
+            entry("u1", 1, "我喝了水"),
+            entry("a2", 2, "好的。"),
+            entry("a3", 3, ""),
+            entry("a4", 4, "   "),
+            entry("u5", 5, "谢谢"),
+        )
+
+        val history = aiRequestHistory(entries, limit = 10)
+
+        assertEquals(listOf("我喝了水", "好的。", "谢谢"), history.map { it.content })
+    }
+
+    @Test
     fun `聊天时间今天只显示时分而更早消息显示昨天或日期`() {
         val zone = ZoneId.of("Asia/Shanghai")
         fun millis(year: Int, month: Int, day: Int, hour: Int, minute: Int) =

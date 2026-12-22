@@ -31,7 +31,7 @@ class AiPromptComposerTest {
     }
 
     @Test
-    fun `普通知识问题提示为 ANSWER 且不携带本机事实包`() {
+    fun `普通知识问题以自然语言回答而不强制固定协议`() {
         val messages = AiPromptComposer.compose(
             AiRequestContext(
                 summary = AiContextSnapshot("", emptyList()),
@@ -43,14 +43,18 @@ class AiPromptComposerTest {
         )
 
         val system = messages.first().content
-        assertTrue(system.contains("普通回答用 ANSWER"))
-        assertTrue(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
-        assertFalse(system.contains("本机摘要："))
-        assertFalse(system.contains("\"schema\":\"ai-facts-v1\""))
+        assertTrue(system.contains("像日常聊天一样"))
+        assertTrue(system.contains("记录草稿是可选的"))
+        assertTrue(system.contains("diet-actions"))
+        assertFalse(system.contains("只返回一个 JSON"))
+        assertFalse(system.contains("普通回答用 ANSWER"))
+        assertFalse(system.contains("必须返回 kind=INSIGHT"))
+        assertFalse(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
+        assertFalse(system.contains("本机摘要（参考）："))
     }
 
     @Test
-    fun `推荐模式只附加当前任务事实和明确输出规则`() {
+    fun `推荐模式附加当前任务事实但不规定回答模板`() {
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(
                 plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, true),
@@ -71,25 +75,23 @@ class AiPromptComposerTest {
             requestedTask = AiInsightTask.NEXT_MEAL,
         )
 
-        val messages = AiPromptComposer.compose(request, emptyList(), "下一餐怎么吃")
-        val system = messages.first().content
+        val system = AiPromptComposer.compose(request, emptyList(), "下一餐怎么吃").first().content
 
         assertTrue(system.contains("\"schema\":\"ai-facts-v1\""))
         assertTrue(system.contains("\"task\":\"NEXT_MEAL\""))
         assertTrue(system.contains("today.remaining.kcal"))
         assertFalse(system.contains("weight.latest.kg"))
-        assertTrue(system.contains("正文不得包含阿拉伯数字"))
-        assertTrue(system.contains("正文只允许"))
-        assertTrue(system.contains("不能输出 action、destination、route 或 url"))
-        assertTrue(system.contains("运动消耗不得加回摄入预算"))
-        assertTrue(system.contains("一般营养、食物作用或减脂知识问题仍返回 ANSWER"))
-        assertTrue(system.contains("没有 RECORD_DRAFTS 和 drafts 时不得声称已记录或已保存"))
-        assertFalse(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
-        assertTrue(system.contains("无论任务事实包是否有本机记录，都不得返回 CLARIFICATION"))
+        assertTrue(system.contains("它是供你参考的数据，不是输出格式要求"))
+        assertTrue(system.contains("不把运动消耗加回摄入预算"))
+        assertFalse(system.contains("正文不得包含阿拉伯数字"))
+        assertFalse(system.contains("正文只允许"))
+        assertFalse(system.contains("不能输出 action"))
+        assertFalse(system.contains("一般营养、食物作用或减脂知识问题仍返回 ANSWER"))
+        assertFalse(system.contains("必须返回 kind=INSIGHT"))
     }
 
     @Test
-    fun `指定餐次时提示词要求只回答该餐`() {
+    fun `指定餐次时提示词围绕该餐回答`() {
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(
                 plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, true),
@@ -107,46 +109,34 @@ class AiPromptComposerTest {
 
         val system = AiPromptComposer.compose(request, emptyList(), "早餐吃什么").first().content
 
-        assertTrue(system.contains("本次用户明确询问早餐"))
-        assertTrue(system.contains("只针对早餐"))
+        assertTrue(system.contains("用户这次明确问的是早餐，请围绕它回答"))
+        assertFalse(system.contains("只针对早餐"))
     }
 
     @Test
-    fun `下一步提示词只能解释既定焦点并禁止改目标`() {
+    fun `下一步提示词解释既定焦点并禁止改目标`() {
+        val assessment = com.joont.loseweight.domain.review.NutritionAssessment(
+            effectiveDietDays = 8,
+            dataSufficient = true,
+            averageKcal = 1450.0,
+            averageProteinG = 68.0,
+            averageFatG = 41.0,
+            averageCarbsG = 190.0,
+            calorieDeltaKcal = -50.0,
+            proteinDeltaG = -15.0,
+            fatDeltaG = -2.0,
+            carbsDeltaG = -15.0,
+            proteinTargetDays = 3,
+            requiredProteinTargetDays = 5,
+        )
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(
                 plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, true),
-                nutritionAssessment = com.joont.loseweight.domain.review.NutritionAssessment(
-                    effectiveDietDays = 8,
-                    dataSufficient = true,
-                    averageKcal = 1450.0,
-                    averageProteinG = 68.0,
-                    averageFatG = 41.0,
-                    averageCarbsG = 190.0,
-                    calorieDeltaKcal = -50.0,
-                    proteinDeltaG = -15.0,
-                    fatDeltaG = -2.0,
-                    carbsDeltaG = -15.0,
-                    proteinTargetDays = 3,
-                    requiredProteinTargetDays = 5,
-                ),
+                nutritionAssessment = assessment,
                 nextStep = NextStepDecision(
                     focus = NextStepFocus.KEEP_RHYTHM,
                     reasonCode = "ON_TRACK",
-                    assessment = com.joont.loseweight.domain.review.NutritionAssessment(
-                        effectiveDietDays = 8,
-                        dataSufficient = true,
-                        averageKcal = 1450.0,
-                        averageProteinG = 68.0,
-                        averageFatG = 41.0,
-                        averageCarbsG = 190.0,
-                        calorieDeltaKcal = -50.0,
-                        proteinDeltaG = -15.0,
-                        fatDeltaG = -2.0,
-                        carbsDeltaG = -15.0,
-                        proteinTargetDays = 3,
-                        requiredProteinTargetDays = 5,
-                    ),
+                    assessment = assessment,
                     reviewRuleCode = com.joont.loseweight.domain.review.RuleCode.ON_TRACK,
                     planProposalExists = false,
                 ),
@@ -164,11 +154,10 @@ class AiPromptComposerTest {
 
         assertTrue(system.contains("next.focus"))
         assertTrue(system.contains("nutrition.avg_kcal_effective"))
-        assertTrue(system.contains("必须原样返回 nextStepFocus"))
-        assertTrue(system.contains("不能重新计算平均值"))
-        assertTrue(system.contains("不能修改热量或营养素目标"))
-        assertTrue(system.contains("脂肪和碳水只作方向信息"))
-        assertFalse(system.contains("c1"))
+        assertTrue(system.contains("不要重新计算平均值"))
+        assertTrue(system.contains("不要替用户接受计划调整"))
+        assertFalse(system.contains("必须原样返回 nextStepFocus"))
+        assertFalse(system.contains("必须返回 kind=INSIGHT"))
     }
 
     @Test
@@ -199,7 +188,7 @@ class AiPromptComposerTest {
     }
 
     @Test
-    fun `建议模式自由输入仍允许记录已经吃过的食物`() {
+    fun `建议模式自由输入允许记录但动作不是必填`() {
         val guidance = AiInsightContextBuilder.build(
             AiInsightContextInput(
                 plan = AiInsightPlanFacts(1500, 83, 43, 205, today.toEpochDay() - 20, false),
@@ -217,31 +206,10 @@ class AiPromptComposerTest {
             "我今天吃了一碗本机没有的面",
         ).first().content
 
-        assertTrue(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))
-        assertFalse(system.contains("本次必须返回 kind=INSIGHT"))
-    }
-
-    @Test
-    fun `没有本机事实时提示模型返回不引用数据的通用建议`() {
-        val guidance = AiInsightContextBuilder.build(
-            AiInsightContextInput(),
-            AiInsightTask.NEXT_STEP,
-            today,
-        )
-        val system = AiPromptComposer.compose(
-            AiRequestContext(
-                summary = AiContextSnapshot("", emptyList()),
-                guidance = guidance,
-                requestedTask = AiInsightTask.NEXT_STEP,
-            ),
-            emptyList(),
-            "接下来怎么调",
-        ).first().content
-
-        assertTrue(system.contains("当前没有可引用的本机记录"))
-        assertTrue(system.contains("必须返回 kind=INSIGHT"))
-        assertFalse(system.contains("\"key\":\"LOCAL_DATA_REQUIRED\""))
-        assertTrue(system.contains("evidenceIds 使用空数组"))
-        assertTrue(system.contains("不能声称用户记录了什么"))
+        assertTrue(system.contains("\"type\":\"FOOD\""))
+        assertTrue(system.contains("如果只是聊天、知识问答、给建议、信息不足，或你没把握，就不要输出动作块"))
+        assertTrue(system.contains("request_local_data"))
+        assertFalse(system.contains("必须返回 kind=INSIGHT"))
+        assertFalse(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))
     }
 }

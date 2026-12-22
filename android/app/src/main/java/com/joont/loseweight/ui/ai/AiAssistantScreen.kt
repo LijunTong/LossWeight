@@ -1616,7 +1616,9 @@ private fun AiAssistantCard(
             PaddingValues(horizontal = 14.dp, vertical = 11.dp)
         }
         SoftCard(Modifier.weight(1f), shape = shape, contentPadding = cardPadding) {
-            AiMarkdownText(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+            if (entry.text.isNotBlank()) {
+                AiMarkdownText(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+            }
             val envelope = entry.envelope ?: return@SoftCard
             when (envelope.kind) {
             AiResponseKind.RECORD_DRAFTS -> {

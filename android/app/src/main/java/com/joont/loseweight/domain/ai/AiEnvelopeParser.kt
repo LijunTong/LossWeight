@@ -150,7 +150,7 @@ object AiEnvelopeParser {
         )
     }
 
-    private fun parseDrafts(array: JsonArray, text: String): AiParseResult {
+    internal fun parseDrafts(array: JsonArray, text: String): AiParseResult {
         if (array.isEmpty()) return AiParseResult.Failure("记录草稿为空")
         val drafts = array.map { element ->
             val item = element as? JsonObject ?: return AiParseResult.Failure("记录草稿格式错误")
@@ -237,7 +237,7 @@ object AiEnvelopeParser {
         return AiParseResult.Success(AiEnvelope(AiResponseKind.RECORD_DRAFTS, text, drafts = drafts))
     }
 
-    private fun parseDish(root: JsonObject, text: String): AiParseResult {
+    internal fun parseDish(root: JsonObject, text: String): AiParseResult {
         val dish = root["dish"] as? JsonObject ?: return AiParseResult.Failure("缺少菜品草稿")
         val name = dish.string("name")?.trim().orEmpty()
         if (name.isBlank()) return AiParseResult.Failure("菜品名称为空")

@@ -23,7 +23,6 @@ import com.joont.loseweight.domain.ai.AiHealthContextInput
 import com.joont.loseweight.domain.ai.AiInsightContext
 import com.joont.loseweight.domain.ai.AiInsightContextInput
 import com.joont.loseweight.domain.ai.AiInsightContextBuilder
-import com.joont.loseweight.domain.ai.AiInsightResponseProcessor
 import com.joont.loseweight.domain.ai.AiInsightResponseResult
 import com.joont.loseweight.domain.ai.AiInsightSlot
 import com.joont.loseweight.domain.ai.AiInsightTask
@@ -38,11 +37,11 @@ import com.joont.loseweight.domain.ai.AiParseResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiPromptComposer
-import com.joont.loseweight.domain.ai.AiRecordRecoveryRules
+import com.joont.loseweight.domain.ai.AiReplyParseResult
+import com.joont.loseweight.domain.ai.AiReplyParser
 import com.joont.loseweight.domain.ai.AiRequestPlanner
 import com.joont.loseweight.domain.ai.AiRequestContext
 import com.joont.loseweight.domain.ai.AiResponseKind
-import com.joont.loseweight.domain.ai.AiScopeGuard
 import com.joont.loseweight.domain.ai.AiSafeDisplayText
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
@@ -298,8 +297,11 @@ class AiAssistantViewModel(
             id = entity.id,
             role = entity.role,
             text = if (entity.role == "assistant") {
-                envelope?.text?.takeIf(String::isNotBlank)
-                    ?: AiSafeDisplayText.fromRaw(entity.text)
+                if (envelope != null) {
+                    envelope.text.ifBlank { entity.text }
+                } else {
+                    AiSafeDisplayText.fromRaw(entity.text)
+                }
             } else {
                 entity.text
             },
@@ -797,17 +799,6 @@ class AiAssistantViewModel(
             _state.update { it.copy(error = "请先完成 AI 服务配置", canRetry = false) }
             return
         }
-        AiScopeGuard.rejectionFor(text)?.let { rejection ->
-            val requestedConversationId = conversationId
-            retryRequest = null
-            _state.update { it.copy(input = "", error = null, canRetry = false, lastActionMessage = null) }
-            viewModelScope.launch {
-                val now = System.currentTimeMillis()
-                repository.appendMessage(requestedConversationId, "user", text, nowMillis = now)
-                repository.appendMessage(requestedConversationId, "assistant", rejection, nowMillis = now + 1)
-            }
-            return
-        }
         val requestConversationId = conversationId
         beginSend(
             text = text,
@@ -998,8 +989,7 @@ class AiAssistantViewModel(
                 history,
                 text,
             )
-            val bufferInsight = requestPlan.shouldBufferResponse
-            _state.update { it.copy(insightLoading = bufferInsight) }
+            _state.update { it.copy(insightLoading = false) }
             val extractor = AiStreamingTextExtractor()
             var completedContent: String? = null
             var failure: AiProvider.ErrorKind? = null
@@ -1007,7 +997,7 @@ class AiAssistantViewModel(
                 when (event) {
                     is AiStreamEvent.Delta -> {
                         val visibleDelta = extractor.accept(event.text)
-                        if (!bufferInsight && visibleDelta.isNotEmpty()) {
+                        if (visibleDelta.isNotEmpty()) {
                             _state.update { it.copy(streamingReply = it.streamingReply + visibleDelta) }
                         }
                     }
@@ -1025,65 +1015,49 @@ class AiAssistantViewModel(
             }
             val content = completedContent
             if (content != null) {
-                val processed = AiInsightResponseProcessor.process(
-                    raw = content,
-                    requestedTask = effectiveTask,
-                    context = guidance,
-                    foodCandidates = candidates,
-                    allowPlainText = effectiveTask == null && !requestPlan.includeHealthSummary,
-                )
-                when (processed) {
-                    is AiInsightResponseResult.Validated -> {
-                        repository.appendMessage(
-                            conversationId = conversationId,
-                            role = "assistant",
-                            text = processed.displayText,
-                            structuredJson = processed.structuredJson,
-                        )
-                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
-                    }
-                    is AiInsightResponseResult.Plain -> {
-                        val recovered = AiRecordRecoveryRules.recover(
-                            userText = text,
-                            assistantText = processed.displayText,
-                            existingStructuredJson = processed.rawContent,
-                        )
-                        val assistantMessage = if (recovered != null) {
-                            repository.appendMessage(
-                                conversationId = conversationId,
-                                role = "assistant",
-                                text = recovered.text,
-                                structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(recovered),
-                            )
-                        } else {
-                            repository.appendMessage(
-                                conversationId = conversationId,
-                                role = "assistant",
-                                text = processed.displayText,
-                                structuredJson = processed.rawContent,
-                            )
+                val parsed = AiReplyParser.parse(content, effectiveTask)
+                val reply = (parsed as? AiReplyParseResult.Success)?.reply
+                val parts = reply?.let(::aiReplyParts).orEmpty()
+                val assistantNow = System.currentTimeMillis() + 1
+                val firstAssistantId = if (parts.isEmpty()) {
+                    repository.appendMessage(
+                        conversationId = conversationId,
+                        role = "assistant",
+                        text = "这次回答没能完整显示，请再问我一次。",
+                        structuredJson = null,
+                        nowMillis = assistantNow,
+                    ).id
+                } else {
+                    var firstId: String? = null
+                    parts.forEachIndexed { index, part ->
+                        val structuredJson = part.envelope?.let { envelope ->
+                            when (envelope.kind) {
+                                AiResponseKind.RECORD_DRAFTS -> AiEnvelopeEncoder.encodeRecordDrafts(envelope)
+                                AiResponseKind.DISH_ESTIMATE -> AiEnvelopeEncoder.encodeDishEstimate(envelope)
+                                else -> null
+                            }
                         }
-                        pendingLocalAnalysis = pendingLocalAnalysisRequest(
-                            processed = processed,
-                            requestedTask = effectiveTask,
-                            recoveredAsRecord = recovered != null,
-                            prompt = text,
-                            userMessageId = userMessageId,
-                            clarificationMessageId = assistantMessage.id,
-                        )
-                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
-                    }
-                    is AiInsightResponseResult.Fallback -> {
-                        repository.appendMessage(
+                        val saved = repository.appendMessage(
                             conversationId = conversationId,
                             role = "assistant",
-                            text = processed.displayText,
-                            structuredJson = null,
+                            text = part.text,
+                            structuredJson = structuredJson,
+                            nowMillis = assistantNow + index,
                         )
-                        logInsightDiagnostic(processed.diagnosticCode, processed.diagnosticDetail)
+                        if (firstId == null) firstId = saved.id
                     }
+                    firstId
                 }
-                val validationFailed = processed is AiInsightResponseResult.Fallback
+                val localTask = reply?.localDataTask
+                if (localTask != null && effectiveTask == null && firstAssistantId != null) {
+                    pendingLocalAnalysis = PendingLocalAnalysisRequest(
+                        prompt = text,
+                        task = localTask,
+                        userMessageId = userMessageId,
+                        clarificationMessageId = firstAssistantId,
+                    )
+                }
+                val validationFailed = parts.isEmpty()
                 retryRequest = null
                 _state.update {
                     it.copy(

@@ -52,4 +52,40 @@ object AiEnvelopeEncoder {
                 }
             })
         }.toString()
+
+    fun encodeDishEstimate(envelope: AiEnvelope): String =
+        buildJsonObject {
+            put("kind", AiResponseKind.DISH_ESTIMATE.name)
+            put("text", envelope.text)
+            envelope.dish?.let { draft ->
+                put("dish", buildJsonObject {
+                    put("name", draft.name)
+                    draft.meal?.let { put("meal", it) }
+                    draft.servingLabel?.let { put("servingLabel", it) }
+                    draft.servingGrams?.let { put("servingGrams", it) }
+                    draft.totalGrams?.let { put("totalGrams", it) }
+                    put("components", buildJsonArray {
+                        draft.components.forEach { component ->
+                            add(buildJsonObject {
+                                put("name", component.name)
+                                component.grams?.let { put("grams", it) }
+                                component.matchedFoodId?.let { put("matchedFoodId", it) }
+                                component.estimatedKcalPer100g?.let { put("estimatedKcalPer100g", it) }
+                                component.estimatedProteinPer100g?.let { put("estimatedProteinPer100g", it) }
+                                component.estimatedFatPer100g?.let { put("estimatedFatPer100g", it) }
+                                component.estimatedCarbsPer100g?.let { put("estimatedCarbsPer100g", it) }
+                            })
+                        }
+                    })
+                    draft.kcalMin?.let { put("kcalMin", it) }
+                    draft.kcalMax?.let { put("kcalMax", it) }
+                    draft.proteinG?.let { put("proteinG", it) }
+                    draft.fatG?.let { put("fatG", it) }
+                    draft.carbsG?.let { put("carbsG", it) }
+                    put("assumptions", buildJsonArray { draft.assumptions.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                    put("confidence", draft.confidence)
+                    draft.followUpQuestion?.let { put("followUpQuestion", it) }
+                })
+            }
+        }.toString()
 }

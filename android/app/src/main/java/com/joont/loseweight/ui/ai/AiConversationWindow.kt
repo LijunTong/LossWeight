@@ -37,6 +37,7 @@ internal fun aiRequestHistory(
 ): List<AiChatMessage> =
     entries.asSequence()
         .filterNot { it.id in excludedIds }
+        .filter { it.text.isNotBlank() }
         .toList()
         .takeLast(limit)
         .map { AiChatMessage(if (it.role == "assistant") "assistant" else "user", it.text) }

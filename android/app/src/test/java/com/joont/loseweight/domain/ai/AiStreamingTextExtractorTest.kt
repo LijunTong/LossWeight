@@ -20,11 +20,56 @@ class AiStreamingTextExtractorTest {
     }
 
     @Test
-    fun `非协议纯文本不直接流式展示等待最终安全处理`() {
+    fun `自由文本直接增量展示`() {
         val extractor = AiStreamingTextExtractor()
-        assertEquals("", extractor.accept("今天"))
-        assertEquals("", extractor.accept("不错"))
-        assertEquals("", extractor.visibleText)
+        assertEquals("今天", extractor.accept("今天"))
+        assertEquals("不错", extractor.accept("不错"))
+        assertEquals("今天不错", extractor.visibleText)
+    }
+
+    @Test
+    fun `分片的动作围栏和内容在流式中始终不可见`() {
+        val extractor = AiStreamingTextExtractor()
+        val output = buildString {
+            listOf(
+                "先吃好早餐。\n```die",
+                "t-actions\n[{\"type\":\"WATER\",\"ml\":250}]",
+                "\n```\n记得喝水。",
+            ).forEach { append(extractor.accept(it)) }
+        }
+
+        assertEquals("先吃好早餐。\n记得喝水。", output)
+        assertEquals(output, extractor.visibleText)
+    }
+
+    @Test
+    fun `正文换行后单独到达的动作围栏不会让已显示正文重复`() {
+        val extractor = AiStreamingTextExtractor()
+        val output = buildString {
+            listOf(
+                "先吃好早餐。\n",
+                "```diet-actions\n",
+                "[{\"type\":\"WATER\",\"ml\":250}]\n",
+                "```\n",
+                "记得喝水。",
+            ).forEach { append(extractor.accept(it)) }
+        }
+
+        assertEquals("先吃好早餐。\n记得喝水。", output)
+        assertEquals(output, extractor.visibleText)
+    }
+
+    @Test
+    fun `普通代码块在闭合后显示且不被误删`() {
+        val extractor = AiStreamingTextExtractor()
+        val output = buildString {
+            listOf(
+                "例如：\n```json\n{\"foo\":",
+                "\"bar\"}\n```\n",
+            ).forEach { append(extractor.accept(it)) }
+        }
+
+        assertEquals("例如：\n```json\n{\"foo\":\"bar\"}\n```\n", output)
     }
 
     @Test
