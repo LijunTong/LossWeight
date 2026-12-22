@@ -550,6 +550,7 @@ fun PageSectionHeader(
     action: String? = null,
     onAction: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    actionGlyph: AppGlyph = AppGlyph.ARROW_RIGHT,
 ) {
     val hasAction = action != null && onAction != null
     Row(
@@ -584,7 +585,7 @@ fun PageSectionHeader(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(16.dp), 1.9.dp)
+                    AppIcon(actionGlyph, Amber, Modifier.size(16.dp), 1.9.dp)
                 }
             }
         }

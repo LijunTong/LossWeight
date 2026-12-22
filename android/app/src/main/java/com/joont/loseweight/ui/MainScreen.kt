@@ -1536,6 +1536,7 @@ private fun RecordScreen(
             meta = if (exercises.isNotEmpty()) "${exercises.size} 条" else null,
             action = if (isToday) "添加" else null,
             onAction = if (isToday) ({ onExercise() }) else null,
+            actionGlyph = AppGlyph.PLUS,
         )
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
