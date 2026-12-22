@@ -3158,7 +3158,7 @@ private fun ReminderRow(label: String, glyph: AppGlyph, tintBg: Color, tint: Col
 
 /** 小号开关：视觉 34×20dp，外层 48dp 保留触控范围。 */
 @Composable
-private fun CompactSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun CompactSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         Modifier.size(44.dp).toggleable(value = checked, role = Role.Switch, indication = null, interactionSource = interaction, onValueChange = onCheckedChange),

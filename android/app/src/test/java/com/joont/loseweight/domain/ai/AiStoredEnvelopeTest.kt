@@ -52,4 +52,43 @@ class AiStoredEnvelopeTest {
         assertEquals(1, draft.stored.schemaVersion)
         assertEquals(AiResponseKind.RECORD_DRAFTS, draft.stored.envelope.kind)
     }
+
+    @Test
+    fun `自由回复可附带本机食物候选并完整恢复`() {
+        val candidates = AiFoodCandidateBundle(
+            publicCandidates = listOf(
+                AiFoodCandidate("c1", "鸡胸肉", "一掌心", 100.0, 165, 31.0, 3.6, 0.0),
+                AiFoodCandidate("c2", "米饭", "一小碗", 150.0, 174, 3.9, 0.5, 38.9),
+            ),
+            foodIdsByCandidateId = mapOf("c1" to "food-1", "c2" to "food-2"),
+        )
+        val answer = AiEnvelope(AiResponseKind.ANSWER, "可以试试一掌心鸡胸肉配一小碗米饭。")
+
+        val encoded = AiStoredEnvelopeCodec.encodeWithCandidates(answer, candidates)
+        val decoded = AiStoredEnvelopeCodec.decode(encoded) as AiStoredDecodeResult.Success
+
+        assertEquals(3, decoded.stored.schemaVersion)
+        assertEquals(answer, decoded.stored.envelope)
+        assertEquals(candidates, decoded.stored.foodCandidates)
+        assertTrue(decoded.stored.evidence.isEmpty())
+    }
+
+    @Test
+    fun `记录草稿回复也可附带食物候选`() {
+        val candidates = AiFoodCandidateBundle(
+            publicCandidates = listOf(AiFoodCandidate("c1", "鸡胸肉", "一掌心", 100.0, 165, 31.0, 3.6, 0.0)),
+            foodIdsByCandidateId = mapOf("c1" to "food-1"),
+        )
+        val draftEnvelope = AiEnvelope(
+            AiResponseKind.RECORD_DRAFTS,
+            "鸡胸肉 100 g",
+            drafts = listOf(FoodDraft(null, "DINNER", "鸡胸肉", 100.0, 165.0, 31.0, 3.6, 0.0, "food-1")),
+        )
+
+        val encoded = AiStoredEnvelopeCodec.encodeWithCandidates(draftEnvelope, candidates)
+        val decoded = AiStoredEnvelopeCodec.decode(encoded) as AiStoredDecodeResult.Success
+
+        assertEquals(draftEnvelope, decoded.stored.envelope)
+        assertEquals(candidates, decoded.stored.foodCandidates)
+    }
 }

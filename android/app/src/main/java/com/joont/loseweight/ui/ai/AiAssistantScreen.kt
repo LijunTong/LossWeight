@@ -3,6 +3,8 @@ package com.joont.loseweight.ui.ai
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -59,6 +62,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -121,9 +125,11 @@ import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.CompactField
+import com.joont.loseweight.ui.CompactSwitch
 import com.joont.loseweight.ui.DangerCompactButton
 import com.joont.loseweight.ui.DetailPageHeader
 import com.joont.loseweight.ui.IconActionButton
+import com.joont.loseweight.ui.PageSectionHeader
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.QingheField
 import com.joont.loseweight.ui.SoftCard
@@ -137,6 +143,7 @@ import com.joont.loseweight.ui.theme.BrandSurface
 import com.joont.loseweight.ui.theme.Dimens
 import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Danger
+import com.joont.loseweight.ui.theme.Faint
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
 import com.joont.loseweight.ui.theme.Line
@@ -144,6 +151,7 @@ import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.OnBrand
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
+import com.joont.loseweight.ui.theme.SurfaceSoft
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -222,6 +230,14 @@ fun AiAssistantScreen(
             },
             onCancel = onBack,
             onInteraction = { configSession = configSession.onInteraction() },
+            onOpenSettings = {
+                configSession = configSession.onInteraction()
+                page = AiPage.SETTINGS
+            },
+            onOpenPreferences = {
+                preferencesFromSettings = true
+                page = AiPage.PREFERENCES
+            },
         )
         page == AiPage.SETTINGS -> AiSettingsContent(
             state,
@@ -264,6 +280,8 @@ private fun AiSetupContent(
     onSaved: () -> Unit,
     onCancel: () -> Unit,
     onInteraction: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenPreferences: () -> Unit,
 ) {
     val initialProvider = remember(state.providerId, state.baseUrl) {
         AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
@@ -306,6 +324,26 @@ private fun AiSetupContent(
     ) {
         DetailPageHeader("AI 服务", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            SoftCard(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                Column {
+                    AiSettingsLinkRow(
+                        title = stringResource(R.string.ai_preferences_title),
+                        subtitle = stringResource(R.string.ai_service_shortcut_preferences_summary),
+                        onClick = onOpenPreferences,
+                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                    AiSettingsLinkRow(
+                        title = stringResource(R.string.ai_my_settings_title),
+                        subtitle = stringResource(R.string.ai_service_shortcut_settings_summary),
+                        onClick = onOpenSettings,
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
             Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
@@ -557,7 +595,18 @@ private fun AiSettingsContent(
     var confirmFoodCandidates by remember { mutableStateOf(false) }
     var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
     val provider = AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
-    val configured = state.baseUrl.isNotBlank() && state.model.isNotBlank()
+    val serviceTitle = if (state.baseUrl.isBlank()) {
+        stringResource(R.string.ai_settings_service_not_configured)
+    } else {
+        provider.displayName
+    }
+    val serviceSubtitle = listOfNotNull(
+        state.model.takeIf(String::isNotBlank)?.let { stringResource(R.string.ai_settings_model, it) },
+        state.baseUrl.takeIf(String::isNotBlank)?.removePrefix("https://")?.trimEnd('/'),
+        stringResource(
+            if (state.hasKey) R.string.ai_settings_key_saved else R.string.ai_settings_key_missing,
+        ),
+    ).joinToString("\n")
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         DetailPageHeader(stringResource(R.string.ai_settings_title), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -565,145 +614,98 @@ private fun AiSettingsContent(
                 Text(message, color = Danger, style = AppText.Body)
                 Spacer(Modifier.height(10.dp))
             }
-            Text(
-                stringResource(R.string.ai_settings_service_section),
-                color = InkSoft,
-                style = AppText.Label,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-            SoftCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(
-                        if (state.baseUrl.isBlank()) {
-                            stringResource(R.string.ai_settings_service_not_configured)
-                        } else {
-                            provider.displayName
-                        },
-                        color = Ink,
-                        style = AppText.Emphasis,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (state.baseUrl.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            state.baseUrl.removePrefix("https://").trimEnd('/'),
-                            color = Muted,
-                            style = AppText.Caption,
-                        )
-                    }
-                    if (configured) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.ai_settings_model, state.model),
-                            color = InkSoft,
-                            style = AppText.Body,
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (state.hasKey) {
-                            stringResource(R.string.ai_settings_key_saved)
-                        } else {
-                            stringResource(R.string.ai_settings_key_missing)
-                        },
-                        color = if (state.hasKey) InkSoft else Muted,
-                        style = AppText.Caption,
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            CompactButton(
-                stringResource(
-                    if (state.hasKey) R.string.ai_settings_edit_service else R.string.ai_settings_configure_service,
-                ),
-                onEditServices,
-                fillWidth = true,
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                stringResource(R.string.ai_settings_health_section),
-                color = InkSoft,
-                style = AppText.Label,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.ai_settings_context_title),
-                color = Ink,
-                style = AppText.Body,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactButton(
-                    stringResource(R.string.ai_settings_context_standard),
-                    { vm.saveContextScope(AiContextScope.STANDARD.name) },
-                    Modifier.weight(1f),
-                    filled = state.contextScope == AiContextScope.STANDARD.name,
-                    fillWidth = true,
-                )
-                CompactButton(
-                    stringResource(R.string.ai_settings_context_detailed),
-                    { vm.saveContextScope(AiContextScope.DETAILED.name) },
-                    Modifier.weight(1f),
-                    filled = state.contextScope == AiContextScope.DETAILED.name,
-                    fillWidth = true,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.ai_settings_context_hint),
-                color = Muted,
-                style = AppText.Caption,
-            )
-            Spacer(Modifier.height(14.dp))
-            CompactButton(
-                stringResource(
-                    if (state.foodCandidatesEnabled) R.string.ai_settings_food_enabled else R.string.ai_settings_food_disabled,
-                ),
-                {
-                    if (state.foodCandidatesEnabled) {
-                        vm.saveFoodCandidatesEnabled(false)
-                    } else {
-                        confirmFoodCandidates = true
-                    }
-                },
-                fillWidth = true,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(R.string.ai_settings_food_hint),
-                color = Muted,
-                style = AppText.Caption,
-            )
-            if (state.avoidedFoodIds.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.ai_settings_avoided, state.avoidedFoodIds.size),
-                    color = InkSoft,
-                    style = AppText.Caption,
-                )
-                Spacer(Modifier.height(4.dp))
-                CompactButton(
-                    stringResource(R.string.ai_settings_reset_avoidance),
-                    { confirmResetAdvicePreferences = true },
-                    fillWidth = true,
+            PageSectionHeader(stringResource(R.string.ai_settings_service_section))
+            SoftCard(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                AiSettingsLinkRow(
+                    title = serviceTitle,
+                    subtitle = serviceSubtitle,
+                    trailingText = stringResource(
+                        if (state.hasKey) R.string.ai_settings_edit_service else R.string.ai_settings_configure_service,
+                    ),
+                    onClick = onEditServices,
                 )
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                stringResource(R.string.ai_settings_preferences_title),
-                color = Ink,
-                style = AppText.Body,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-            CompactButton(
-                stringResource(R.string.ai_settings_edit_preferences),
-                onEditPreferences,
-                fillWidth = true,
-            )
+            PageSectionHeader(stringResource(R.string.ai_settings_health_section))
+            SoftCard(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Column {
+                    Text(
+                        stringResource(R.string.ai_settings_context_title),
+                        color = Ink,
+                        style = AppText.Body,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AiContextScopeSelector(
+                        selected = state.contextScope,
+                        onSelect = { scope -> vm.saveContextScope(scope) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        stringResource(R.string.ai_settings_context_hint),
+                        color = Muted,
+                        style = AppText.Caption,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.ai_settings_food_title),
+                                color = Ink,
+                                style = AppText.Body,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.ai_settings_food_hint),
+                                color = Muted,
+                                style = AppText.Caption,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        CompactSwitch(state.foodCandidatesEnabled) { checked ->
+                            if (checked) {
+                                confirmFoodCandidates = true
+                            } else {
+                                vm.saveFoodCandidatesEnabled(false)
+                            }
+                        }
+                    }
+                    if (state.avoidedFoodIds.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                        AiSettingsLinkRow(
+                            title = stringResource(R.string.ai_settings_avoided, state.avoidedFoodIds.size),
+                            subtitle = null,
+                            trailingText = stringResource(R.string.ai_settings_reset_avoidance),
+                            onClick = { confirmResetAdvicePreferences = true },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            PageSectionHeader(stringResource(R.string.ai_settings_preferences_section))
+            SoftCard(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                AiSettingsLinkRow(
+                    title = stringResource(R.string.ai_settings_preferences_title),
+                    subtitle = stringResource(R.string.ai_service_shortcut_preferences_summary),
+                    onClick = onEditPreferences,
+                )
+            }
             Spacer(Modifier.height(14.dp))
             Text(
                 stringResource(R.string.ai_settings_privacy_hint),
@@ -782,6 +784,113 @@ private fun AiSettingsContent(
                     { confirmResetAdvicePreferences = false },
                 )
             },
+        )
+    }
+}
+
+@Composable
+private fun AiSettingsLinkRow(
+    title: String,
+    subtitle: String?,
+    trailingText: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, style = AppText.Body, fontWeight = FontWeight.Medium)
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, color = Muted, style = AppText.Caption)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        if (trailingText != null) {
+            Text(
+                trailingText,
+                color = Amber,
+                style = AppText.Label,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(3.dp))
+        }
+        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
+    }
+}
+
+@Composable
+private fun AiContextScopeSelector(
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    val options = listOf(
+        AiContextScope.STANDARD.name to R.string.ai_settings_context_standard,
+        AiContextScope.DETAILED.name to R.string.ai_settings_context_detailed,
+    )
+    if (largeText) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (value, label) ->
+                AiContextScopeOption(
+                    label = stringResource(label),
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    modifier = Modifier.fillMaxWidth(),
+                    grouped = false,
+                )
+            }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceSoft).padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            options.forEach { (value, label) ->
+                AiContextScopeOption(
+                    label = stringResource(label),
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    modifier = Modifier.weight(1f),
+                    grouped = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiContextScopeOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    grouped: Boolean,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val background by animateColorAsState(
+        when {
+            selected && grouped -> Paper
+            selected -> AccentSoft
+            grouped -> Color.Transparent
+            else -> SurfaceSoft
+        },
+        tween(180),
+        label = "aiContextScopeOptionBackground",
+    )
+    Box(
+        modifier.heightIn(min = Dimens.TouchMin).clip(shape).background(background)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            label,
+            color = if (selected) Ink else InkSoft,
+            style = AppText.Body,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
 }
@@ -1340,6 +1449,7 @@ private fun AiChatContent(
                                         undoing = state.undoingDraftId == entry.id,
                                         mutationBusy = mutationBusy,
                                         savingDish = state.savingDish,
+                                        preparingDraft = state.preparingDraftFor == entry.id,
                                         onDraftFocusChanged = { draftEditorFocused = it },
                                         onRetryNutrition = { vm.sendNutritionRetry(contextInput, insightInput) },
                                         avoidedFoodIds = state.avoidedFoodIds,
@@ -1599,6 +1709,7 @@ private fun AiAssistantCard(
     undoing: Boolean,
     mutationBusy: Boolean,
     savingDish: Boolean,
+    preparingDraft: Boolean,
     onDraftFocusChanged: (Boolean) -> Unit,
     onRetryNutrition: () -> Unit,
     avoidedFoodIds: Set<String>,
@@ -1840,6 +1951,70 @@ private fun AiAssistantCard(
                 )
             }
             else -> Unit
+            }
+            if (envelope.kind != AiResponseKind.INSIGHT) {
+                val candidates = entry.foodCandidates?.publicCandidates.orEmpty()
+                if (candidates.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.ai_food_candidates_title),
+                        color = InkSoft,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.ai_food_candidates_hint),
+                        color = Muted,
+                        style = AppText.Caption,
+                    )
+                    candidates.forEachIndexed { index, candidate ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(top = if (index == 0) 6.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${candidate.name} · ${candidate.portionLabel}",
+                                    color = Ink,
+                                    style = AppText.Body,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    "${candidate.grams.toInt()} g · ${candidate.kcal} kcal · 蛋白质 ${candidate.proteinG} g",
+                                    color = Muted,
+                                    style = AppText.Caption,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                Modifier.heightIn(min = Dimens.TouchMin).clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = !preparingDraft, role = Role.Button) {
+                                        vm.prepareInlineDraft(entry, candidate.candidateId, s.today)
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (preparingDraft) {
+                                            R.string.ai_food_candidates_preparing
+                                        } else {
+                                            R.string.ai_candidate_prepare
+                                        },
+                                    ),
+                                    color = if (preparingDraft) Muted else Amber,
+                                    style = AppText.Label,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (index != candidates.lastIndex) {
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                        }
+                    }
+                }
             }
         }
     }

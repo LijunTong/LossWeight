@@ -46,6 +46,7 @@ import com.joont.loseweight.domain.ai.AiSafeDisplayText
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.AiStreamingTextExtractor
 import com.joont.loseweight.domain.ai.AiStoredDecodeResult
+import com.joont.loseweight.domain.ai.AiStoredEnvelopeCodec
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.ai.DishResolution
@@ -1030,11 +1031,24 @@ class AiAssistantViewModel(
                 } else {
                     var firstId: String? = null
                     parts.forEachIndexed { index, part ->
-                        val structuredJson = part.envelope?.let { envelope ->
-                            when (envelope.kind) {
-                                AiResponseKind.RECORD_DRAFTS -> AiEnvelopeEncoder.encodeRecordDrafts(envelope)
-                                AiResponseKind.DISH_ESTIMATE -> AiEnvelopeEncoder.encodeDishEstimate(envelope)
-                                else -> null
+                        val replyCandidates = candidates?.takeIf {
+                            index == 0 && it.publicCandidates.isNotEmpty() && part.envelope?.kind != AiResponseKind.INSIGHT
+                        }
+                        val structuredJson = when {
+                            replyCandidates != null && part.envelope == null && part.text.isNotBlank() ->
+                                AiStoredEnvelopeCodec.encodeWithCandidates(
+                                    AiEnvelope(AiResponseKind.ANSWER, part.text),
+                                    replyCandidates,
+                                )
+                            replyCandidates != null && part.envelope != null &&
+                                part.envelope.kind != AiResponseKind.INSIGHT ->
+                                AiStoredEnvelopeCodec.encodeWithCandidates(part.envelope, replyCandidates)
+                            else -> part.envelope?.let { envelope ->
+                                when (envelope.kind) {
+                                    AiResponseKind.RECORD_DRAFTS -> AiEnvelopeEncoder.encodeRecordDrafts(envelope)
+                                    AiResponseKind.DISH_ESTIMATE -> AiEnvelopeEncoder.encodeDishEstimate(envelope)
+                                    else -> null
+                                }
                             }
                         }
                         val saved = repository.appendMessage(

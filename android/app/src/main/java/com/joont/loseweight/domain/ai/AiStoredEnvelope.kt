@@ -39,25 +39,30 @@ object AiStoredEnvelopeCodec {
             put("response", encodeInsightEnvelope(envelope))
             putJsonArray("evidence") { evidence.forEach { add(encodeFact(it)) } }
             foodCandidates?.let { bundle ->
-                putJsonArray("foodCandidates") {
-                    bundle.publicCandidates.forEach { candidate ->
-                        add(kotlinx.serialization.json.buildJsonObject {
-                            put("candidateId", candidate.candidateId)
-                            put("name", candidate.name)
-                            put("portionLabel", candidate.portionLabel)
-                            put("grams", candidate.grams)
-                            put("kcal", candidate.kcal)
-                            put("proteinG", candidate.proteinG)
-                            put("fatG", candidate.fatG)
-                            put("carbsG", candidate.carbsG)
-                        })
-                    }
-                }
-                put(
-                    "foodIdsByCandidateId",
-                    buildJsonObject { bundle.foodIdsByCandidateId.forEach { (candidateId, foodId) -> put(candidateId, foodId) } },
-                )
+                put("foodCandidates", encodeCandidates(bundle))
+                put("foodIdsByCandidateId", encodeCandidateFoodIds(bundle))
             }
+        }.toString()
+    }
+
+    fun encodeWithCandidates(envelope: AiEnvelope, foodCandidates: AiFoodCandidateBundle): String {
+        require(foodCandidates.publicCandidates.isNotEmpty()) { "缺少食物候选" }
+        val response = when (envelope.kind) {
+            AiResponseKind.ANSWER -> buildJsonObject {
+                put("kind", AiResponseKind.ANSWER.name)
+                put("text", envelope.text)
+            }
+            AiResponseKind.RECORD_DRAFTS ->
+                json.parseToJsonElement(AiEnvelopeEncoder.encodeRecordDrafts(envelope)) as JsonObject
+            AiResponseKind.DISH_ESTIMATE ->
+                json.parseToJsonElement(AiEnvelopeEncoder.encodeDishEstimate(envelope)) as JsonObject
+            else -> error("这种回复不支持附带食物候选")
+        }
+        return buildJsonObject {
+            put("schemaVersion", 3)
+            put("response", response)
+            put("foodCandidates", encodeCandidates(foodCandidates))
+            put("foodIdsByCandidateId", encodeCandidateFoodIds(foodCandidates))
         }.toString()
     }
 
@@ -72,14 +77,19 @@ object AiStoredEnvelopeCodec {
             }
         }
         val allowedKeys = setOf("schemaVersion", "response", "evidence", "foodCandidates", "foodIdsByCandidateId")
-        if (version != 2 || !root.keys.all { it in allowedKeys }) {
+        if ((version != 2 && version != 3) || !root.keys.all { it in allowedKeys }) {
             return AiStoredDecodeResult.Failure("不支持的消息版本")
         }
         val response = root["response"] as? JsonObject
-            ?: return AiStoredDecodeResult.Failure("缺少洞察响应")
+            ?: return AiStoredDecodeResult.Failure("缺少回复内容")
         val parsed = when (val result = AiEnvelopeParser.parse(response.toString())) {
             is AiParseResult.Success -> result.envelope
             is AiParseResult.Failure -> return AiStoredDecodeResult.Failure(result.reason)
+        }
+        if (version == 3) {
+            val candidates = decodeCandidates(root)?.takeIf { it.publicCandidates.isNotEmpty() }
+                ?: return AiStoredDecodeResult.Failure("缺少食物候选")
+            return AiStoredDecodeResult.Success(AiStoredEnvelope(3, parsed, emptyList(), candidates))
         }
         val evidenceArray = root["evidence"] as? JsonArray
             ?: return AiStoredDecodeResult.Failure("缺少事实快照")
@@ -118,6 +128,25 @@ object AiStoredEnvelopeCodec {
             putJsonArray("codes") { fact.codes.forEach { add(JsonPrimitive(it)) } }
         }
         put("observedEpochDay", fact.observedEpochDay)
+    }
+
+    private fun encodeCandidates(bundle: AiFoodCandidateBundle): JsonArray = buildJsonArray {
+        bundle.publicCandidates.forEach { candidate ->
+            add(buildJsonObject {
+                put("candidateId", candidate.candidateId)
+                put("name", candidate.name)
+                put("portionLabel", candidate.portionLabel)
+                put("grams", candidate.grams)
+                put("kcal", candidate.kcal)
+                put("proteinG", candidate.proteinG)
+                put("fatG", candidate.fatG)
+                put("carbsG", candidate.carbsG)
+            })
+        }
+    }
+
+    private fun encodeCandidateFoodIds(bundle: AiFoodCandidateBundle): JsonObject = buildJsonObject {
+        bundle.foodIdsByCandidateId.forEach { (candidateId, foodId) -> put(candidateId, foodId) }
     }
 
     private fun decodeFact(item: JsonObject?): AiEvidenceFact? {
