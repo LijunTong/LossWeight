@@ -279,10 +279,11 @@ class AiInsightViewModelTest {
     }
 
     @Test
-    fun `上下文范围只允许已知值并保留标准默认`() {
-        assertEquals(AiContextScope.STANDARD.name, sanitizeAiContextScope(null))
-        assertEquals(AiContextScope.STANDARD.name, sanitizeAiContextScope("UNKNOWN"))
-        assertEquals(AiContextScope.STANDARD.name, sanitizeAiContextScope("GUIDED"))
+    fun `上下文范围只允许已知值并默认详细摘要`() {
+        assertEquals(AiContextScope.DETAILED.name, sanitizeAiContextScope(null))
+        assertEquals(AiContextScope.DETAILED.name, sanitizeAiContextScope("UNKNOWN"))
+        assertEquals(AiContextScope.DETAILED.name, sanitizeAiContextScope("GUIDED"))
+        assertEquals(AiContextScope.STANDARD.name, sanitizeAiContextScope("STANDARD"))
         assertEquals(AiContextScope.DETAILED.name, sanitizeAiContextScope("DETAILED"))
     }
 

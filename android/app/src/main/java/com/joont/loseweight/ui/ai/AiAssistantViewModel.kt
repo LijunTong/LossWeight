@@ -81,7 +81,7 @@ data class AiUiState(
     val providerId: String = AiProviderPreset.CUSTOM.id,
     val baseUrl: String = "",
     val model: String = "",
-    val contextScope: String = AiContextScope.STANDARD.name,
+    val contextScope: String = AiContextScope.DETAILED.name,
     val foodCandidatesEnabled: Boolean = false,
     val hasKey: Boolean = false,
     val consentFingerprint: String = "",

@@ -151,20 +151,21 @@ fun AiAssistantScreen(
 ) {
     val state by vm.state.collectAsState()
     val configComplete = state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()
-    var editingConfig by remember { mutableStateOf(false) }
+    var configSession by remember { mutableStateOf(AiConfigSession()) }
     val leaveConfig = {
-        if (configComplete) editingConfig = false else onBack()
+        if (configComplete) configSession = configSession.onSaved() else onBack()
     }
     BackHandler {
-        if (editingConfig) leaveConfig() else onBack()
+        if (configSession.showsSetup(configComplete)) leaveConfig() else onBack()
     }
-    if (editingConfig || !configComplete) {
+    if (configSession.showsSetup(configComplete)) {
         AiSetupContent(
             state,
             vm,
             onBack = leaveConfig,
-            onSaved = { editingConfig = false },
+            onSaved = { configSession = configSession.onSaved() },
             onCancel = onBack,
+            onInteraction = { configSession = configSession.onInteraction() },
         )
     } else {
         AiChatContent(
@@ -172,7 +173,7 @@ fun AiAssistantScreen(
             state,
             vm,
             onBack,
-            onEditConfig = { editingConfig = true },
+            onEditConfig = { configSession = configSession.onInteraction() },
             focusComposerOnOpen = focusComposerOnOpen,
             onFocusComposerHandled = onFocusComposerHandled,
         )
@@ -186,6 +187,7 @@ private fun AiSetupContent(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onCancel: () -> Unit,
+    onInteraction: () -> Unit,
 ) {
     val initialProvider = remember(state.providerId, state.baseUrl) {
         AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
@@ -204,12 +206,28 @@ private fun AiSetupContent(
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
     var confirmFoodCandidates by remember { mutableStateOf(false) }
     var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
+    var modelCatalogExpanded by remember { mutableStateOf(false) }
+    var wasLoadingModels by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
         baseUrl.trim().trimEnd('/') != state.baseUrl.trimEnd('/')
     val hasUsableKey = key.isNotBlank() || (state.hasKey && !receiverChanged)
     val availableCatalog = if (receiverChanged) AiModelCatalog() else state.modelCatalog
     val availableModels = availableCatalog.visible
+    LaunchedEffect(state.loadingModels) {
+        val loading = state.loadingModels
+        if (
+            expandModelCatalogAfterFetch(
+                wasLoading = wasLoadingModels,
+                isLoading = loading,
+                hasError = state.error != null,
+                optionCount = availableCatalog.options.size,
+            )
+        ) {
+            modelCatalogExpanded = true
+        }
+        wasLoadingModels = loading
+    }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(),
     ) {
@@ -321,6 +339,7 @@ private fun AiSetupContent(
                 expanded = menu,
                 onExpandedChange = { menu = it },
                 onSelect = { selected ->
+                    onInteraction()
                     model = selected
                     menu = false
                     vm.saveConfiguration(
@@ -337,6 +356,7 @@ private fun AiSetupContent(
                 CompactButton(
                     if (state.loadingModels) "正在获取…" else "获取模型列表",
                     {
+                        onInteraction()
                         vm.refreshModels(
                             providerId,
                             baseUrl,
@@ -365,35 +385,56 @@ private fun AiSetupContent(
                     fillWidth = true,
                 )
             }
+            state.modelTestMessage?.let { message ->
+                Spacer(Modifier.height(10.dp))
+                Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
+            }
+            state.error?.let { message ->
+                Spacer(Modifier.height(10.dp))
+                Text(message, color = Danger, style = AppText.Body)
+            }
             if (availableCatalog.options.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    "切换列表中的模型 · ${availableCatalog.visible.size}/${availableCatalog.options.size}",
-                    color = InkSoft,
-                    style = AppText.Label,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text("勾选的模型会出现在聊天输入框的切换列表里，至少保留一个。", color = Muted, style = AppText.Caption)
-                Spacer(Modifier.height(6.dp))
-                SoftCard(
+                Row(
                     Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    availableCatalog.options.forEachIndexed { index, option ->
-                        val shown = !option.hidden
-                        val canToggle = !shown || availableCatalog.visible.size > 1
-                        AiManagedModelRow(
-                            option = option,
-                            shown = shown,
-                            current = option.id == model,
-                            toggleEnabled = canToggle,
-                            onToggleShow = { vm.setModelVisible(option.id, !shown) },
-                            onEdit = { editingModel = option },
-                        )
-                        if (index != availableCatalog.options.lastIndex) {
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                    Text(
+                        "模型管理 · 已显示 ${availableCatalog.visible.size}/${availableCatalog.options.size}",
+                        color = InkSoft,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    CompactButton(
+                        if (modelCatalogExpanded) "收起" else "展开",
+                        { modelCatalogExpanded = !modelCatalogExpanded },
+                        compact = true,
+                    )
+                }
+                if (modelCatalogExpanded) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("勾选的模型会出现在聊天输入框的切换列表里，至少保留一个。", color = Muted, style = AppText.Caption)
+                    Spacer(Modifier.height(6.dp))
+                    SoftCard(
+                        Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                    ) {
+                        availableCatalog.options.forEachIndexed { index, option ->
+                            val shown = !option.hidden
+                            val canToggle = !shown || availableCatalog.visible.size > 1
+                            AiManagedModelRow(
+                                option = option,
+                                shown = shown,
+                                current = option.id == model,
+                                toggleEnabled = canToggle,
+                                onToggleShow = { vm.setModelVisible(option.id, !shown) },
+                                onEdit = { editingModel = option },
+                            )
+                            if (index != availableCatalog.options.lastIndex) {
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
+                            }
                         }
                     }
                 }
@@ -447,14 +488,6 @@ private fun AiSetupContent(
                     { confirmResetAdvicePreferences = true },
                     fillWidth = true,
                 )
-            }
-            state.modelTestMessage?.let { message ->
-                Spacer(Modifier.height(10.dp))
-                Text(message, color = Success, style = AppText.Body, fontWeight = FontWeight.Medium)
-            }
-            state.error?.let { message ->
-                Spacer(Modifier.height(10.dp))
-                Text(message, color = Danger, style = AppText.Body)
             }
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
@@ -695,6 +728,19 @@ private fun AiModelRenameDialog(
         },
     )
 }
+
+internal data class AiConfigSession(val editing: Boolean = false) {
+    fun onInteraction(): AiConfigSession = copy(editing = true)
+    fun onSaved(): AiConfigSession = copy(editing = false)
+    fun showsSetup(configComplete: Boolean): Boolean = editing || !configComplete
+}
+
+internal fun expandModelCatalogAfterFetch(
+    wasLoading: Boolean,
+    isLoading: Boolean,
+    hasError: Boolean,
+    optionCount: Int,
+): Boolean = wasLoading && !isLoading && !hasError && optionCount > 0
 
 @Composable
 private fun AiChatContent(

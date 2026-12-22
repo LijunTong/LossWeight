@@ -46,7 +46,7 @@ data class AppPreferences(
     val aiBaseUrl: String = "",
     val aiModel: String = "",
     val aiModelCatalogJson: String = "",
-    val aiContextScope: String = AiContextScope.STANDARD.name,
+    val aiContextScope: String = AiContextScope.DETAILED.name,
     val aiFoodCandidatesEnabled: Boolean = false,
     val aiConsentFingerprint: String = "",
     val aiConversationId: String = "default",
@@ -147,6 +147,7 @@ class SettingsStore(private val context: Context) {
         val aiModel = stringPreferencesKey("ai_model")
         val aiModelCatalogJson = stringPreferencesKey("ai_model_catalog_json")
         val aiContextScope = stringPreferencesKey("ai_context_scope")
+        val aiContextScopePreferenceVersion = intPreferencesKey("ai_context_scope_preference_version")
         val aiFoodCandidatesEnabled = booleanPreferencesKey("ai_food_candidates_enabled")
         val aiConsentFingerprint = stringPreferencesKey("ai_consent_fingerprint")
         val aiConversationId = stringPreferencesKey("ai_conversation_id")
@@ -182,7 +183,10 @@ class SettingsStore(private val context: Context) {
                 aiBaseUrl = p[Keys.aiBaseUrl].orEmpty().take(500),
                 aiModel = p[Keys.aiModel].orEmpty().take(200),
                 aiModelCatalogJson = p[Keys.aiModelCatalogJson].orEmpty().take(100_000),
-                aiContextScope = sanitizeAiContextScope(p[Keys.aiContextScope]),
+                aiContextScope = resolveAiContextScope(
+                    value = p[Keys.aiContextScope],
+                    savedVersion = p[Keys.aiContextScopePreferenceVersion] ?: 0,
+                ),
                 aiFoodCandidatesEnabled = p[Keys.aiFoodCandidatesEnabled] ?: defaults.aiFoodCandidatesEnabled,
                 aiConsentFingerprint = p[Keys.aiConsentFingerprint].orEmpty().take(200),
                 aiConversationId = p[Keys.aiConversationId]?.takeIf(String::isNotBlank) ?: "default",
@@ -238,6 +242,7 @@ class SettingsStore(private val context: Context) {
         it[Keys.aiBaseUrl] = normalizedBaseUrl
         it[Keys.aiModel] = model.trim().take(200)
         it[Keys.aiContextScope] = sanitizeAiContextScope(contextScope)
+        it[Keys.aiContextScopePreferenceVersion] = AI_CONTEXT_SCOPE_PREFERENCE_VERSION
         it[Keys.aiConsentFingerprint] = consentFingerprint.trim().take(200)
     }
     suspend fun saveAiModelCatalog(value: String) = edit {
@@ -255,6 +260,7 @@ class SettingsStore(private val context: Context) {
         val keptModel = it[Keys.aiModel]
         val keptCatalog = it[Keys.aiModelCatalogJson]
         val keptScope = it[Keys.aiContextScope]
+        val keptScopeVersion = it[Keys.aiContextScopePreferenceVersion]
         val keptFoodCandidates = it[Keys.aiFoodCandidatesEnabled]
         val keptConsent = it[Keys.aiConsentFingerprint]
         val keptConversationId = it[Keys.aiConversationId]
@@ -286,6 +292,7 @@ class SettingsStore(private val context: Context) {
             keptModel?.let { saved -> it[Keys.aiModel] = saved }
             keptCatalog?.let { saved -> it[Keys.aiModelCatalogJson] = saved }
             keptScope?.let { saved -> it[Keys.aiContextScope] = saved }
+            keptScopeVersion?.let { saved -> it[Keys.aiContextScopePreferenceVersion] = saved }
             keptFoodCandidates?.let { saved -> it[Keys.aiFoodCandidatesEnabled] = saved }
             keptConsent?.let { saved -> it[Keys.aiConsentFingerprint] = saved }
             keptConversationId?.let { saved -> it[Keys.aiConversationId] = saved }
@@ -296,6 +303,7 @@ class SettingsStore(private val context: Context) {
             it[Keys.aiModel] = value.aiModel.trim().take(200)
             it[Keys.aiModelCatalogJson] = value.aiModelCatalogJson.take(100_000)
             it[Keys.aiContextScope] = sanitizeAiContextScope(value.aiContextScope)
+            it[Keys.aiContextScopePreferenceVersion] = AI_CONTEXT_SCOPE_PREFERENCE_VERSION
             it[Keys.aiFoodCandidatesEnabled] = value.aiFoodCandidatesEnabled
             it[Keys.aiConsentFingerprint] = value.aiConsentFingerprint.trim().take(200)
             it[Keys.aiConversationId] = value.aiConversationId.takeIf { id -> id.isNotBlank() } ?: "default"
@@ -307,6 +315,16 @@ class SettingsStore(private val context: Context) {
 }
 
 internal fun sanitizeAiContextScope(value: String?): String = when (value) {
+    AiContextScope.STANDARD.name -> AiContextScope.STANDARD.name
     AiContextScope.DETAILED.name -> AiContextScope.DETAILED.name
-    else -> AiContextScope.STANDARD.name
+    else -> AiContextScope.DETAILED.name
 }
+
+internal const val AI_CONTEXT_SCOPE_PREFERENCE_VERSION = 1
+
+internal fun resolveAiContextScope(value: String?, savedVersion: Int): String =
+    if (savedVersion < AI_CONTEXT_SCOPE_PREFERENCE_VERSION && value == AiContextScope.STANDARD.name) {
+        AiContextScope.DETAILED.name
+    } else {
+        sanitizeAiContextScope(value)
+    }
