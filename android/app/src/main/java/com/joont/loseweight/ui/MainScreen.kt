@@ -467,11 +467,6 @@ fun MainScreen(
                                     infoDoc = doc
                                 },
                                 onSub = { reviewFromTab = tab; meSub = it },
-                                onOpenAi = { entry ->
-                                    aiEntryPage = entry
-                                    focusAiComposer = false
-                                    showAi = true
-                                },
                             )
                         }
                     }
@@ -2128,7 +2123,7 @@ private fun smoothPath(pts: List<Offset>): Path {
 }
 
 @Composable
-private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit, onOpenAi: (AiEntryPage) -> Unit) {
+private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit) {
     val profile = s.profile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
         RootPageHeader("我的", subtitle = "计划、目标与设置")
@@ -2162,22 +2157,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 AppGlyph.DROP,
                 "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
             ) { onSub(MeSub.GOALS) }
-            HairlineDivider()
-            InfoLinkRow(
-                stringResource(R.string.ai_my_preferences_title),
-                AppGlyph.APPLE,
-                stringResource(R.string.ai_my_preferences_summary),
-            ) {
-                onOpenAi(AiEntryPage.PREFERENCES)
-            }
-            HairlineDivider()
-            InfoLinkRow(
-                stringResource(R.string.ai_my_settings_title),
-                AppGlyph.EDIT,
-                stringResource(R.string.ai_my_settings_summary),
-            ) {
-                onOpenAi(AiEntryPage.SETTINGS)
-            }
             HairlineDivider()
             InfoLinkRow(
                 "显示与配色",
@@ -2410,7 +2389,7 @@ private fun GoalsSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
         exerciseInt != null && exerciseInt in 5..300
     PageSectionHeader("适合你的节奏")
     Spacer(Modifier.height(6.dp))
-    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Hero) {
         Text("先定一个能坚持的量，之后随时可以调整。", color = Muted, style = AppText.Caption)
         Spacer(Modifier.height(14.dp))
         CompactGoalField("每日饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.fillMaxWidth())
