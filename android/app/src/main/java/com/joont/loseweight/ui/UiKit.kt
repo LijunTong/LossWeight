@@ -577,23 +577,14 @@ fun PageSectionHeader(
                 if (meta != null) Spacer(Modifier.width(6.dp))
                 Row(
                     Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable(role = Role.Button, onClick = onAction!!)
-                        .padding(horizontal = 2.dp),
+                        .semantics { contentDescription = action }
+                        .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        action,
-                        color = Amber,
-                        style = AppText.Label,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AccentSoft)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(16.dp), 1.9.dp)
                 }
             }
         }
@@ -682,27 +673,6 @@ fun PrimaryButton(
             Text(text, color = if (enabled) AmberInk else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }
-}
-
-/** 无箭头操作提示：用文字告诉用户这里可以记一笔、填写或编辑。 */
-@Composable
-fun InlineActionHint(
-    text: String,
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-) {
-    Text(
-        text,
-        color = Amber,
-        style = AppText.Micro,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        modifier = if (highlighted) {
-            modifier.clip(RoundedCornerShape(8.dp)).background(AccentSoft).padding(horizontal = 7.dp, vertical = 3.dp)
-        } else {
-            modifier
-        },
-    )
 }
 
 @Composable

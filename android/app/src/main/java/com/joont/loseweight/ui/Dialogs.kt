@@ -1,5 +1,11 @@
 package com.joont.loseweight.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,8 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +70,7 @@ import com.joont.loseweight.domain.rules.MealFoodUsage
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
+import com.joont.loseweight.ui.ai.AiMark
 import com.joont.loseweight.ui.theme.*
 import java.time.LocalDate
 import java.time.LocalTime
@@ -207,54 +221,74 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     val profileReady = outcome is PlanOutcome.Eligible && sex != null && (!weightAnomaly || confirmAnomaly) &&
         a != null && h != null && w != null && g != null
     val canSave = (nameChanged || hasChanges) && (!hasChanges || profileReady)
-    PageSectionHeader("称呼")
+    PageSectionHeader("基本资料")
     Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-        CompactField(
-            "怎么称呼你", name, { name = it.take(20) }, Modifier.fillMaxWidth(), placeholder = "例如：小禾",
+        ProfileValueField("怎么称呼你", name, { name = it.take(20) }, placeholder = "例如：小禾")
+        ProfileRowDivider()
+        ProfileValueField(
+            "年龄", age, { age = it.filter(Char::isDigit).take(3) },
+            suffix = "岁", keyboardType = KeyboardType.Number,
+        )
+        ProfileRowDivider()
+        ProfileValueField(
+            "身高", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+            suffix = "cm", keyboardType = KeyboardType.Number,
+        )
+        ProfileRowDivider()
+        ProfileValueField(
+            "体重", weight,
+            { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false },
+            suffix = "kg", keyboardType = KeyboardType.Number,
+        )
+        ProfileRowDivider()
+        ProfileValueField(
+            "目标体重", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+            suffix = "kg", keyboardType = KeyboardType.Number,
         )
     }
     Spacer(Modifier.height(14.dp))
-    PageSectionHeader("身体与目标", meta = "仅用于能量估算")
+    PageSectionHeader("生理信息与活动量", meta = "仅用于能量估算")
     Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactField("年龄", age, { age = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-            CompactField("身高 cm", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-            CompactField("目标 kg", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-        }
-    }
-    Spacer(Modifier.height(14.dp))
-    PageSectionHeader("生理信息与活动量")
-    Spacer(Modifier.height(6.dp))
-    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-        Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("生理性别", color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
             listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
                 SelectPill(option.label, sex == option, { sex = option }, compact = true)
+                if (option == EnergySex.FEMALE) Spacer(Modifier.width(6.dp))
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text("日常活动量", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+        ProfileRowDivider()
         Spacer(Modifier.height(6.dp))
+        Text("日常活动量", color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
         ActivityLevel.entries.forEach { level ->
             val selected = activity == level
-            val shape = RoundedCornerShape(14.dp)
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) AccentSoft else Paper)
-                    .border(1.dp, if (selected) Amber else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) AccentSoft else Color.Transparent)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { activity = level })
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Amber else Color.Transparent).border(1.dp, if (selected) Amber else Faint, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                Text(level.label, color = if (selected) Amber else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier.size(16.dp).clip(CircleShape)
+                        .background(if (selected) Amber else Color.Transparent)
+                        .border(1.dp, if (selected) Amber else Faint, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) Box(Modifier.size(6.dp).clip(CircleShape).background(Paper))
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    level.label,
+                    color = if (selected) Amber else InkSoft,
+                    style = AppText.Body,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
             }
         }
+        Spacer(Modifier.height(4.dp))
     }
     Spacer(Modifier.height(10.dp))
     when {
@@ -299,6 +333,48 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     )
 }
 
+@Composable
+private fun ProfileValueField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    suffix: String? = null,
+    keyboardType: KeyboardType = KeyboardType.Text,
+) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1.15f).height(48.dp),
+            singleLine = true,
+            textStyle = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            cursorBrush = SolidColor(Amber),
+            decorationBox = { innerTextField ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                    if (value.isEmpty() && placeholder != null) {
+                        Text(placeholder, color = Faint, style = AppText.Body, maxLines = 1, textAlign = TextAlign.End)
+                    }
+                    innerTextField()
+                }
+            },
+        )
+        if (suffix != null) {
+            Spacer(Modifier.width(4.dp))
+            Text(suffix, color = Muted, style = AppText.Label, modifier = Modifier.widthIn(min = 20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProfileRowDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+}
+
 internal fun profileEditHasChanges(
     profile: UserProfileEntity,
     initialWeightKg: Double,
@@ -339,6 +415,44 @@ private fun toneForFood(name: String): FoodTone = when {
 }
 
 @Composable
+private fun AiSparkleButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "addFoodAiPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "addFoodAiGlow",
+    )
+    Box(
+        modifier.size(Dimens.TouchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "问 AI" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(40.dp)
+                .graphicsLayer {
+                    alpha = 0.12f + 0.22f * pulse
+                    scaleX = 0.82f + 0.24f * pulse
+                    scaleY = 0.82f + 0.24f * pulse
+                }
+                .clip(CircleShape).background(Amber),
+        )
+        AiMark(
+            modifier = Modifier.graphicsLayer {
+                alpha = 0.62f + 0.38f * pulse
+                scaleX = 0.9f + 0.12f * pulse
+                scaleY = 0.9f + 0.12f * pulse
+            },
+            size = 28.dp,
+            highlighted = true,
+        )
+    }
+}
+
+@Composable
 internal fun AddFoodDialog(
     s: AppUiState,
     vm: LoseWeightViewModel,
@@ -346,6 +460,7 @@ internal fun AddFoodDialog(
     initialMeal: MealType? = null,
     onDismiss: () -> Unit,
     onAiEstimate: (String) -> Unit = {},
+    onOpenAi: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(FoodFilter.ALL) }
@@ -417,7 +532,21 @@ internal fun AddFoodDialog(
                             Spacer(Modifier.height(3.dp))
                             Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; multiSelect -> "多选食物"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (selected == null && !creatingCustom) TinyTag("${filtered.size} 种", AccentSoft, Amber)
+                        if (selected == null && !creatingCustom) {
+                            AiSparkleButton(
+                                onClick = {
+                                    if (query.isNotBlank()) {
+                                        val dishName = query.trim()
+                                        onDismiss()
+                                        onAiEstimate("帮我估算这道菜：$dishName")
+                                    } else {
+                                        onDismiss()
+                                        onOpenAi()
+                                    }
+                                },
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     if (!creatingCustom) {
@@ -494,14 +623,27 @@ internal fun AddFoodDialog(
                             CompactButton("自定义", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, compact = true)
                         }
                         Spacer(Modifier.height(8.dp))
-                        if (query.isBlank() && filter == FoodFilter.ALL && category == null && !multiSelect) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (query.isBlank() && filter == FoodFilter.ALL && category == null && !multiSelect) {
+                                Text(
+                                    "首屏按${mealType?.label ?: "这一餐"}常吃、收藏和常见搭配排序。",
+                                    color = Muted,
+                                    style = AppText.Caption,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                "首屏按${mealType?.label ?: "这一餐"}常吃、收藏和常见搭配排序。",
+                                "${filtered.size} 种",
                                 color = Muted,
                                 style = AppText.Caption,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
                             )
-                            Spacer(Modifier.height(6.dp))
                         }
+                        Spacer(Modifier.height(6.dp))
                         if (filtered.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Amber, Modifier.size(26.dp), 1.8.dp) }

@@ -533,6 +533,11 @@ fun MainScreen(
             focusAiComposer = false
             showAi = true
         },
+        onOpenAi = {
+            aiEntryPage = AiEntryPage.CHAT
+            focusAiComposer = true
+            showAi = true
+        },
     )
     editingFood?.let { entry ->
         EditFoodLogDialog(
@@ -997,7 +1002,7 @@ private fun RhythmSmallCard(
             }
             Spacer(Modifier.width(7.dp))
             Text(title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            InlineActionHint("记一笔", highlighted = true)
+            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
         }
         Spacer(Modifier.height(11.dp))
         if (stacked) {
@@ -1046,7 +1051,7 @@ private fun RhythmExerciseCard(
                 Text("还没记", color = Muted, style = AppText.Label)
             }
             Spacer(Modifier.width(8.dp))
-            InlineActionHint("记一笔", highlighted = true)
+            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
         }
         Spacer(Modifier.height(10.dp))
         TodayProgressLine(fraction, Amber)
@@ -1435,12 +1440,7 @@ private fun MealLedger(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("${e.kcal} kcal", color = InkSoft, style = AppText.Label)
-                            if (onEdit != null) {
-                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
-                            }
-                        }
+                        Text("${e.kcal} kcal", color = InkSoft, style = AppText.Label)
                     }
                 }
             }
@@ -1561,10 +1561,7 @@ private fun RecordScreen(
                                 Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
                                 Text("${e.durationMin} 分钟", color = Muted, style = AppText.Caption)
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
-                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
-                            }
+                            Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
                         }
                     }
                     if (index != exercises.lastIndex) HairlineDivider()
@@ -1790,17 +1787,14 @@ private fun TrendScreen(
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    date.cnMonthDay(),
-                                    color = if (record.epochDay == todayEpoch) Amber else Muted,
-                                    style = AppText.Caption,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
-                            }
+                            Text(
+                                date.cnMonthDay(),
+                                color = if (record.epochDay == todayEpoch) Amber else Muted,
+                                style = AppText.Caption,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                         if (index < visibleRecords.lastIndex) HairlineDivider()
                     }
@@ -2146,71 +2140,57 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             onPlanDetail = { onSub(MeSub.PLAN) },
             onRedoScreening = onRedoScreening,
         )
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("AI 助手")
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(10.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            InfoLinkRow(
-                stringResource(R.string.ai_my_settings_title),
-                AppGlyph.EDIT,
-                stringResource(R.string.ai_my_settings_summary),
-                actionHint = "设置",
-            ) {
-                onOpenAi(AiEntryPage.SETTINGS)
+            if (profile != null) {
+                InfoLinkRow("个人档案", AppGlyph.SCALE, "称呼、身高、体重、目标与活动量") {
+                    onSub(MeSub.PROFILE)
+                }
+                HairlineDivider()
             }
-            HairlineDivider()
-            InfoLinkRow(
-                stringResource(R.string.ai_my_preferences_title),
-                AppGlyph.APPLE,
-                stringResource(R.string.ai_my_preferences_summary),
-                actionHint = "调整",
-            ) {
-                onOpenAi(AiEntryPage.PREFERENCES)
+            InfoLinkRow("重新健康筛查", AppGlyph.SHIELD, "身体状态或用药情况变化时更新") {
+                onRedoScreening()
             }
         }
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("日常目标")
+        Spacer(Modifier.height(16.dp))
+        PageSectionHeader("目标与偏好")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
             InfoLinkRow(
                 "饮水、步数与运动",
                 AppGlyph.DROP,
                 "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
-                actionHint = "调整",
             ) { onSub(MeSub.GOALS) }
-        }
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("档案与筛查")
-        Spacer(Modifier.height(4.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            if (profile != null) {
-                InfoLinkRow("个人档案", AppGlyph.SCALE, "称呼、身高、体重、目标与活动量", actionHint = "调整") {
-                    onSub(MeSub.PROFILE)
-                }
-                HairlineDivider()
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_preferences_title),
+                AppGlyph.APPLE,
+                stringResource(R.string.ai_my_preferences_summary),
+            ) {
+                onOpenAi(AiEntryPage.PREFERENCES)
             }
-            InfoLinkRow("重新健康筛查", AppGlyph.SHIELD, "身体状态或用药情况变化时更新", actionHint = "开始") {
-                onRedoScreening()
+            HairlineDivider()
+            InfoLinkRow(
+                stringResource(R.string.ai_my_settings_title),
+                AppGlyph.EDIT,
+                stringResource(R.string.ai_my_settings_summary),
+            ) {
+                onOpenAi(AiEntryPage.SETTINGS)
             }
-        }
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("外观")
-        Spacer(Modifier.height(4.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            HairlineDivider()
             InfoLinkRow(
                 "显示与配色",
                 AppGlyph.SUN,
                 "当前：${ThemeMode.label(s.prefs.themeMode)} · ${ThemePalette.label(s.prefs.themePalette)}",
-                actionHint = "调整",
             ) { onSub(MeSub.APPEARANCE) }
+            HairlineDivider()
+            InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.REMINDERS) }
         }
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("数据与提醒")
+        Spacer(Modifier.height(16.dp))
+        PageSectionHeader("数据与应用")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传", actionHint = "管理") { onSub(MeSub.DATA) }
-            HairlineDivider()
-            InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间", actionHint = "设置") { onSub(MeSub.REMINDERS) }
+            InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传") { onSub(MeSub.DATA) }
             HairlineDivider()
             InfoLinkRow(
                 stringResource(R.string.diagnostic_log_title),
@@ -2220,16 +2200,11 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     R.string.diagnostic_log_days,
                     s.prefs.diagnosticLogRetentionDays,
                 ),
-                actionHint = "查看",
             ) { onSub(MeSub.DIAGNOSTICS) }
-        }
-        Spacer(Modifier.height(14.dp))
-        PageSectionHeader("关于与隐私")
-        Spacer(Modifier.height(4.dp))
-        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            InfoLinkRow("隐私政策", AppGlyph.LOCK, actionHint = "查看") { onInfo(InfoDoc.PRIVACY) }
             HairlineDivider()
-            InfoLinkRow("用户须知", AppGlyph.SHIELD, actionHint = "查看") { onInfo(InfoDoc.NOTICE) }
+            InfoLinkRow("隐私政策", AppGlyph.LOCK) { onInfo(InfoDoc.PRIVACY) }
+            HairlineDivider()
+            InfoLinkRow("用户须知", AppGlyph.SHIELD) { onInfo(InfoDoc.NOTICE) }
             HairlineDivider()
             val newRelease = s.updateCheck.release
             InfoLinkRow(
@@ -2237,7 +2212,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 AppGlyph.INFO,
                 if (newRelease != null) "当前版本 ${BuildConfig.VERSION_NAME} · 可更新到 ${newRelease.version}" else "当前版本 ${BuildConfig.VERSION_NAME}",
                 trailingText = if (newRelease != null) "有更新" else null,
-                actionHint = "查看",
             ) { onInfo(InfoDoc.ABOUT) }
         }
         Spacer(Modifier.height(26.dp))
@@ -2823,7 +2797,7 @@ internal fun launchUpdateInstall(context: Context, path: String, vm: LoseWeightV
 }
 
 @Composable
-private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null, trailingText: String? = null, actionHint: String = "查看", onClick: () -> Unit) {
+private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null, trailingText: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -2835,13 +2809,11 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
             if (subtitle != null) Text(subtitle, color = Muted, style = AppText.Caption)
         }
         Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            if (trailingText != null) {
-                Text(trailingText, color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Spacer(Modifier.height(1.dp))
-            }
-            InlineActionHint(actionHint)
+        if (trailingText != null) {
+            Text(trailingText, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(3.dp))
         }
+        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
     }
 }
 
