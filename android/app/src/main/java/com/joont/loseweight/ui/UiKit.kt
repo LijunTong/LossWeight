@@ -78,6 +78,7 @@ object AppText {
     val Micro = TextStyle(fontSize = 11.sp, lineHeight = 14.sp)        // 单位、极小注记
     val Caption = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)      // 说明文字
     val Label = TextStyle(fontSize = 12.sp, lineHeight = 17.sp)        // 标签、元信息
+    val PageSubtitle = TextStyle(fontSize = 11.sp, lineHeight = 15.sp) // 一级页面副标题
     val Body = TextStyle(fontSize = 13.sp, lineHeight = 19.sp)         // 正文
     val Subtitle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)     // 小标题、导航
     val Title = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)        // 区块标题
@@ -516,7 +517,7 @@ fun RootPageHeader(
             Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(subtitle, color = Muted, style = AppText.Label)
+                Text(subtitle, color = Muted, style = AppText.PageSubtitle)
             }
             if (action != null) {
                 Spacer(Modifier.height(8.dp))
@@ -532,7 +533,7 @@ fun RootPageHeader(
                 Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink)
                 if (subtitle != null) {
                     Spacer(Modifier.height(2.dp))
-                    Text(subtitle, color = Muted, style = AppText.Label)
+                    Text(subtitle, color = Muted, style = AppText.PageSubtitle)
                 }
             }
             action?.invoke()
@@ -559,8 +560,8 @@ fun PageSectionHeader(
             title,
             color = Ink,
             fontFamily = DisplayFont,
-            fontSize = 19.sp,
-            lineHeight = 24.sp,
+            fontSize = 17.sp,
+            lineHeight = 22.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
@@ -579,11 +580,20 @@ fun PageSectionHeader(
                         .clip(RoundedCornerShape(10.dp))
                         .clickable(role = Role.Button, onClick = onAction!!)
                         .padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(action, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Spacer(Modifier.width(4.dp))
-                    AppIcon(AppGlyph.ARROW_RIGHT, Amber, Modifier.size(13.dp), 1.9.dp)
+                    Text(
+                        action,
+                        color = Amber,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AccentSoft)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
             }
         }
@@ -650,7 +660,6 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    trailingArrow: Boolean = true,
     leadingGlyph: AppGlyph? = null,
 ) {
     val shape = AppShapes.Control
@@ -671,9 +680,29 @@ fun PrimaryButton(
                 Spacer(Modifier.width(8.dp))
             }
             Text(text, color = if (enabled) AmberInk else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            if (trailingArrow) { Spacer(Modifier.width(8.dp)); AppIcon(AppGlyph.ARROW_RIGHT, if (enabled) AmberInk else Faint, Modifier.size(18.dp)) }
         }
     }
+}
+
+/** 无箭头操作提示：用文字告诉用户这里可以记一笔、填写或编辑。 */
+@Composable
+fun InlineActionHint(
+    text: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+) {
+    Text(
+        text,
+        color = Amber,
+        style = AppText.Micro,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        modifier = if (highlighted) {
+            modifier.clip(RoundedCornerShape(8.dp)).background(AccentSoft).padding(horizontal = 7.dp, vertical = 3.dp)
+        } else {
+            modifier
+        },
+    )
 }
 
 @Composable

@@ -137,6 +137,7 @@ private data class DeleteRequest(val title: String, val message: String, val onC
 private data class MainSnackbarMessage(val text: String, val canUndo: Boolean, val today: LocalDate)
 
 private enum class MeSub(val title: String) {
+    GOALS("日常目标"), APPEARANCE("显示与配色"), PROFILE("个人档案"),
     DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"), DIAGNOSTICS("系统日志"),
 }
 
@@ -350,24 +351,6 @@ fun MainScreen(
             onConfirm = { vm.deleteExercise(id) },
         )
     }
-    fun requestWeightDelete(id: String) {
-        val entry = s.weights.firstOrNull { it.id == id } ?: return
-        val date = LocalDate.ofEpochDay(entry.epochDay).cnMonthDay()
-        pendingDelete = DeleteRequest(
-            title = "删除这条体重记录？",
-            message = "将删除 $date 的 ${"%.1f".format(Locale.US, entry.weightKg)} kg 记录，趋势曲线与摘要会重新计算。删除后无法恢复。",
-            onConfirm = { vm.deleteWeight(id) },
-        )
-    }
-    fun requestWaistDelete(id: String) {
-        val entry = s.waist.firstOrNull { it.id == id } ?: return
-        val date = LocalDate.ofEpochDay(entry.epochDay).cnMonthDay()
-        pendingDelete = DeleteRequest(
-            title = "删除这条腰围记录？",
-            message = "将删除 $date 的 ${"%.1f".format(Locale.US, entry.waistCm)} cm 记录，腰围摘要会随之更新。删除后无法恢复。",
-            onConfirm = { vm.deleteWaist(id) },
-        )
-    }
     fun refreshContent() {
         if (isRefreshing) return
         isRefreshing = true
@@ -472,7 +455,7 @@ fun MainScreen(
                                 },
                             )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
-                            MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it }, onDeleteWeight = ::requestWeightDelete, onDeleteWaist = ::requestWaistDelete)
+        MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it })
                             MainTab.ME -> MeScreen(
                                 s,
                                 plan,
@@ -1014,7 +997,7 @@ private fun RhythmSmallCard(
             }
             Spacer(Modifier.width(7.dp))
             Text(title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), strokeWidth = 1.9.dp)
+            InlineActionHint("记一笔", highlighted = true)
         }
         Spacer(Modifier.height(11.dp))
         if (stacked) {
@@ -1062,8 +1045,8 @@ private fun RhythmExerciseCard(
             } else {
                 Text("还没记", color = Muted, style = AppText.Label)
             }
-            Spacer(Modifier.width(4.dp))
-            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
+            Spacer(Modifier.width(8.dp))
+            InlineActionHint("记一笔", highlighted = true)
         }
         Spacer(Modifier.height(10.dp))
         TodayProgressLine(fraction, Amber)
@@ -1452,10 +1435,11 @@ private fun MealLedger(
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text("${e.kcal} kcal", color = InkSoft, style = AppText.Label)
-                        if (onEdit != null) {
-                            Spacer(Modifier.width(4.dp))
-                            AppIcon(AppGlyph.ARROW_RIGHT, Muted, Modifier.size(13.dp), 1.9.dp)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${e.kcal} kcal", color = InkSoft, style = AppText.Label)
+                            if (onEdit != null) {
+                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
+                            }
                         }
                     }
                 }
@@ -1577,9 +1561,10 @@ private fun RecordScreen(
                                 Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
                                 Text("${e.durationMin} 分钟", color = Muted, style = AppText.Caption)
                             }
-                            Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
-                            Spacer(Modifier.width(4.dp))
-                            AppIcon(AppGlyph.ARROW_RIGHT, Muted, Modifier.size(13.dp), 1.9.dp)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
+                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
+                            }
                         }
                     }
                     if (index != exercises.lastIndex) HairlineDivider()
@@ -1600,14 +1585,10 @@ private fun TrendScreen(
     s: AppUiState,
     onWeight: () -> Unit,
     onEditBodyDate: (LocalDate) -> Unit,
-    onDeleteWeight: (String) -> Unit,
-    onDeleteWaist: (String) -> Unit,
 ) {
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
-    var managingRecords by rememberSaveable { mutableStateOf(false) }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
     var chartRangeDays by rememberSaveable { mutableIntStateOf(7) }
-    LaunchedEffect(s.weights.isEmpty() && s.waist.isEmpty()) { if (s.weights.isEmpty() && s.waist.isEmpty()) managingRecords = false }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
@@ -1756,7 +1737,6 @@ private fun TrendScreen(
         PageSectionHeader(
             "身体记录",
             meta = if (totalRecords > 0) "共 $totalRecords 条" else null,
-            trailing = if (totalRecords > 0) ({ ManageToggle(managingRecords, onClick = { managingRecords = !managingRecords }) }) else null,
         )
         Spacer(Modifier.height(6.dp))
         val bodyRecords = remember(s.weights, s.waist) {
@@ -1782,7 +1762,10 @@ private fun TrendScreen(
                         val date = LocalDate.ofEpochDay(record.epochDay)
                         val isWeight = record is BodyRecordItem.Weight
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { onEditBodyDate(date) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppIcon(AppGlyph.SCALE, if (isWeight) Amber else MistInk, Modifier.size(24.dp), 1.8.dp)
@@ -1807,16 +1790,7 @@ private fun TrendScreen(
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            if (managingRecords) {
-                                LedgerAction("编辑", InkSoft) { onEditBodyDate(date) }
-                                Spacer(Modifier.width(4.dp))
-                                LedgerAction("删除", Danger, filled = true) {
-                                    when (record) {
-                                        is BodyRecordItem.Weight -> onDeleteWeight(record.entry.id)
-                                        is BodyRecordItem.Waist -> onDeleteWaist(record.entry.id)
-                                    }
-                                }
-                            } else {
+                            Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     date.cnMonthDay(),
                                     color = if (record.epochDay == todayEpoch) Amber else Muted,
@@ -1825,6 +1799,7 @@ private fun TrendScreen(
                                     maxLines = 1,
                                     softWrap = false,
                                 )
+                                InlineActionHint("编辑", Modifier.padding(top = 1.dp))
                             }
                         }
                         if (index < visibleRecords.lastIndex) HairlineDivider()
@@ -1843,8 +1818,6 @@ private fun TrendScreen(
                         if (showAllRecords) "收起" else "查看全部 ${bodyRecords.size} 条",
                         color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(Modifier.width(3.dp))
-                    AppIcon(if (showAllRecords) AppGlyph.ARROW_BACK else AppGlyph.ARROW_RIGHT, Amber, Modifier.size(12.dp), 1.8.dp)
                 }
             }
         }
@@ -1891,11 +1864,6 @@ private fun WeekMetricBlock(
         values.size <= 31 -> 2.dp
         else -> .5.dp
     }
-    val inner = when {
-        values.size <= 7 -> 4.dp
-        values.size <= 31 -> .5.dp
-        else -> 0.dp
-    }
     Box(Modifier.fillMaxWidth().height(56.dp)) {
         val scaleMax = if (goalValue != null) maxOf(maxValue, goalValue) * 1.06f else maxValue
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -1905,7 +1873,7 @@ private fun WeekMetricBlock(
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
                     if (fraction > 0f) {
                         Box(
-                            Modifier.fillMaxWidth().padding(horizontal = inner).fillMaxHeight(fraction).clip(RoundedCornerShape(50))
+                            Modifier.widthIn(max = 16.dp).fillMaxWidth().fillMaxHeight(fraction).clip(RoundedCornerShape(50))
                                 .background(
                                     when {
                                         isOver && overMaxColor != null -> overMaxColor
@@ -1917,7 +1885,7 @@ private fun WeekMetricBlock(
                         )
                     } else {
                         Box(
-                            Modifier.fillMaxWidth().padding(horizontal = inner).height(2.dp).clip(RoundedCornerShape(50))
+                            Modifier.widthIn(max = 16.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(50))
                                 .background(if (index > todayIndex) Faint.copy(alpha = .25f) else Faint.copy(alpha = .5f)),
                         )
                     }
@@ -2166,9 +2134,6 @@ private fun smoothPath(pts: List<Offset>): Path {
 
 @Composable
 private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit, onOpenAi: (AiEntryPage) -> Unit) {
-    var editProfile by remember { mutableStateOf(false) }
-    var editName by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val profile = s.profile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
         RootPageHeader("我的", subtitle = "计划、目标与设置")
@@ -2179,7 +2144,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             plan = plan,
             onReview = onReview,
             onPlanDetail = { onSub(MeSub.PLAN) },
-            onEditName = { editName = true },
             onRedoScreening = onRedoScreening,
         )
         Spacer(Modifier.height(14.dp))
@@ -2190,6 +2154,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 stringResource(R.string.ai_my_settings_title),
                 AppGlyph.EDIT,
                 stringResource(R.string.ai_my_settings_summary),
+                actionHint = "设置",
             ) {
                 onOpenAi(AiEntryPage.SETTINGS)
             }
@@ -2198,116 +2163,54 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 stringResource(R.string.ai_my_preferences_title),
                 AppGlyph.APPLE,
                 stringResource(R.string.ai_my_preferences_summary),
+                actionHint = "调整",
             ) {
                 onOpenAi(AiEntryPage.PREFERENCES)
             }
         }
         Spacer(Modifier.height(14.dp))
-        var editingGoals by remember { mutableStateOf(false) }
-        var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
-        var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
-        var exerciseGoal by remember(s.prefs.exerciseGoalMinutes) { mutableStateOf(s.prefs.exerciseGoalMinutes.toString()) }
-        val waterInt = waterGoal.toIntOrNull()
-        val stepInt = stepGoal.toIntOrNull()
-        val exerciseInt = exerciseGoal.toIntOrNull()
-        val goalsValid = waterInt != null && waterInt in 500..5000 &&
-            stepInt != null && stepInt in 1000..50000 &&
-            exerciseInt != null && exerciseInt in 5..300
-        PageSectionHeader(
-            "日常目标",
-            action = if (editingGoals) "收起" else "调整",
-            onAction = { editingGoals = !editingGoals },
-        )
+        PageSectionHeader("日常目标")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            if (!editingGoals) {
-                InfoLinkRow("饮水", AppGlyph.DROP, "按杯记录，默认 250 ml", trailingText = "${s.prefs.waterGoalMl} ml") { editingGoals = true }
-                HairlineDivider()
-                InfoLinkRow("步数", AppGlyph.TREND, "只作为活动目标，不折成热量", trailingText = "${s.prefs.stepGoal} 步") { editingGoals = true }
-                HairlineDivider()
-                InfoLinkRow("运动", AppGlyph.RUN, "按时长计，不折成热量", trailingText = "${s.prefs.exerciseGoalMinutes} 分钟") { editingGoals = true }
-            } else {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CompactGoalField("饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.weight(1f))
-                    CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CompactGoalField("运动", exerciseGoal, { exerciseGoal = it.filter(Char::isDigit).take(3) }, "分钟", Modifier.weight(1f))
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
-                            .clickable(enabled = goalsValid, role = Role.Button) {
-                                vm.saveGoals(
-                                    waterInt ?: return@clickable,
-                                    stepInt ?: return@clickable,
-                                    exerciseInt ?: return@clickable,
-                                )
-                                editingGoals = false
-                            },
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Row(
-                            Modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(Amber).padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("保存", color = AmberInk, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                if (!goalsValid) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "请填写：饮水 500–5000 ml，步数 1000–50000，运动 5–300 分钟。",
-                        color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp,
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-            }
+            InfoLinkRow(
+                "饮水、步数与运动",
+                AppGlyph.DROP,
+                "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
+                actionHint = "调整",
+            ) { onSub(MeSub.GOALS) }
         }
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("档案与筛查")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
             if (profile != null) {
-                InfoLinkRow("调整身体档案", AppGlyph.SCALE, "更新身高、当前体重、目标与活动量") {
-                    editProfile = true
+                InfoLinkRow("个人档案", AppGlyph.SCALE, "称呼、身高、体重、目标与活动量", actionHint = "调整") {
+                    onSub(MeSub.PROFILE)
                 }
                 HairlineDivider()
             }
-            InfoLinkRow("重新健康筛查", AppGlyph.SHIELD, "身体状态或用药情况变化时更新") {
+            InfoLinkRow("重新健康筛查", AppGlyph.SHIELD, "身体状态或用药情况变化时更新", actionHint = "开始") {
                 onRedoScreening()
             }
         }
         Spacer(Modifier.height(14.dp))
-        val systemDark = isSystemInDarkTheme()
-        val previewDark = when (s.prefs.themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-            else -> systemDark
-        }
         PageSectionHeader("外观")
         Spacer(Modifier.height(4.dp))
-        SoftCard(
-            Modifier.fillMaxWidth(),
-            shape = AppShapes.Card,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text("显示模式", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            AppearanceModeSelector(s.prefs.themeMode) { vm.setThemeMode(it) }
-            Spacer(Modifier.height(12.dp))
-            Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            AppearancePaletteGrid(s.prefs.themePalette, previewDark) { vm.setThemePalette(it) }
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            InfoLinkRow(
+                "显示与配色",
+                AppGlyph.SUN,
+                "当前：${ThemeMode.label(s.prefs.themeMode)} · ${ThemePalette.label(s.prefs.themePalette)}",
+                actionHint = "调整",
+            ) { onSub(MeSub.APPEARANCE) }
         }
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("数据与提醒")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传") { onSub(MeSub.DATA) }
+            InfoLinkRow("备份与恢复", AppGlyph.EXPORT, "本地备份，不上传", actionHint = "管理") { onSub(MeSub.DATA) }
             HairlineDivider()
-            InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间") { onSub(MeSub.REMINDERS) }
+            InfoLinkRow("通知提醒", AppGlyph.BELL, "本机提醒开关与时间", actionHint = "设置") { onSub(MeSub.REMINDERS) }
             HairlineDivider()
             InfoLinkRow(
                 stringResource(R.string.diagnostic_log_title),
@@ -2317,15 +2220,16 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                     R.string.diagnostic_log_days,
                     s.prefs.diagnosticLogRetentionDays,
                 ),
+                actionHint = "查看",
             ) { onSub(MeSub.DIAGNOSTICS) }
         }
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("关于与隐私")
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-            InfoLinkRow("隐私政策", AppGlyph.LOCK) { onInfo(InfoDoc.PRIVACY) }
+            InfoLinkRow("隐私政策", AppGlyph.LOCK, actionHint = "查看") { onInfo(InfoDoc.PRIVACY) }
             HairlineDivider()
-            InfoLinkRow("用户须知", AppGlyph.SHIELD) { onInfo(InfoDoc.NOTICE) }
+            InfoLinkRow("用户须知", AppGlyph.SHIELD, actionHint = "查看") { onInfo(InfoDoc.NOTICE) }
             HairlineDivider()
             val newRelease = s.updateCheck.release
             InfoLinkRow(
@@ -2333,14 +2237,10 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 AppGlyph.INFO,
                 if (newRelease != null) "当前版本 ${BuildConfig.VERSION_NAME} · 可更新到 ${newRelease.version}" else "当前版本 ${BuildConfig.VERSION_NAME}",
                 trailingText = if (newRelease != null) "有更新" else null,
+                actionHint = "查看",
             ) { onInfo(InfoDoc.ABOUT) }
         }
         Spacer(Modifier.height(26.dp))
-    }
-    if (editName) NameDialog(s.prefs.displayName) { editName = false; vm.saveName(it) }
-    if (editProfile && profile != null) ProfileEditDialog(s, onCancel = { editProfile = false }) { input, targets, confirmedAnomaly ->
-        editProfile = false
-        vm.reviseProfile(input, targets, confirmedAnomaly)
     }
 }
 
@@ -2363,6 +2263,9 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                 )
                 Spacer(Modifier.height(16.dp))
                 when (sub) {
+                    MeSub.GOALS -> GoalsSettingsContent(s, vm)
+                    MeSub.APPEARANCE -> AppearanceSettingsContent(s, vm)
+                    MeSub.PROFILE -> ProfileEditContent(s, vm)
                     MeSub.PLAN -> PlanDetailScreen(s, vm, onReview)
                 MeSub.DATA -> {
                     var clearAsk by remember { mutableStateOf(false) }
@@ -2418,7 +2321,6 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("清空全部本地数据", color = Danger, style = AppText.Body, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("食物营养值来自可追溯的公开数据，部分菜品为配方估算值，尚未经营养专业人员复核，不能代替权威食物成分表。", color = Muted, style = AppText.Caption)
@@ -2518,6 +2420,82 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
             )
         }
     }
+}
+
+@Composable
+private fun GoalsSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
+    var waterGoal by remember(s.prefs.waterGoalMl) { mutableStateOf(s.prefs.waterGoalMl.toString()) }
+    var stepGoal by remember(s.prefs.stepGoal) { mutableStateOf(s.prefs.stepGoal.toString()) }
+    var exerciseGoal by remember(s.prefs.exerciseGoalMinutes) { mutableStateOf(s.prefs.exerciseGoalMinutes.toString()) }
+    val waterInt = waterGoal.toIntOrNull()
+    val stepInt = stepGoal.toIntOrNull()
+    val exerciseInt = exerciseGoal.toIntOrNull()
+    val goalsValid = waterInt != null && waterInt in 500..5000 &&
+        stepInt != null && stepInt in 1000..50000 &&
+        exerciseInt != null && exerciseInt in 5..300
+    PageSectionHeader("适合你的节奏")
+    Spacer(Modifier.height(6.dp))
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        Text("先定一个能坚持的量，之后随时可以调整。", color = Muted, style = AppText.Caption)
+        Spacer(Modifier.height(14.dp))
+        CompactGoalField("每日饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(2.dp))
+        Text("按杯记录，默认 ${s.prefs.waterServingMl} ml", color = Muted, style = AppText.Caption)
+        Spacer(Modifier.height(12.dp))
+        CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(2.dp))
+        Text("只作为活动目标，不折成热量", color = Muted, style = AppText.Caption)
+        Spacer(Modifier.height(12.dp))
+        CompactGoalField("每日运动", exerciseGoal, { exerciseGoal = it.filter(Char::isDigit).take(3) }, "分钟", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(2.dp))
+        Text("按时长计，不折成热量", color = Muted, style = AppText.Caption)
+        if (!goalsValid) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "请填写：饮水 500–5000 ml，步数 1000–50000，运动 5–300 分钟。",
+                color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp,
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    PrimaryButton("保存目标", {
+        if (waterInt != null && stepInt != null && exerciseInt != null) {
+            vm.saveGoals(waterInt, stepInt, exerciseInt)
+        }
+    }, enabled = goalsValid)
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "修改只影响之后的目标显示，不会改写已经记录的饮水、步数和运动。",
+        color = Muted, style = AppText.Caption, modifier = Modifier.padding(horizontal = 4.dp),
+    )
+}
+
+@Composable
+private fun AppearanceSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
+    val systemDark = isSystemInDarkTheme()
+    val previewDark = when (s.prefs.themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        else -> systemDark
+    }
+    SoftCard(
+        Modifier.fillMaxWidth(),
+        shape = AppShapes.Card,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text("显示模式", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        AppearanceModeSelector(s.prefs.themeMode) { vm.setThemeMode(it) }
+        Spacer(Modifier.height(12.dp))
+        Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        AppearancePaletteGrid(s.prefs.themePalette, previewDark) { vm.setThemePalette(it) }
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "选择适合你的显示方式和配色，更改会立刻生效。",
+        color = Muted, style = AppText.Caption, modifier = Modifier.padding(horizontal = 4.dp),
+    )
 }
 
 @Composable
@@ -2845,7 +2823,7 @@ internal fun launchUpdateInstall(context: Context, path: String, vm: LoseWeightV
 }
 
 @Composable
-private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null, trailingText: String? = null, onClick: () -> Unit) {
+private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null, trailingText: String? = null, actionHint: String = "查看", onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -2856,11 +2834,14 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
             Text(title, color = Ink, style = AppText.Body, fontWeight = FontWeight.Medium)
             if (subtitle != null) Text(subtitle, color = Muted, style = AppText.Caption)
         }
-        if (trailingText != null) {
-            Text(trailingText, color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(3.dp))
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (trailingText != null) {
+                Text(trailingText, color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Spacer(Modifier.height(1.dp))
+            }
+            InlineActionHint(actionHint)
         }
-        AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
     }
 }
 
@@ -3007,7 +2988,6 @@ private fun MeRecordCard(
     plan: PlanEntity?,
     onReview: () -> Unit,
     onPlanDetail: () -> Unit,
-    onEditName: () -> Unit,
     onRedoScreening: () -> Unit,
 ) {
     val profile = s.profile
@@ -3028,12 +3008,7 @@ private fun MeRecordCard(
     }.size
     val weekExerciseCount = s.exercises.count { it.loggedEpochDay in weekStart..todayEpoch }
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Hero) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onEditName)
-                .semantics { contentDescription = "修改称呼" },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             UserAvatar(s.prefs.displayName)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -3048,8 +3023,6 @@ private fun MeRecordCard(
                     color = Muted, style = AppText.Caption,
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            AppIcon(AppGlyph.EDIT, Muted, Modifier.size(16.dp), 1.8.dp)
         }
         Spacer(Modifier.height(12.dp))
         if (plan != null && planDay != null) {

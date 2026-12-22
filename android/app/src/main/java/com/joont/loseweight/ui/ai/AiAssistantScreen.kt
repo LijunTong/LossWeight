@@ -526,7 +526,6 @@ private fun AiSetupContent(
                     )
                 },
                 enabled = baseUrl.startsWith("https://") && model.isNotBlank() && hasUsableKey,
-                trailingArrow = false,
             )
             if (!state.hasKey) {
                 Spacer(Modifier.height(8.dp))
@@ -934,7 +933,6 @@ private fun AiPreferencesContent(
                 {
                     vm.savePreferences(draft.normalized(), true) { onBack() }
                 },
-                trailingArrow = false,
             )
             Spacer(Modifier.height(28.dp))
         }

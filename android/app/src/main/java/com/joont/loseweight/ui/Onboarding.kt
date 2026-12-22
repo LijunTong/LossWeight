@@ -678,7 +678,7 @@ internal fun ScreeningPage(
             "这不是诊断，但值得先听听医生或营养师的意见。",
             step = 4,
             footer = {
-                PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly(); onManualDone() }, trailingArrow = false)
+                PrimaryButton("进入仅记录模式", onClick = { vm.enterManualOnly(); onManualDone() })
                 Spacer(Modifier.height(4.dp))
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).clickable { onBlocked(null) },

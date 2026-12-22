@@ -200,11 +200,11 @@ private val typography = Typography(
         fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = DisplayFont, fontSize = 34.sp, lineHeight = 44.sp,
+        fontFamily = DisplayFont, fontSize = 30.sp, lineHeight = 38.sp,
         fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = DisplayFont, fontSize = 27.sp, lineHeight = 36.sp,
+        fontFamily = DisplayFont, fontSize = 24.sp, lineHeight = 32.sp,
         fontWeight = FontWeight.Normal, letterSpacing = 0.2.sp,
     ),
     titleLarge = TextStyle(

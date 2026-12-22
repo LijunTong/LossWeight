@@ -125,8 +125,6 @@ private fun RecordAiMenuRow(onClick: () -> Unit) {
             Text("AI 助手", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("聊聊或记一餐", color = Muted, fontSize = 11.sp)
         }
-        Spacer(Modifier.weight(1f))
-        Text("›", color = Amber, fontSize = 20.sp)
     }
 }
 
@@ -149,8 +147,6 @@ private fun RecordMenuRow(
         Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
         Text(hint, color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.width(10.dp))
-        Text("›", color = Faint, fontSize = 18.sp)
     }
     if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
 }

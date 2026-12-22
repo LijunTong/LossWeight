@@ -134,20 +134,6 @@ private fun NoteBox(title: String, body: String, tint: Color = SuccessSoft) {
 }
 
 @Composable
-internal fun NameDialog(current: String, onDone: (String) -> Unit) {
-    var value by remember { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = { onDone(current) }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { Text(if (current.isBlank()) "怎么称呼你" else "改个称呼", style = MaterialTheme.typography.headlineMedium, color = Ink) },
-        text = {
-            QingheField(value, { value = it.take(20) }, "称呼", Modifier.fillMaxWidth(), placeholder = "例如：小禾")
-        },
-        confirmButton = { ConfirmButton("保存") { onDone(value.trim()) } },
-        dismissButton = { CancelButton("取消") { onDone(current) } },
-    )
-}
-
-@Composable
 internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
     var value by remember { mutableStateOf(initial) }
     val parsed = clockToMinutes(value)
@@ -173,16 +159,17 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
 }
 
 @Composable
-internal fun ProfileEditDialog(
-    s: AppUiState,
-    onCancel: () -> Unit,
-    onDone: (PlanInput, com.joont.loseweight.domain.model.DailyTargets, Boolean) -> Unit,
-) {
-    val p = s.profile ?: return
+internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
+    val p = s.profile
+    if (p == null) {
+        NoteBox("还没有身体档案", "完成健康筛查并生成计划后，可以在这里调整。")
+        return
+    }
     val initialWeight = s.weights.lastOrNull()?.weightKg ?: p.startWeightKg
     val initialSex = runCatching { EnergySex.valueOf(p.sexForEnergy) }.getOrNull()
         ?.takeIf { it != EnergySex.UNSPECIFIED }
     val initialActivity = runCatching { ActivityLevel.valueOf(p.activityLevel) }.getOrDefault(ActivityLevel.LIGHT)
+    var name by remember(s.prefs.displayName) { mutableStateOf(s.prefs.displayName) }
     var age by remember { mutableStateOf(p.ageYears.toString()) }
     var height by remember { mutableStateOf(p.heightCm.toDisplayText()) }
     var goal by remember { mutableStateOf(p.currentWeightGoalKg.toDisplayText()) }
@@ -216,80 +203,99 @@ internal fun ProfileEditDialog(
         activity = activity,
         initialActivity = initialActivity,
     )
-    AlertDialog(
-        onDismissRequest = onCancel, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("身体档案", "调整身体档案") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactField("年龄", age, { age = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                    CompactField("身高 cm", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                    CompactField("目标 kg", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
-                        SelectPill(option.label, sex == option, { sex = option }, compact = true)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("日常活动量", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-                Spacer(Modifier.height(6.dp))
-                ActivityLevel.entries.forEach { level ->
-                    val selected = activity == level
-                    val shape = RoundedCornerShape(14.dp)
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) AccentSoft else Paper)
-                            .border(1.dp, if (selected) Amber else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Amber else Color.Transparent).border(1.dp, if (selected) Amber else Faint, CircleShape))
-                        Spacer(Modifier.width(8.dp))
-                        Text(level.label, color = if (selected) Amber else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                when {
-                    !hasChanges -> Text("没有修改时不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    outcome is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
-                    outcome is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
-                    else -> NoteBox("请填写完整", "年龄、身高、当前体重、目标体重与性别都需要填写，才能重新估算。")
-                }
-                if (weightAnomaly && !confirmAnomaly) {
-                    Spacer(Modifier.height(8.dp))
-                    NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存。", ApricotSoft.copy(alpha = .66f))
-                } else if (weightAnomaly && confirmAnomaly) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("已确认这是实际称重读数。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
-                }
+    val nameChanged = name.trim() != s.prefs.displayName
+    val profileReady = outcome is PlanOutcome.Eligible && sex != null && (!weightAnomaly || confirmAnomaly) &&
+        a != null && h != null && w != null && g != null
+    val canSave = (nameChanged || hasChanges) && (!hasChanges || profileReady)
+    PageSectionHeader("称呼")
+    Spacer(Modifier.height(6.dp))
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        CompactField(
+            "怎么称呼你", name, { name = it.take(20) }, Modifier.fillMaxWidth(), placeholder = "例如：小禾",
+        )
+    }
+    Spacer(Modifier.height(14.dp))
+    PageSectionHeader("身体与目标", meta = "仅用于能量估算")
+    Spacer(Modifier.height(6.dp))
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactField("年龄", age, { age = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+            CompactField("身高 cm", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CompactField("体重 kg", weight, { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+            CompactField("目标 kg", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    PageSectionHeader("生理信息与活动量")
+    Spacer(Modifier.height(6.dp))
+    SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+        Text("用于能量估算的生理信息", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
+                SelectPill(option.label, sex == option, { sex = option }, compact = true)
             }
-        },
-        confirmButton = {
-            ConfirmButton(
-                if (hasChanges) "保存并重估" else "没有改动",
-                enabled = hasChanges && outcome is PlanOutcome.Eligible && sex != null && (!weightAnomaly || confirmAnomaly) &&
-                    a != null && h != null && w != null && g != null,
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("日常活动量", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+        Spacer(Modifier.height(6.dp))
+        ActivityLevel.entries.forEach { level ->
+            val selected = activity == level
+            val shape = RoundedCornerShape(14.dp)
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 5.dp).defaultMinSize(minHeight = 48.dp).clip(shape).background(if (selected) AccentSoft else Paper)
+                    .border(1.dp, if (selected) Amber else Line, shape).clickable { activity = level }.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(Modifier.size(15.dp).clip(CircleShape).background(if (selected) Amber else Color.Transparent).border(1.dp, if (selected) Amber else Faint, CircleShape))
+                Spacer(Modifier.width(8.dp))
+                Text(level.label, color = if (selected) Amber else InkSoft, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    when {
+        !hasChanges && !nameChanged -> Text("没有修改时不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        !hasChanges -> Text("称呼会立即保存；身体信息未改动，不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        outcome is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
+        outcome is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
+        else -> NoteBox("请填写完整", "年龄、身高、当前体重、目标体重与性别都需要填写，才能重新估算。")
+    }
+    if (weightAnomaly && !confirmAnomaly) {
+        Spacer(Modifier.height(8.dp))
+        NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存。", ApricotSoft.copy(alpha = .66f))
+        Spacer(Modifier.height(6.dp))
+        CompactButton("确认读数，仍然保存", { confirmAnomaly = true }, Modifier.fillMaxWidth(), fillWidth = true)
+    } else if (weightAnomaly && confirmAnomaly) {
+        Spacer(Modifier.height(8.dp))
+        Text("已确认这是实际称重读数。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
+    }
+    Spacer(Modifier.height(16.dp))
+    PrimaryButton(
+        text = when {
+            hasChanges -> "保存并重估"
+            nameChanged -> "保存称呼"
+            else -> "没有改动"
+        },
+        onClick = {
+            if (nameChanged) vm.saveName(name.trim())
+            if (hasChanges) {
                 val out = outcome
                 val chosenSex = sex
                 if (out is PlanOutcome.Eligible && chosenSex != null && a != null && h != null && w != null && g != null) {
-                    onDone(PlanInput(a, h, w, g, chosenSex, activity), out.targets, confirmAnomaly)
+                    vm.reviseProfile(PlanInput(a, h, w, g, chosenSex, activity), out.targets, confirmAnomaly)
                 }
             }
         },
-        dismissButton = {
-            if (hasChanges && outcome is PlanOutcome.Eligible && weightAnomaly && !confirmAnomaly) {
-                CancelButton("确认读数，仍然保存") { confirmAnomaly = true }
-            } else {
-                CancelButton("取消", onClick = onCancel)
-            }
-        },
+        enabled = canSave,
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "称呼会立即保存；身体档案改动会重新估算每日预算，只影响之后的建议。",
+        color = Muted, style = AppText.Caption, modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
 
@@ -632,7 +638,7 @@ internal fun AddFoodDialog(
                             "记入摄入", onClick = {
                                 val g = grams.toDoubleOrNull()
                                 if (g != null && g in 1.0..2000.0) { vm.addFood(chosen.food.id, g, meal, label, day); onDismiss() }
-                            }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true, trailingArrow = false,
+                            }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true,
                         )
                     }
                     if (multiSelect) {
@@ -654,7 +660,6 @@ internal fun AddFoodDialog(
                                 onDismiss()
                             },
                             enabled = batchFoods.isNotEmpty(),
-                            trailingArrow = false,
                         )
                     }
                     }
@@ -731,7 +736,7 @@ internal fun EditFoodLogDialog(
                             NoteBox("这条记录暂时不能修改", "原始食物资料已不可用，无法可靠地重算营养。可以先删除这条记录，再重新记一次。")
                         }
                         Spacer(Modifier.height(8.dp))
-                        PrimaryButton("关闭", onDismiss, trailingArrow = false)
+                        PrimaryButton("关闭", onDismiss)
                         if (onDelete != null) {
                             Spacer(Modifier.height(4.dp))
                             DeleteLogButton("删除这条饮食记录", onDelete)
@@ -791,7 +796,7 @@ internal fun EditFoodLogDialog(
                                 val current = validation as? FoodEntryEditValidation.Valid ?: return@PrimaryButton
                                 parsedGrams?.let { vm.updateFood(entry.id, it, current.mealType.name); onDismiss() }
                             },
-                            enabled = valid && changed, trailingArrow = false,
+                            enabled = valid && changed,
                         )
                         if (onDelete != null) {
                             Spacer(Modifier.height(4.dp))
@@ -901,6 +906,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
     var note by remember { mutableStateOf(existing?.note ?: "") }
     var confirmAnomaly by remember { mutableStateOf(false) }
     var waist by remember { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
+    var confirmDelete by remember(recordDay) { mutableStateOf(false) }
     val value = kg.toDoubleOrNull()
     val valid = value != null && value in 20.0..300.0
     val waistValue = waist.toDoubleOrNull()
@@ -956,6 +962,16 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 }
                 Spacer(Modifier.height(10.dp))
                 CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：运动后、经期前")
+                if (existing != null || existingWaist != null) {
+                    Spacer(Modifier.height(8.dp))
+                    DeleteLogButton(
+                        when {
+                            existing != null && existingWaist != null -> "删除这天的身体记录"
+                            existing != null -> "删除这天的体重记录"
+                            else -> "删除这天的腰围记录"
+                        },
+                    ) { confirmDelete = true }
+                }
             }
         },
         confirmButton = {
@@ -972,6 +988,23 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
             else CancelButton("取消", onClick = onDismiss)
         },
     )
+    if (confirmDelete && (existing != null || existingWaist != null)) {
+        val summary = buildList {
+            existing?.let { add("体重 ${it.weightKg.toDisplayText()} kg") }
+            existingWaist?.let { add("腰围 ${it.waistCm.toDisplayText()} cm") }
+        }.joinToString("、")
+        DeleteConfirmDialog(
+            title = "删除这天的身体记录？",
+            message = "将删除 ${recordDay.cnMonthDay()} 的 $summary。趋势曲线与摘要会重新计算，删除后无法恢复。",
+            onDismiss = { confirmDelete = false },
+            onConfirm = {
+                existing?.let { vm.deleteWeight(it.id) }
+                existingWaist?.let { vm.deleteWaist(it.id) }
+                confirmDelete = false
+                onDismiss()
+            },
+        )
+    }
 }
 
 @Composable
