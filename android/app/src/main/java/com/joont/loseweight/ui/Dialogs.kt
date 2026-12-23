@@ -17,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,13 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -90,24 +86,16 @@ private fun DialogTitle(label: String, title: String) {
 
 @Composable
 private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-    Button(
+    ActionButton(
+        text = text,
         onClick = onClick, enabled = enabled,
-        modifier = Modifier.heightIn(min = Dimens.StandardActionHeight),
-        shape = AppShapes.Control,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (danger) Danger else Amber, contentColor = if (danger) BgDeep else AmberInk,
-            disabledContainerColor = SurfaceSink, disabledContentColor = Faint,
-        ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-    ) { Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        danger = danger,
+    )
 }
 
 @Composable
 private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.heightIn(min = Dimens.StandardActionHeight),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-    ) { Text(text, color = if (enabled) Muted else Faint, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+    ActionButton(text = text, onClick = onClick, enabled = enabled, filled = false)
 }
 
 @Composable
@@ -126,15 +114,6 @@ internal fun DeleteConfirmDialog(title: String, message: String, onDismiss: () -
         text = { Text(message, color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp) },
         confirmButton = { ConfirmButton("确认删除", danger = true, onClick = onConfirm) },
         dismissButton = { CancelButton("先留着", onClick = onDismiss) },
-    )
-}
-
-@Composable
-private fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    QingheField(
-        value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' }.take(6)) },
-        label = label, modifier = modifier, keyboardType = KeyboardType.Number,
     )
 }
 
@@ -161,11 +140,15 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("轻提醒", "提醒时间") },
         text = {
-            Column {
-                CompactField("时间", value, { value = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, Modifier.fillMaxWidth(), placeholder = "07:30")
-                Spacer(Modifier.height(8.dp))
-                Text(hint, color = if (parsed != null && !allowed) Danger else Muted, fontSize = 12.sp, lineHeight = 18.sp)
-            }
+            QingheField(
+                value = value,
+                onValueChange = { value = it.filter { c -> c.isDigit() || c == ':' }.take(5) },
+                label = "时间",
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = "07:30",
+                helperText = hint,
+                isError = parsed != null && !allowed,
+            )
         },
         confirmButton = { ConfirmButton("保存", enabled = allowed) { if (parsed != null && allowed) onSave(parsed) } },
         dismissButton = { CancelButton("取消", onClick = onDismiss) },
@@ -224,28 +207,47 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     PageSectionHeader("基本资料")
     Spacer(Modifier.height(6.dp))
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
-        ProfileValueField("怎么称呼你", name, { name = it.take(20) }, placeholder = "例如：小禾")
-        ProfileRowDivider()
-        ProfileValueField(
-            "年龄", age, { age = it.filter(Char::isDigit).take(3) },
-            suffix = "岁", keyboardType = KeyboardType.Number,
-        )
-        ProfileRowDivider()
-        ProfileValueField(
-            "身高", height, { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
-            suffix = "cm", keyboardType = KeyboardType.Number,
-        )
-        ProfileRowDivider()
-        ProfileValueField(
-            "体重", weight,
-            { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false },
-            suffix = "kg", keyboardType = KeyboardType.Number,
-        )
-        ProfileRowDivider()
-        ProfileValueField(
-            "目标体重", goal, { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
-            suffix = "kg", keyboardType = KeyboardType.Number,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            QingheField(
+                value = name,
+                onValueChange = { name = it.take(20) },
+                label = "怎么称呼你",
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = "例如：小禾",
+            )
+            QingheField(
+                value = age,
+                onValueChange = { age = it.filter(Char::isDigit).take(3) },
+                label = "年龄",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "岁",
+            )
+            QingheField(
+                value = height,
+                onValueChange = { height = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                label = "身高",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "cm",
+            )
+            QingheField(
+                value = weight,
+                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false },
+                label = "体重",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "kg",
+            )
+            QingheField(
+                value = goal,
+                onValueChange = { goal = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                label = "目标体重",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "kg",
+            )
+        }
     }
     Spacer(Modifier.height(14.dp))
     PageSectionHeader("生理信息与活动量", meta = "仅用于能量估算")
@@ -253,10 +255,13 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("生理性别", color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
-            listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
-                SelectPill(option.label, sex == option, { sex = option }, compact = true)
-                if (option == EnergySex.FEMALE) Spacer(Modifier.width(6.dp))
-            }
+            SegmentedSelector(
+                options = listOf(EnergySex.FEMALE, EnergySex.MALE),
+                selected = sex,
+                onSelect = { sex = it },
+                modifier = Modifier.width(168.dp),
+                label = { it.label },
+            )
         }
         ProfileRowDivider()
         Spacer(Modifier.height(6.dp))
@@ -302,7 +307,7 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
         Spacer(Modifier.height(8.dp))
         NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存。", ApricotSoft.copy(alpha = .66f))
         Spacer(Modifier.height(6.dp))
-        CompactButton("确认读数，仍然保存", { confirmAnomaly = true }, Modifier.fillMaxWidth(), fillWidth = true)
+        SecondaryButton("确认读数，仍然保存", { confirmAnomaly = true })
     } else if (weightAnomaly && confirmAnomaly) {
         Spacer(Modifier.height(8.dp))
         Text("已确认这是实际称重读数。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
@@ -331,43 +336,6 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
         "称呼会立即保存；身体档案改动会重新估算每日预算，只影响之后的建议。",
         color = Muted, style = AppText.Caption, modifier = Modifier.padding(horizontal = 4.dp),
     )
-}
-
-@Composable
-private fun ProfileValueField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String? = null,
-    suffix: String? = null,
-    keyboardType: KeyboardType = KeyboardType.Text,
-) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.weight(1.15f).height(48.dp),
-            singleLine = true,
-            textStyle = TextStyle(color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            cursorBrush = SolidColor(Amber),
-            decorationBox = { innerTextField ->
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                    if (value.isEmpty() && placeholder != null) {
-                        Text(placeholder, color = Faint, style = AppText.Body, maxLines = 1, textAlign = TextAlign.End)
-                    }
-                    innerTextField()
-                }
-            },
-        )
-        if (suffix != null) {
-            Spacer(Modifier.width(4.dp))
-            Text(suffix, color = Muted, style = AppText.Label, modifier = Modifier.widthIn(min = 20.dp))
-        }
-    }
 }
 
 @Composable
@@ -785,7 +753,15 @@ internal fun AddFoodDialog(
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
-                            NumberField("或自定义克数（1–2000 g）", grams, { grams = it; label = null }, Modifier.fillMaxWidth())
+                            QingheField(
+                                value = grams,
+                                onValueChange = { grams = it.filter { c -> c.isDigit() || c == '.' }.take(6); label = null },
+                                label = "或自定义克数",
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardType = KeyboardType.Number,
+                                suffix = "g",
+                                helperText = "范围 1–2000 g",
+                            )
                             Spacer(Modifier.height(14.dp))
                             val g = grams.toDoubleOrNull()
                             if (g != null && g in 1.0..2000.0) {
@@ -929,11 +905,16 @@ internal fun EditFoodLogDialog(
                             Spacer(Modifier.height(14.dp))
                             SectionTitle("这次吃了多少")
                             Spacer(Modifier.height(6.dp))
-                            NumberField("克数（1–2000 g）", grams, { grams = it }, Modifier.fillMaxWidth())
-                            (validation as? FoodEntryEditValidation.Invalid)?.let { invalid ->
-                                Spacer(Modifier.height(6.dp))
-                                Text(invalid.message, color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
-                            }
+                            QingheField(
+                                value = grams,
+                                onValueChange = { grams = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                                label = "克数",
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardType = KeyboardType.Number,
+                                suffix = "g",
+                                helperText = (validation as? FoodEntryEditValidation.Invalid)?.message ?: "范围 1–2000 g",
+                                isError = validation is FoodEntryEditValidation.Invalid,
+                            )
                             Spacer(Modifier.height(12.dp))
                             if (validation is FoodEntryEditValidation.Valid) {
                                 val n = validation.snapshot
@@ -1005,25 +986,72 @@ private fun ColumnScope.CustomFoodForm(
             Spacer(Modifier.height(3.dp))
             Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             Spacer(Modifier.height(14.dp))
-            CompactField("名称", name, { name = it; error = null }, Modifier.fillMaxWidth(), placeholder = "例如：自制番茄牛肉汤")
-            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = name,
+                onValueChange = { name = it; error = null },
+                label = "名称",
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = "例如：自制番茄牛肉汤",
+            )
+            Spacer(Modifier.height(14.dp))
             SectionTitle("每 100 g 的营养")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactField("热量", kcal, { kcal = it; error = null }, Modifier.weight(1f), placeholder = "kcal", keyboardType = KeyboardType.Number)
-                CompactField("蛋白质", protein, { protein = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
+                QingheField(
+                    value = kcal,
+                    onValueChange = { kcal = it; error = null },
+                    label = "热量",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "kcal",
+                )
+                QingheField(
+                    value = protein,
+                    onValueChange = { protein = it; error = null },
+                    label = "蛋白质",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "g",
+                )
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactField("脂肪", fat, { fat = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
-                CompactField("碳水", carbs, { carbs = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
+                QingheField(
+                    value = fat,
+                    onValueChange = { fat = it; error = null },
+                    label = "脂肪",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "g",
+                )
+                QingheField(
+                    value = carbs,
+                    onValueChange = { carbs = it; error = null },
+                    label = "碳水",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "g",
+                )
             }
             Spacer(Modifier.height(14.dp))
             SectionTitle("你常吃的一份是多少")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CompactField("份量", portionLabel, { portionLabel = it; error = null }, Modifier.weight(1.1f), placeholder = "1 份 / 1 杯")
-                CompactField("克数", portionGrams, { portionGrams = it; error = null }, Modifier.weight(1f), placeholder = "g", keyboardType = KeyboardType.Number)
+                QingheField(
+                    value = portionLabel,
+                    onValueChange = { portionLabel = it; error = null },
+                    label = "份量",
+                    modifier = Modifier.weight(1.1f),
+                    placeholder = "1 份 / 1 杯",
+                )
+                QingheField(
+                    value = portionGrams,
+                    onValueChange = { portionGrams = it; error = null },
+                    label = "克数",
+                    modifier = Modifier.weight(1f),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "g",
+                )
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -1107,8 +1135,24 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CompactField("体重 kg", kg, { kg = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                    CompactField("腰围 cm", waist, { waist = it.filter { c -> c.isDigit() || c == '.' }.take(6) }, Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                    QingheField(
+                        value = kg,
+                        onValueChange = { kg = it.filter { c -> c.isDigit() || c == '.' }.take(6); confirmAnomaly = false },
+                        label = "体重",
+                        modifier = Modifier.weight(1f),
+                        keyboardType = KeyboardType.Number,
+                        suffix = "kg",
+                    )
+                    QingheField(
+                        value = waist,
+                        onValueChange = { waist = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                        label = "腰围",
+                        modifier = Modifier.weight(1f),
+                        keyboardType = KeyboardType.Number,
+                        suffix = "cm",
+                        helperText = if (!waistValid) "可留空；范围 30–250 cm" else null,
+                        isError = !waistValid,
+                    )
                 }
                 if (existing != null || existingWaist != null) {
                     Spacer(Modifier.height(5.dp))
@@ -1119,12 +1163,14 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
-                if (!waistValid) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("腰围可留空；填写时范围 30–250 cm。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp)
-                }
                 Spacer(Modifier.height(10.dp))
-                CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：运动后、经期前")
+                QingheField(
+                    value = note,
+                    onValueChange = { note = it.take(200) },
+                    label = "备注",
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "可选，例如：运动后、经期前",
+                )
                 if (existing != null || existingWaist != null) {
                     Spacer(Modifier.height(8.dp))
                     DeleteLogButton(
@@ -1244,7 +1290,14 @@ internal fun ExerciseDialog(
                     Spacer(Modifier.height(6.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                CompactField("时长（分钟）", minutes, { minutes = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), keyboardType = KeyboardType.Number)
+                QingheField(
+                    value = minutes,
+                    onValueChange = { minutes = it.filter(Char::isDigit).take(4) },
+                    label = "时长",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "分钟",
+                )
                 Spacer(Modifier.height(10.dp))
                 Text("运动强度（仅记录）", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
@@ -1264,7 +1317,15 @@ internal fun ExerciseDialog(
                         Spacer(Modifier.height(8.dp))
                     }
                     if (needsManual) {
-                        CompactField("本次消耗 kcal", manualKcal, { manualKcal = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), placeholder = "手动填写，1–3000", keyboardType = KeyboardType.Number)
+                        QingheField(
+                            value = manualKcal,
+                            onValueChange = { manualKcal = it.filter(Char::isDigit).take(4) },
+                            label = "本次消耗",
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardType = KeyboardType.Number,
+                            suffix = "kcal",
+                            helperText = "手动填写，范围 1–3000 kcal",
+                        )
                         Spacer(Modifier.height(7.dp))
                         Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日摄入预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
@@ -1281,7 +1342,13 @@ internal fun ExerciseDialog(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                CompactField("备注", note, { note = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "可选，例如：晚饭后散步")
+                QingheField(
+                    value = note,
+                    onValueChange = { note = it.take(200) },
+                    label = "备注",
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "可选，例如：晚饭后散步",
+                )
                 Spacer(Modifier.height(12.dp))
                 Text("如有不适请停止运动，并咨询专业人士。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(6.dp))
@@ -1343,7 +1410,16 @@ internal fun StepsDialog(
         title = { DialogTitle("日常活动", "记录今日步数") },
         text = {
             Column {
-                NumberField("步数（0–200000）", text, { text = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth())
+                QingheField(
+                    value = text,
+                    onValueChange = { text = it.filter(Char::isDigit).take(6) },
+                    label = "步数",
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardType = KeyboardType.Number,
+                    suffix = "步",
+                    helperText = "范围 0–200000 步",
+                    isError = text.isNotEmpty() && !valid,
+                )
                 Spacer(Modifier.height(9.dp))
                 NoteBox(
                     when {
@@ -1359,12 +1435,10 @@ internal fun StepsDialog(
                 )
                 if (s.stepSensorAvailable && !s.stepAuto) {
                     Spacer(Modifier.height(10.dp))
-                    CompactButton(
-                        "开启自动计步",
-                        onRequestAutoSteps,
+                    SecondaryButton(
+                        text = "开启自动计步",
+                        onClick = onRequestAutoSteps,
                         leadingGlyph = AppGlyph.WALK,
-                        filled = true,
-                        fillWidth = true,
                     )
                 }
             }

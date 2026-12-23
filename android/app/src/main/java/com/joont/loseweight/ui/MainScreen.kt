@@ -38,8 +38,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -60,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -76,7 +73,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -538,13 +534,13 @@ fun MainScreen(
                 Text("可以在「版本与许可」查看更新说明并下载。", color = Muted, style = AppText.Body)
             },
             confirmButton = {
-                TextButton(onClick = {
+                ActionButton("去看看", {
                     promptedUpdateVersion = availableUpdate.version
                     pushRoute(MainRoute.Info(InfoDoc.ABOUT))
-                }) { Text("去看看", color = Amber, fontWeight = FontWeight.SemiBold) }
+                })
             },
             dismissButton = {
-                TextButton(onClick = { promptedUpdateVersion = availableUpdate.version }) { Text("稍后", color = Muted) }
+                ActionButton("稍后", { promptedUpdateVersion = availableUpdate.version }, filled = false)
             },
             containerColor = Paper,
         )
@@ -2321,8 +2317,8 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                         onDismissRequest = { clearAsk = false }, containerColor = Paper, shape = RoundedCornerShape(20.dp),
                         title = { Text("清空全部本地数据？", style = MaterialTheme.typography.headlineMedium, color = Ink) },
                         text = { Text("所有饮食、运动、体重、档案与设置都会被清空，且无法撤销。", color = InkSoft) },
-                        confirmButton = { TextButton(onClick = { clearAsk = false; vm.clearAll() }) { Text("确认清空", color = Danger, fontWeight = FontWeight.SemiBold) } },
-                        dismissButton = { TextButton(onClick = { clearAsk = false }) { Text("先不清空", color = Muted) } },
+                        confirmButton = { ActionButton("确认清空", { clearAsk = false; vm.clearAll() }, danger = true) },
+                        dismissButton = { ActionButton("先不清空", { clearAsk = false }, filled = false) },
                     )
                     s.pendingRestore?.let { pending ->
                         val preview = BackupCodec.preview(pending)
@@ -2336,8 +2332,8 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                                     Text("恢复会覆盖本机当前的全部本地数据，且无法撤销。内置食物与运动目录会保留，提醒会在恢复后重建。", color = Danger)
                                 }
                             },
-                            confirmButton = { TextButton(onClick = { vm.confirmRestore() }, enabled = !s.backupBusy) { Text("覆盖并恢复", color = Amber, fontWeight = FontWeight.SemiBold) } },
-                            dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
+                            confirmButton = { ActionButton("覆盖并恢复", { vm.confirmRestore() }, enabled = !s.backupBusy) },
+                            dismissButton = { ActionButton("先不恢复", { vm.cancelRestore() }, enabled = !s.backupBusy, filled = false) },
                         )
                     }
                 }
@@ -2431,17 +2427,35 @@ private fun GoalsSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Hero) {
         Text("先定一个能坚持的量，之后随时可以调整。", color = Muted, style = AppText.Caption)
         Spacer(Modifier.height(14.dp))
-        CompactGoalField("每日饮水", waterGoal, { waterGoal = it.filter(Char::isDigit).take(4) }, "ml", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(2.dp))
-        Text("按杯记录，默认 ${s.prefs.waterServingMl} ml", color = Muted, style = AppText.Caption)
-        Spacer(Modifier.height(12.dp))
-        CompactGoalField("每日步数", stepGoal, { stepGoal = it.filter(Char::isDigit).take(5) }, "步", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(2.dp))
-        Text("只作为活动目标，不折成热量", color = Muted, style = AppText.Caption)
-        Spacer(Modifier.height(12.dp))
-        CompactGoalField("每日运动", exerciseGoal, { exerciseGoal = it.filter(Char::isDigit).take(3) }, "分钟", Modifier.fillMaxWidth())
-        Spacer(Modifier.height(2.dp))
-        Text("按时长计，不折成热量", color = Muted, style = AppText.Caption)
+        QingheField(
+            value = waterGoal,
+            onValueChange = { waterGoal = it.filter(Char::isDigit).take(4) },
+            label = "每日饮水",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Number,
+            suffix = "ml",
+            helperText = "按杯记录，默认 ${s.prefs.waterServingMl} ml",
+        )
+        Spacer(Modifier.height(8.dp))
+        QingheField(
+            value = stepGoal,
+            onValueChange = { stepGoal = it.filter(Char::isDigit).take(5) },
+            label = "每日步数",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Number,
+            suffix = "步",
+            helperText = "只作为活动目标，不折成热量",
+        )
+        Spacer(Modifier.height(8.dp))
+        QingheField(
+            value = exerciseGoal,
+            onValueChange = { exerciseGoal = it.filter(Char::isDigit).take(3) },
+            label = "每日运动",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Number,
+            suffix = "分钟",
+            helperText = "按时长计，不折成热量",
+        )
         if (!goalsValid) {
             Spacer(Modifier.height(6.dp))
             Text(
@@ -2478,7 +2492,13 @@ private fun AppearanceSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
     ) {
         Text("显示模式", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        AppearanceModeSelector(s.prefs.themeMode) { vm.setThemeMode(it) }
+        SegmentedSelector(
+            options = ThemeMode.all,
+            selected = s.prefs.themeMode,
+            onSelect = { vm.setThemeMode(it) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { ThemeMode.label(it) },
+        )
         Spacer(Modifier.height(12.dp))
         Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
@@ -2687,14 +2707,12 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
             style = AppText.Caption,
         )
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            CompactButton(
-                if (resetBusy) "正在重置…" else "从今天重置计划",
-                { confirmReset = true },
-                compact = true,
-                enabled = !resetBusy,
-            )
-        }
+        ActionButton(
+            if (resetBusy) "正在重置…" else "从今天重置计划",
+            { confirmReset = true },
+            enabled = !resetBusy,
+            filled = false,
+        )
     }
 
     DetailActionFooter("阶段回顾", onReview)
@@ -2711,7 +2729,7 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
                 )
             },
             confirmButton = {
-                CompactButton(
+                ActionButton(
                     "确认重置",
                     {
                         confirmReset = false
@@ -2722,7 +2740,7 @@ private fun PlanDetailScreen(s: AppUiState, vm: LoseWeightViewModel, onReview: (
                 )
             },
             dismissButton = {
-                CompactButton("先不重置", { confirmReset = false })
+                ActionButton("先不重置", { confirmReset = false }, filled = false)
             },
         )
     }
@@ -2833,83 +2851,6 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
             Spacer(Modifier.width(3.dp))
         }
         AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
-    }
-}
-
-@Composable
-private fun AppearanceModeSelector(selected: String, onSelect: (String) -> Unit) {
-    val largeText = LocalDensity.current.fontScale >= 1.4f
-    if (largeText) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ThemeMode.all.forEach { mode ->
-                AppearanceModeOption(
-                    label = ThemeMode.label(mode),
-                    selected = selected == mode,
-                    onClick = { onSelect(mode) },
-                    modifier = Modifier.fillMaxWidth(),
-                    grouped = false,
-                )
-            }
-        }
-    } else {
-        val shape = RoundedCornerShape(14.dp)
-        Row(
-            Modifier.fillMaxWidth().clip(shape).background(SurfaceSoft).padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            ThemeMode.all.forEach { mode ->
-                AppearanceModeOption(
-                    label = ThemeMode.label(mode),
-                    selected = selected == mode,
-                    onClick = { onSelect(mode) },
-                    modifier = Modifier.weight(1f),
-                    grouped = true,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceModeOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    grouped: Boolean,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    val background by animateColorAsState(
-        when {
-            selected -> AccentSoft
-            grouped -> Color.Transparent
-            else -> SurfaceSoft
-        },
-        tween(180),
-        label = "appearanceModeBackground",
-    )
-    Box(
-        modifier.heightIn(min = Dimens.TouchMin)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 1.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.fillMaxWidth().height(if (grouped) 38.dp else 44.dp)
-                .clip(shape).background(background)
-                .border(1.dp, if (selected) Amber.copy(alpha = .4f) else if (grouped) Color.Transparent else Line, shape)
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label,
-                color = if (selected) Amber else InkSoft,
-                style = AppText.Label,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-            )
-        }
     }
 }
 
@@ -3097,29 +3038,6 @@ private fun MeRecordCard(
             }
             Spacer(Modifier.height(10.dp))
             PrimaryButton(if (profile == null) "重新筛查" else "开始阶段回顾", if (profile == null) onRedoScreening else onReview)
-        }
-    }
-}
-
-@Composable
-private fun CompactGoalField(label: String, value: String, onValue: (String) -> Unit, suffix: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, color = Muted, style = AppText.Micro)
-        Spacer(Modifier.height(4.dp))
-        Row(
-            Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp)).background(SurfaceSoft).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValue,
-                textStyle = TextStyle(fontSize = 15.sp, color = Ink, fontWeight = FontWeight.Medium),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                cursorBrush = SolidColor(Amber),
-                modifier = Modifier.weight(1f),
-            )
-            Text(suffix, color = Muted, style = AppText.Micro)
         }
     }
 }

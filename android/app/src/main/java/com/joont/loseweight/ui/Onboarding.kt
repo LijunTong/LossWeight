@@ -23,15 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -42,7 +39,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -52,7 +48,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.LinkAnnotation
@@ -413,8 +408,8 @@ private fun ConsentPage(vm: LoseWeightViewModel, actionLabel: String = "开始�
                     Text("恢复会覆盖本机当前的全部本地数据，且无法撤销。内置食物与运动目录会保留，提醒会在恢复后重建。", color = Danger)
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.confirmRestore() }, enabled = !s.backupBusy) { Text("覆盖并恢复", color = Green700, fontWeight = FontWeight.SemiBold) } },
-            dismissButton = { TextButton(onClick = { vm.cancelRestore() }, enabled = !s.backupBusy) { Text("先不恢复", color = Muted) } },
+            confirmButton = { ActionButton("覆盖并恢复", { vm.confirmRestore() }, enabled = !s.backupBusy) },
+            dismissButton = { ActionButton("先不恢复", { vm.cancelRestore() }, enabled = !s.backupBusy, filled = false) },
         )
     }
 }
@@ -488,19 +483,18 @@ private fun IdentityPage(
 
 @Composable
 internal fun AgeStepper(age: String, onAge: (String) -> Unit) {
-    Text("年龄（周岁）", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
     Row(
-        verticalAlignment = Alignment.Bottom,
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        BasicTextField(
+        QingheField(
             value = age,
             onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
-            textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 44.sp, color = Ink, lineHeight = 52.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            cursorBrush = SolidColor(Amber),
-            modifier = Modifier.width(64.dp),
+            label = "年龄（周岁）",
+            keyboardType = KeyboardType.Number,
+            suffix = "岁",
+            modifier = Modifier.weight(1f),
         )
         AgeStepButton("−", enabled = age.toIntOrNull().let { it == null || it > 1 }) {
             onAge(((age.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString())
@@ -533,47 +527,13 @@ internal fun IdentitySexSelector(
     selected: EnergySex,
     onSelect: (EnergySex) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .width(168.dp)
-            .heightIn(min = Dimens.TouchMin)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Paper)
-            .border(1.dp, Line, RoundedCornerShape(12.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(EnergySex.FEMALE, EnergySex.MALE).forEach { option ->
-            val isSelected = selected == option
-            val background by animateColorAsState(
-                if (isSelected) AccentSoft else Color.Transparent,
-                tween(180),
-                label = "identitySexBackground",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(background)
-                    .selectable(
-                        selected = isSelected,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(option) },
-                    )
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    option.label,
-                    color = if (isSelected) Amber else InkSoft,
-                    fontSize = 14.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
-        }
-    }
+    SegmentedSelector(
+        options = listOf(EnergySex.FEMALE, EnergySex.MALE),
+        selected = selected,
+        onSelect = onSelect,
+        modifier = Modifier.width(168.dp),
+        label = { it.label },
+    )
 }
 
 @Composable
@@ -595,11 +555,32 @@ private fun BodyPage(
         step = 2,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, onBack = onBack, enabled = canContinue) },
     ) {
-        BigNumberField("身高（cm）", height, onHeight, Modifier.fillMaxWidth(), decimal = true)
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            BigNumberField("当前体重（kg）", weight, onWeight, Modifier.weight(1f), decimal = true)
-            BigNumberField("目标体重（kg）", goal, onGoal, Modifier.weight(1f), decimal = true)
+        QingheField(
+            value = height,
+            onValueChange = { onHeight(sanitizeDecimal(it)) },
+            label = "身高",
+            keyboardType = KeyboardType.Decimal,
+            suffix = "cm",
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QingheField(
+                value = weight,
+                onValueChange = { onWeight(sanitizeDecimal(it)) },
+                label = "当前体重",
+                keyboardType = KeyboardType.Decimal,
+                suffix = "kg",
+                modifier = Modifier.weight(1f),
+            )
+            QingheField(
+                value = goal,
+                onValueChange = { onGoal(sanitizeDecimal(it)) },
+                label = "目标体重",
+                keyboardType = KeyboardType.Decimal,
+                suffix = "kg",
+                modifier = Modifier.weight(1f),
+            )
         }
         if (bodyError != null) {
             Spacer(Modifier.height(14.dp))
@@ -910,24 +891,6 @@ private fun MacroStat(label: String, value: String, modifier: Modifier = Modifie
 
 @Composable
 fun ProvideVm(vm: LoseWeightViewModel, content: @Composable () -> Unit) = CompositionLocalProvider(LocalVm provides vm, content = content)
-
-@Composable
-private fun BigNumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = false) {
-    Column(modifier) {
-        Text(label, color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
-        BasicTextField(
-            value = value,
-            onValueChange = { raw ->
-                onChange(if (decimal) sanitizeDecimal(raw) else raw.filter(Char::isDigit).take(3))
-            },
-            textStyle = TextStyle(fontFamily = DisplayFont, fontSize = 40.sp, color = Ink, lineHeight = 48.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-            singleLine = true,
-            cursorBrush = SolidColor(Amber),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 /** 最多三位整数 + 一个小数点 + 一位小数，例如 165.5。 */
 private fun sanitizeDecimal(raw: String): String {

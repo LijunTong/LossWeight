@@ -1,5 +1,7 @@
 package com.joont.loseweight.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -83,6 +87,93 @@ object AppText {
     val Subtitle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)     // 小标题、导航
     val Title = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)        // 区块标题
     val Emphasis = TextStyle(fontSize = 17.sp, lineHeight = 23.sp)     // 强调数值
+}
+
+/**
+ * 应用内分段单选与男女切换共用的选择器：同一轨道、滑块、圆角、标签和
+ * 180ms 背景过渡；字体放大时自动改为纵向全宽选项。
+ */
+@Composable
+fun <T> SegmentedSelector(
+    options: List<T>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    label: @Composable (T) -> String,
+) {
+    val largeText = LocalDensity.current.fontScale >= 1.4f
+    if (largeText) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { option ->
+                SegmentedOption(
+                    label = label(option),
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    modifier = Modifier.fillMaxWidth(),
+                    grouped = false,
+                )
+            }
+        }
+    } else {
+        val shape = RoundedCornerShape(14.dp)
+        Row(
+            modifier.clip(shape).background(SurfaceSoft).padding(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { option ->
+                SegmentedOption(
+                    label = label(option),
+                    selected = selected == option,
+                    onClick = { onSelect(option) },
+                    modifier = Modifier.weight(1f),
+                    grouped = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SegmentedOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    grouped: Boolean,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val background by animateColorAsState(
+        when {
+            selected -> AccentSoft
+            grouped -> Color.Transparent
+            else -> SurfaceSoft
+        },
+        tween(180),
+        label = "segmentedOptionBackground",
+    )
+    Box(
+        modifier.heightIn(min = Dimens.TouchMin)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 1.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(if (grouped) 38.dp else 44.dp)
+                .clip(shape).background(background)
+                .border(1.dp, if (selected) Amber.copy(alpha = .4f) else if (grouped) Color.Transparent else Line, shape)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = if (selected) Amber else InkSoft,
+                style = AppText.Label,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
+    }
 }
 
 @Composable
@@ -646,6 +737,60 @@ fun SoftCard(
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
 
+/** 所有表单主操作共用的 52dp 实色按钮；次要操作为同尺寸描边样式。 */
+@Composable
+fun ActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingGlyph: AppGlyph? = null,
+    filled: Boolean = true,
+    danger: Boolean = false,
+) {
+    val shape = AppShapes.Control
+    val background = when {
+        !enabled -> SurfaceSink
+        filled && danger -> Danger
+        filled -> Amber
+        else -> Paper
+    }
+    val contentColor = when {
+        !enabled -> Faint
+        filled && danger -> BgDeep
+        filled -> AmberInk
+        else -> InkSoft
+    }
+    Box(
+        modifier
+            .height(Dimens.ButtonHeight)
+            .then(if (enabled && filled) Modifier.softShadow(shape, 7.dp) else Modifier)
+            .clip(shape)
+            .background(background)
+            .then(if (!filled) Modifier.border(1.dp, if (enabled) Line else Hairline, shape) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (leadingGlyph != null) {
+                AppIcon(leadingGlyph, contentColor, Modifier.size(if (filled) 19.dp else 18.dp), 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text,
+                color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (filled) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 fun PrimaryButton(
     text: String,
@@ -654,26 +799,13 @@ fun PrimaryButton(
     enabled: Boolean = true,
     leadingGlyph: AppGlyph? = null,
 ) {
-    val shape = AppShapes.Control
-    val base = if (enabled) SolidColor(Amber) else SolidColor(SurfaceSink)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(Dimens.ButtonHeight)
-            .then(if (enabled) Modifier.softShadow(shape, 7.dp) else Modifier)
-            .clip(shape)
-            .background(base)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            if (leadingGlyph != null) {
-                AppIcon(leadingGlyph, if (enabled) AmberInk else Faint, Modifier.size(19.dp), 2.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(text, color = if (enabled) AmberInk else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        }
-    }
+    ActionButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        leadingGlyph = leadingGlyph,
+    )
 }
 
 @Composable
@@ -684,22 +816,14 @@ fun SecondaryButton(
     enabled: Boolean = true,
     leadingGlyph: AppGlyph? = null,
 ) {
-    val shape = AppShapes.Control
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(Dimens.ButtonHeight)
-            .clip(shape)
-            .background(Paper)
-            .border(1.dp, Line, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (leadingGlyph != null) { AppIcon(leadingGlyph, if (enabled) SageTint else Faint, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)) }
-        Text(text, color = if (enabled) InkSoft else Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    }
+    ActionButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        leadingGlyph = leadingGlyph,
+        filled = false,
+    )
 }
 
 @Composable
@@ -847,6 +971,10 @@ fun QingheField(
     keyboardType: KeyboardType = KeyboardType.Text,
     isError: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    suffix: String? = null,
+    helperText: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val shape = RoundedCornerShape(12.dp)
     OutlinedTextField(
@@ -854,10 +982,28 @@ fun QingheField(
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 12.sp) },
         placeholder = placeholder?.let { { Text(it, color = Muted, fontSize = 13.sp) } },
+        supportingText = helperText?.let { text ->
+            { Text(text, color = if (isError) Danger else Muted, style = AppText.Caption) }
+        },
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         singleLine = singleLine,
         isError = isError,
         leadingIcon = leading,
+        trailingIcon = when {
+            trailingContent != null -> trailingContent
+            suffix != null -> {
+                {
+                    Text(
+                        suffix,
+                        color = if (isError) Danger else Muted,
+                        style = AppText.Body,
+                        modifier = Modifier.padding(end = 2.dp),
+                    )
+                }
+            }
+            else -> null
+        },
+        visualTransformation = visualTransformation,
         shape = shape,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
         modifier = modifier,

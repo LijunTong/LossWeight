@@ -124,6 +124,7 @@ import com.joont.loseweight.domain.review.NutritionAssessmentInput
 import com.joont.loseweight.domain.review.NutritionAssessmentMealLog
 import com.joont.loseweight.ui.AppBackStack
 import com.joont.loseweight.ui.AppGlyph
+import com.joont.loseweight.ui.ActionButton
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.CompactButton
@@ -135,6 +136,8 @@ import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.PageSectionHeader
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.QingheField
+import com.joont.loseweight.ui.SecondaryButton
+import com.joont.loseweight.ui.SegmentedSelector
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.SnackbarMessageEffect
 import com.joont.loseweight.ui.UserAvatar
@@ -292,17 +295,24 @@ private fun AiSetupContent(
     ) {
         DetailPageHeader("AI 服务", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CompactButton(
-                        provider.displayName,
-                        { providerMenu = true },
-                        Modifier.weight(1f),
-                        filled = true,
-                        fillWidth = true,
-                    )
+                    Box(Modifier.weight(1f)) {
+                        QingheField(
+                            value = provider.displayName,
+                            onValueChange = {},
+                            label = "服务商",
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingContent = {
+                                AppIcon(AppGlyph.CHEVRON_DOWN, Muted, Modifier.size(18.dp), 1.8.dp)
+                            },
+                        )
+                        Box(
+                            Modifier.matchParentSize().clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { providerMenu = true }
+                                .semantics { contentDescription = "选择服务商，当前 ${provider.displayName}" },
+                        )
+                    }
                     provider.keyUrl?.let { keyUrl ->
                         IconActionButton(
                             AppGlyph.OPEN_EXTERNAL,
@@ -340,20 +350,20 @@ private fun AiSetupContent(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            CompactField(
-                "服务地址",
-                baseUrl,
-                { baseUrl = it },
-                Modifier.fillMaxWidth(),
+            QingheField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it },
+                label = "服务地址",
+                modifier = Modifier.fillMaxWidth(),
                 placeholder = provider.baseUrl.ifBlank { "https://api.example.com/v1" },
                 keyboardType = KeyboardType.Uri,
             )
             Spacer(Modifier.height(8.dp))
-            CompactField(
-                "API Key",
-                key,
-                onApiKeyDraftChange,
-                Modifier.fillMaxWidth(),
+            QingheField(
+                value = key,
+                onValueChange = onApiKeyDraftChange,
+                label = "API Key",
+                modifier = Modifier.fillMaxWidth(),
                 placeholder = when {
                     receiverChanged && state.hasKey -> "请为新服务地址输入 Key"
                     state.hasKey -> "已保存；留空保持不变"
@@ -381,15 +391,8 @@ private fun AiSetupContent(
                         )
                     }
                 },
+                helperText = if (receiverChanged && state.hasKey) "旧 Key 不会发送到新地址。" else null,
             )
-            if (receiverChanged && state.hasKey) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "旧 Key 不会发送到新地址。",
-                    color = Amber,
-                    style = AppText.Caption,
-                )
-            }
             Spacer(Modifier.height(8.dp))
             AiModelDropdownField(
                 value = model,
@@ -411,9 +414,9 @@ private fun AiSetupContent(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactButton(
-                    if (state.loadingModels) "正在获取…" else "获取模型列表",
-                    {
+                SecondaryButton(
+                    text = if (state.loadingModels) "正在获取…" else "获取模型列表",
+                    onClick = {
                         vm.refreshModels(
                             providerId,
                             baseUrl,
@@ -422,13 +425,12 @@ private fun AiSetupContent(
                             key.takeIf(String::isNotBlank),
                         )
                     },
-                    Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                     enabled = !state.loadingModels && baseUrl.startsWith("https://") && hasUsableKey,
-                    fillWidth = true,
                 )
-                CompactButton(
-                    if (state.testing) "正在测试…" else "测试连接",
-                    {
+                SecondaryButton(
+                    text = if (state.testing) "正在测试…" else "测试连接",
+                    onClick = {
                         vm.testConnection(
                             providerId,
                             baseUrl,
@@ -437,9 +439,8 @@ private fun AiSetupContent(
                             key.takeIf(String::isNotBlank),
                         )
                     },
-                    Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                     enabled = model.isNotBlank() && hasUsableKey && !state.testing,
-                    fillWidth = true,
                 )
             }
             state.modelTestMessage?.let { message ->
@@ -463,10 +464,10 @@ private fun AiSetupContent(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
-                    CompactButton(
-                        if (modelCatalogExpanded) "收起" else "展开",
-                        { modelCatalogExpanded = !modelCatalogExpanded },
-                        compact = true,
+                    ActionButton(
+                        text = if (modelCatalogExpanded) "收起" else "展开",
+                        onClick = { modelCatalogExpanded = !modelCatalogExpanded },
+                        filled = false,
                     )
                 }
                 if (modelCatalogExpanded) {
@@ -513,7 +514,7 @@ private fun AiSetupContent(
             )
             if (!state.hasKey) {
                 Spacer(Modifier.height(8.dp))
-                CompactButton("暂不使用，继续手动记录", onCancel, fillWidth = true)
+                SecondaryButton("暂不使用，继续手动记录", onCancel)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -560,9 +561,20 @@ private fun AiSettingsContent(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(8.dp))
-                    AiContextScopeSelector(
+                    SegmentedSelector(
+                        options = listOf(AiContextScope.STANDARD.name, AiContextScope.DETAILED.name),
                         selected = state.contextScope,
                         onSelect = { scope -> vm.saveContextScope(scope) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { scope ->
+                            stringResource(
+                                if (scope == AiContextScope.STANDARD.name) {
+                                    R.string.ai_settings_context_standard
+                                } else {
+                                    R.string.ai_settings_context_detailed
+                                },
+                            )
+                        },
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -734,80 +746,6 @@ private fun AiSettingsLinkRow(
             Spacer(Modifier.width(3.dp))
         }
         AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(14.dp), 2.dp)
-    }
-}
-
-@Composable
-private fun AiContextScopeSelector(
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    val largeText = LocalDensity.current.fontScale >= 1.4f
-    val options = listOf(
-        AiContextScope.STANDARD.name to R.string.ai_settings_context_standard,
-        AiContextScope.DETAILED.name to R.string.ai_settings_context_detailed,
-    )
-    if (largeText) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            options.forEach { (value, label) ->
-                AiContextScopeOption(
-                    label = stringResource(label),
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    modifier = Modifier.fillMaxWidth(),
-                    grouped = false,
-                )
-            }
-        }
-    } else {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceSoft).padding(2.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            options.forEach { (value, label) ->
-                AiContextScopeOption(
-                    label = stringResource(label),
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    modifier = Modifier.weight(1f),
-                    grouped = true,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AiContextScopeOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    grouped: Boolean,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    val background by animateColorAsState(
-        when {
-            selected && grouped -> Paper
-            selected -> AccentSoft
-            grouped -> Color.Transparent
-            else -> SurfaceSoft
-        },
-        tween(180),
-        label = "aiContextScopeOptionBackground",
-    )
-    Box(
-        modifier.heightIn(min = Dimens.TouchMin).clip(shape).background(background)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            label,
-            color = if (selected) Ink else InkSoft,
-            style = AppText.Body,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
     }
 }
 
@@ -1013,36 +951,22 @@ private fun AiModelDropdownField(
     onExpandedChange: (Boolean) -> Unit,
     onSelect: (String) -> Unit,
 ) {
-    val shape = RoundedCornerShape(10.dp)
     Box(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().height(Dimens.FieldHeight).clip(shape).background(Paper)
-                .border(1.dp, Line, shape).padding(start = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("模型", color = Muted, style = AppText.Label, maxLines = 1)
-            Spacer(Modifier.width(10.dp))
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                textStyle = TextStyle(color = Ink, fontSize = 15.sp),
-                cursorBrush = SolidColor(Amber),
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) Text("模型 ID", color = Muted, style = AppText.Caption)
-                        inner()
-                    }
-                },
-            )
-            IconActionButton(
-                AppGlyph.CHEVRON_DOWN,
-                "展开模型列表",
-                { onExpandedChange(true) },
-                tint = Muted,
-            )
-        }
+        QingheField(
+            value = value,
+            onValueChange = onValueChange,
+            label = "模型",
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = "模型 ID",
+            trailingContent = {
+                IconActionButton(
+                    AppGlyph.CHEVRON_DOWN,
+                    "展开模型列表",
+                    { onExpandedChange(true) },
+                    tint = Muted,
+                )
+            },
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
@@ -1143,14 +1067,20 @@ private fun AiModelRenameDialog(
             Column {
                 Text("模型 ID：${option.id}", color = Muted, style = AppText.Caption)
                 Spacer(Modifier.height(10.dp))
-                CompactField("名称", name, { name = it }, Modifier.fillMaxWidth(), placeholder = option.id)
+                QingheField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = "名称",
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = option.id,
+                )
             }
         },
         confirmButton = {
-            CompactButton("保存名称", { onSave(name) }, filled = true)
+            ActionButton("保存名称", { onSave(name) })
         },
         dismissButton = {
-            CompactButton("取消", onDismiss)
+            ActionButton("取消", onDismiss, filled = false)
         },
     )
 }
