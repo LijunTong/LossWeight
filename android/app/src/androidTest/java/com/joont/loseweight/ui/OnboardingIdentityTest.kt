@@ -1,11 +1,14 @@
 package com.joont.loseweight.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performTextReplacement
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 import org.junit.Assert.assertEquals
@@ -34,19 +37,17 @@ class OnboardingIdentityTest {
     }
 
     @Test
-    fun `年龄步进视觉缩小但两个点击区仍至少四十八dp`() {
-        var age = "30"
+    fun `年龄只保留输入框且不再显示加减按钮`() {
+        var age by mutableStateOf("30")
         compose.setContent {
             LoseWeightTheme {
-                AgeStepper(age = age, onAge = { age = it })
+                AgeField(age = age, onAge = { age = it })
             }
         }
-        compose.onNodeWithContentDescription("增加一岁").performClick()
+        compose.onNodeWithContentDescription("增加一岁").assertDoesNotExist()
+        compose.onNodeWithContentDescription("减少一岁").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).performTextReplacement("3123")
         compose.waitForIdle()
-        assertEquals("31", age)
-        val minus = compose.onNodeWithContentDescription("减少一岁").getUnclippedBoundsInRoot()
-        val plus = compose.onNodeWithContentDescription("增加一岁").getUnclippedBoundsInRoot()
-        assertEquals(true, minus.right - minus.left >= 48.dp)
-        assertEquals(true, plus.right - plus.left >= 48.dp)
+        assertEquals("312", age)
     }
 }

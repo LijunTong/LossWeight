@@ -465,7 +465,7 @@ private fun IdentityPage(
         step = 1,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, enabled = canContinue) },
     ) {
-        AgeStepper(age, onAge)
+        AgeField(age, onAge)
         Spacer(Modifier.height(26.dp))
         Text("性别", color = Muted, fontSize = 12.sp, letterSpacing = .8.sp)
         Spacer(Modifier.height(8.dp))
@@ -482,44 +482,15 @@ private fun IdentityPage(
 }
 
 @Composable
-internal fun AgeStepper(age: String, onAge: (String) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        QingheField(
-            value = age,
-            onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
-            label = "年龄（周岁）",
-            keyboardType = KeyboardType.Number,
-            suffix = "岁",
-            modifier = Modifier.weight(1f),
-        )
-        AgeStepButton("−", enabled = age.toIntOrNull().let { it == null || it > 1 }) {
-            onAge(((age.toIntOrNull() ?: 1) - 1).coerceAtLeast(1).toString())
-        }
-        AgeStepButton("+", enabled = age.toIntOrNull().let { it == null || it < 120 }) {
-            onAge(((age.toIntOrNull() ?: 0) + 1).toString())
-        }
-    }
-}
-
-@Composable
-internal fun AgeStepButton(symbol: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(Dimens.TouchMin)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (symbol == "+") "增加一岁" else "减少一岁" },
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Box(
-            Modifier.size(30.dp).offset(y = (-6).dp).clip(CircleShape).background(Paper).border(1.dp, Line, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(symbol, color = if (enabled) InkSoft else Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        }
-    }
+internal fun AgeField(age: String, onAge: (String) -> Unit) {
+    QingheField(
+        value = age,
+        onValueChange = { onAge(it.filter(Char::isDigit).take(3)) },
+        label = "年龄（周岁）",
+        keyboardType = KeyboardType.Number,
+        suffix = "岁",
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
