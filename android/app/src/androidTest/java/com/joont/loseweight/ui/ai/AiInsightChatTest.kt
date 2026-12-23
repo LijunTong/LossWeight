@@ -6,11 +6,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -25,6 +28,7 @@ import com.joont.loseweight.domain.ai.AiInsightSuggestion
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidate
 import com.joont.loseweight.ui.theme.LoseWeightTheme
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -136,7 +140,7 @@ class AiInsightChatTest {
     @Test
     fun `选择建议问题后使用对应任务和完整问题发送`() {
         val prompt = AiQuickPromptRules.initialPrompts()
-            .first { it.labelRes == R.string.ai_prompt_diet_habits }
+            .first { it.labelRes == R.string.ai_prompt_today_remaining }
         var selectedTask: AiInsightTask? = null
         var selectedPrompt = ""
         compose.setContent {
@@ -148,10 +152,38 @@ class AiInsightChatTest {
             }
         }
 
-        compose.onNodeWithText("调整饮食习惯").performClick()
+        compose.onNodeWithText("今天怎么吃").assertExists()
+        compose.onNodeWithText("今天还能吃多少").performClick()
         compose.waitForIdle()
-        assertEquals(AiInsightTask.NEXT_STEP, selectedTask)
-        assertEquals("你觉得我这几天的饮食习惯有什么需要改变的吗？", selectedPrompt)
+        assertEquals(AiInsightTask.NEXT_MEAL, selectedTask)
+        assertEquals(
+            "到今天结束，我还能吃多少热量和蛋白质？帮我把这些安排到还没吃的餐次里，每餐吃什么、吃多少都说明白。",
+            selectedPrompt,
+        )
+    }
+
+    @Test
+    fun `所有快捷问题点按后都发送对应的完整文本`() {
+        val prompts = AiQuickPromptRules.initialPrompts()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val sent = mutableListOf<Pair<AiInsightTask, String>>()
+        compose.setContent {
+            LoseWeightTheme {
+                AiQuickPromptList(prompts) { task, text -> sent += task to text }
+            }
+        }
+
+        prompts.forEach { prompt ->
+            val label = context.getString(prompt.labelRes)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(label))
+            compose.onNodeWithText(label).performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(
+            prompts.map { it.task to context.getString(it.promptRes) },
+            sent,
+        )
     }
 
     @Test

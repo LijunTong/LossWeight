@@ -1006,7 +1006,7 @@ fun QingheField(
         visualTransformation = visualTransformation,
         shape = shape,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-        modifier = modifier,
+        modifier = modifier.background(Paper, shape),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Ink,
             unfocusedTextColor = Ink,
