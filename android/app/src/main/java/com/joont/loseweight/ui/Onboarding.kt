@@ -1,5 +1,6 @@
 package com.joont.loseweight.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -80,17 +81,33 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}) {
+fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCancel: (() -> Unit)? = null) {
     val s by vm.state.collectAsState()
     val onlyPolicyReconsent = s.consent != null &&
         !s.hasCurrentConsent &&
         s.screening != null &&
         (s.profile != null || s.manualOnly)
     if (onlyPolicyReconsent) {
+        if (onCancel != null) BackHandler(onBack = onCancel)
         ConsentPage(vm, actionLabel = "同意并继续")
         return
     }
     var stage by rememberSaveable { mutableStateOf(OnboardingStage.WELCOME) }
+    var blocked by remember { mutableStateOf<ScreeningResult?>(null) }
+    BackHandler(
+        enabled = stage != OnboardingStage.WELCOME && stage != OnboardingStage.IDENTITY || onCancel != null,
+    ) {
+        when (stage) {
+            OnboardingStage.BODY -> stage = OnboardingStage.IDENTITY
+            OnboardingStage.LIFESTYLE -> stage = OnboardingStage.BODY
+            OnboardingStage.SCREENING -> stage = OnboardingStage.LIFESTYLE
+            OnboardingStage.RESULT -> {
+                blocked = null
+                stage = OnboardingStage.SCREENING
+            }
+            OnboardingStage.WELCOME, OnboardingStage.IDENTITY -> onCancel?.invoke()
+        }
+    }
     LaunchedEffect(s.consent) {
         if (s.hasCurrentConsent && stage == OnboardingStage.WELCOME) stage = OnboardingStage.IDENTITY
     }
@@ -102,7 +119,6 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}) {
     var sexName by rememberSaveable { mutableStateOf(EnergySex.FEMALE.name) }
     var activityName by rememberSaveable { mutableStateOf(ActivityLevel.LIGHT.name) }
     var draft by remember { mutableStateOf(ScreeningDraft()) }
-    var blocked by remember { mutableStateOf<ScreeningResult?>(null) }
     val sex = EnergySex.valueOf(sexName)
     val activity = ActivityLevel.valueOf(activityName)
     val ageInt = age.toIntOrNull()
@@ -796,6 +812,7 @@ internal fun ScreeningPage(
 /** 设置页重做筛查：复用首轮页面，只保存结果与规则命中码，不保存逐题回答。 */
 @Composable
 fun RescreenScreen(s: AppUiState, vm: LoseWeightViewModel, onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
     val profile = s.profile
     val sex = runCatching { EnergySex.valueOf(profile?.sexForEnergy ?: "") }.getOrDefault(EnergySex.FEMALE)
     var draft by remember { mutableStateOf(ScreeningDraft()) }

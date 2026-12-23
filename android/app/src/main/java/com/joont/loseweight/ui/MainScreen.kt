@@ -45,6 +45,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -108,7 +109,6 @@ import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.ui.theme.*
 import com.joont.loseweight.ui.ai.AiAssistantScreen
-import com.joont.loseweight.ui.ai.AiEntryPage
 import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import com.joont.loseweight.ui.ai.AiMark
 import java.time.DayOfWeek
@@ -142,6 +142,55 @@ private enum class MeSub(val title: String) {
     DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"), DIAGNOSTICS("系统日志"),
 }
 
+/** 主界面之上的页面栈：每层只负责回到自己的上一层，底层始终是四个主 tab。 */
+private sealed interface MainRoute {
+    data object Home : MainRoute
+    data object Ai : MainRoute
+    data object PlanSetup : MainRoute
+    data object Rescreen : MainRoute
+    data class Info(val doc: InfoDoc) : MainRoute
+    data class MeSection(val sub: MeSub) : MainRoute
+    data object Suggestions : MainRoute
+    data object Review : MainRoute
+}
+
+private fun MainRoute.encode(): String = when (this) {
+    MainRoute.Home -> "home"
+    MainRoute.Ai -> "ai"
+    MainRoute.PlanSetup -> "planSetup"
+    MainRoute.Rescreen -> "rescreen"
+    MainRoute.Suggestions -> "suggestions"
+    MainRoute.Review -> "review"
+    is MainRoute.Info -> "info:${doc.name}"
+    is MainRoute.MeSection -> "me:${sub.name}"
+}
+
+private fun decodeMainRoute(raw: String): MainRoute? = when {
+    raw == "home" -> MainRoute.Home
+    raw == "ai" -> MainRoute.Ai
+    raw == "planSetup" -> MainRoute.PlanSetup
+    raw == "rescreen" -> MainRoute.Rescreen
+    raw == "suggestions" -> MainRoute.Suggestions
+    raw == "review" -> MainRoute.Review
+    raw.startsWith("info:") -> runCatching { MainRoute.Info(InfoDoc.valueOf(raw.removePrefix("info:"))) }.getOrNull()
+    raw.startsWith("me:") -> runCatching { MainRoute.MeSection(MeSub.valueOf(raw.removePrefix("me:"))) }.getOrNull()
+    else -> null
+}
+
+private fun MainRoute.stateKey(): String = encode()
+
+private val MainRouteSaver = listSaver<AppBackStack<MainRoute>, String>(
+    save = { stack -> stack.entries.map { it.encode() } },
+    restore = { saved ->
+        val routes = saved.mapNotNull(::decodeMainRoute)
+        if (routes.isEmpty() || routes.first() != MainRoute.Home) {
+            AppBackStack(listOf(MainRoute.Home))
+        } else {
+            AppBackStack(routes)
+        }
+    },
+)
+
 @Composable
 fun MainScreen(
     s: AppUiState,
@@ -157,18 +206,15 @@ fun MainScreen(
     var weightDialogDay by remember { mutableStateOf<LocalDate?>(null) }
     var showExercise by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
-    var showReview by remember { mutableStateOf(false) }
-    var reviewFromTab by rememberSaveable { mutableStateOf(MainTab.TODAY) }
-    var reviewFromSub by remember { mutableStateOf<MeSub?>(null) }
-    var redoScreening by remember { mutableStateOf(false) }
-    var showPlanSetup by remember { mutableStateOf(false) }
-    var infoDoc by remember { mutableStateOf<InfoDoc?>(null) }
-    var refreshUpdateOnOpen by remember { mutableStateOf(false) }
-    var meSub by remember { mutableStateOf<MeSub?>(null) }
-    var showSuggestions by rememberSaveable { mutableStateOf(false) }
-    var returnToSuggestionsAfterAi by remember { mutableStateOf(false) }
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
+    val overlayStates = rememberSaveableStateHolder()
+    var routeStack by rememberSaveable(stateSaver = MainRouteSaver) {
+        mutableStateOf(AppBackStack(listOf<MainRoute>(MainRoute.Home)))
+    }
+    val route = routeStack.current
+    val pushRoute: (MainRoute) -> Unit = { routeStack = routeStack.push(it) }
+    val popRoute: () -> Unit = { routeStack = routeStack.pop() }
     val pagerState = rememberPagerState(initialPage = tab.ordinal, pageCount = { MainTab.entries.size })
     LaunchedEffect(tab) {
         if (pagerState.currentPage != tab.ordinal) {
@@ -187,8 +233,6 @@ fun MainScreen(
     var pendingDelete by remember { mutableStateOf<DeleteRequest?>(null) }
     var editingFood by remember { mutableStateOf<FoodEntryEntity?>(null) }
     var editingExercise by remember { mutableStateOf<ExerciseEntryEntity?>(null) }
-    var showAi by rememberSaveable { mutableStateOf(false) }
-    var aiEntryPage by rememberSaveable { mutableStateOf(AiEntryPage.CHAT) }
     var focusAiComposer by rememberSaveable { mutableStateOf(false) }
     val infoSnackbar = remember { SnackbarHostState() }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -199,7 +243,7 @@ fun MainScreen(
     val exitBackGuard = remember { ExitBackGuard() }
     var exitReminderVisible by remember { mutableStateOf(false) }
     var exitReminderSequence by remember { mutableIntStateOf(0) }
-    val mainPageActive = !showAi && !showPlanSetup && !redoScreening && infoDoc == null && meSub == null && !showReview && !showSuggestions
+    val mainPageActive = route == MainRoute.Home
     LaunchedEffect(mainPageActive) {
         if (!mainPageActive) {
             exitBackGuard.reset()
@@ -242,106 +286,76 @@ fun MainScreen(
         if (selectedEpochDay == lastKnownTodayEpochDay) selectedEpochDay = newToday
         lastKnownTodayEpochDay = newToday
     }
-    LaunchedEffect(infoDoc, s.updateCheck.release?.version) {
-        if (infoDoc == InfoDoc.ABOUT) {
+    LaunchedEffect(route, s.updateCheck.release?.version) {
+        if (route is MainRoute.Info && route.doc == InfoDoc.ABOUT) {
             s.updateCheck.release?.version?.let { promptedUpdateVersion = it }
         }
     }
     LaunchedEffect(s.plans, s.adjustments, s.loading, s.manualOnly, s.today) { vm.refreshReviewDue() }
-    if (showAi) {
-        AiAssistantScreen(
-            s,
-            aiVm,
-            focusComposerOnOpen = focusAiComposer,
-            onFocusComposerHandled = { focusAiComposer = false },
-            entryPage = aiEntryPage,
-        ) {
-            showAi = false
-            focusAiComposer = false
-            aiEntryPage = AiEntryPage.CHAT
-            if (returnToSuggestionsAfterAi) {
-                returnToSuggestionsAfterAi = false
-                showSuggestions = true
+    if (route != MainRoute.Home) {
+        overlayStates.SaveableStateProvider(route.stateKey()) {
+            when (val currentRoute = route) {
+                MainRoute.Home -> Unit
+                MainRoute.Ai -> AiAssistantScreen(
+                    s,
+                    aiVm,
+                    focusComposerOnOpen = focusAiComposer,
+                    onFocusComposerHandled = { focusAiComposer = false },
+                    onBack = {
+                        focusAiComposer = false
+                        popRoute()
+                    },
+                )
+                MainRoute.PlanSetup -> Box(Modifier.fillMaxSize()) {
+                    OnboardingRoot(vm, onFinished = popRoute, onCancel = popRoute)
+                    Text(
+                        "取消",
+                        color = Amber,
+                        style = AppText.Title,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .padding(top = 8.dp, end = 20.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = popRoute)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+                MainRoute.Rescreen -> RescreenScreen(s, vm) {
+                    tab = MainTab.ME
+                    popRoute()
+                }
+                is MainRoute.Info -> InfoScreen(
+                    currentRoute.doc,
+                    onBack = popRoute,
+                    updateCheck = s.updateCheck,
+                    updateWork = s.updateWork,
+                    onCheckUpdate = { vm.checkForUpdate(force = true) },
+                    refreshUpdateOnOpen = true,
+                    onDownloadUpdate = { vm.enqueueUpdateDownload() },
+                    onCancelDownload = { vm.clearUpdateWork() },
+                    onInstallUpdate = {
+                        s.updateWork.localPath?.let { path -> launchUpdateInstall(context, path, vm) }
+                    },
+                )
+                is MainRoute.MeSection -> MeSubScreen(
+                    s, vm, currentRoute.sub,
+                    onBack = popRoute,
+                    onReview = { pushRoute(MainRoute.Review) },
+                )
+                MainRoute.Suggestions -> SuggestionScreen(
+                    s,
+                    plan = s.planFor(),
+                    onBack = popRoute,
+                    onAskAi = { prompt ->
+                        aiVm.updateInput(prompt)
+                        focusAiComposer = true
+                        pushRoute(MainRoute.Ai)
+                    },
+                )
+                MainRoute.Review -> ReviewScreen(s, vm, onClose = popRoute)
             }
-        }
-        return
-    }
-    if (showPlanSetup) {
-        Box(Modifier.fillMaxSize()) {
-            OnboardingRoot(vm, onFinished = { showPlanSetup = false })
-            Text(
-                "取消",
-                color = Amber,
-                style = AppText.Title,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, end = 20.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { showPlanSetup = false }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-        return
-    }
-    if (redoScreening) {
-        RescreenScreen(s, vm) { redoScreening = false; tab = MainTab.ME }
-        return
-    }
-    infoDoc?.let { doc ->
-        InfoScreen(
-            doc,
-            onBack = {
-                infoDoc = null
-                refreshUpdateOnOpen = false
-            },
-            updateCheck = s.updateCheck,
-            updateWork = s.updateWork,
-            onCheckUpdate = { vm.checkForUpdate(force = true) },
-            refreshUpdateOnOpen = refreshUpdateOnOpen,
-            onDownloadUpdate = { vm.enqueueUpdateDownload() },
-            onCancelDownload = { vm.clearUpdateWork() },
-            onInstallUpdate = {
-                s.updateWork.localPath?.let { path -> launchUpdateInstall(context, path, vm) }
-            },
-        )
-        return
-    }
-    meSub?.let { sub ->
-        MeSubScreen(
-            s, vm, sub,
-            onBack = { meSub = null },
-            onReview = {
-                reviewFromSub = sub
-                meSub = null
-                showReview = true
-            },
-        )
-        return
-    }
-    if (showSuggestions) {
-        SuggestionScreen(
-            s,
-            plan = s.planFor(),
-            onBack = { showSuggestions = false },
-            onAskAi = { prompt ->
-                aiVm.updateInput(prompt)
-                aiEntryPage = AiEntryPage.CHAT
-                focusAiComposer = true
-                returnToSuggestionsAfterAi = true
-                showSuggestions = false
-                showAi = true
-            },
-        )
-        return
-    }
-    if (showReview) {
-        ReviewScreen(s, vm) {
-            showReview = false
-            tab = reviewFromTab
-            meSub = reviewFromSub
-            reviewFromSub = null
         }
         return
     }
@@ -354,7 +368,7 @@ fun MainScreen(
     val selectedEntries = remember(s.entries, selectedEpochDay) { s.entries.filter { it.loggedEpochDay == selectedEpochDay } }
     val selectedWater = remember(s.water, selectedEpochDay) { s.water.filter { it.epochDay == selectedEpochDay }.sumOf { it.amountMl } }
     val selectedExercises = remember(s.exercises, selectedEpochDay) { s.exercises.filter { it.loggedEpochDay == selectedEpochDay } }
-    val openReview = { reviewFromTab = tab; showReview = true }
+    val openReview = { pushRoute(MainRoute.Review) }
     fun requestFoodDelete(id: String) {
         val entry = s.entries.firstOrNull { it.id == id } ?: return
         pendingDelete = DeleteRequest(
@@ -465,18 +479,17 @@ fun MainScreen(
                                 waterToday,
                                 exercisesToday,
                                 onRecord = { tab = MainTab.RECORD },
-                                onCreatePlan = { showPlanSetup = true },
+                                onCreatePlan = { pushRoute(MainRoute.PlanSetup) },
                                 onSteps = { showSteps = true },
                                 onAi = {
-                                    aiEntryPage = AiEntryPage.CHAT
                                     focusAiComposer = false
-                                    showAi = true
+                                    pushRoute(MainRoute.Ai)
                                 },
                                 onMeal = { meal ->
                                     foodMeal = meal
                                     showFood = true
                                 },
-                                onSuggestion = { showSuggestions = true },
+                                onSuggestion = { pushRoute(MainRoute.Suggestions) },
                             )
                             MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { foodMeal = null; showFood = true }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
         MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it })
@@ -485,17 +498,9 @@ fun MainScreen(
                                 plan,
                                 vm,
                                 onReview = openReview,
-                                onRedoScreening = { redoScreening = true },
-                                onInfo = { doc ->
-                                    refreshUpdateOnOpen = doc == InfoDoc.ABOUT
-                                    infoDoc = doc
-                                },
-                                onSub = { reviewFromTab = tab; meSub = it },
-                                onOpenAi = { entry ->
-                                    aiEntryPage = entry
-                                    focusAiComposer = false
-                                    showAi = true
-                                },
+                                onRedoScreening = { pushRoute(MainRoute.Rescreen) },
+                                onInfo = { doc -> pushRoute(MainRoute.Info(doc)) },
+                                onSub = { pushRoute(MainRoute.MeSection(it)) },
                             )
                         }
                     }
@@ -507,9 +512,8 @@ fun MainScreen(
                 onFood = { showRecordMenu = false; foodMeal = null; showFood = true },
                 onAi = {
                     showRecordMenu = false
-                    aiEntryPage = AiEntryPage.CHAT
                     focusAiComposer = false
-                    showAi = true
+                    pushRoute(MainRoute.Ai)
                 },
                 onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
                 onWeight = { showRecordMenu = false; weightDialogDay = s.today },
@@ -536,8 +540,7 @@ fun MainScreen(
             confirmButton = {
                 TextButton(onClick = {
                     promptedUpdateVersion = availableUpdate.version
-                    refreshUpdateOnOpen = false
-                    infoDoc = InfoDoc.ABOUT
+                    pushRoute(MainRoute.Info(InfoDoc.ABOUT))
                 }) { Text("去看看", color = Amber, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
@@ -555,12 +558,11 @@ fun MainScreen(
         onAiEstimate = { prompt ->
             aiVm.updateInput(prompt)
             focusAiComposer = false
-            showAi = true
+            pushRoute(MainRoute.Ai)
         },
         onOpenAi = {
-            aiEntryPage = AiEntryPage.CHAT
             focusAiComposer = true
-            showAi = true
+            pushRoute(MainRoute.Ai)
         },
     )
     editingFood?.let { entry ->
@@ -2160,7 +2162,7 @@ private fun smoothPath(pts: List<Offset>): Path {
 }
 
 @Composable
-private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit, onOpenAi: (AiEntryPage) -> Unit) {
+private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, onReview: () -> Unit, onRedoScreening: () -> Unit, onInfo: (InfoDoc) -> Unit, onSub: (MeSub) -> Unit) {
     val profile = s.profile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
         RootPageHeader("我的", subtitle = "计划、目标与设置")
@@ -2194,22 +2196,6 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
                 AppGlyph.DROP,
                 "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
             ) { onSub(MeSub.GOALS) }
-            HairlineDivider()
-            InfoLinkRow(
-                stringResource(R.string.ai_my_preferences_title),
-                AppGlyph.APPLE,
-                stringResource(R.string.ai_my_preferences_summary),
-            ) {
-                onOpenAi(AiEntryPage.PREFERENCES)
-            }
-            HairlineDivider()
-            InfoLinkRow(
-                stringResource(R.string.ai_my_settings_title),
-                AppGlyph.EDIT,
-                stringResource(R.string.ai_my_settings_summary),
-            ) {
-                onOpenAi(AiEntryPage.SETTINGS)
-            }
             HairlineDivider()
             InfoLinkRow(
                 "显示与配色",

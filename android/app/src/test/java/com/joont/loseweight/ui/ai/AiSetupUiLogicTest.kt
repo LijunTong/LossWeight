@@ -32,15 +32,20 @@ class AiSetupUiLogicTest {
 
     @Test
     fun `获取模型列表导致配置齐全时仍停留在配置页`() {
-        val initial = AiConfigSession()
-        assertTrue(initial.showsSetup(configComplete = false))
-
-        val interacting = initial.onInteraction()
-        assertTrue(interacting.showsSetup(configComplete = true))
-        assertTrue(interacting.editing)
-
-        val saved = interacting.onSaved()
-        assertFalse(saved.showsSetup(configComplete = true))
-        assertFalse(saved.editing)
+        assertTrue(
+            shouldShowAiSetup(hasKey = false, hasBaseUrl = false, hasModel = false, editingServices = false),
+        )
+        assertTrue(
+            shouldShowAiSetup(hasKey = true, hasBaseUrl = true, hasModel = false, editingServices = false),
+        )
+        assertTrue(
+            shouldShowAiSetup(hasKey = true, hasBaseUrl = true, hasModel = true, editingServices = true),
+        )
+        assertTrue(
+            shouldShowAiSetup(hasKey = false, hasBaseUrl = true, hasModel = true, editingServices = true),
+        )
+        assertFalse(
+            shouldShowAiSetup(hasKey = true, hasBaseUrl = true, hasModel = true, editingServices = false),
+        )
     }
 }

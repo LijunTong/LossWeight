@@ -57,6 +57,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -120,6 +122,7 @@ import com.joont.loseweight.domain.rules.WeightReading
 import com.joont.loseweight.domain.review.NutritionAssessmentEvaluator
 import com.joont.loseweight.domain.review.NutritionAssessmentInput
 import com.joont.loseweight.domain.review.NutritionAssessmentMealLog
+import com.joont.loseweight.ui.AppBackStack
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
@@ -158,12 +161,6 @@ import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class AiEntryPage {
-    CHAT,
-    SETTINGS,
-    PREFERENCES,
-}
-
 private enum class AiPage {
     CHAT,
     SETTINGS,
@@ -177,90 +174,70 @@ fun AiAssistantScreen(
     vm: AiAssistantViewModel,
     focusComposerOnOpen: Boolean,
     onFocusComposerHandled: () -> Unit,
-    entryPage: AiEntryPage = AiEntryPage.CHAT,
     onBack: () -> Unit,
 ) {
     val state by vm.state.collectAsState()
-    val configComplete = state.hasKey && state.baseUrl.isNotBlank() && state.model.isNotBlank()
-    var page by remember {
-        mutableStateOf(
-            when (entryPage) {
-                AiEntryPage.SETTINGS -> AiPage.SETTINGS
-                AiEntryPage.PREFERENCES -> AiPage.PREFERENCES
-                AiEntryPage.CHAT -> AiPage.CHAT
-            },
-        )
-    }
-    var preferencesFromSettings by remember { mutableStateOf(false) }
-    var configSession by remember { mutableStateOf(AiConfigSession()) }
-    val servicesVisible = page == AiPage.SERVICES ||
-        (page == AiPage.CHAT && configSession.showsSetup(configComplete))
-    val pageAfterServices = if (entryPage == AiEntryPage.SETTINGS) AiPage.SETTINGS else AiPage.CHAT
-    val leaveConfig = {
-        if (configComplete || entryPage == AiEntryPage.SETTINGS) {
-            configSession = configSession.onSaved()
-            page = pageAfterServices
-        } else {
-            onBack()
-        }
-    }
-    val closePreferences = {
-        if (preferencesFromSettings) {
-            preferencesFromSettings = false
-            page = AiPage.SETTINGS
-        } else {
-            onBack()
-        }
-    }
+    var pages by remember { mutableStateOf(AppBackStack(listOf(AiPage.CHAT))) }
+    val pageStates = rememberSaveableStateHolder()
+    var apiKeyDraft by remember { mutableStateOf("") }
+    val page = pages.current
+    val servicesVisible = shouldShowAiSetup(
+        hasKey = state.hasKey,
+        hasBaseUrl = state.baseUrl.isNotBlank(),
+        hasModel = state.model.isNotBlank(),
+        editingServices = page == AiPage.SERVICES,
+    )
     BackHandler {
-        when {
-            servicesVisible -> leaveConfig()
-            page == AiPage.PREFERENCES -> closePreferences()
-            else -> onBack()
+        if (page == AiPage.CHAT) {
+            if (servicesVisible) apiKeyDraft = ""
+            onBack()
+        } else {
+            if (page == AiPage.SERVICES) apiKeyDraft = ""
+            pages = pages.pop()
         }
     }
-    when {
-        servicesVisible -> AiSetupContent(
-            state,
-            vm,
-            onBack = leaveConfig,
-            onSaved = {
-                configSession = configSession.onSaved()
-                page = pageAfterServices
-            },
-            onCancel = onBack,
-            onInteraction = { configSession = configSession.onInteraction() },
-            onOpenSettings = {
-                configSession = configSession.onInteraction()
-                page = AiPage.SETTINGS
-            },
-            onOpenPreferences = {
-                preferencesFromSettings = true
-                page = AiPage.PREFERENCES
-            },
-        )
-        page == AiPage.SETTINGS -> AiSettingsContent(
-            state,
-            vm,
-            onBack = onBack,
-        )
-        page == AiPage.PREFERENCES -> AiPreferencesContent(
-            state,
-            vm,
-            onBack = closePreferences,
-        )
-        else -> AiChatContent(
-            s,
-            state,
-            vm,
-            onBack,
-            onEditConfig = {
-                configSession = configSession.onInteraction()
-                page = AiPage.SERVICES
-            },
-            focusComposerOnOpen = focusComposerOnOpen,
-            onFocusComposerHandled = onFocusComposerHandled,
-        )
+    pageStates.SaveableStateProvider(if (servicesVisible) AiPage.SERVICES.name else page.name) {
+        when {
+            servicesVisible -> AiSetupContent(
+                state,
+                vm,
+                apiKeyDraft = apiKeyDraft,
+                onApiKeyDraftChange = { apiKeyDraft = it },
+                onBack = {
+                    apiKeyDraft = ""
+                    if (pages.canGoBack) pages = pages.pop() else onBack()
+                },
+                onSaved = {
+                    apiKeyDraft = ""
+                    if (pages.current == AiPage.SERVICES) pages = pages.pop()
+                },
+                onCancel = {
+                    apiKeyDraft = ""
+                    if (pages.canGoBack) pages = pages.pop() else onBack()
+                },
+            )
+            page == AiPage.SETTINGS -> AiSettingsContent(
+                state,
+                vm,
+                onBack = { pages = pages.pop() },
+                onOpenPreferences = { pages = pages.push(AiPage.PREFERENCES) },
+            )
+            page == AiPage.PREFERENCES -> AiPreferencesContent(
+                state,
+                vm,
+                onBack = { pages = pages.pop() },
+            )
+            else -> AiChatContent(
+                s,
+                state,
+                vm,
+                onBack,
+                onEditConfig = { pages = pages.push(AiPage.SERVICES) },
+                onOpenSettings = { pages = pages.push(AiPage.SETTINGS) },
+                focusComposerOnOpen = focusComposerOnOpen,
+                onFocusComposerHandled = onFocusComposerHandled,
+            )
+        }
     }
 }
 
@@ -268,28 +245,27 @@ fun AiAssistantScreen(
 private fun AiSetupContent(
     state: AiUiState,
     vm: AiAssistantViewModel,
+    apiKeyDraft: String,
+    onApiKeyDraftChange: (String) -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onCancel: () -> Unit,
-    onInteraction: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenPreferences: () -> Unit,
 ) {
     val initialProvider = remember(state.providerId, state.baseUrl) {
         AiProviderPreset.fromId(state.providerId) ?: AiProviderPreset.fromBaseUrl(state.baseUrl)
     }
-    var providerId by remember(state.providerId) { mutableStateOf(initialProvider.id) }
+    var providerId by rememberSaveable(state.providerId) { mutableStateOf(initialProvider.id) }
     val provider = AiProviderPreset.fromId(providerId) ?: AiProviderPreset.CUSTOM
-    var baseUrl by remember(state.baseUrl, initialProvider.id) {
+    var baseUrl by rememberSaveable(state.baseUrl, initialProvider.id) {
         mutableStateOf(state.baseUrl.ifBlank { initialProvider.baseUrl })
     }
-    var model by remember(state.model) { mutableStateOf(state.model) }
-    var key by remember { mutableStateOf("") }
+    var model by rememberSaveable(state.model) { mutableStateOf(state.model) }
+    val key = apiKeyDraft
     var keyVisible by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
     var editingModel by remember { mutableStateOf<AiModelOption?>(null) }
-    var modelCatalogExpanded by remember { mutableStateOf(false) }
+    var modelCatalogExpanded by rememberSaveable { mutableStateOf(false) }
     var wasLoadingModels by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val receiverChanged = providerId != state.providerId ||
@@ -316,26 +292,6 @@ private fun AiSetupContent(
     ) {
         DetailPageHeader("AI 服务", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            SoftCard(
-                Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-            ) {
-                Column {
-                    AiSettingsLinkRow(
-                        title = stringResource(R.string.ai_preferences_title),
-                        subtitle = stringResource(R.string.ai_service_shortcut_preferences_summary),
-                        onClick = onOpenPreferences,
-                    )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-                    AiSettingsLinkRow(
-                        title = stringResource(R.string.ai_my_settings_title),
-                        subtitle = stringResource(R.string.ai_service_shortcut_settings_summary),
-                        onClick = onOpenSettings,
-                    )
-                }
-            }
-            Spacer(Modifier.height(14.dp))
             Text("服务商", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Box(Modifier.fillMaxWidth()) {
@@ -396,7 +352,7 @@ private fun AiSetupContent(
             CompactField(
                 "API Key",
                 key,
-                { key = it },
+                onApiKeyDraftChange,
                 Modifier.fillMaxWidth(),
                 placeholder = when {
                     receiverChanged && state.hasKey -> "请为新服务地址输入 Key"
@@ -442,7 +398,6 @@ private fun AiSetupContent(
                 expanded = menu,
                 onExpandedChange = { menu = it },
                 onSelect = { selected ->
-                    onInteraction()
                     model = selected
                     menu = false
                     vm.saveConfiguration(
@@ -459,7 +414,6 @@ private fun AiSetupContent(
                 CompactButton(
                     if (state.loadingModels) "正在获取…" else "获取模型列表",
                     {
-                        onInteraction()
                         vm.refreshModels(
                             providerId,
                             baseUrl,
@@ -581,6 +535,7 @@ private fun AiSettingsContent(
     state: AiUiState,
     vm: AiAssistantViewModel,
     onBack: () -> Unit,
+    onOpenPreferences: () -> Unit,
 ) {
     var confirmFoodCandidates by remember { mutableStateOf(false) }
     var confirmResetAdvicePreferences by remember { mutableStateOf(false) }
@@ -653,6 +608,19 @@ private fun AiSettingsContent(
                         )
                     }
                 }
+            }
+            Spacer(Modifier.height(18.dp))
+            PageSectionHeader(stringResource(R.string.ai_settings_preferences_section))
+            SoftCard(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+            ) {
+                AiSettingsLinkRow(
+                    title = stringResource(R.string.ai_settings_preferences_title),
+                    subtitle = stringResource(R.string.ai_settings_preferences_summary),
+                    onClick = onOpenPreferences,
+                )
             }
             Spacer(Modifier.height(14.dp))
             Text(
@@ -1187,11 +1155,12 @@ private fun AiModelRenameDialog(
     )
 }
 
-internal data class AiConfigSession(val editing: Boolean = false) {
-    fun onInteraction(): AiConfigSession = copy(editing = true)
-    fun onSaved(): AiConfigSession = copy(editing = false)
-    fun showsSetup(configComplete: Boolean): Boolean = editing || !configComplete
-}
+internal fun shouldShowAiSetup(
+    hasKey: Boolean,
+    hasBaseUrl: Boolean,
+    hasModel: Boolean,
+    editingServices: Boolean,
+): Boolean = editingServices || !(hasKey && hasBaseUrl && hasModel)
 
 internal fun expandModelCatalogAfterFetch(
     wasLoading: Boolean,
@@ -1207,6 +1176,7 @@ private fun AiChatContent(
     vm: AiAssistantViewModel,
     onBack: () -> Unit,
     onEditConfig: () -> Unit,
+    onOpenSettings: () -> Unit,
     focusComposerOnOpen: Boolean,
     onFocusComposerHandled: () -> Unit,
 ) {
@@ -1295,7 +1265,8 @@ private fun AiChatContent(
         Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         AiChatTopBar(
             onBack = onBack,
-            onSettings = onEditConfig,
+            onSettings = onOpenSettings,
+            onServices = onEditConfig,
             onClearChat = if (state.messages.isNotEmpty() || state.sending) {
                 { confirmClearChat = true }
             } else {

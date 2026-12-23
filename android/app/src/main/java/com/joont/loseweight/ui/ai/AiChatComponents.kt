@@ -97,6 +97,7 @@ import com.joont.loseweight.domain.ai.AiMarkdownStyle
 internal fun AiChatTopBar(
     onBack: () -> Unit,
     onSettings: (() -> Unit)? = null,
+    onServices: (() -> Unit)? = null,
     onClearChat: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -110,7 +111,7 @@ internal fun AiChatTopBar(
         Spacer(Modifier.width(9.dp))
         Text("AI 助手", color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
-        if (onSettings != null || onClearChat != null) {
+        if (onSettings != null || onServices != null || onClearChat != null) {
             Box {
                 IconActionButton(AppGlyph.DOTS, "更多操作", { menuExpanded = true }, tint = InkSoft)
                 DropdownMenu(
@@ -133,6 +134,15 @@ internal fun AiChatTopBar(
                             onClick = {
                                 menuExpanded = false
                                 onSettings()
+                            },
+                        )
+                    }
+                    if (onServices != null) {
+                        DropdownMenuItem(
+                            text = { Text("AI 服务", color = Ink, style = AppText.Body) },
+                            onClick = {
+                                menuExpanded = false
+                                onServices()
                             },
                         )
                     }

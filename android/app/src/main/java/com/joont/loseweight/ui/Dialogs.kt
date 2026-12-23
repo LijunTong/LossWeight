@@ -512,7 +512,26 @@ internal fun AddFoodDialog(
     val defaultPortion: (FoodWithPortions) -> com.joont.loseweight.data.local.FoodPortionEntity? = { item ->
         item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    fun goBackStep(): Boolean = when {
+        creatingCustom -> {
+            creatingCustom = false
+            true
+        }
+        selected != null -> {
+            selected = null
+            true
+        }
+        multiSelect -> {
+            multiSelect = false
+            selectedForBatch = emptySet()
+            true
+        }
+        else -> false
+    }
+    Dialog(
+        onDismissRequest = { if (!goBackStep()) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.93f), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp) {
                 Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
@@ -520,12 +539,14 @@ internal fun AddFoodDialog(
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val hasBack = creatingCustom || selected != null || multiSelect
-                        IconCircleButton(if (hasBack) AppGlyph.ARROW_BACK else AppGlyph.CLOSE, if (hasBack) "返回" else "关闭", onClick = {
-                            if (creatingCustom) creatingCustom = false
-                            else if (selected != null) selected = null
-                            else if (multiSelect) { multiSelect = false; selectedForBatch = emptySet() }
-                            else onDismiss()
-                        }, background = Paper, tint = Amber, size = 48.dp)
+                        IconCircleButton(
+                            if (hasBack) AppGlyph.ARROW_BACK else AppGlyph.CLOSE,
+                            if (hasBack) "返回" else "关闭",
+                            onClick = { if (!goBackStep()) onDismiss() },
+                            background = Paper,
+                            tint = Amber,
+                            size = 48.dp,
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的摄入" })

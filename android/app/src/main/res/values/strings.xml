@@ -144,6 +144,7 @@
     <string name="ai_settings_reset_avoidance">重置建议偏好</string>
     <string name="ai_settings_preferences_title">运动饮食偏好</string>
     <string name="ai_settings_preferences_section">我的偏好</string>
+    <string name="ai_settings_preferences_summary">口味、忌口与运动习惯</string>
     <string name="ai_settings_edit_preferences">编辑偏好</string>
     <string name="ai_settings_privacy_hint">健康摘要只在你确认后发送给所选服务商。</string>
     <string name="ai_settings_food_confirm_title">发送本机食物候选？</string>
@@ -178,12 +179,6 @@
     <string name="ai_food_candidates_title">本机食物候选</string>
     <string name="ai_food_candidates_hint">想吃哪个就准备哪个，确认后才会写入记录。</string>
     <string name="ai_food_candidates_preparing">正在准备…</string>
-    <string name="ai_service_shortcut_settings_summary">健康摘要与食物候选</string>
-    <string name="ai_service_shortcut_preferences_summary">口味、忌口与运动习惯</string>
-    <string name="ai_my_settings_title">AI 设置</string>
-    <string name="ai_my_settings_summary">服务商、模型与健康摘要</string>
-    <string name="ai_my_preferences_title">运动饮食偏好</string>
-    <string name="ai_my_preferences_summary">忌口、口味与运动偏好，只保存在本机</string>
     <string name="exit_back_hint">再滑一下即可退出应用</string>
     <string name="suggestion_section_title">今日建议</string>
     <string name="suggestion_page_title">建议</string>
