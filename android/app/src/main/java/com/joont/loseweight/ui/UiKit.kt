@@ -1010,15 +1010,15 @@ fun QingheField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Ink,
             unfocusedTextColor = Ink,
-            focusedContainerColor = Paper,
-            unfocusedContainerColor = Paper,
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
             focusedBorderColor = Amber,
             unfocusedBorderColor = Line,
             focusedLabelColor = Amber,
             unfocusedLabelColor = Muted,
             cursorColor = Amber,
             errorBorderColor = Danger,
-            errorContainerColor = Paper,
+            errorContainerColor = Color.Transparent,
             errorLabelColor = Danger,
         ),
     )
