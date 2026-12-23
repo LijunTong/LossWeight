@@ -31,7 +31,9 @@ import com.joont.loseweight.data.local.PlanEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.suggestion.DailySuggestion
 import com.joont.loseweight.domain.suggestion.DailySuggestionInput
+import com.joont.loseweight.domain.suggestion.DailySuggestionKind
 import com.joont.loseweight.domain.suggestion.DailySuggestions
+import com.joont.loseweight.domain.suggestion.LoggedExercise
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AppSpacing
@@ -45,6 +47,7 @@ import com.joont.loseweight.ui.theme.Muted
 internal fun todaySuggestionInput(s: AppUiState, plan: PlanEntity?): DailySuggestionInput {
     val epochDay = s.today.toEpochDay()
     val entries = s.entries.filter { it.loggedEpochDay == epochDay }
+    val exercises = s.exercises.filter { it.loggedEpochDay == epochDay }
     val mainMealTypes = setOf(MealType.BREAKFAST.name, MealType.LUNCH.name, MealType.DINNER.name)
     return DailySuggestionInput(
         planActive = plan != null,
@@ -58,7 +61,9 @@ internal fun todaySuggestionInput(s: AppUiState, plan: PlanEntity?): DailySugges
         waterGoalMl = s.prefs.waterGoalMl,
         steps = s.steps.firstOrNull { it.epochDay == epochDay }?.steps ?: 0,
         stepGoal = s.prefs.stepGoal,
-        exerciseMinutes = s.exercises.filter { it.loggedEpochDay == epochDay }.sumOf { it.durationMin },
+        exerciseMinutes = exercises.sumOf { it.durationMin },
+        exerciseGoalMinutes = s.prefs.exerciseGoalMinutes,
+        loggedExercises = exercises.map { LoggedExercise(it.exerciseTypeId, it.nameSnapshot, it.durationMin) },
     )
 }
 
@@ -66,32 +71,61 @@ internal fun todaySuggestions(s: AppUiState, plan: PlanEntity?): List<DailySugge
     DailySuggestions.evaluate(todaySuggestionInput(s, plan))
 
 @Composable
-internal fun TodaySuggestionCard(suggestion: DailySuggestion, onClick: () -> Unit) {
+internal fun TodaySuggestionCard(suggestions: List<DailySuggestion>, onClick: () -> Unit) {
+    val primary = suggestions.firstOrNull() ?: return
+    val exercise = suggestions.firstOrNull { it.kind == DailySuggestionKind.EXERCISE }
+        ?.takeIf { it != primary }
     SoftCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         onClick = onClick,
         contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    suggestion.title,
+                    primary.title,
                     color = Ink,
                     style = AppText.Subtitle,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    suggestion.action,
+                    primary.action,
                     color = Muted,
                     style = AppText.Body,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (exercise != null) {
+                    Spacer(Modifier.height(10.dp))
+                    BoxedDivider()
+                    Spacer(Modifier.height(9.dp))
+                    Text(
+                        stringResource(R.string.suggestion_exercise_label),
+                        color = Amber,
+                        style = AppText.Label,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        exercise.title,
+                        color = Ink,
+                        style = AppText.Body,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        exercise.action,
+                        color = Muted,
+                        style = AppText.Body,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
-            AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(16.dp), 2.dp)
+            AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.padding(top = 4.dp).size(16.dp), 2.dp)
         }
     }
 }
@@ -116,8 +150,6 @@ internal fun SuggestionScreen(
                 .padding(horizontal = AppSpacing.PageHorizontal),
         ) {
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.suggestion_page_intro), color = Muted, style = AppText.Body)
-            Spacer(Modifier.height(14.dp))
             if (primary != null) {
                 SoftCard(
                     Modifier.fillMaxWidth(),
@@ -135,17 +167,10 @@ internal fun SuggestionScreen(
                     Text(primary.title, color = Ink, style = AppText.Emphasis, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(7.dp))
                     Text(primary.action, color = Ink, style = AppText.Body)
-                    Spacer(Modifier.height(13.dp))
+                    Spacer(Modifier.height(12.dp))
                     BoxedDivider()
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        stringResource(R.string.suggestion_reason_label),
-                        color = Muted,
-                        style = AppText.Label,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(primary.basis, color = InkSoft, style = AppText.Body)
+                    Spacer(Modifier.height(8.dp))
+                    Text(primary.basis, color = InkSoft, style = AppText.Caption)
                 }
                 val more = suggestions.drop(1)
                 if (more.isNotEmpty()) {
@@ -176,16 +201,13 @@ internal fun SuggestionScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(AppGlyph.AI, Amber, Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.suggestion_ask_ai),
-                                color = Ink,
-                                style = AppText.Subtitle,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(stringResource(R.string.suggestion_ask_ai_hint), color = Muted, style = AppText.Caption)
-                        }
+                        Text(
+                            stringResource(R.string.suggestion_ask_ai),
+                            color = Ink,
+                            style = AppText.Subtitle,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
                         Spacer(Modifier.width(8.dp))
                         AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(16.dp), 2.dp)
                     }

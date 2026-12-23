@@ -864,10 +864,11 @@ private fun TodayScreen(
             BudgetCard(s, plan, entries, consumed)
         }
         Spacer(Modifier.height(12.dp))
-        todaySuggestions(s, plan).firstOrNull()?.let { suggestion ->
+        val suggestions = todaySuggestions(s, plan)
+        if (suggestions.isNotEmpty()) {
             PageSectionHeader(stringResource(R.string.suggestion_section_title))
             Spacer(Modifier.height(4.dp))
-            TodaySuggestionCard(suggestion, onSuggestion)
+            TodaySuggestionCard(suggestions, onSuggestion)
             Spacer(Modifier.height(12.dp))
         }
         PageSectionHeader("今日记录", action = "全部记录", onAction = onRecord)

@@ -208,6 +208,7 @@ data class ExerciseType(
     val name: String,
     val met: Double,
     val isStrength: Boolean = false,
+    val category: String = "",
 )
 
 data class ExerciseEntry(

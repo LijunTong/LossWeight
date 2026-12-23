@@ -19,6 +19,8 @@ class DailySuggestionsTest {
         steps: Int = 0,
         stepGoal: Int = 6000,
         exerciseMinutes: Int = 0,
+        exerciseGoalMinutes: Int = 0,
+        loggedExercises: List<LoggedExercise> = emptyList(),
     ) = DailySuggestionInput(
         planActive = planActive,
         targetKcal = targetKcal,
@@ -32,15 +34,19 @@ class DailySuggestionsTest {
         steps = steps,
         stepGoal = stepGoal,
         exerciseMinutes = exerciseMinutes,
+        exerciseGoalMinutes = exerciseGoalMinutes,
+        loggedExercises = loggedExercises,
     )
+
+    private fun DailySuggestion.allText(): String = title + action + basis
 
     @Test
     fun blankDayGivesWholeDayMealAdviceInsteadOfAskingToRecordNextMeal() {
-        val result = DailySuggestions.evaluate(input())
+        val result = DailySuggestions.evaluate(input(exerciseGoalMinutes = 30))
 
         assertEquals(DailySuggestions.MAX_COUNT, result.size)
         assertEquals(
-            listOf(DailySuggestionKind.BALANCED_DAY, DailySuggestionKind.WATER, DailySuggestionKind.MOVE),
+            listOf(DailySuggestionKind.BALANCED_DAY, DailySuggestionKind.WATER, DailySuggestionKind.EXERCISE),
             result.map { it.kind },
         )
         val first = result.first()
@@ -50,6 +56,11 @@ class DailySuggestionsTest {
         assertTrue(first.basis.contains("还没有饮食记录"))
         assertFalse(first.title.contains("记"))
         assertFalse(result.any { it.kind == DailySuggestionKind.PROTEIN })
+        val exercise = result[2]
+        assertTrue(exercise.title.contains("快走 30 分钟"))
+        assertTrue(exercise.action.contains("能说话"))
+        assertTrue(exercise.basis.contains("MET 4.3"))
+        assertTrue(exercise.basis.contains("0 / 6000"))
     }
 
     @Test
@@ -253,23 +264,25 @@ class DailySuggestionsTest {
                 steps = 1000,
                 stepGoal = 6000,
                 exerciseMinutes = 0,
+                exerciseGoalMinutes = 30,
             ),
         )
 
-        assertEquals(listOf(DailySuggestionKind.WATER, DailySuggestionKind.MOVE), result.map { it.kind })
+        assertEquals(listOf(DailySuggestionKind.WATER, DailySuggestionKind.EXERCISE), result.map { it.kind })
         val water = result[0]
-        val move = result[1]
+        val exercise = result[1]
         assertTrue(water.title.contains("1250 ml"))
         assertTrue(water.action.contains("分几次"))
         assertTrue(water.basis.contains("250 ml"))
         assertTrue(water.basis.contains("1500 ml"))
-        assertTrue(move.title.contains("5000 步"))
-        assertTrue(move.action.contains("饭后散步"))
-        assertTrue(move.basis.contains("1000 / 6000"))
+        assertTrue(exercise.title.contains("快走 30 分钟"))
+        assertTrue(exercise.action.contains("能说话"))
+        assertTrue(exercise.basis.contains("1000 / 6000"))
+        assertTrue(exercise.basis.contains("MET 4.3"))
     }
 
     @Test
-    fun smallMovementGapSuggestsSpreadingStepsWithoutInventingAnExactWorkout() {
+    fun stepGapSelectsBriskWalkWithCatalogMetAndConcreteDuration() {
         val result = DailySuggestions.evaluate(
             input(
                 foodEntryCount = 3,
@@ -277,77 +290,181 @@ class DailySuggestionsTest {
                 waterMl = 1500,
                 steps = 5200,
                 stepGoal = 6000,
+                exerciseGoalMinutes = 30,
             ),
         )
 
-        val move = result.single()
-        assertEquals(DailySuggestionKind.MOVE, move.kind)
-        assertTrue(move.title.contains("800 步"))
-        assertTrue(move.action.contains("分散到今天的走动里"))
-        assertFalse(move.action.contains("分钟"))
+        val exercise = result.single()
+        assertEquals(DailySuggestionKind.EXERCISE, exercise.kind)
+        assertTrue(exercise.title.contains("快走 30 分钟"))
+        assertTrue(exercise.action.contains("能说话"))
+        assertTrue(exercise.action.contains("可以拆成几段"))
+        assertTrue(exercise.basis.contains("5200 / 6000"))
+        assertTrue(exercise.basis.contains("MET 4.3"))
     }
 
     @Test
-    fun waterAndMovementRemindersDisappearWhenRespectiveGoalsAreMet() {
+    fun loggedExerciseIsAcknowledgedAndNextStepUsesRemainingMinutes() {
+        val result = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                waterMl = 1500,
+                steps = 1000,
+                stepGoal = 6000,
+                exerciseMinutes = 10,
+                exerciseGoalMinutes = 30,
+                loggedExercises = listOf(LoggedExercise("strength", "力量训练", 10)),
+            ),
+        )
+
+        val exercise = result.single()
+        assertEquals(DailySuggestionKind.EXERCISE, exercise.kind)
+        assertTrue(exercise.title.contains("晚点再快走 20 分钟"))
+        assertTrue(exercise.action.contains("力量训练 10 分钟"))
+        assertTrue(exercise.action.contains("还差 20 分钟"))
+        assertTrue(exercise.action.contains("步速比平时快"))
+        assertTrue(exercise.basis.contains("已运动 10 分钟"))
+        assertTrue(exercise.basis.contains("MET 4.3"))
+        assertTrue(exercise.basis.contains("1000 / 6000"))
+        assertFalse(exercise.allText().contains("还没有运动记录"))
+    }
+
+    @Test
+    fun loggedExerciseMeetingGoalGivesMaintenanceAndRecoveryNotMoreWork() {
         val result = DailySuggestions.evaluate(
             input(
                 foodEntryCount = 3,
                 loggedMainMealCount = 3,
                 waterMl = 1500,
                 steps = 6000,
-                exerciseMinutes = 0,
+                stepGoal = 6000,
+                exerciseMinutes = 35,
+                exerciseGoalMinutes = 30,
+                loggedExercises = listOf(LoggedExercise("cycle", "骑行", 35)),
             ),
         )
-        val byExercise = DailySuggestions.evaluate(
+
+        val exercise = result.single()
+        assertEquals(DailySuggestionKind.EXERCISE, exercise.kind)
+        assertTrue(exercise.title.contains("今天已运动 35 分钟"))
+        assertTrue(exercise.action.contains("达到 30 分钟目标"))
+        assertTrue(exercise.action.contains("不用再加量"))
+        assertTrue(exercise.action.contains("5 分钟拉伸"))
+        assertTrue(exercise.basis.contains("骑行 35 分钟"))
+        assertTrue(exercise.basis.contains("MET 2.3"))
+        assertFalse(exercise.action.contains("再骑行"))
+        assertFalse(exercise.action.contains("还差"))
+    }
+
+    @Test
+    fun exerciseAdviceWithRecordButNoGoalStatesUncertaintyInsteadOfInventingATarget() {
+        val result = DailySuggestions.evaluate(
             input(
                 foodEntryCount = 3,
                 loggedMainMealCount = 3,
                 waterMl = 1500,
-                steps = 1000,
-                exerciseMinutes = 10,
+                steps = 6000,
+                exerciseMinutes = 20,
+                exerciseGoalMinutes = 0,
+                loggedExercises = listOf(LoggedExercise("yoga", "瑜伽", 20)),
             ),
         )
 
-        assertEquals(listOf(DailySuggestionKind.STEADY), result.map { it.kind })
-        assertFalse(byExercise.any { it.kind == DailySuggestionKind.MOVE })
+        val exercise = result.single()
+        assertEquals(DailySuggestionKind.EXERCISE, exercise.kind)
+        assertTrue(exercise.title.contains("今天已运动 20 分钟"))
+        assertTrue(exercise.action.contains("保持这个节奏"))
+        assertTrue(exercise.action.contains("还没设置每日运动目标"))
+        assertTrue(exercise.basis.contains("瑜伽 20 分钟"))
+        assertTrue(exercise.basis.contains("无法判断还差多少"))
+        assertTrue(exercise.action.contains("5 分钟拉伸"))
+        assertTrue(exercise.basis.contains("MET 2.3"))
+        assertFalse(exercise.allText().contains("还差 20"))
+        assertFalse(exercise.allText().contains("去记录"))
     }
 
     @Test
-    fun steadyDayMentionsRecordedTotalsWithoutClaimingUnloggedData() {
+    fun exerciseWithoutStepGoalUsesCycleAndNeverPromptsWalking() {
         val result = DailySuggestions.evaluate(
             input(
-                foodEntryCount = 4,
+                foodEntryCount = 3,
                 loggedMainMealCount = 3,
-                waterMl = 1600,
-                steps = 7000,
-                exerciseMinutes = 25,
+                waterMl = 1500,
+                steps = 0,
+                stepGoal = 0,
+                exerciseGoalMinutes = 30,
             ),
         )
 
-        val steady = result.single()
-        assertEquals(DailySuggestionKind.STEADY, steady.kind)
-        assertTrue(steady.basis.contains("4 条饮食"))
-        assertTrue(steady.basis.contains("1600 ml"))
-        assertTrue(steady.basis.contains("7000"))
-        assertTrue(steady.basis.contains("25 分钟"))
+        val exercise = result.single()
+        assertEquals(DailySuggestionKind.EXERCISE, exercise.kind)
+        assertTrue(exercise.title.contains("骑行 30 分钟"))
+        assertTrue(exercise.action.contains("能说话"))
+        assertTrue(exercise.basis.contains("MET 6.8"))
+        val text = exercise.allText()
+        assertFalse(text.contains("走路"))
+        assertFalse(text.contains("步行"))
+        assertFalse(text.contains("快走"))
+        assertFalse(text.contains("步数"))
     }
 
     @Test
-    fun zeroGoalsDoNotProduceNoiseOrEmptySuggestions() {
-        val noGoals = DailySuggestions.evaluate(
-            input(foodEntryCount = 1, loggedMainMealCount = 1, waterGoalMl = 0, stepGoal = 0),
-        )
-        val done = DailySuggestions.evaluate(
-            input(foodEntryCount = 3, loggedMainMealCount = 3, waterGoalMl = 0, stepGoal = 0),
+    fun metStepGoalSelectsCycleAndLeavesStepProgressOut() {
+        val result = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                waterMl = 1500,
+                steps = 6000,
+                stepGoal = 6000,
+                exerciseGoalMinutes = 30,
+            ),
         )
 
-        assertEquals(listOf(DailySuggestionKind.BALANCED_DAY), noGoals.map { it.kind })
-        assertFalse(noGoals.any { it.kind == DailySuggestionKind.WATER || it.kind == DailySuggestionKind.MOVE })
-        assertEquals(listOf(DailySuggestionKind.STEADY), done.map { it.kind })
+        val exercise = result.single()
+        assertTrue(exercise.title.contains("骑行 30 分钟"))
+        assertTrue(exercise.action.contains("平路骑行"))
+        assertFalse(exercise.allText().contains("步数"))
+        assertFalse(exercise.allText().contains("快走"))
     }
 
     @Test
-    fun allDailyGapsStillCapAtThreeSuggestionsWithNutritionAndWaterFirst() {
+    fun exerciseEntersWithFoodAndWaterWithoutDroppingEitherOrExceedingThree() {
+        val result = DailySuggestions.evaluate(
+            input(
+                planActive = true,
+                targetKcal = 2000,
+                consumedKcal = 600,
+                proteinTargetG = 100,
+                foodEntryCount = 3,
+                loggedMainMealCount = 2,
+                proteinG = 50.0,
+                waterMl = 250,
+                steps = 1000,
+                exerciseGoalMinutes = 30,
+            ),
+        )
+
+        assertEquals(DailySuggestions.MAX_COUNT, result.size)
+        assertEquals(
+            listOf(DailySuggestionKind.ENERGY_BUDGET, DailySuggestionKind.WATER, DailySuggestionKind.EXERCISE),
+            result.map { it.kind },
+        )
+        val diet = result[0]
+        assertTrue(diet.title.contains("1400 kcal"))
+        assertTrue(diet.title.contains("蛋白质还差约 50 g"))
+        assertTrue(diet.action.contains("鸡蛋"))
+        assertTrue(diet.basis.contains("600 / 2000 kcal"))
+        assertTrue(diet.basis.contains("50 / 100 g"))
+        assertTrue(result[1].title.contains("1250 ml"))
+        assertTrue(result[2].allText().contains("快走 30 分钟"))
+        assertFalse(result.any { it.kind == DailySuggestionKind.PROTEIN })
+        assertEquals(3, result.size)
+    }
+
+    @Test
+    fun withoutExerciseGoalTheExistingEnergyProteinWaterOrderIsUnchanged() {
         val result = DailySuggestions.evaluate(
             input(
                 planActive = true,
@@ -362,25 +479,169 @@ class DailySuggestionsTest {
             ),
         )
 
-        assertEquals(DailySuggestions.MAX_COUNT, result.size)
         assertEquals(
             listOf(DailySuggestionKind.ENERGY_BUDGET, DailySuggestionKind.PROTEIN, DailySuggestionKind.WATER),
             result.map { it.kind },
         )
+        assertFalse(result.any { it.kind == DailySuggestionKind.EXERCISE })
+        assertFalse(result.first().title.contains("蛋白质"))
+    }
+
+    @Test
+    fun loggedExerciseDoesNotDisplaceWaterReminder() {
+        val result = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                waterMl = 250,
+                waterGoalMl = 1500,
+                steps = 6000,
+                stepGoal = 6000,
+                exerciseMinutes = 15,
+                exerciseGoalMinutes = 30,
+                loggedExercises = listOf(LoggedExercise("walk", "步行", 15)),
+            ),
+        )
+
+        assertEquals(listOf(DailySuggestionKind.WATER, DailySuggestionKind.EXERCISE), result.map { it.kind })
+        val exercise = result[1]
+        assertTrue(exercise.title.contains("晚点再骑行 15 分钟"))
+        assertTrue(exercise.action.contains("步行 15 分钟"))
+    }
+
+    @Test
+    fun exerciseDoesNotChangeEnergyBudgetSuggestionOrAddBackToIntake() {
+        val base = input(
+            planActive = true,
+            targetKcal = 2000,
+            consumedKcal = 600,
+            proteinTargetG = 100,
+            foodEntryCount = 3,
+            loggedMainMealCount = 2,
+            proteinG = 90.0,
+            waterMl = 1500,
+            steps = 6000,
+        )
+        val withExercise = input(
+            planActive = true,
+            targetKcal = 2000,
+            consumedKcal = 600,
+            proteinTargetG = 100,
+            foodEntryCount = 3,
+            loggedMainMealCount = 2,
+            proteinG = 90.0,
+            waterMl = 1500,
+            steps = 6000,
+            exerciseMinutes = 45,
+            exerciseGoalMinutes = 30,
+            loggedExercises = listOf(LoggedExercise("run", "跑步", 45)),
+        )
+
+        val withoutExercise = DailySuggestions.evaluate(base).single()
+        val withExerciseResult = DailySuggestions.evaluate(withExercise)
+        assertEquals(DailySuggestionKind.ENERGY_BUDGET, withExerciseResult.first().kind)
+        assertEquals(withoutExercise, withExerciseResult.first())
+        assertTrue(withExerciseResult.first().title.contains("1400 kcal"))
+        assertEquals(DailySuggestionKind.EXERCISE, withExerciseResult[1].kind)
+        assertFalse(withExerciseResult.first().allText().contains("运动"))
+    }
+
+    @Test
+    fun waterAndMovementRemindersDisappearWhenRespectiveGoalsAreMet() {
+        val result = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                waterMl = 1500,
+                steps = 6000,
+                exerciseGoalMinutes = 0,
+            ),
+        )
+        val byExercise = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                waterMl = 1500,
+                steps = 1000,
+                exerciseMinutes = 10,
+                exerciseGoalMinutes = 10,
+                loggedExercises = listOf(LoggedExercise("walk", "步行", 10)),
+            ),
+        )
+
+        assertEquals(listOf(DailySuggestionKind.STEADY), result.map { it.kind })
+        assertEquals(listOf(DailySuggestionKind.EXERCISE), byExercise.map { it.kind })
+        assertFalse(byExercise.any { it.kind == DailySuggestionKind.WATER })
+    }
+
+    @Test
+    fun steadyDayMentionsRecordedTotalsWithoutClaimingUnloggedData() {
+        val result = DailySuggestions.evaluate(
+            input(
+                foodEntryCount = 4,
+                loggedMainMealCount = 3,
+                waterMl = 1600,
+                steps = 7000,
+                exerciseMinutes = 0,
+                exerciseGoalMinutes = 0,
+            ),
+        )
+
+        val steady = result.single()
+        assertEquals(DailySuggestionKind.STEADY, steady.kind)
+        assertTrue(steady.basis.contains("4 条饮食"))
+        assertTrue(steady.basis.contains("1600 ml"))
+        assertTrue(steady.basis.contains("7000"))
+        assertFalse(steady.basis.contains("运动"))
+    }
+
+    @Test
+    fun zeroGoalsDoNotProduceNoiseOrEmptySuggestions() {
+        val noGoals = DailySuggestions.evaluate(
+            input(foodEntryCount = 1, loggedMainMealCount = 1, waterGoalMl = 0, stepGoal = 0),
+        )
+        val done = DailySuggestions.evaluate(
+            input(foodEntryCount = 3, loggedMainMealCount = 3, waterGoalMl = 0, stepGoal = 0),
+        )
+
+        assertEquals(listOf(DailySuggestionKind.BALANCED_DAY), noGoals.map { it.kind })
+        assertFalse(noGoals.any { it.kind == DailySuggestionKind.WATER || it.kind == DailySuggestionKind.EXERCISE })
+        assertEquals(listOf(DailySuggestionKind.STEADY), done.map { it.kind })
     }
 
     @Test
     fun noScenarioUsesNextMealWording() {
         val inputs = listOf(
             input(),
-            input(planActive = true, targetKcal = 2000, consumedKcal = 600, proteinTargetG = 100, foodEntryCount = 3, loggedMainMealCount = 2, proteinG = 50.0),
-            input(planActive = true, targetKcal = 1500, consumedKcal = 1500, proteinTargetG = 100, foodEntryCount = 3, loggedMainMealCount = 3, proteinG = 85.0),
-            input(foodEntryCount = 3, loggedMainMealCount = 3, waterMl = 250, steps = 1000),
-            input(foodEntryCount = 3, loggedMainMealCount = 3, waterMl = 1500, steps = 6000),
+            input(exerciseGoalMinutes = 30),
+            input(
+                planActive = true,
+                targetKcal = 2000,
+                consumedKcal = 600,
+                proteinTargetG = 100,
+                foodEntryCount = 3,
+                loggedMainMealCount = 2,
+                proteinG = 50.0,
+                exerciseGoalMinutes = 30,
+            ),
+            input(
+                planActive = true,
+                targetKcal = 1500,
+                consumedKcal = 1500,
+                proteinTargetG = 100,
+                foodEntryCount = 3,
+                loggedMainMealCount = 3,
+                proteinG = 85.0,
+                exerciseMinutes = 30,
+                exerciseGoalMinutes = 30,
+                loggedExercises = listOf(LoggedExercise("brisk_walk", "快走", 30)),
+            ),
+            input(foodEntryCount = 3, loggedMainMealCount = 3, waterMl = 250, steps = 1000, exerciseGoalMinutes = 30),
+            input(foodEntryCount = 3, loggedMainMealCount = 3, waterMl = 1500, steps = 6000, exerciseGoalMinutes = 30),
         )
 
         inputs.flatMap { DailySuggestions.evaluate(it) }.forEach { suggestion ->
-            val text = suggestion.title + suggestion.action + suggestion.basis
+            val text = suggestion.allText()
             assertFalse(text, text.contains("下一顿"))
             assertFalse(text, text.contains("下一餐"))
         }

@@ -1,6 +1,14 @@
 package com.joont.loseweight.domain.suggestion
 
+import com.joont.loseweight.domain.model.ExerciseType
+import com.joont.loseweight.domain.rules.ExerciseCatalog
 import kotlin.math.roundToInt
+
+data class LoggedExercise(
+    val typeId: String? = null,
+    val name: String = "",
+    val minutes: Int = 0,
+)
 
 /** 今日建议只根据已经记录的本机数据，给出针对当天的吃、喝、动安排，不调整预算或健康目标。 */
 data class DailySuggestionInput(
@@ -16,6 +24,8 @@ data class DailySuggestionInput(
     val steps: Int = 0,
     val stepGoal: Int = 0,
     val exerciseMinutes: Int = 0,
+    val exerciseGoalMinutes: Int = 0,
+    val loggedExercises: List<LoggedExercise> = emptyList(),
 )
 
 enum class DailySuggestionKind {
@@ -23,7 +33,7 @@ enum class DailySuggestionKind {
     ENERGY_BUDGET,
     PROTEIN,
     WATER,
-    MOVE,
+    EXERCISE,
     STEADY,
 }
 
@@ -35,7 +45,7 @@ data class DailySuggestion(
 )
 
 object DailySuggestions {
-    const val RULE_VERSION = "daily-suggestion-v2"
+    const val RULE_VERSION = "daily-suggestion-v3"
     const val MAX_COUNT = 3
 
     /** 当天至少记下两顿正餐，才把已记热量和蛋白质与计划对比，避免把没记全的一餐当成真实缺口。 */
@@ -46,12 +56,17 @@ object DailySuggestions {
 
     private const val ENERGY_COMFORT_MARGIN_KCAL = 150
     private const val BIG_REMAINING_KCAL = 500
-    private const val STEP_SPLIT_GAP = 2000
+    private const val RECOVERY_STRETCH_MINUTES = 5
 
     fun evaluate(input: DailySuggestionInput): List<DailySuggestion> {
         val suggestions = mutableListOf<DailySuggestion>()
         val hasEnoughFoodData = input.foodEntryCount > 0 &&
             input.loggedMainMealCount >= MIN_LOGGED_MAIN_MEALS_FOR_DAILY_TOTALS
+        val exercise = exerciseSuggestion(input)
+        // 有运动建议时，把同时存在的蛋白质缺口并进饮食建议，保留「饮食 + 饮水 + 运动」三条的位置。
+        val foldProteinIntoDiet = exercise != null && input.planActive &&
+            input.targetKcal > 0 && hasEnoughFoodData
+        val foldedProteinGapG = if (foldProteinIntoDiet) proteinGapGrams(input) else null
 
         if (!hasEnoughFoodData) {
             suggestions += DailySuggestion(
@@ -64,49 +79,22 @@ object DailySuggestions {
                     "今天已有 ${input.foodEntryCount} 条饮食记录，正餐还不足两顿，暂不估算全天热量。"
                 },
             )
-        }
-
-        if (input.planActive && input.targetKcal > 0 && hasEnoughFoodData) {
-            val remainingKcal = input.targetKcal - input.consumedKcal
-            val basis = "按已记录饮食估算，今天已摄入约 ${input.consumedKcal} kcal，计划预算是 ${input.targetKcal} kcal。"
-            suggestions += when {
-                remainingKcal >= ENERGY_COMFORT_MARGIN_KCAL -> DailySuggestion(
-                    kind = DailySuggestionKind.ENERGY_BUDGET,
-                    title = "今天还有约 $remainingKcal kcal 可以安排",
-                    action = if (remainingKcal >= BIG_REMAINING_KCAL) {
-                        "剩下的餐可以按「一掌心蛋白质、一拳主食、一到两拳蔬菜」来搭，烹调少油，吃到舒服就好。"
-                    } else {
-                        "剩下的餐可以轻一点：一份蛋白质配一到两拳蔬菜，主食取小份。"
-                    },
-                    basis = basis,
-                )
-                remainingKcal >= 0 -> DailySuggestion(
-                    kind = DailySuggestionKind.ENERGY_BUDGET,
-                    title = "今天已经吃到预算附近",
-                    action = "余下的餐按饿不饿来安排，不用硬塞，也不用跳餐。",
-                    basis = basis,
-                )
-                else -> DailySuggestion(
-                    kind = DailySuggestionKind.ENERGY_BUDGET,
-                    title = "今天已超过预算约 ${-remainingKcal} kcal",
-                    action = "不用补偿或跳过哪一餐，今天按平常的节奏继续，明天照常吃就好。",
-                    basis = basis,
-                )
-            }
+        } else if (input.planActive && input.targetKcal > 0) {
+            suggestions += energyBudgetSuggestion(input, foldedProteinGapG)
         }
 
         if (
+            foldedProteinGapG == null &&
             input.planActive &&
             hasEnoughFoodData &&
-            input.proteinTargetG > 0 &&
-            input.proteinG < input.proteinTargetG * PROTEIN_REMINDER_RATIO
+            proteinGapGrams(input) != null
         ) {
-            val proteinGap = (input.proteinTargetG - input.proteinG).roundToInt().coerceAtLeast(1)
+            val proteinGap = proteinGapGrams(input) ?: 0
             suggestions += DailySuggestion(
                 kind = DailySuggestionKind.PROTEIN,
                 title = "今天蛋白质还差约 $proteinGap g",
                 action = "今天的三餐里，每餐放一份蛋白质：鸡蛋、牛奶、豆浆、豆腐，或一掌心鱼禽瘦肉，选方便的就好。",
-                basis = "按已记录的食物，今天蛋白质约 ${input.proteinG.roundToInt()} g，目标是 ${input.proteinTargetG} g。",
+                basis = "按已记录食物，蛋白质约 ${input.proteinG.roundToInt()} g，目标 ${input.proteinTargetG} g。",
             )
         }
 
@@ -116,23 +104,11 @@ object DailySuggestions {
                 kind = DailySuggestionKind.WATER,
                 title = "今天再喝约 $waterGapMl ml 水",
                 action = "分几次慢慢喝，每次一小杯，不用一次喝完。",
-                basis = "今天已喝 ${input.waterMl} ml，目标是 ${input.waterGoalMl} ml。",
+                basis = "已喝 ${input.waterMl} ml，目标 ${input.waterGoalMl} ml。",
             )
         }
 
-        if (input.exerciseMinutes <= 0 && input.stepGoal > 0 && input.steps < input.stepGoal) {
-            val stepGap = input.stepGoal - input.steps
-            suggestions += DailySuggestion(
-                kind = DailySuggestionKind.MOVE,
-                title = "今天再走约 $stepGap 步",
-                action = if (stepGap >= STEP_SPLIT_GAP) {
-                    "把步数分到今天的几段路里：饭后散步、提前一站下车，走一走都算数。"
-                } else {
-                    "把剩下的步数分散到今天的走动里，饭后散散步就能补上一些。"
-                },
-                basis = "今天步数 ${input.steps} / ${input.stepGoal}，还没有运动记录。",
-            )
-        }
+        exercise?.let { suggestions += it }
 
         if (suggestions.isEmpty()) {
             suggestions += DailySuggestion(
@@ -140,12 +116,153 @@ object DailySuggestions {
                 title = "今天的节奏已经挺稳",
                 action = "三餐、喝水和活动都差不多到位了，接下来按饿不饿、渴不渴来就好，不用再加码。",
                 basis = buildString {
-                    append("今天已记 ${input.foodEntryCount} 条饮食，喝水 ${input.waterMl} ml，步数 ${input.steps}")
+                    append("已记 ${input.foodEntryCount} 条饮食，喝水 ${input.waterMl} ml，步数 ${input.steps}")
                     if (input.exerciseMinutes > 0) append("，运动 ${input.exerciseMinutes} 分钟")
                     append("。")
                 },
             )
         }
         return suggestions.take(MAX_COUNT)
+    }
+
+    private fun proteinGapGrams(input: DailySuggestionInput): Int? =
+        if (input.proteinTargetG > 0 && input.proteinG < input.proteinTargetG * PROTEIN_REMINDER_RATIO) {
+            (input.proteinTargetG - input.proteinG).roundToInt().coerceAtLeast(1)
+        } else {
+            null
+        }
+
+    private fun energyBudgetSuggestion(input: DailySuggestionInput, proteinGapG: Int?): DailySuggestion {
+        val remainingKcal = input.targetKcal - input.consumedKcal
+        val basis = if (proteinGapG == null) {
+            "按已记录饮食，已摄入约 ${input.consumedKcal} kcal，预算 ${input.targetKcal} kcal。"
+        } else {
+            "按已记录饮食，已摄入约 ${input.consumedKcal} / ${input.targetKcal} kcal，" +
+                "蛋白质约 ${input.proteinG.roundToInt()} / ${input.proteinTargetG} g。"
+        }
+        return when {
+            remainingKcal >= ENERGY_COMFORT_MARGIN_KCAL -> DailySuggestion(
+                kind = DailySuggestionKind.ENERGY_BUDGET,
+                title = if (proteinGapG == null) {
+                    "今天还有约 $remainingKcal kcal 可以安排"
+                } else {
+                    "今天还有约 $remainingKcal kcal，蛋白质还差约 $proteinGapG g"
+                },
+                action = when {
+                    proteinGapG == null && remainingKcal >= BIG_REMAINING_KCAL ->
+                        "剩下的餐可以按「一掌心蛋白质、一拳主食、一到两拳蔬菜」来搭，烹调少油，吃到舒服就好。"
+                    proteinGapG == null ->
+                        "剩下的餐可以轻一点：一份蛋白质配一到两拳蔬菜，主食取小份。"
+                    remainingKcal >= BIG_REMAINING_KCAL ->
+                        "余下的餐按「一掌心蛋白质、一拳主食、蔬菜一到两拳」来搭；" +
+                            "蛋白质可以选鸡蛋、豆腐、牛奶或鱼禽瘦肉，烹调少油。"
+                    else ->
+                        "余下的餐可以轻一点：一份蛋白质、一到两拳蔬菜，主食取小份；" +
+                            "蛋白质可以加鸡蛋、豆腐或牛奶。"
+                },
+                basis = basis,
+            )
+            remainingKcal >= 0 -> DailySuggestion(
+                kind = DailySuggestionKind.ENERGY_BUDGET,
+                title = if (proteinGapG == null) {
+                    "今天已经吃到预算附近"
+                } else {
+                    "今天已经吃到预算附近，蛋白质还差约 $proteinGapG g"
+                },
+                action = if (proteinGapG == null) {
+                    "余下的餐按饿不饿来安排，不用硬塞，也不用跳餐。"
+                } else {
+                    "余下的餐按饿不饿来，不用硬塞或跳餐；蛋白质可以加一份鸡蛋、豆腐或牛奶。"
+                },
+                basis = basis,
+            )
+            else -> DailySuggestion(
+                kind = DailySuggestionKind.ENERGY_BUDGET,
+                title = if (proteinGapG == null) {
+                    "今天已超过预算约 ${-remainingKcal} kcal"
+                } else {
+                    "今天已超过预算约 ${-remainingKcal} kcal，蛋白质还差约 $proteinGapG g"
+                },
+                action = if (proteinGapG == null) {
+                    "不用补偿或跳过哪一餐，今天按平常的节奏继续，明天照常吃就好。"
+                } else {
+                    "不用补偿或跳餐，明天照常吃；今天的餐里可以加一份鸡蛋、豆腐或牛奶补蛋白质。"
+                },
+                basis = basis,
+            )
+        }
+    }
+
+    /**
+     * 运动建议只取内置运动目录里的项目与 MET，不把运动消耗加回摄入预算。
+     * 有步数缺口时优先快走；没有步数目标或步数已够时给骑行，不硬提醒走路。
+     */
+    private fun exerciseSuggestion(input: DailySuggestionInput): DailySuggestion? {
+        val doneMinutes = input.exerciseMinutes.coerceAtLeast(0)
+        val goalMinutes = input.exerciseGoalMinutes.coerceAtLeast(0)
+        if (goalMinutes <= 0 && doneMinutes <= 0) return null
+
+        val useWalking = input.stepGoal > 0 && input.steps < input.stepGoal
+        val exercise = ExerciseCatalog.type(
+            if (useWalking) ExerciseCatalog.BRISK_WALK_ID else ExerciseCatalog.CYCLE_ID,
+        )
+        val stretch = ExerciseCatalog.type(ExerciseCatalog.STRETCH_ID)
+        val recorded = buildRecordedSummary(input)
+        val stepBasis = if (useWalking) {
+            "今天步数 ${input.steps.coerceAtLeast(0)} / ${input.stepGoal}。"
+        } else {
+            ""
+        }
+
+        return when {
+            goalMinutes <= 0 -> DailySuggestion(
+                kind = DailySuggestionKind.EXERCISE,
+                title = "今天已运动 $doneMinutes 分钟",
+                action = "保持这个节奏；还没设置每日运动目标，先不规定还要练多久。" +
+                    "晚点可以做 $RECOVERY_STRETCH_MINUTES 分钟${stretch.name}，舒缓一下。",
+                basis = "今天已记录${recorded}；未设置每日运动目标，无法判断还差多少；" +
+                    "${stretch.name}（${stretch.category}，MET ${stretch.met}）。",
+            )
+
+            doneMinutes <= 0 -> DailySuggestion(
+                kind = DailySuggestionKind.EXERCISE,
+                title = "今天${exercise.name} $goalMinutes 分钟",
+                action = "${effortCue(exercise)}。可以一次完成，也可以拆成几段。",
+                basis = "每日目标 $goalMinutes 分钟，今天还没有运动记录；" +
+                    "${exercise.name}（${exercise.category}，MET ${exercise.met}）。$stepBasis",
+            )
+
+            doneMinutes < goalMinutes -> {
+                val remainingMinutes = goalMinutes - doneMinutes
+                DailySuggestion(
+                    kind = DailySuggestionKind.EXERCISE,
+                    title = "晚点再${exercise.name} $remainingMinutes 分钟",
+                    action = "今天已记录${recorded}，还差 $remainingMinutes 分钟；${effortCue(exercise)}。",
+                    basis = "今日已运动 $doneMinutes 分钟，目标 $goalMinutes 分钟；" +
+                        "${exercise.name}（${exercise.category}，MET ${exercise.met}）。$stepBasis",
+                )
+            }
+
+            else -> DailySuggestion(
+                kind = DailySuggestionKind.EXERCISE,
+                title = "今天已运动 $doneMinutes 分钟",
+                action = "已达到 $goalMinutes 分钟目标，保持这个节奏，不用再加量；" +
+                    "晚点做 $RECOVERY_STRETCH_MINUTES 分钟${stretch.name}放松。",
+                basis = "今天已记录${recorded}，达到每日 $goalMinutes 分钟目标；" +
+                    "${stretch.name}（${stretch.category}，MET ${stretch.met}）。",
+            )
+        }
+    }
+
+    private fun buildRecordedSummary(input: DailySuggestionInput): String {
+        val exercises = input.loggedExercises.filter { it.minutes > 0 && it.name.isNotBlank() }
+        if (exercises.isEmpty()) return "运动 ${input.exerciseMinutes.coerceAtLeast(0)} 分钟"
+        return exercises.joinToString("、") { "${it.name} ${it.minutes} 分钟" }
+    }
+
+    private fun effortCue(exercise: ExerciseType): String = when (exercise.id) {
+        ExerciseCatalog.BRISK_WALK_ID -> "步速比平时快，走到能说话、略微喘的程度"
+        ExerciseCatalog.CYCLE_ID -> "平路骑行，保持能说话、比平时略喘的节奏"
+        else -> "按自己舒服的节奏来"
     }
 }

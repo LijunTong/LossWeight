@@ -31,6 +31,7 @@ import com.joont.loseweight.domain.rules.CustomFoodDraft
 import com.joont.loseweight.domain.rules.CustomFoodRules
 import com.joont.loseweight.domain.rules.CustomFoodValidation
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
+import com.joont.loseweight.domain.rules.ExerciseCatalog
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.FoodEntryEditRules
 import com.joont.loseweight.domain.rules.FoodEntryEditValidation
@@ -168,34 +169,17 @@ class HealthRepository(
         }
     }
 
-    private data class ExerciseSeed(val id: String, val name: String, val met: Double, val category: String)
-
     private suspend fun seedExerciseCatalogIfNeeded() {
-        if (metaDao.get("exercise_catalog_version") == "demo-met-3") return
+        if (metaDao.get("exercise_catalog_version") == ExerciseCatalog.VERSION) return
         // 演示 MET 值，仅用于运动消耗估算；正式版须换成可追溯来源。
-        val types = listOf(
-            ExerciseSeed("walk", "步行", 3.5, "有氧"),
-            ExerciseSeed("brisk_walk", "快走", 4.3, "有氧"),
-            ExerciseSeed("jog", "慢跑", 7.0, "有氧"),
-            ExerciseSeed("run", "跑步", 9.8, "有氧"),
-            ExerciseSeed("cycle", "骑行", 6.8, "有氧"),
-            ExerciseSeed("rope", "跳绳", 11.0, "有氧"),
-            ExerciseSeed("swim", "游泳", 6.0, "有氧"),
-            ExerciseSeed("stairs", "爬楼梯", 8.8, "有氧"),
-            ExerciseSeed("strength", "力量训练", 5.0, "力量"),
-            ExerciseSeed("hiit", "高强度间歇", 8.0, "力量"),
-            ExerciseSeed("badminton", "羽毛球", 5.5, "球类"),
-            ExerciseSeed("yoga", "瑜伽", 2.5, "舒缓"),
-            ExerciseSeed("stretch", "拉伸", 2.3, "舒缓"),
-            ExerciseSeed("other", "其他", 0.0, "其他"),
-        )
-        db.exerciseDao().upsertCatalog(types.map { (id, name, met, category) ->
+        db.exerciseDao().upsertCatalog(ExerciseCatalog.types.map {
             ExerciseCatalogEntity(
-                id, name, met, category,
-                true, if (id == "other") "manual-entry-v1" else "demo-met-3",
+                it.id, it.name, it.met, it.category,
+                true,
+                if (it.id == ExerciseCatalog.OTHER_ID) ExerciseCatalog.MANUAL_SOURCE_VERSION else ExerciseCatalog.VERSION,
             )
         })
-        metaDao.put(MetaEntity("exercise_catalog_version", "demo-met-3"))
+        metaDao.put(MetaEntity("exercise_catalog_version", ExerciseCatalog.VERSION))
     }
 
     suspend fun acceptConsent(nowMillis: Long) = db.consentDao().save(
