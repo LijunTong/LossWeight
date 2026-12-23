@@ -72,6 +72,7 @@ enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, EXPAND, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, OPEN_EXTERNAL, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
+    PROFILE, HABITS, LICENSE,
 }
 
 /**
@@ -546,6 +547,44 @@ fun AppIcon(
                 line(.5f, .46f, .5f, .68f)
                 drawCircle(tint, w * .04f, at(.5f, .32f))
             }
+            AppGlyph.PROFILE -> {
+                drawRoundRect(tint, at(.1f, .15f), Size(w * .8f, h * .7f), CornerRadius(w * .14f), style = stroke)
+                drawCircle(tint, w * .085f, at(.36f, .41f), style = stroke)
+                drawArc(tint, 200f, 140f, false, at(.235f, .44f), Size(w * .25f, h * .34f), style = stroke)
+                line(.57f, .4f, .77f, .4f)
+                line(.57f, .56f, .7f, .56f)
+            }
+            AppGlyph.HABITS -> {
+                path {
+                    moveTo(w * .5f, h * .83f)
+                    cubicTo(w * .2f, h * .64f, w * .11f, h * .45f, w * .13f, h * .31f)
+                    cubicTo(w * .15f, h * .17f, w * .31f, h * .15f, w * .42f, h * .25f)
+                    cubicTo(w * .46f, h * .29f, w * .49f, h * .34f, w * .5f, h * .39f)
+                    cubicTo(w * .51f, h * .34f, w * .54f, h * .29f, w * .58f, h * .25f)
+                    cubicTo(w * .69f, h * .15f, w * .85f, h * .17f, w * .87f, h * .31f)
+                    cubicTo(w * .89f, h * .45f, w * .8f, h * .64f, w * .5f, h * .83f)
+                    close()
+                }
+                path {
+                    moveTo(w * .25f, h * .5f)
+                    lineTo(w * .38f, h * .5f)
+                    lineTo(w * .46f, h * .37f)
+                    lineTo(w * .54f, h * .63f)
+                    lineTo(w * .61f, h * .5f)
+                    lineTo(w * .75f, h * .5f)
+                }
+            }
+            AppGlyph.LICENSE -> {
+                path {
+                    moveTo(w * .22f, h * .12f); lineTo(w * .6f, h * .12f); lineTo(w * .82f, h * .32f)
+                    lineTo(w * .82f, h * .88f); lineTo(w * .22f, h * .88f); close()
+                }
+                path { moveTo(w * .6f, h * .12f); lineTo(w * .6f, h * .32f); lineTo(w * .82f, h * .32f) }
+                line(.34f, .43f, .55f, .43f)
+                line(.34f, .54f, .48f, .54f)
+                drawCircle(tint, w * .135f, at(.64f, .69f), style = stroke)
+                path { moveTo(w * .58f, h * .69f); lineTo(w * .625f, h * .74f); lineTo(w * .71f, h * .64f) }
+            }
         }
     }
 }
@@ -687,10 +726,19 @@ fun PageSectionHeader(
 
 /** 二级页面统一头部：48dp 圆形返回键 + 页面标题。 */
 @Composable
-fun DetailPageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun DetailPageHeader(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink)
         Spacer(Modifier.width(12.dp))
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(8.dp))
+        }
         Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink, fontWeight = FontWeight.Bold)
     }
 }

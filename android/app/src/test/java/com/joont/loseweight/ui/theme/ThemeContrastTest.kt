@@ -1,12 +1,13 @@
 package com.joont.loseweight.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.joont.loseweight.data.ThemePalette
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
 class ThemeContrastTest {
-    private val palettes = listOf("AMBER", "CLAY", "TEAL", "SAGE")
+    private val palettes = ThemePalette.presets
 
     @Test fun readableTextAndControlsMeetContrastForEveryTheme() {
         for (palette in palettes) {
@@ -28,6 +29,27 @@ class ThemeContrastTest {
                 assertContrast("$palette-$mode danger/dangerSoft", c.danger, c.dangerSoft, 4.5)
                 assertContrast("$palette-$mode infoInk/infoSoft", c.infoInk, c.infoSoft, 4.5)
                 assertContrast("$palette-$mode warmInk/warmSoft", c.warmInk, c.warmSoft, 4.5)
+            }
+        }
+    }
+
+    @Test fun customAccentSeedsKeepReadableTextAndControlsInBothModes() {
+        val seeds = mutableListOf(ThemePalette.DEFAULT_CUSTOM_ARGB, 0x000000, 0xFFFFFF, 0x808080, 0xFF8000)
+        for (r in 0..255 step 51) {
+            for (g in 0..255 step 51) {
+                for (b in 0..255 step 51) seeds += (r shl 16) or (g shl 8) or b
+            }
+        }
+        for (seed in seeds) {
+            for (dark in listOf(false, true)) {
+                val c = lwColors(ThemePalette.encodeCustom(seed), dark)
+                val mode = if (dark) "dark" else "light"
+                val label = "#${seed.toString(16).uppercase().padStart(6, '0')}-$mode"
+                assertContrast("$label ink/bg", c.ink, c.bg, 7.0)
+                assertContrast("$label accent/paper", c.accent, c.paper, 4.5)
+                assertContrast("$label onAccent/accent", c.onAccent, c.accent, 4.5)
+                assertContrast("$label accent/accentSoft", c.accent, c.accentSoft, 4.5)
+                assertContrast("$label onBrand/brandSurface", c.onBrand, c.brandSurface, 4.5)
             }
         }
     }

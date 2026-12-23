@@ -109,20 +109,45 @@ object ThemeMode {
     fun sanitize(value: String?): String = value?.takeIf { it in all } ?: SYSTEM
 }
 
-/** 配色主题：琥珀（默认）/ 陶土 / 青绿 / 鼠尾草。存成字符串，备份恢复时未知值回退到琥珀。 */
+/** 配色主题：琥珀（默认）与七套预设，外加由 `CUSTOM_XXXXXX` 保存的自定义主色。 */
 object ThemePalette {
     const val AMBER = "AMBER"
     const val CLAY = "CLAY"
     const val TEAL = "TEAL"
     const val SAGE = "SAGE"
-    val all = listOf(AMBER, CLAY, TEAL, SAGE)
+    const val OCEAN = "OCEAN"
+    const val GRAPE = "GRAPE"
+    const val BERRY = "BERRY"
+    const val PINE = "PINE"
+    const val CUSTOM_PREFIX = "CUSTOM_"
+    const val DEFAULT_CUSTOM_ARGB = 0x5C6BC0
+    val presets = listOf(AMBER, CLAY, TEAL, SAGE, OCEAN, GRAPE, BERRY, PINE)
+    val all = presets
+    val defaultCustom: String = encodeCustom(DEFAULT_CUSTOM_ARGB)
+    fun encodeCustom(argb: Int): String = CUSTOM_PREFIX + (argb and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+    fun hex(argb: Int): String = (argb and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+    fun customArgb(value: String?): Int? {
+        if (value == null || !value.startsWith(CUSTOM_PREFIX)) return null
+        val hex = value.removePrefix(CUSTOM_PREFIX)
+        if (hex.length != 6 || hex.any { it !in '0'..'9' && it.lowercaseChar() !in 'a'..'f' }) return null
+        return hex.toInt(16)
+    }
+    fun isCustom(value: String): Boolean = customArgb(value) != null
     fun label(value: String): String = when (value) {
         CLAY -> "陶土"
         TEAL -> "青绿"
         SAGE -> "鼠尾草"
-        else -> "琥珀"
+        OCEAN -> "海盐蓝"
+        GRAPE -> "葡萄紫"
+        BERRY -> "莓果粉"
+        PINE -> "松针绿"
+        else -> if (isCustom(value)) "自定义" else "琥珀"
     }
-    fun sanitize(value: String?): String = value?.takeIf { it in all } ?: AMBER
+    fun sanitize(value: String?): String {
+        if (value != null && value in presets) return value
+        val custom = customArgb(value)
+        return if (custom != null) encodeCustom(custom) else AMBER
+    }
 }
 
 /** 设置只存偏好，不存健康记录；提醒时间以当天 0 点起的分钟数保存。 */

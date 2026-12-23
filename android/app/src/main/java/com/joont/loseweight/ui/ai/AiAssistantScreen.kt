@@ -633,6 +633,7 @@ private fun AiSettingsContent(
                 AiSettingsLinkRow(
                     title = stringResource(R.string.ai_settings_preferences_title),
                     subtitle = stringResource(R.string.ai_settings_preferences_summary),
+                    glyph = AppGlyph.HABITS,
                     onClick = onOpenPreferences,
                 )
             }
@@ -723,12 +724,17 @@ private fun AiSettingsLinkRow(
     title: String,
     subtitle: String?,
     trailingText: String? = null,
+    glyph: AppGlyph? = null,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (glyph != null) {
+            AppIcon(glyph, Amber, Modifier.size(18.dp), 1.8.dp)
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink, style = AppText.Body, fontWeight = FontWeight.Medium)
             if (subtitle != null) {

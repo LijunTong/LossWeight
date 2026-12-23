@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -2188,7 +2189,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         Spacer(Modifier.height(10.dp))
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
             if (profile != null) {
-                InfoLinkRow("个人档案", AppGlyph.SCALE, "称呼、身高、体重、目标与活动量") {
+                InfoLinkRow("个人档案", AppGlyph.PROFILE, "称呼、身高、体重、目标与活动量") {
                     onSub(MeSub.PROFILE)
                 }
                 HairlineDivider()
@@ -2203,7 +2204,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
         SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
             InfoLinkRow(
                 "饮水、步数与运动",
-                AppGlyph.DROP,
+                AppGlyph.HABITS,
                 "${s.prefs.waterGoalMl} ml 水 · ${s.prefs.stepGoal} 步 · ${s.prefs.exerciseGoalMinutes} 分钟运动",
             ) { onSub(MeSub.GOALS) }
             HairlineDivider()
@@ -2238,7 +2239,7 @@ private fun MeScreen(s: AppUiState, plan: PlanEntity?, vm: LoseWeightViewModel, 
             val newRelease = s.updateCheck.release
             InfoLinkRow(
                 "版本与许可",
-                AppGlyph.INFO,
+                AppGlyph.LICENSE,
                 if (newRelease != null) "当前版本 ${BuildConfig.VERSION_NAME} · 可更新到 ${newRelease.version}" else "当前版本 ${BuildConfig.VERSION_NAME}",
                 trailingText = if (newRelease != null) "有更新" else null,
             ) { onInfo(InfoDoc.ABOUT) }
@@ -2499,6 +2500,8 @@ private fun AppearanceSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
         ThemeMode.DARK -> true
         else -> systemDark
     }
+    val persistedCustom = ThemePalette.customArgb(s.prefs.themePalette)
+    var draftCustom by rememberSaveable { mutableIntStateOf(persistedCustom ?: ThemePalette.DEFAULT_CUSTOM_ARGB) }
     SoftCard(
         Modifier.fillMaxWidth(),
         shape = AppShapes.Card,
@@ -2516,7 +2519,28 @@ private fun AppearanceSettingsContent(s: AppUiState, vm: LoseWeightViewModel) {
         Spacer(Modifier.height(12.dp))
         Text("配色主题", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        AppearancePaletteGrid(s.prefs.themePalette, previewDark) { vm.setThemePalette(it) }
+        AppearancePaletteGrid(
+            selected = s.prefs.themePalette,
+            dark = previewDark,
+            customArgb = draftCustom,
+            onSelect = { vm.setThemePalette(it) },
+            onSelectCustom = {
+                if (!ThemePalette.isCustom(s.prefs.themePalette)) {
+                    val seed = persistedCustom ?: (lwColors(s.prefs.themePalette, previewDark).accent.toArgb() and 0xFFFFFF)
+                    draftCustom = seed
+                    vm.setThemePalette(ThemePalette.encodeCustom(seed))
+                }
+            },
+        )
+        if (ThemePalette.isCustom(s.prefs.themePalette)) {
+            Spacer(Modifier.height(10.dp))
+            CustomAccentEditor(
+                initialArgb = draftCustom,
+                dark = previewDark,
+                onPreview = { draftCustom = it },
+                onCommit = { vm.setThemePalette(ThemePalette.encodeCustom(it)) },
+            )
+        }
     }
     Spacer(Modifier.height(10.dp))
     Text(
@@ -2869,21 +2893,142 @@ private fun InfoLinkRow(title: String, glyph: AppGlyph, subtitle: String? = null
 }
 
 @Composable
-private fun AppearancePaletteGrid(selected: String, dark: Boolean, onSelect: (String) -> Unit) {
+private fun AppearancePaletteGrid(
+    selected: String,
+    dark: Boolean,
+    customArgb: Int,
+    onSelect: (String) -> Unit,
+    onSelectCustom: () -> Unit,
+) {
+    val customPalette = ThemePalette.encodeCustom(customArgb)
+    val options = ThemePalette.presets + customPalette
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ThemePalette.all.chunked(2).forEach { row ->
+        options.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { palette ->
                     AppearancePaletteOption(
                         palette = palette,
                         selected = selected == palette,
                         dark = dark,
-                        onClick = { onSelect(palette) },
+                        onClick = { if (ThemePalette.isCustom(palette)) onSelectCustom() else onSelect(palette) },
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CustomAccentEditor(
+    initialArgb: Int,
+    dark: Boolean,
+    onPreview: (Int) -> Unit,
+    onCommit: (Int) -> Unit,
+) {
+    val initialHsl = remember { accentSeedHsl(initialArgb) }
+    var hueDegrees by rememberSaveable { mutableFloatStateOf(initialHsl.hue * 360f) }
+    var saturation by rememberSaveable { mutableFloatStateOf(max(initialHsl.saturation, 0.22f)) }
+    var lightness by rememberSaveable { mutableFloatStateOf(initialHsl.lightness) }
+    var currentArgb by rememberSaveable { mutableIntStateOf(initialArgb) }
+    var hexText by rememberSaveable { mutableStateOf(ThemePalette.hex(initialArgb)) }
+    val lightnessRange = if (dark) 0.55f..0.92f else 0.10f..0.42f
+    val preview = lwColors(ThemePalette.encodeCustom(currentArgb), dark)
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(10.dp)).background(preview.accent)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("#${ThemePalette.hex(currentArgb)}", color = preview.onAccent, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
+            }
+            Box(
+                Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(10.dp)).background(preview.accentSoft)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("强调文字预览", color = preview.accent, style = AppText.Caption, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text("自定义主色", color = InkSoft, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+        QingheField(
+            value = hexText,
+            onValueChange = { raw ->
+                val clean = raw.uppercase().filter { it in '0'..'9' || it in 'A'..'F' }.take(6)
+                hexText = clean
+                if (clean.length == 6) {
+                    val argb = clean.toInt(16)
+                    val parsed = accentSeedHsl(argb)
+                    hueDegrees = parsed.hue * 360f
+                    saturation = max(parsed.saturation, 0.22f)
+                    lightness = parsed.lightness
+                    currentArgb = argb
+                    onPreview(argb)
+                    onCommit(argb)
+                }
+            },
+            label = "自定义色值（HEX）",
+            placeholder = "例如 5C6BC0",
+            modifier = Modifier.fillMaxWidth(),
+            leading = { Text("#", color = Muted, style = AppText.Body) },
+            helperText = if (hexText.length == 6) "已按这个色值生成配色。" else "输入 6 位 HEX，例如 5C6BC0。",
+        )
+        SliderRow(
+            label = "色相",
+            valueText = "${hueDegrees.roundToInt()}°",
+            value = hueDegrees.coerceIn(0f, 360f),
+            range = 0f..360f,
+            accent = preview.accent,
+            onChange = {
+                hueDegrees = it
+                currentArgb = accentSeedArgb(it / 360f, saturation, lightness)
+                hexText = ThemePalette.hex(currentArgb)
+                onPreview(currentArgb)
+            },
+            onFinished = { onCommit(currentArgb) },
+        )
+        SliderRow(
+            label = "明暗",
+            valueText = if (dark) "偏深" else "偏浅",
+            value = lightness.coerceIn(lightnessRange.start, lightnessRange.endInclusive),
+            range = lightnessRange,
+            accent = preview.accent,
+            onChange = {
+                lightness = it
+                currentArgb = accentSeedArgb(hueDegrees / 360f, saturation, lightness)
+                hexText = ThemePalette.hex(currentArgb)
+                onPreview(currentArgb)
+            },
+            onFinished = { onCommit(currentArgb) },
+        )
+    }
+}
+
+@Composable
+private fun SliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    accent: Color,
+    onChange: (Float) -> Unit,
+    onFinished: () -> Unit,
+) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = InkSoft, style = AppText.Label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(valueText, color = Muted, style = AppText.Caption)
+        }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            onValueChangeFinished = onFinished,
+            valueRange = range,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Line),
+        )
     }
 }
 
@@ -2898,21 +3043,25 @@ private fun AppearancePaletteOption(
     val preview = lwColors(palette, dark)
     val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier.heightIn(min = 52.dp).clip(shape)
+        modifier.heightIn(min = 48.dp).clip(shape)
             .background(if (selected) AccentSoft else SurfaceSoft)
             .border(1.dp, if (selected) Amber.copy(alpha = .5f) else Line, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(30.dp).clip(CircleShape).background(preview.bg)
+            Modifier.size(24.dp).clip(CircleShape).background(preview.bg)
                 .border(1.dp, preview.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(preview.accent))
+            if (selected) {
+                AppIcon(AppGlyph.CHECK, preview.accent, Modifier.size(14.dp), 2.1.dp)
+            } else {
+                Box(Modifier.size(11.dp).clip(CircleShape).background(preview.accent))
+            }
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             ThemePalette.label(palette),
             color = if (selected) Ink else InkSoft,
@@ -2920,11 +3069,8 @@ private fun AppearancePaletteOption(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             modifier = Modifier.weight(1f),
             maxLines = 2,
+            lineHeight = 16.sp,
         )
-        if (selected) {
-            Spacer(Modifier.width(4.dp))
-            AppIcon(AppGlyph.CHECK, Amber, Modifier.size(14.dp), 2.1.dp)
-        }
     }
 }
 

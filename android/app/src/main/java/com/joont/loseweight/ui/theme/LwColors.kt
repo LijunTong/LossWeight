@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.joont.loseweight.data.ThemePalette
 
 /**
  * 应用语义色板。界面只读语义名，具体色值由中性色、状态色和强调色分别决定。
@@ -196,14 +197,104 @@ val DarkSageLwColors = DarkNeutralColors.copy(
     onBrand = Color(0xFF112013),
 )
 
+val LightOceanLwColors = LightNeutralColors.copy(
+    accent = Color(0xFF2C5F8A),
+    accentDeep = Color(0xFF1F486E),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0xFFE3EEF6),
+    brandSurface = Color(0xFF1F486E),
+    onBrand = Color(0xFFFFFFFF),
+)
+
+val DarkOceanLwColors = DarkNeutralColors.copy(
+    accent = Color(0xFF8CB9DC),
+    accentDeep = Color(0xFF6A9DC5),
+    onAccent = Color(0xFF0C1D2B),
+    accentSoft = Color(0xFF1A2B38),
+    brandSurface = Color(0xFF8CB9DC),
+    onBrand = Color(0xFF0C1D2B),
+)
+
+val LightGrapeLwColors = LightNeutralColors.copy(
+    accent = Color(0xFF6B4B9E),
+    accentDeep = Color(0xFF55387F),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0xFFEEE7F7),
+    brandSurface = Color(0xFF55387F),
+    onBrand = Color(0xFFFFFFFF),
+)
+
+val DarkGrapeLwColors = DarkNeutralColors.copy(
+    accent = Color(0xFFBCA1E0),
+    accentDeep = Color(0xFF9C7FC5),
+    onAccent = Color(0xFF201530),
+    accentSoft = Color(0xFF2B2238),
+    brandSurface = Color(0xFFBCA1E0),
+    onBrand = Color(0xFF201530),
+)
+
+val LightBerryLwColors = LightNeutralColors.copy(
+    accent = Color(0xFFA33F63),
+    accentDeep = Color(0xFF82304E),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0xFFF8E4EC),
+    brandSurface = Color(0xFF82304E),
+    onBrand = Color(0xFFFFFFFF),
+)
+
+val DarkBerryLwColors = DarkNeutralColors.copy(
+    accent = Color(0xFFE49AB3),
+    accentDeep = Color(0xFFC57994),
+    onAccent = Color(0xFF2E131D),
+    accentSoft = Color(0xFF382028),
+    brandSurface = Color(0xFFE49AB3),
+    onBrand = Color(0xFF2E131D),
+)
+
+val LightPineLwColors = LightNeutralColors.copy(
+    accent = Color(0xFF2F6248),
+    accentDeep = Color(0xFF234D38),
+    onAccent = Color(0xFFFFFFFF),
+    accentSoft = Color(0xFFE2EFE7),
+    brandSurface = Color(0xFF234D38),
+    onBrand = Color(0xFFFFFFFF),
+)
+
+val DarkPineLwColors = DarkNeutralColors.copy(
+    accent = Color(0xFF8FC2A3),
+    accentDeep = Color(0xFF6FA888),
+    onAccent = Color(0xFF0D2118),
+    accentSoft = Color(0xFF1A2D24),
+    brandSurface = Color(0xFF8FC2A3),
+    onBrand = Color(0xFF0D2118),
+)
+
 val LocalLwColors = compositionLocalOf { LightLwColors }
 
 /** 按用户选的强调色与深浅色取色板；中性色、状态色和营养数据色保持同一结构。 */
-fun lwColors(palette: String, dark: Boolean): LwColors = when (palette) {
-    "CLAY" -> if (dark) DarkClayLwColors else LightClayLwColors
-    "TEAL" -> if (dark) DarkTealLwColors else LightTealLwColors
-    "SAGE" -> if (dark) DarkSageLwColors else LightSageLwColors
-    else -> if (dark) DarkLwColors else LightLwColors
+fun lwColors(palette: String, dark: Boolean): LwColors {
+    val custom = ThemePalette.customArgb(palette)
+    if (custom != null) {
+        val roles = customAccentRoles(custom, dark)
+        return (if (dark) DarkNeutralColors else LightNeutralColors).copy(
+            accent = Color(roles.accent),
+            accentDeep = Color(roles.accentDeep),
+            onAccent = Color(roles.onAccent),
+            accentSoft = Color(roles.accentSoft),
+            brandSurface = Color(roles.brandSurface),
+            onBrand = Color(roles.onBrand),
+        )
+    }
+    return when (palette) {
+        ThemePalette.CLAY -> if (dark) DarkClayLwColors else LightClayLwColors
+        ThemePalette.TEAL -> if (dark) DarkTealLwColors else LightTealLwColors
+        ThemePalette.SAGE -> if (dark) DarkSageLwColors else LightSageLwColors
+        ThemePalette.OCEAN -> if (dark) DarkOceanLwColors else LightOceanLwColors
+        ThemePalette.GRAPE -> if (dark) DarkGrapeLwColors else LightGrapeLwColors
+        ThemePalette.BERRY -> if (dark) DarkBerryLwColors else LightBerryLwColors
+        ThemePalette.PINE -> if (dark) DarkPineLwColors else LightPineLwColors
+        else -> if (dark) DarkLwColors else LightLwColors
+    }
 }
 
 object LwTheme {
