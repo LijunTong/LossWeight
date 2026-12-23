@@ -2259,14 +2259,15 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
         Surface(Modifier.fillMaxSize(), color = Bg) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = AppSpacing.DetailBottom),
+                    .verticalScroll(rememberScrollState()).padding(bottom = AppSpacing.DetailBottom),
             ) {
                 DetailPageHeader(
                     if (sub == MeSub.DIAGNOSTICS) stringResource(R.string.diagnostic_log_title) else sub.title,
                     onBack,
                 )
-                Spacer(Modifier.height(16.dp))
-                when (sub) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.PageHorizontal)) {
+                    Spacer(Modifier.height(16.dp))
+                    when (sub) {
                     MeSub.GOALS -> GoalsSettingsContent(s, vm)
                     MeSub.APPEARANCE -> AppearanceSettingsContent(s, vm)
                     MeSub.PROFILE -> ProfileEditContent(s, vm)
@@ -2409,6 +2410,7 @@ private fun MeSubScreen(s: AppUiState, vm: LoseWeightViewModel, sub: MeSub, onBa
                     onRetentionChange = vm::setDiagnosticLogRetention,
                     onExport = vm::exportDiagnosticLogs,
                 )
+                }
             }
             }
         }

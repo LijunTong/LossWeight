@@ -112,21 +112,23 @@ fun InfoScreen(
             "隐私与权限" to "健康记录默认仅保存在本机；进入主界面会读取 GitHub 公开版本信息，只有你确认后才下载安装包并自动清理；AI 仅在你主动发送、测试或估算时直连你配置的服务商，API Key 使用 Keystore 加密且不进入备份、CSV 或聊天记录。通知、活动识别和安装未知应用权限均按功能按需请求，拒绝后不影响手动记录。政策与须知版本：$PRIVACY_VERSION / $USER_NOTICE_VERSION。",
         )
     }
-    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = AppSpacing.PageHorizontal)) {
+    Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
         DetailPageHeader(doc.title, onBack)
-        Spacer(Modifier.height(12.dp))
-        if (doc == InfoDoc.ABOUT) {
-            UpdateVersionCard(updateCheck, updateWork, onCheckUpdate, onDownloadUpdate, onCancelDownload, onInstallUpdate)
-            Spacer(Modifier.height(10.dp))
-        }
-        sections.forEach { (heading, body) ->
-            SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = AppShapes.CardInset) {
-                Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(5.dp))
-                Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp)
+        Column(Modifier.fillMaxWidth().padding(horizontal = AppSpacing.PageHorizontal)) {
+            Spacer(Modifier.height(12.dp))
+            if (doc == InfoDoc.ABOUT) {
+                UpdateVersionCard(updateCheck, updateWork, onCheckUpdate, onDownloadUpdate, onCancelDownload, onInstallUpdate)
+                Spacer(Modifier.height(10.dp))
             }
+            sections.forEach { (heading, body) ->
+                SoftCard(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = AppShapes.CardInset) {
+                    Text(heading, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text(body, color = InkSoft, fontSize = 13.sp, lineHeight = 21.sp)
+                }
+            }
+            Text("说明版本：$POLICY_EFFECTIVE_DATE · ${doc.title}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 24.dp))
         }
-        Text("说明版本：$POLICY_EFFECTIVE_DATE · ${doc.title}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 24.dp))
     }
 }
 

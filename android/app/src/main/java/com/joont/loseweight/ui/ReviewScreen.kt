@@ -96,7 +96,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize(), color = Bg) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            DetailPageHeader("阶段回顾", onClose, Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = 8.dp))
+            DetailPageHeader("阶段回顾", onClose, Modifier.padding(bottom = 8.dp))
             if (session == null || advice == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (s.reviewBusy) {

@@ -724,7 +724,7 @@ fun PageSectionHeader(
     }
 }
 
-/** 二级页面统一头部：48dp 圆形返回键 + 页面标题。 */
+/** 二级页面统一头部：48dp 圆形返回键 + 页面标题，左右页面边距由头部统一提供。 */
 @Composable
 fun DetailPageHeader(
     title: String,
@@ -732,7 +732,10 @@ fun DetailPageHeader(
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
-    Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         IconCircleButton(AppGlyph.ARROW_BACK, "返回", onBack, background = Paper, tint = Ink)
         Spacer(Modifier.width(12.dp))
         if (leadingIcon != null) {
