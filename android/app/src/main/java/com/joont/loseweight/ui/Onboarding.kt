@@ -322,7 +322,7 @@ private fun OnboardingFooter(
         if (onBack != null) {
             val backShape = AppShapes.Control
             Box(
-                Modifier.size(Dimens.ButtonHeight).clip(backShape).background(Paper).border(1.dp, Line, backShape)
+                Modifier.size(Dimens.TouchMin).clip(backShape).background(Paper).border(1.dp, Line, backShape)
                     .clickable(role = Role.Button, onClick = onBack)
                     .semantics(mergeDescendants = true) { contentDescription = "上一步" },
                 contentAlignment = Alignment.Center,

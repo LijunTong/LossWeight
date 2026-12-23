@@ -97,10 +97,13 @@ val MonoFont = FontFamily.Monospace
 object Dimens {
     val TouchMin = 48.dp
     val Icon = 24.dp
-    val ButtonHeight = 52.dp
+    val ButtonHeight = 44.dp
     val StandardActionHeight = TouchMin
     val CompactHeight = 36.dp
     val CompactPillHeight = 32.dp
+    val SelectChipHeight = 40.dp
+    /** 独立表单输入框的浮动标签预留；输入区本身始终不少于 48dp 热区。 */
+    val FormFieldLabelAllowance = 10.dp
     val FieldHeight = TouchMin
     val SearchHeight = TouchMin
     val ActionIcon = 20.dp

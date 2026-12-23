@@ -737,7 +737,7 @@ fun SoftCard(
     Column(Modifier.then(base).padding(contentPadding), content = content)
 }
 
-/** 所有表单主操作共用的 52dp 实色按钮；次要操作为同尺寸描边样式。 */
+/** 所有表单操作共用的紧凑实色按钮；次要操作为同尺寸描边样式，外层保留 48dp 热区。 */
 @Composable
 fun ActionButton(
     text: String,
@@ -749,6 +749,7 @@ fun ActionButton(
     danger: Boolean = false,
 ) {
     val shape = AppShapes.Control
+    val visualHeight = if (LocalDensity.current.fontScale >= 1.4f) Dimens.TouchMin else Dimens.ButtonHeight
     val background = when {
         !enabled -> SurfaceSink
         filled && danger -> Danger
@@ -763,16 +764,20 @@ fun ActionButton(
     }
     Box(
         modifier
-            .height(Dimens.ButtonHeight)
-            .then(if (enabled && filled) Modifier.softShadow(shape, 7.dp) else Modifier)
+            .defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .then(if (enabled && filled) Modifier.softShadow(shape, 6.dp) else Modifier)
             .clip(shape)
-            .background(background)
-            .then(if (!filled) Modifier.border(1.dp, if (enabled) Line else Hairline, shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            Modifier.matchParentSize().padding(vertical = (Dimens.TouchMin - visualHeight) / 2)
+                .clip(shape)
+                .background(background)
+                .then(if (!filled) Modifier.border(1.dp, if (enabled) Line else Hairline, shape) else Modifier),
+        )
         Row(
-            Modifier.padding(horizontal = 18.dp),
+            Modifier.padding(vertical = (Dimens.TouchMin - visualHeight) / 2).height(visualHeight).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -856,7 +861,8 @@ fun SelectPill(
     val visualHeight = when {
         compact && largeText -> Dimens.TouchMin
         compact -> Dimens.CompactPillHeight
-        else -> Dimens.TouchMin
+        largeText -> Dimens.TouchMin
+        else -> Dimens.SelectChipHeight
     }
     Box(
         modifier
@@ -977,51 +983,59 @@ fun QingheField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val shape = RoundedCornerShape(12.dp)
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(label, fontSize = 12.sp) },
-        placeholder = placeholder?.let { { Text(it, color = Muted, fontSize = 13.sp) } },
-        supportingText = helperText?.let { text ->
-            { Text(text, color = if (isError) Danger else Muted, style = AppText.Caption) }
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        singleLine = singleLine,
-        isError = isError,
-        leadingIcon = leading,
-        trailingIcon = when {
-            trailingContent != null -> trailingContent
-            suffix != null -> {
-                {
-                    Text(
-                        suffix,
-                        color = if (isError) Danger else Muted,
-                        style = AppText.Body,
-                        modifier = Modifier.padding(end = 2.dp),
-                    )
+    val fieldHeight = Dimens.TouchMin + Dimens.FormFieldLabelAllowance * LocalDensity.current.fontScale
+    Column(modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text(label, fontSize = 12.sp) },
+            placeholder = placeholder?.let { { Text(it, color = Muted, fontSize = 13.sp) } },
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            singleLine = singleLine,
+            isError = isError,
+            leadingIcon = leading,
+            trailingIcon = when {
+                trailingContent != null -> trailingContent
+                suffix != null -> {
+                    {
+                        Text(
+                            suffix,
+                            color = if (isError) Danger else Muted,
+                            style = AppText.Body,
+                            modifier = Modifier.padding(end = 2.dp),
+                        )
+                    }
                 }
-            }
-            else -> null
-        },
-        visualTransformation = visualTransformation,
-        shape = shape,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-        modifier = modifier,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Ink,
-            unfocusedTextColor = Ink,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedBorderColor = Amber,
-            unfocusedBorderColor = Line,
-            focusedLabelColor = Amber,
-            unfocusedLabelColor = Muted,
-            cursorColor = Amber,
-            errorBorderColor = Danger,
-            errorContainerColor = Color.Transparent,
-            errorLabelColor = Danger,
-        ),
-    )
+                else -> null
+            },
+            visualTransformation = visualTransformation,
+            shape = shape,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+            modifier = Modifier.fillMaxWidth().height(fieldHeight),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Ink,
+                unfocusedTextColor = Ink,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedBorderColor = Amber,
+                unfocusedBorderColor = Line,
+                focusedLabelColor = Amber,
+                unfocusedLabelColor = Muted,
+                cursorColor = Amber,
+                errorBorderColor = Danger,
+                errorContainerColor = Color.Transparent,
+                errorLabelColor = Danger,
+            ),
+        )
+        if (helperText != null) {
+            Text(
+                helperText,
+                color = if (isError) Danger else Muted,
+                style = AppText.Caption,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 3.dp),
+            )
+        }
+    }
 }
 
 /** 紧凑的单行输入：左侧小标签，右侧数值，边框 10dp 圆角，用于弹窗里的数字/文本输入。 */

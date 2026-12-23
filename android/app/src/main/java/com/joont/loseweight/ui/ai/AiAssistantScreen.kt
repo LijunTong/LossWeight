@@ -64,6 +64,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -464,10 +465,11 @@ private fun AiSetupContent(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
-                    ActionButton(
-                        text = if (modelCatalogExpanded) "收起" else "展开",
+                    IconActionButton(
+                        glyph = AppGlyph.CHEVRON_DOWN,
+                        label = if (modelCatalogExpanded) "收起模型管理" else "展开模型管理",
                         onClick = { modelCatalogExpanded = !modelCatalogExpanded },
-                        filled = false,
+                        modifier = Modifier.rotate(if (modelCatalogExpanded) 180f else 0f),
                     )
                 }
                 if (modelCatalogExpanded) {
