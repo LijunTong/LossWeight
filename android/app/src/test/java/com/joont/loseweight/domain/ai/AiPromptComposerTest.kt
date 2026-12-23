@@ -212,6 +212,8 @@ class AiPromptComposerTest {
         assertTrue(system.contains("不要用 DISH_ESTIMATE 代替记录"))
         assertTrue(system.contains("直接给出修正后的完整 FOOD / WEIGHT 等记录动作"))
         assertTrue(system.contains("request_local_data"))
+        assertTrue(system.contains("必须在正文最后的 diet-actions 代码块里加上"))
+        assertTrue(system.contains("只有用户确认后才会发送"))
         assertFalse(system.contains("必须返回 kind=INSIGHT"))
         assertFalse(system.contains("描述已经吃过的食物时仍使用 RECORD_DRAFTS 或 DISH_ESTIMATE"))
     }

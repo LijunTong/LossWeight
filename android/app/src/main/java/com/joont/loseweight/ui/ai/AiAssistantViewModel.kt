@@ -30,6 +30,7 @@ import com.joont.loseweight.domain.ai.AiFoodCandidateBundle
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
 import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
+import com.joont.loseweight.domain.ai.AiLocalDataRequestDetector
 import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
@@ -136,6 +137,41 @@ internal fun pendingLocalAnalysisRequest(
         task = processed.clarificationTask ?: AiRequestPlanner.taskForLocalAnalysis(prompt),
         userMessageId = userMessageId,
         clarificationMessageId = clarificationMessageId,
+    )
+}
+
+/**
+ * 模型只在正文里口头索要本机记录时，补上与 request_local_data 动作等价的确认请求。
+ */
+internal fun localAnalysisRequestFromText(
+    displayedReply: String,
+    prompt: String,
+    userMessageId: String,
+    clarificationMessageId: String,
+): PendingLocalAnalysisRequest? {
+    if (!AiLocalDataRequestDetector.requestsLocalRecords(displayedReply)) return null
+    return PendingLocalAnalysisRequest(
+        prompt = prompt,
+        task = AiRequestPlanner.taskForLocalAnalysis(prompt),
+        userMessageId = userMessageId,
+        clarificationMessageId = clarificationMessageId,
+    )
+}
+
+/**
+ * 旧回复没有动作块，但最后一条用户消息之后的一组助手回复仍在索要本机记录。
+ */
+internal fun pendingLocalAnalysisFromHistory(messages: List<AiChatEntry>): PendingLocalAnalysisRequest? {
+    val lastUserIndex = messages.indexOfLast { it.role == "user" }
+    if (lastUserIndex < 0) return null
+    val user = messages[lastUserIndex]
+    val replies = messages.subList(lastUserIndex + 1, messages.size)
+    if (replies.isEmpty() || replies.any { it.role != "assistant" }) return null
+    return localAnalysisRequestFromText(
+        displayedReply = replies.joinToString("\n") { it.text },
+        prompt = user.text,
+        userMessageId = user.id,
+        clarificationMessageId = replies.first().id,
     )
 }
 
@@ -255,8 +291,10 @@ class AiAssistantViewModel(
             )
         }
         messagesJob = viewModelScope.launch {
+            var historyRequestChecked = false
             repository.messages(id).collect { entities ->
                 if (entities.isEmpty()) {
+                    historyRequestChecked = true
                     entryCache.clear()
                     _state.update {
                         it.copy(messages = emptyList(), hasEarlierMessages = false, loadingEarlierMessages = false)
@@ -266,11 +304,18 @@ class AiAssistantViewModel(
                     val merged = mergeRecentConversationPage(_state.value.messages, recent)
                     val oldest = merged.first()
                     val hasEarlier = repository.hasMessagesBefore(id, oldest.createdAtMillis, oldest.id)
+                    val historyRequest = if (!historyRequestChecked) {
+                        historyRequestChecked = true
+                        pendingLocalAnalysisFromHistory(merged)
+                    } else {
+                        null
+                    }
                     _state.update {
                         it.copy(
                             messages = merged,
                             hasEarlierMessages = hasEarlier,
                             loadingEarlierMessages = false,
+                            pendingLocalAnalysis = it.pendingLocalAnalysis ?: historyRequest,
                         )
                     }
                 }
@@ -1062,14 +1107,23 @@ class AiAssistantViewModel(
                     }
                     firstId
                 }
-                val localTask = reply?.localDataTask
-                if (localTask != null && effectiveTask == null && firstAssistantId != null) {
-                    pendingLocalAnalysis = PendingLocalAnalysisRequest(
-                        prompt = text,
-                        task = localTask,
-                        userMessageId = userMessageId,
-                        clarificationMessageId = firstAssistantId,
-                    )
+                if (effectiveTask == null && firstAssistantId != null) {
+                    val localTask = reply?.localDataTask
+                    pendingLocalAnalysis = if (localTask != null) {
+                        PendingLocalAnalysisRequest(
+                            prompt = text,
+                            task = localTask,
+                            userMessageId = userMessageId,
+                            clarificationMessageId = firstAssistantId,
+                        )
+                    } else {
+                        localAnalysisRequestFromText(
+                            displayedReply = parts.joinToString("\n") { it.text },
+                            prompt = text,
+                            userMessageId = userMessageId,
+                            clarificationMessageId = firstAssistantId,
+                        )
+                    }
                 }
                 val validationFailed = parts.isEmpty()
                 retryRequest = null

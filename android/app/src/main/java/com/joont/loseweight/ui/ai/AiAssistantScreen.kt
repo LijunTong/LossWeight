@@ -1527,7 +1527,7 @@ internal fun AiLocalAnalysisPromptCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "AI 已说明需要更多本机信息。只有你确认后，才会把最近饮食、体重或计划摘要发给当前服务商；不会发送筛查答案、备注或完整数据库。",
+                "AI 已说明需要更多本机信息。只有你确认后，才会把最近饮食、饮水、运动、体重或计划摘要发给当前服务商；不会发送筛查答案、备注或完整数据库。",
                 color = InkSoft,
                 style = AppText.Body,
             )

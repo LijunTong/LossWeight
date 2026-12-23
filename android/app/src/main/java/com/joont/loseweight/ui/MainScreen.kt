@@ -864,12 +864,26 @@ private fun TodayScreen(
         Spacer(Modifier.height(12.dp))
         val suggestions = todaySuggestions(s, plan)
         if (suggestions.isNotEmpty()) {
-            PageSectionHeader(stringResource(R.string.suggestion_section_title))
+            PageSectionHeader(
+                stringResource(R.string.suggestion_section_title),
+                action = "查看今日建议",
+                onAction = onSuggestion,
+                actionGlyph = AppGlyph.CHEVRON_RIGHT,
+                actionTint = Faint,
+                actionStrokeWidth = 2.dp,
+            )
             Spacer(Modifier.height(4.dp))
             TodaySuggestionCard(suggestions, onSuggestion)
             Spacer(Modifier.height(12.dp))
         }
-        PageSectionHeader("今日记录", action = "全部记录", onAction = onRecord)
+        PageSectionHeader(
+            "今日记录",
+            action = "全部记录",
+            onAction = onRecord,
+            actionGlyph = AppGlyph.CHEVRON_RIGHT,
+            actionTint = Faint,
+            actionStrokeWidth = 2.dp,
+        )
         Spacer(Modifier.height(4.dp))
         TodayMealStrip(entries, onMeal)
         Spacer(Modifier.height(14.dp))
@@ -1032,7 +1046,7 @@ private fun RhythmSmallCard(
             }
             Spacer(Modifier.width(7.dp))
             Text(title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
+            AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(16.dp), 2.dp)
         }
         Spacer(Modifier.height(11.dp))
         if (stacked) {
@@ -1081,7 +1095,7 @@ private fun RhythmExerciseCard(
                 Text("还没记", color = Muted, style = AppText.Label)
             }
             Spacer(Modifier.width(8.dp))
-            AppIcon(AppGlyph.ARROW_RIGHT, Faint, Modifier.size(13.dp), 1.9.dp)
+            AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(16.dp), 2.dp)
         }
         Spacer(Modifier.height(10.dp))
         TodayProgressLine(fraction, Amber)

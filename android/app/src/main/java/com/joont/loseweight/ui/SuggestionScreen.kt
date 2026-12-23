@@ -79,53 +79,49 @@ internal fun TodaySuggestionCard(suggestions: List<DailySuggestion>, onClick: ()
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         onClick = onClick,
-        contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                primary.title,
+                color = Ink,
+                style = AppText.Subtitle,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                primary.action,
+                color = Muted,
+                style = AppText.Body,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (exercise != null) {
+                Spacer(Modifier.height(10.dp))
+                BoxedDivider()
+                Spacer(Modifier.height(9.dp))
                 Text(
-                    primary.title,
-                    color = Ink,
-                    style = AppText.Subtitle,
+                    stringResource(R.string.suggestion_exercise_label),
+                    color = Amber,
+                    style = AppText.Label,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    primary.action,
+                    exercise.title,
+                    color = Ink,
+                    style = AppText.Body,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    exercise.action,
                     color = Muted,
                     style = AppText.Body,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (exercise != null) {
-                    Spacer(Modifier.height(10.dp))
-                    BoxedDivider()
-                    Spacer(Modifier.height(9.dp))
-                    Text(
-                        stringResource(R.string.suggestion_exercise_label),
-                        color = Amber,
-                        style = AppText.Label,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        exercise.title,
-                        color = Ink,
-                        style = AppText.Body,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        exercise.action,
-                        color = Muted,
-                        style = AppText.Body,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            Spacer(Modifier.width(8.dp))
-            AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.padding(top = 4.dp).size(16.dp), 2.dp)
         }
     }
 }

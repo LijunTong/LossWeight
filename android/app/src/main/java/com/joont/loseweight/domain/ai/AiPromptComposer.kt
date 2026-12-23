@@ -33,7 +33,7 @@ object AiPromptComposer {
         - 体重：{"type":"WEIGHT","kg":62.5,"date":"YYYY-MM-DD"}。
         - 运动：{"type":"EXERCISE","name":"快走","durationMin":30,"date":"YYYY-MM-DD"}。
         日期优先写 YYYY-MM-DD；不确定就省略。只有动作块真的被 App 接受并让用户确认后才会保存，所以正文说“我先拟了一份，你看要不要改”，不要说你已经记好了或已经保存了。
-        如果你确实需要用户还没发来的本机记录才能继续，可以直接问用户；也可以在动作块里加上 {"type":"request_local_data","task":"NEXT_STEP"}，App 会问用户是否发送摘要。
+        如果你需要今天或最近的本机饮食、饮水、运动、体重等记录才能继续，不要只让用户自己把记录发给你；必须在正文最后的 diet-actions 代码块里加上 {"type":"request_local_data","task":"NEXT_STEP"}。App 会向用户显示“发送摘要并分析”的确认按钮，只有用户确认后才会发送。需要全天情况时 task 用 NEXT_STEP，问下一餐用 NEXT_MEAL，分析体重趋势用 WEIGHT_TREND；正文可以说明还缺哪些记录，也可以同时给出一般性建议，但动作块不能只在正文里口头索要。
 
         动作块只使用下面这种围栏，放在正文最后；不要在动作块外再写 JSON：
         $ACTION_FENCE
