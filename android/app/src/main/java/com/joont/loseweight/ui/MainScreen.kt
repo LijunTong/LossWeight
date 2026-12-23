@@ -864,15 +864,15 @@ private fun TodayScreen(
             BudgetCard(s, plan, entries, consumed)
         }
         Spacer(Modifier.height(12.dp))
-        PageSectionHeader("今日记录", action = "全部记录", onAction = onRecord)
-        Spacer(Modifier.height(4.dp))
-        TodayMealStrip(entries, onMeal)
         todaySuggestions(s, plan).firstOrNull()?.let { suggestion ->
-            Spacer(Modifier.height(14.dp))
             PageSectionHeader(stringResource(R.string.suggestion_section_title))
             Spacer(Modifier.height(4.dp))
             TodaySuggestionCard(suggestion, onSuggestion)
+            Spacer(Modifier.height(12.dp))
         }
+        PageSectionHeader("今日记录", action = "全部记录", onAction = onRecord)
+        Spacer(Modifier.height(4.dp))
+        TodayMealStrip(entries, onMeal)
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("今天的节奏", meta = "记一点，就很好")
         Spacer(Modifier.height(6.dp))

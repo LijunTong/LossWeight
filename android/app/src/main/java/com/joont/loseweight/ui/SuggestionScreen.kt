@@ -3,7 +3,6 @@ package com.joont.loseweight.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,7 +34,6 @@ import com.joont.loseweight.domain.suggestion.DailySuggestionInput
 import com.joont.loseweight.domain.suggestion.DailySuggestions
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
-import com.joont.loseweight.ui.theme.AppCardPadding
 import com.joont.loseweight.ui.theme.AppSpacing
 import com.joont.loseweight.ui.theme.Bg
 import com.joont.loseweight.ui.theme.Faint
@@ -50,6 +48,8 @@ internal fun todaySuggestionInput(s: AppUiState, plan: PlanEntity?): DailySugges
     val mainMealTypes = setOf(MealType.BREAKFAST.name, MealType.LUNCH.name, MealType.DINNER.name)
     return DailySuggestionInput(
         planActive = plan != null,
+        targetKcal = plan?.targetKcal ?: 0,
+        consumedKcal = entries.sumOf { it.kcal },
         proteinTargetG = plan?.proteinG ?: 0,
         foodEntryCount = entries.size,
         loggedMainMealCount = entries.map { it.mealType }.filter { it in mainMealTypes }.toSet().size,

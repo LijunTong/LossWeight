@@ -187,11 +187,11 @@
     <string name="exit_back_hint">再滑一下即可退出应用</string>
     <string name="suggestion_section_title">今日建议</string>
     <string name="suggestion_page_title">建议</string>
-    <string name="suggestion_page_intro">根据今天的记录，挑几件可以顺手做的小事。不改变你的每日预算。</string>
-    <string name="suggestion_primary_label">先做这一件</string>
+    <string name="suggestion_page_intro">按今天的记录，为整天做个安排：怎么吃、喝多少、怎么动。建议不会改变你的每日预算。</string>
+    <string name="suggestion_primary_label">今日重点</string>
     <string name="suggestion_reason_label">为什么</string>
-    <string name="suggestion_more_heading">也可以顺手做</string>
+    <string name="suggestion_more_heading">今天还可以留意</string>
     <string name="suggestion_ask_ai">问问 AI</string>
-    <string name="suggestion_ask_ai_hint">把这条建议带进对话，接着聊聊。</string>
-    <string name="suggestion_ask_ai_prompt">我想聊聊今天的建议「%1$s」。%2$s 你觉得我接下来可以怎么做？</string>
+    <string name="suggestion_ask_ai_hint">把今天的安排带进对话，接着聊。</string>
+    <string name="suggestion_ask_ai_prompt">我想把今天的安排再细化一下。今天的一条建议是「%1$s」：%2$s 结合今天已经记录的饮食、喝水和活动，你觉得今天怎么吃、怎么动更合适？</string>
 </resources>
