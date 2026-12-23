@@ -48,6 +48,7 @@ import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.model.NutritionSnapshot
 import com.joont.loseweight.domain.model.PlanInput
 import com.joont.loseweight.domain.model.PlanOutcome
 import com.joont.loseweight.domain.review.RuleCode
@@ -838,17 +839,26 @@ internal fun EditFoodLogDialog(
     onDelete: (() -> Unit)? = null,
 ) {
     val source = s.foods.firstOrNull { it.food.id == entry.foodId }?.food
+    val usesRecordedSnapshot = entry.foodId == null
+    val canEdit = source != null || usesRecordedSnapshot
     val initialMeal = remember(entry.id) { MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK }
     var meal by remember(entry.id) { mutableStateOf(initialMeal) }
     var grams by remember(entry.id) { mutableStateOf(entry.grams.toDisplayText()) }
     val parsedGrams = grams.toDoubleOrNull()
-    val validation = if (source != null && parsedGrams != null) {
-        FoodEntryEditRules.evaluate(
+    val validation = when {
+        parsedGrams == null -> null
+        source != null -> FoodEntryEditRules.evaluate(
             meal = meal.name, grams = parsedGrams, originalGrams = entry.grams,
             originalPortionLabel = entry.portionLabel, kcalPer100g = source.kcalPer100g,
             proteinPer100g = source.proteinPer100g, fatPer100g = source.fatPer100g, carbsPer100g = source.carbsPer100g,
         )
-    } else null
+        usesRecordedSnapshot -> FoodEntryEditRules.evaluateFromRecordedSnapshot(
+            meal = meal.name, grams = parsedGrams, originalGrams = entry.grams,
+            originalPortionLabel = entry.portionLabel,
+            recorded = NutritionSnapshot(entry.kcal, entry.proteinG, entry.fatG, entry.carbsG),
+        )
+        else -> null
+    }
     val valid = validation is FoodEntryEditValidation.Valid
     val changed = meal != initialMeal || parsedGrams != entry.grams
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -870,7 +880,7 @@ internal fun EditFoodLogDialog(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    if (source == null) {
+                    if (!canEdit) {
                         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
                             NoteBox("这条记录暂时不能修改", "原始食物资料已不可用，无法可靠地重算营养。可以先删除这条记录，再重新记一次。")
                         }
@@ -884,17 +894,31 @@ internal fun EditFoodLogDialog(
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                             SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val tone = toneForFood(source.name)
+                                    val tone = toneForFood(source?.name ?: entry.nameSnapshot)
                                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
                                         AppIcon(tone.glyph, tone.foreground, Modifier.size(24.dp), 1.8.dp)
                                     }
                                     Spacer(Modifier.width(11.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        Text(
+                                            if (source != null) "每 100 g 的营养参考" else stringResource(R.string.food_edit_snapshot_title),
+                                            color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp,
+                                        )
                                         Spacer(Modifier.height(2.dp))
-                                        Text("${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g · 碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                        Text(
+                                            if (source != null) {
+                                                "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g · 碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g"
+                                            } else {
+                                                "${entry.kcal} kcal · 蛋白 ${entry.proteinG.toDisplayText()} g · 碳水 ${entry.carbsG.toDisplayText()} g · 脂肪 ${entry.fatG.toDisplayText()} g"
+                                            },
+                                            color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
+                                        )
                                     }
                                 }
+                            }
+                            if (usesRecordedSnapshot) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(stringResource(R.string.food_edit_snapshot_hint), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             }
                             Spacer(Modifier.height(14.dp))
                             SectionTitle("放进哪一餐")

@@ -22,6 +22,7 @@ import com.joont.loseweight.domain.model.DailyTargets
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.model.NutritionSnapshot
 import com.joont.loseweight.domain.model.PlanInput
 import com.joont.loseweight.domain.model.PlanOutcome
 import com.joont.loseweight.domain.review.PlanAdjustmentPolicy
@@ -415,14 +416,24 @@ class HealthRepository(
     suspend fun deleteFoodEntry(id: String) = db.foodEntryDao().deleteById(id)
     suspend fun updateFoodEntry(id: String, grams: Double, meal: String, nowMillis: Long): String? {
         val existing = db.foodEntryDao().getById(id) ?: return "这条记录已不存在，可能已被删除。"
-        val item = existing.foodId?.let { db.foodDao().getItem(it) }
-            ?: return "原始食物资料已不可用，无法重算；可以删除后重新记录。"
-        val edit = when (val result = FoodEntryEditRules.evaluate(
-            meal, grams, existing.grams, existing.portionLabel,
-            item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g,
-        )) {
-            is FoodEntryEditValidation.Invalid -> return result.message
-            is FoodEntryEditValidation.Valid -> result
+        val edit = if (existing.foodId == null) {
+            when (val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+                meal, grams, existing.grams, existing.portionLabel,
+                NutritionSnapshot(existing.kcal, existing.proteinG, existing.fatG, existing.carbsG),
+            )) {
+                is FoodEntryEditValidation.Invalid -> return result.message
+                is FoodEntryEditValidation.Valid -> result
+            }
+        } else {
+            val item = db.foodDao().getItem(existing.foodId)
+                ?: return "原始食物资料已不可用，无法重算；可以删除后重新记录。"
+            when (val result = FoodEntryEditRules.evaluate(
+                meal, grams, existing.grams, existing.portionLabel,
+                item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g,
+            )) {
+                is FoodEntryEditValidation.Invalid -> return result.message
+                is FoodEntryEditValidation.Valid -> result
+            }
         }
         if (edit.mealType.name == existing.mealType && grams == existing.grams) return null
         val changed = db.foodEntryDao().updateServing(

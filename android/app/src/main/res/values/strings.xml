@@ -198,4 +198,6 @@
     <string name="suggestion_exercise_label">今日运动</string>
     <string name="suggestion_ask_ai">问问 AI</string>
     <string name="suggestion_ask_ai_prompt">我想把今天的安排再细化一下。今天的一条建议是「%1$s」：%2$s 结合今天已经记录的饮食、喝水和活动，你觉得今天怎么吃、怎么动更合适？</string>
+    <string name="food_edit_snapshot_title">AI 估算 · 原记录营养</string>
+    <string name="food_edit_snapshot_hint">这份食物未入库，餐次和克数可以直接改；营养会按原记录的估算折算。</string>
 </resources>

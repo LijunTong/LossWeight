@@ -1,6 +1,7 @@
 package com.joont.loseweight.domain.rules
 
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.model.NutritionSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -74,5 +75,58 @@ class FoodEntryEditRulesTest {
         assertEquals(4.7, result.snapshot.fatG, 0.0001)
         assertEquals(8.3, result.snapshot.carbsG, 0.0001)
         assertEquals("1 碗", result.portionLabel)
+    }
+
+    @Test
+    fun `未入库食物只改餐次时保留原快照和份量标记`() {
+        val original = NutritionSnapshot(kcal = 520, proteinG = 22.0, fatG = 36.0, carbsG = 28.0)
+        val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+            meal = "DINNER", grams = 200.0, originalGrams = 200.0,
+            originalPortionLabel = "1 份", recorded = original,
+        ) as FoodEntryEditValidation.Valid
+
+        assertEquals(MealType.DINNER, result.mealType)
+        assertEquals(original, result.snapshot)
+        assertEquals("1 份", result.portionLabel)
+    }
+
+    @Test
+    fun `未入库食物改克数时按原快照折算并重算营养`() {
+        val original = NutritionSnapshot(kcal = 520, proteinG = 22.0, fatG = 36.0, carbsG = 28.0)
+        val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+            meal = "LUNCH", grams = 150.0, originalGrams = 200.0,
+            originalPortionLabel = "1 份", recorded = original,
+        ) as FoodEntryEditValidation.Valid
+
+        assertEquals(MealType.LUNCH, result.mealType)
+        assertEquals(390, result.snapshot.kcal)
+        assertEquals(16.5, result.snapshot.proteinG, 0.0001)
+        assertEquals(27.0, result.snapshot.fatG, 0.0001)
+        assertEquals(21.0, result.snapshot.carbsG, 0.0001)
+        assertNull(result.portionLabel)
+    }
+
+    @Test
+    fun `未入库食物同时改餐次和克数时沿用份量边界与餐次校验`() {
+        val original = NutritionSnapshot(kcal = 333, proteinG = 20.5, fatG = 9.4, carbsG = 42.1)
+        listOf(1.0, 2000.0).forEach { grams ->
+            val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+                meal = "SNACK", grams = grams, originalGrams = 300.0,
+                originalPortionLabel = null, recorded = original,
+            )
+            assertTrue(result is FoodEntryEditValidation.Valid)
+        }
+        listOf(0.9, 2000.1, Double.NaN, Double.POSITIVE_INFINITY).forEach { grams ->
+            val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+                meal = "BREAKFAST", grams = grams, originalGrams = 300.0,
+                originalPortionLabel = null, recorded = original,
+            )
+            assertEquals("份量需在 1–2000 克之间。", (result as FoodEntryEditValidation.Invalid).message)
+        }
+        val invalidMeal = FoodEntryEditRules.evaluateFromRecordedSnapshot(
+            meal = "MIDNIGHT", grams = 300.0, originalGrams = 300.0,
+            originalPortionLabel = null, recorded = original,
+        ) as FoodEntryEditValidation.Invalid
+        assertEquals("请选择早餐、午餐、晚餐或加餐。", invalidMeal.message)
     }
 }
