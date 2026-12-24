@@ -1,5 +1,6 @@
 package com.joont.loseweight.domain.rules
 
+import com.joont.loseweight.domain.model.FoodIcon
 import kotlin.math.roundToInt
 
 data class CustomFoodDraft(
@@ -10,6 +11,7 @@ data class CustomFoodDraft(
     val carbsPer100g: String,
     val portionLabel: String,
     val portionGrams: String,
+    val icon: FoodIcon = FoodIcon.DEFAULT,
 )
 
 data class CustomFoodValues(
@@ -20,6 +22,7 @@ data class CustomFoodValues(
     val carbsPer100g: Double,
     val portionLabel: String,
     val portionGrams: Double,
+    val icon: FoodIcon = FoodIcon.DEFAULT,
 )
 
 sealed interface CustomFoodValidation {
@@ -67,6 +70,7 @@ object CustomFoodRules {
                 carbsPer100g = NutritionCalculator.round1(carbs),
                 portionLabel = portionLabel,
                 portionGrams = NutritionCalculator.round1(portionGrams),
+                icon = draft.icon,
             ),
         )
     }

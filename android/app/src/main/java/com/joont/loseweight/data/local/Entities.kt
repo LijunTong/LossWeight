@@ -7,6 +7,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.joont.loseweight.domain.model.FoodIcon
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -105,6 +106,7 @@ data class FoodItemEntity(
     @ColumnInfo(name = "source_version") val sourceVersion: String?,
     @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
     @ColumnInfo(name = "updated_at_millis") val updatedAtMillis: Long,
+    val icon: String = FoodIcon.OTHER.name,
 )
 
 @Serializable

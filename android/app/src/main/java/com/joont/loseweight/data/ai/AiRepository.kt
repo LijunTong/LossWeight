@@ -54,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -128,6 +129,7 @@ class AiRepository(
 
     fun messages(conversationId: String): Flow<List<AiMessageEntity>> =
         db.aiMessageDao().observeRecentConversation(conversationId, CONVERSATION_PAGE_SIZE)
+            .onEach { repairLinkedFoodRecords(it) }
 
     val insightFeedback: Flow<List<AiInsightFeedbackEntity>> =
         db.aiInsightFeedbackDao().observeAll()
@@ -139,6 +141,7 @@ class AiRepository(
         limit: Int = CONVERSATION_PAGE_SIZE,
     ): List<AiMessageEntity> =
         db.aiMessageDao().getConversationBefore(conversationId, createdAtMillis, id, limit).asReversed()
+            .let { repairLinkedFoodRecords(it) }
 
     suspend fun hasMessagesBefore(conversationId: String, createdAtMillis: Long, id: String): Boolean =
         db.aiMessageDao().hasConversationBefore(conversationId, createdAtMillis, id)
@@ -556,6 +559,41 @@ class AiRepository(
     fun menuAddedFor(appliedEntryIdsJson: String?): Boolean =
         decodeJournal(appliedEntryIdsJson)?.menuLinked == true
 
+    private suspend fun linkFoodEntries(
+        journal: UndoJournal,
+        foods: List<FoodItemEntity>,
+    ): UndoJournal {
+        val links = AiMenuLinkRules.links(journal, foods)
+        if (links.isEmpty()) return journal
+        val applied = links.filter { (entryId, foodId) ->
+            db.foodEntryDao().linkFood(entryId, foodId) == 1
+        }
+        return AiMenuLinkRules.applyLinks(journal, applied)
+    }
+
+    /**
+     * 旧版本只保存了菜品，没有回填原记录的 foodId。
+     * 打开对话页时补上已有对应菜品的记录，只更新仍为空的关联和撤销日志。
+     */
+    private suspend fun repairLinkedFoodRecords(rows: List<AiMessageEntity>): List<AiMessageEntity> =
+        db.withTransaction {
+            val needsRepair = rows.any { message ->
+                val journal = decodeJournal(message.appliedEntryIdsJson)
+                journal?.menuLinked == true && journal.foodEntries.any { it.foodId == null }
+            }
+            if (!needsRepair) return@withTransaction rows
+            val foods = db.foodDao().getAllAvailableItems()
+            rows.map { message ->
+                val journal = decodeJournal(message.appliedEntryIdsJson)
+                if (journal?.menuLinked != true) return@map message
+                val repaired = linkFoodEntries(journal, foods)
+                if (repaired == journal) return@map message
+                message.copy(appliedEntryIdsJson = json.encodeToString(repaired)).also {
+                    db.aiMessageDao().upsert(it)
+                }
+            }
+        }
+
     suspend fun saveCustomDish(resolution: DishResolution): String? = db.withTransaction {
         val name = resolution.dishName.trim()
         if (name.isBlank()) return@withTransaction "菜品名称为空"
@@ -633,30 +671,39 @@ class AiRepository(
         if (journal.version < 2 || journal.dataEpoch == null || journal.dataEpoch != currentDataEpoch()) {
             return@withTransaction AiMenuSaveResult.Rejected("这份记录已过期，请重新确认后再试。")
         }
-        if (journal.menuLinked) return@withTransaction AiMenuSaveResult.Added(0, 0, alreadyAdded = true)
+        if (journal.menuLinked) {
+            val repaired = linkFoodEntries(journal, db.foodDao().getAllAvailableItems())
+            if (repaired != journal) {
+                db.aiMessageDao().upsert(
+                    message.copy(appliedEntryIdsJson = json.encodeToString(repaired)),
+                )
+            }
+            return@withTransaction AiMenuSaveResult.Added(0, 0, alreadyAdded = true)
+        }
         val foods = envelope.drafts.filterIsInstance<FoodDraft>().filter { it.matchedFoodId.isNullOrBlank() }
         if (foods.isEmpty()) return@withTransaction AiMenuSaveResult.Rejected("没有可加入菜单的食物")
         var added = 0
         var existing = 0
         val createdIds = mutableListOf<String>()
+        val linkedFoods = mutableListOf<FoodItemEntity>()
         val now = System.currentTimeMillis()
         for (draft in foods) {
             val values = AiMenuItemRules.fromDraft(draft)
                 ?: return@withTransaction AiMenuSaveResult.Rejected("这条记录缺少有效克数或营养信息，或超出可保存范围")
-            if (db.foodDao().findAvailableByName(values.name) != null) {
+            val saved = db.foodDao().findAvailableByName(values.name)
+            if (saved != null) {
                 existing++
+                linkedFoods += saved
                 continue
             }
             val foodId = "ai_food_${UUID.randomUUID()}"
-            db.foodDao().upsertItems(
-                listOf(
-                    FoodItemEntity(
-                        foodId, values.name, "", "DISH",
-                        values.kcalPer100g, values.proteinPer100g, values.fatPer100g, values.carbsPer100g,
-                        false, false, "ai_estimate", "ai-record-v1", now, now,
-                    ),
-                ),
+            val created = FoodItemEntity(
+                foodId, values.name, "", "DISH",
+                values.kcalPer100g, values.proteinPer100g, values.fatPer100g, values.carbsPer100g,
+                false, false, "ai_estimate", "ai-record-v1", now, now,
             )
+            db.foodDao().upsertItems(listOf(created))
+            linkedFoods += created
             db.foodDao().upsertPortions(
                 listOf(
                     FoodPortionEntity(
@@ -668,11 +715,13 @@ class AiRepository(
             added++
             createdIds += foodId
         }
+        val linkedJournal = linkFoodEntries(
+            journal.copy(menuFoodIds = journal.menuFoodIds + createdIds, menuLinked = true),
+            linkedFoods,
+        )
         db.aiMessageDao().upsert(
             message.copy(
-                appliedEntryIdsJson = json.encodeToString(
-                    journal.copy(menuFoodIds = journal.menuFoodIds + createdIds, menuLinked = true),
-                ),
+                appliedEntryIdsJson = json.encodeToString(linkedJournal),
             ),
         )
         AiMenuSaveResult.Added(added, existing)

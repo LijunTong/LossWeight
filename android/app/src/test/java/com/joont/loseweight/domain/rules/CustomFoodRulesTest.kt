@@ -3,6 +3,7 @@ package com.joont.loseweight.domain.rules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.joont.loseweight.domain.model.FoodIcon
 
 class CustomFoodRulesTest {
     private fun draft(
@@ -75,5 +76,14 @@ class CustomFoodRulesTest {
         assertEquals("给这种食物起个名字吧。", (blankName as CustomFoodValidation.Invalid).message)
         val badKcal = CustomFoodRules.validate(draft(kcal = "950"))
         assertEquals("每 100 g 的热量需在 0–900 kcal 之间。", (badKcal as CustomFoodValidation.Invalid).message)
+    }
+
+    @Test
+    fun `未选择图标时归为其他而用户选择的图标随保存结果保留`() {
+        val defaults = CustomFoodRules.validate(draft()) as CustomFoodValidation.Valid
+        assertEquals(FoodIcon.OTHER, defaults.values.icon)
+
+        val chosen = CustomFoodRules.validate(draft().copy(icon = FoodIcon.NOODLES)) as CustomFoodValidation.Valid
+        assertEquals(FoodIcon.NOODLES, chosen.values.icon)
     }
 }

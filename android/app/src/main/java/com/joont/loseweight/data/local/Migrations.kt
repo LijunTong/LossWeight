@@ -97,3 +97,9 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE `food_entry` ADD COLUMN `source` TEXT")
     }
 }
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `food_item` ADD COLUMN `icon` TEXT NOT NULL DEFAULT 'OTHER'")
+    }
+}

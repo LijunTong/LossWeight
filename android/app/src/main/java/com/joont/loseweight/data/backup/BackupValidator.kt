@@ -4,6 +4,7 @@ import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.model.FoodIcon
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.reminder.ReminderSchedule
@@ -74,7 +75,7 @@ object BackupValidator {
             if (f.id.isBlank() || f.id.length > 100 || !customFoodIds.add(f.id) || f.isBuiltin) return RECORD_INVALID
             if (!StoredRecordLimits.isValidFoodName(f.name) || f.aliases.length > 2000 || f.category.isBlank() || f.category.length > StoredRecordLimits.MAX_FOOD_CATEGORY || (f.source?.length ?: 0) > StoredRecordLimits.MAX_SOURCE || (f.sourceVersion?.length ?: 0) > StoredRecordLimits.MAX_SOURCE_VERSION) return RECORD_INVALID
             if (!StoredRecordLimits.isValidStoredFoodNutrition(f.kcalPer100g, f.proteinPer100g, f.fatPer100g, f.carbsPer100g)) return RECORD_INVALID
-            if (!validTime(f.createdAtMillis) || !validTime(f.updatedAtMillis)) return RECORD_INVALID
+            if (!validTime(f.createdAtMillis) || !validTime(f.updatedAtMillis) || FoodIcon.entries.none { it.name == f.icon }) return RECORD_INVALID
         }
         val portionIds = HashSet<String>()
         p.customPortions.forEach { portion ->

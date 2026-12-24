@@ -107,7 +107,7 @@ fun InfoScreen(
         )
         InfoDoc.ABOUT -> listOf(
             "应用许可" to "应用源代码采用 MIT License，版权归 LijunTong（2026）所有。许可证允许使用、复制、修改和分发，但须保留版权与许可声明；软件按“现状”提供，不附带明示或默示担保。",
-            "食物与运动数据" to "内置食物库版本：ai-dishes-only-2026.12.20-v5，共 200 条菜品（100 条中餐、100 条西餐）。所有菜品营养值均为项目生成的 AI 粗略估算，不宣称来自 USDA、实验室检测或包装标签，也未经临床/营养专业人员复核。运动 MET 值同样用于粗略估算。",
+            "食物与运动数据" to "内置食物库版本：ai-dishes-only-2026.12.25-v6，共 200 条菜品（100 条中餐、100 条西餐）。所有菜品营养值均为项目生成的 AI 粗略估算，不宣称来自 USDA、实验室检测或包装标签，也未经临床/营养专业人员复核。运动 MET 值同样用于粗略估算。",
             "开源组件" to "应用使用 Kotlin、kotlinx.coroutines、kotlinx.serialization，以及 AndroidX（Core、Lifecycle、Activity、Compose UI、Material 3、Animation、Material Icons、Room、DataStore Preferences、WorkManager、Navigation）等组件。上述组件按 Apache License 2.0 授权，版权归各自项目所有；分发时应保留对应版权与许可声明。应用不包含广告、统计或崩溃上报 SDK。",
             "隐私与权限" to "健康记录默认仅保存在本机；进入主界面会读取 GitHub 公开版本信息，只有你确认后才下载安装包并自动清理；AI 仅在你主动发送、测试或估算时直连你配置的服务商，API Key 使用 Keystore 加密且不进入备份、CSV 或聊天记录。通知、活动识别和安装未知应用权限均按功能按需请求，拒绝后不影响手动记录。政策与须知版本：$PRIVACY_VERSION / $USER_NOTICE_VERSION。",
         )

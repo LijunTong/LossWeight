@@ -52,6 +52,7 @@ import com.joont.loseweight.data.local.UserProfileEntity
 import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.model.FoodIcon
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.model.NutritionSnapshot
 import com.joont.loseweight.domain.model.PlanInput
@@ -486,18 +487,6 @@ internal fun profileEditHasChanges(
         activity != initialActivity
 }
 
-private data class FoodTone(val background: Color, val foreground: Color, val glyph: AppGlyph)
-
-@Composable
-private fun toneForFood(name: String): FoodTone = when {
-    "蛋" in name -> FoodTone(Butter.copy(alpha = .62f), ApricotInk, AppGlyph.SUN)
-    listOf("奶", "酸奶", "奶酪", "豆浆").any { it in name } -> FoodTone(Mist, MistInk, AppGlyph.DROP)
-    listOf("豆腐", "豆").any { it in name } -> FoodTone(AccentSoft, Amber, AppGlyph.LEAF)
-    listOf("鸡", "牛", "肉", "鱼", "虾", "排").any { it in name } -> FoodTone(ApricotSoft, ApricotInk, AppGlyph.MEAL)
-    listOf("果", "莓", "橙", "梨", "桃", "蕉", "柚", "葡萄", "瓜", "苹果").any { it in name } -> FoodTone(AccentSoft, Amber, AppGlyph.APPLE)
-    else -> FoodTone(AccentSoft, Amber, AppGlyph.MEAL)
-}
-
 @Composable
 private fun AiSparkleButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "addFoodAiPulse")
@@ -734,7 +723,6 @@ internal fun AddFoodPage(
                     val eyebrow = when {
                         showReusePanel -> "不用从头选"
                         creatingCustom -> "只保存在这台手机里"
-                        selected != null -> "选择份量"
                         else -> null
                     }
                     Column(Modifier.weight(1f)) {
@@ -746,7 +734,7 @@ internal fun AddFoodPage(
                             when {
                                 showReusePanel -> "复用与组合"
                                 creatingCustom -> "记一个自定义食物"
-                                selected != null -> selected?.food?.name ?: "记一餐"
+                                selected != null -> "选择份量"
                                 else -> "记一餐"
                             },
                             style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -989,7 +977,6 @@ internal fun AddFoodPage(
                             ) {
                                 LazyColumn(Modifier.fillMaxSize()) {
                                     items(shownFoods.take(visibleCount), key = { it.food.id }) { item ->
-                                        val tone = toneForFood(item.food.name)
                                         val isChecked = item.food.id in selectedForBatch
                                         val currentGrams = batchGrams[item.food.id] ?: "100"
                                         val currentG = currentGrams.toDoubleOrNull()
@@ -1034,10 +1021,8 @@ internal fun AddFoodPage(
                                                     .padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                                    AppIcon(tone.glyph, tone.foreground, Modifier.size(14.dp), 1.8.dp)
-                                                }
-                                                Spacer(Modifier.width(8.dp))
+                                                FoodIconTile(FoodIcon.fromStored(item.food.icon), tileSize = 30.dp)
+                                                Spacer(Modifier.width(10.dp))
                                                 Column(Modifier.weight(1f)) {
                                                     Text(item.food.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     if (multiSelect && isChecked) {
@@ -1109,21 +1094,13 @@ internal fun AddFoodPage(
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val tone = toneForFood(chosen.food.name)
-                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                        AppIcon(tone.glyph, tone.foreground, Modifier.size(24.dp), 1.8.dp)
-                                    }
-                                    Spacer(Modifier.width(11.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(FoodSourceLabels.text(chosen.food.source), color = if (FoodSourceLabels.isAiEstimate(chosen.food.source)) AmberInk else Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                        Spacer(Modifier.height(2.dp))
-                                        Text("${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                                    }
-                                }
-                            }
+                            FoodReferenceCard(
+                                icon = FoodIcon.fromStored(chosen.food.icon),
+                                name = chosen.food.name,
+                                source = chosen.food.source,
+                                referenceLabel = "每 100 g 的营养参考",
+                                nutritionText = "${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g\n碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g",
+                            )
                             Spacer(Modifier.height(10.dp))
                             val isFavorite = chosen.food.id in s.favorites
                             SelectPill(
@@ -1538,6 +1515,42 @@ private fun BudgetPreview(kcal: Int, protein: Int) {
     }
 }
 
+/** 记一餐与改记录共用的食物参考卡：名称在上，图标与整组文字垂直居中，四周保持紧凑。 */
+@Composable
+private fun FoodReferenceCard(
+    icon: FoodIcon,
+    name: String,
+    source: String?,
+    referenceLabel: String,
+    nutritionText: String,
+) {
+    SoftCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = AppShapes.CardInset,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FoodIconTile(icon, tileSize = 46.dp)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        FoodSourceLabels.text(source),
+                        color = if (FoodSourceLabels.isAiEstimate(source)) AmberInk else Muted,
+                        fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(1.dp))
+                Text(referenceLabel, color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, lineHeight = 17.sp)
+                Spacer(Modifier.height(1.dp))
+                Text(nutritionText, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun EditFoodLogDialog(
     s: AppUiState,
@@ -1584,11 +1597,7 @@ internal fun EditFoodLogDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconCircleButton(AppGlyph.CLOSE, "关闭", onClick = onDismiss, background = Paper, tint = Amber, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            LabelText("编辑饮食记录")
-                            Spacer(Modifier.height(3.dp))
-                            Text(entry.nameSnapshot, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        Text("选择份量", style = MaterialTheme.typography.headlineMedium, color = Ink)
                     }
                     Spacer(Modifier.height(12.dp))
                     if (!canEdit) {
@@ -1603,31 +1612,17 @@ internal fun EditFoodLogDialog(
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-                            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val tone = toneForFood(source?.name ?: entry.nameSnapshot)
-                                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                        AppIcon(tone.glyph, tone.foreground, Modifier.size(24.dp), 1.8.dp)
-                                    }
-                                    Spacer(Modifier.width(11.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(FoodSourceLabels.text(entry.source), color = if (FoodSourceLabels.isAiEstimate(entry.source)) AmberInk else Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                                        Text(
-                                            if (source != null) "每 100 g 的营养参考" else "原记录营养 · 按克数折算",
-                                            color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp,
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            if (source != null) {
-                                                "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g · 碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g"
-                                            } else {
-                                                "${entry.kcal} kcal · 蛋白 ${entry.proteinG.toDisplayText()} g · 碳水 ${entry.carbsG.toDisplayText()} g · 脂肪 ${entry.fatG.toDisplayText()} g"
-                                            },
-                                            color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
-                                        )
-                                    }
-                                }
-                            }
+                            FoodReferenceCard(
+                                icon = FoodIcon.fromStored(source?.icon),
+                                name = entry.nameSnapshot,
+                                source = entry.source,
+                                referenceLabel = if (source != null) "每 100 g 的营养参考" else "原记录营养 · 按克数折算",
+                                nutritionText = if (source != null) {
+                                    "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g\n碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g"
+                                } else {
+                                    "${entry.kcal} kcal · 蛋白 ${entry.proteinG.toDisplayText()} g\n碳水 ${entry.carbsG.toDisplayText()} g · 脂肪 ${entry.fatG.toDisplayText()} g"
+                                },
+                            )
                             if (usesRecordedSnapshot) {
                                 Spacer(Modifier.height(6.dp))
                                 Text(stringResource(R.string.food_edit_snapshot_hint), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
@@ -1715,6 +1710,7 @@ private fun ColumnScope.CustomFoodForm(
     var carbs by remember { mutableStateOf("") }
     var portionLabel by remember { mutableStateOf("1 份") }
     var portionGrams by remember { mutableStateOf("100") }
+    var icon by remember { mutableStateOf(FoodIcon.DEFAULT) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
@@ -1729,6 +1725,8 @@ private fun ColumnScope.CustomFoodForm(
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = "例如：自制番茄牛肉汤",
             )
+            Spacer(Modifier.height(8.dp))
+            FoodIconSelector(selected = icon, onSelect = { icon = it; error = null })
             Spacer(Modifier.height(14.dp))
             SectionTitle("每 100 g 的营养")
             Spacer(Modifier.height(8.dp))
@@ -1800,7 +1798,7 @@ private fun ColumnScope.CustomFoodForm(
             ConfirmButton(
                 "保存自定义食物",
                 onClick = {
-                    val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams)
+                    val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams, icon)
                     when (val result = CustomFoodRules.validate(draft)) {
                         is CustomFoodValidation.Invalid -> error = result.message
                         is CustomFoodValidation.Valid -> {

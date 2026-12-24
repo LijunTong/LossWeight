@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.joont.loseweight.domain.model.FoodIcon
 import java.io.File
 import java.security.MessageDigest
 
@@ -43,5 +44,17 @@ class FoodSeedAssetTest {
         val actual = MessageDigest.getInstance("SHA-256").digest(foodsFile.readBytes())
             .joinToString("") { "%02x".format(it) }
         assertEquals(manifest["sha256"]!!.jsonPrimitive.content, actual)
+    }
+
+    @Test
+    fun `两百条内置食物的图标都属于已设计的类型且没有遗漏`() {
+        val root = Json.parseToJsonElement(foodsFile.readText()).jsonObject
+        val items = root["items"]!!.jsonArray
+        val allowed = FoodIcon.entries.map { it.name }.toSet()
+        items.forEach { item ->
+            val icon = item.jsonObject["icon"]?.jsonPrimitive?.content
+            assertTrue("${item.jsonObject["name"]} 的图标无效：$icon", icon in allowed)
+            assertTrue("${item.jsonObject["name"]} 尚未分配图标", icon != FoodIcon.OTHER.name)
+        }
     }
 }

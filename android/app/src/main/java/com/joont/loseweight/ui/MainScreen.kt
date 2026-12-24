@@ -92,10 +92,12 @@ import com.joont.loseweight.data.ThemeMode
 import com.joont.loseweight.data.ThemePalette
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
+import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.data.local.PlanEntity
 import com.joont.loseweight.data.local.WaistEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.model.FoodIcon
 import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.suggestion.DailySuggestion
 import com.joont.loseweight.domain.rules.ExerciseCalculator
@@ -144,13 +146,13 @@ private data class MainSnackbarMessage(
     val today: LocalDate,
 )
 
-private enum class MeSub(val title: String) {
+internal enum class MeSub(val title: String) {
     GOALS("日常目标"), APPEARANCE("显示与配色"), PROFILE("个人档案"),
     DATA("数据"), REMINDERS("通知提醒"), PLAN("计划详情"), DIAGNOSTICS("系统日志"),
 }
 
 /** 主界面之上的页面栈：每层只负责回到自己的上一层，底层始终是四个主 tab。 */
-private sealed interface MainRoute {
+internal sealed interface MainRoute {
     data object Home : MainRoute
     data object Ai : MainRoute
     data object PlanSetup : MainRoute
@@ -161,6 +163,8 @@ private sealed interface MainRoute {
     data object Review : MainRoute
     data class Food(val meal: String? = null) : MainRoute
 }
+
+internal fun foodEntryRoute(meal: MealType?): MainRoute.Food = MainRoute.Food(meal?.name)
 
 private fun MainRoute.encode(): String = when (this) {
     MainRoute.Home -> "home"
@@ -522,7 +526,7 @@ fun MainScreen(
                                 onBackup = { pushRoute(MainRoute.MeSection(MeSub.DATA)) },
                                 onDismissBackupReminder = { vm.dismissBackupReminder() },
                             )
-                            MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { pushRoute(MainRoute.Food()) }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditWaterServing = { showWaterServing = true }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
+                            MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, s.foods, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { meal -> pushRoute(foodEntryRoute(meal)) }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditWaterServing = { showWaterServing = true }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
         MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it })
                             MainTab.ME -> MeScreen(
                                 s,
@@ -1519,17 +1523,19 @@ private fun ExerciseSegmentBar(durations: List<Int>, modifier: Modifier = Modifi
 @Composable
 private fun MealLedger(
     entries: List<FoodEntryEntity>,
+    foods: List<FoodWithPortions>,
     onEdit: ((String) -> Unit)?,
-    onAdd: (() -> Unit)?,
+    onAdd: ((MealType?) -> Unit)?,
 ) {
     val grouped = entries.groupBy { it.mealType }
+    val iconsByFoodId = remember(foods) { foods.associate { it.food.id to FoodIcon.fromStored(it.food.icon) } }
     SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
         if (entries.isEmpty()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("还没有饮食记录", color = Muted, style = AppText.Body, modifier = Modifier.weight(1f))
                 if (onAdd != null) {
                     Box(
-                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onAdd),
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onAdd(null) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("记一餐", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
@@ -1548,7 +1554,7 @@ private fun MealLedger(
                     modifier = Modifier.weight(1f),
                 )
                 if (onAdd != null) {
-                    Box(Modifier.size(Dimens.TouchMin).clickable(onClick = onAdd), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(Dimens.TouchMin).clickable { onAdd(meal) }, contentAlignment = Alignment.Center) {
                         Text("＋", color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1562,16 +1568,26 @@ private fun MealLedger(
                             .padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(3.dp).clip(CircleShape).background(Amber.copy(alpha = .55f)))
-                        Spacer(Modifier.width(8.dp))
+                        FoodIconTile(
+                            icon = e.foodId?.let { iconsByFoodId[it] } ?: FoodIcon.DEFAULT,
+                            tileSize = 30.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    FoodSourceLabels.text(e.source),
+                                    color = if (FoodSourceLabels.isAiEstimate(e.source)) AmberInk else Muted,
+                                    style = AppText.Caption, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
+                                )
+                            }
                             Spacer(Modifier.height(1.dp))
-                            Text(FoodSourceLabels.text(e.source), color = if (FoodSourceLabels.isAiEstimate(e.source)) AmberInk else Muted, style = AppText.Caption)
                             val gramsText = if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)
                             Text(
                                 "$gramsText g${e.portionLabel?.let { " · $it" } ?: ""} · 蛋白 ${"%.1f".format(Locale.US, e.proteinG)} g",
-                                color = Muted, style = AppText.Label,
+                                color = Muted, style = AppText.Label, lineHeight = 16.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -1614,10 +1630,11 @@ private fun RecordScreen(
     entries: List<FoodEntryEntity>,
     water: Int,
     exercises: List<ExerciseEntryEntity>,
+    foods: List<FoodWithPortions>,
     isToday: Boolean,
     selectedEpochDay: Long,
     onDateSelected: (Long) -> Unit,
-    onFood: () -> Unit,
+    onFood: (MealType?) -> Unit,
     onExercise: () -> Unit,
     onWater: () -> Unit,
     onUndoWater: () -> Unit,
@@ -1635,7 +1652,7 @@ private fun RecordScreen(
         Spacer(Modifier.height(12.dp))
         PageSectionHeader("饮食明细", meta = "${entries.size} 条")
         Spacer(Modifier.height(4.dp))
-        MealLedger(entries, onEdit = onEditFood, onAdd = if (isToday) onFood else null)
+        MealLedger(entries, foods, onEdit = onEditFood, onAdd = if (isToday) onFood else null)
         Spacer(Modifier.height(14.dp))
         PageSectionHeader("饮水", meta = "已喝 $water / ${s.prefs.waterGoalMl} ml")
         Spacer(Modifier.height(4.dp))
@@ -1735,7 +1752,6 @@ private fun TrendScreen(
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
     var chartRangeDays by rememberSaveable { mutableIntStateOf(7) }
-    var showMovingAverage by rememberSaveable { mutableStateOf(false) }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
@@ -1766,17 +1782,13 @@ private fun TrendScreen(
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth()) {
             val visibleCount = s.weights.count { it.epochDay in (todayEpoch - rangeDays + 1)..todayEpoch }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "最近 $rangeDays 天 · $visibleCount 次称重",
-                    color = Muted,
-                    style = AppText.Caption,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                SelectPill("7 日均线", selected = showMovingAverage, onClick = { showMovingAverage = !showMovingAverage }, compact = true)
-            }
+            Text(
+                "最近 $rangeDays 天 · $visibleCount 次称重",
+                color = Muted,
+                style = AppText.Caption,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(4.dp))
             AnimatedContent(
                 targetState = rangeDays,
@@ -1799,13 +1811,9 @@ private fun TrendScreen(
                         }
                     }
                 } else {
-                    val movingAverages = if (showMovingAverage) {
-                        WeightTrendCalculator.movingAverageAtReadings(
-                            visibleWeights.map { WeightReading(it.epochDay, it.weightKg) },
-                        )
-                    } else {
-                        emptyList()
-                    }
+                    val movingAverages = WeightTrendCalculator.movingAverageAtReadings(
+                        visibleWeights.map { WeightReading(it.epochDay, it.weightKg) },
+                    )
                     WeightChart(
                         visibleWeights,
                         todayEpoch,
@@ -1827,17 +1835,15 @@ private fun TrendScreen(
                 }
                 Spacer(Modifier.width(4.dp))
                 Text("称重记录", color = Muted, style = AppText.Caption, maxLines = 1)
-                if (showMovingAverage) {
-                    Spacer(Modifier.width(8.dp))
-                    val averageColor = MistInk
-                    Canvas(Modifier.width(12.dp).height(7.dp)) {
-                        val y = size.height / 2
-                        drawLine(averageColor, Offset(0f, y), Offset(size.width, y), 1.8.dp.toPx(), cap = StrokeCap.Round)
-                        drawCircle(averageColor, 2.dp.toPx(), Offset(size.width / 2, y))
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    Text("7 日均线", color = Muted, style = AppText.Caption, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                val averageColor = MistInk
+                Canvas(Modifier.width(12.dp).height(7.dp)) {
+                    val y = size.height / 2
+                    drawLine(averageColor, Offset(0f, y), Offset(size.width, y), 1.8.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(averageColor, 2.dp.toPx(), Offset(size.width / 2, y))
                 }
+                Spacer(Modifier.width(4.dp))
+                Text("7 日均线", color = Muted, style = AppText.Caption, maxLines = 1)
                 val goal = s.profile?.currentWeightGoalKg
                 if (goal != null && goal.isFinite()) {
                     Spacer(Modifier.width(8.dp))
@@ -1887,8 +1893,7 @@ private fun TrendScreen(
             Spacer(Modifier.height(12.dp))
             WeekMetricBlock(
                 title = "摄入",
-                meta = intakeAverageText.headline,
-                detail = intakeAverageText.supporting,
+                meta = intakeAverageText,
                 values = intakeValues,
                 maxValue = maxOf(budgetKcal, intakeValues.max()),
                 barColor = Amber,
@@ -1908,8 +1913,7 @@ private fun TrendScreen(
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
                 title = "饮水",
-                meta = waterAverageText.headline,
-                detail = waterAverageText.supporting,
+                meta = waterAverageText,
                 values = waterValues,
                 maxValue = maxOf(waterGoalMl, waterValues.max()),
                 barColor = MistInk,
@@ -2026,7 +2030,6 @@ private sealed interface BodyRecordItem {
 private fun WeekMetricBlock(
     title: String,
     meta: String,
-    detail: String? = null,
     values: List<Float>,
     maxValue: Float,
     barColor: Color,
@@ -2040,10 +2043,6 @@ private fun WeekMetricBlock(
         Text(title, color = Ink, style = AppText.Label, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
         Text(meta, color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    if (detail != null) {
-        Spacer(Modifier.height(3.dp))
-        Text(detail, color = Muted, style = AppText.Caption)
     }
     Spacer(Modifier.height(8.dp))
     val gap = when {

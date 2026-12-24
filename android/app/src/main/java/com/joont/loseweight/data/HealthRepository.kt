@@ -32,6 +32,7 @@ import com.joont.loseweight.domain.review.RuleCode
 import com.joont.loseweight.domain.rules.CustomFoodDraft
 import com.joont.loseweight.domain.rules.CustomFoodRules
 import com.joont.loseweight.domain.rules.CustomFoodValidation
+import com.joont.loseweight.domain.model.FoodIcon
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
 import com.joont.loseweight.domain.rules.ExerciseCatalog
 import com.joont.loseweight.domain.rules.ExerciseCalculator
@@ -83,6 +84,7 @@ internal fun planInputForReset(profile: UserProfileEntity, latestWeightKg: Doubl
     val kcalPer100g: Double, val proteinPer100g: Double, val fatPer100g: Double, val carbsPer100g: Double,
     val portions: List<SeedPortion> = emptyList(),
     val source: String? = null, val sourceVersion: String? = null,
+    val icon: String = FoodIcon.OTHER.name,
 )
 @Serializable private data class SeedFoodsFile(val version: String, val items: List<SeedFood>)
 @Serializable private data class SeedManifest(val version: String, val count: Int, val sha256: String, val source: String, val license: String)
@@ -142,7 +144,8 @@ class HealthRepository(
         require(hash.equals(manifest.sha256, ignoreCase = true)) { "食物种子数据校验失败" }
         require(foods.items.size == manifest.count && foods.version == manifest.version) { "食物种子数据版本不一致" }
         require(foods.items.all { it.id.isNotBlank() && it.name.isNotBlank() && it.kcalPer100g >= 0 && it.kcalPer100g < 2000 &&
-            it.proteinPer100g >= 0 && it.fatPer100g >= 0 && it.carbsPer100g >= 0 && it.portions.all { p -> p.grams > 0 } }) { "食物种子数据字段无效" }
+            it.proteinPer100g >= 0 && it.fatPer100g >= 0 && it.carbsPer100g >= 0 && it.portions.all { p -> p.grams > 0 } &&
+            FoodIcon.entries.any { icon -> icon.name == it.icon } }) { "食物种子数据字段无效" }
         require(foods.items.map { it.id }.distinct().size == foods.items.size) { "食物种子数据 id 重复" }
         if (metaDao.get(SEED_VERSION_KEY) == manifest.version) return
         val now = System.currentTimeMillis()
@@ -158,6 +161,7 @@ class HealthRepository(
                     source = item.source ?: manifest.source,
                     sourceVersion = item.sourceVersion ?: manifest.version,
                     createdAtMillis = existingRows[item.id]?.createdAtMillis ?: now, updatedAtMillis = now,
+                    icon = FoodIcon.fromStored(item.icon).name,
                 )
             }
             db.foodDao().upsertItems(entities)
@@ -415,6 +419,7 @@ class HealthRepository(
                 fatPer100g = values.fatPer100g, carbsPer100g = values.carbsPer100g,
                 isBuiltin = false, isArchived = false, source = "user_input", sourceVersion = "manual-v1",
                 createdAtMillis = nowMillis, updatedAtMillis = nowMillis,
+                icon = values.icon.name,
             )))
             db.foodDao().upsertPortions(listOf(FoodPortionEntity(
                 id = "user_portion_${UUID.randomUUID()}", foodId = foodId, label = values.portionLabel,

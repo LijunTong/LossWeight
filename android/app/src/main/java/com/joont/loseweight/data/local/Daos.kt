@@ -210,6 +210,9 @@ interface FoodEntryDao {
         updatedAtMillis: Long,
     ): Int
 
+    @Query("UPDATE food_entry SET food_id = :foodId WHERE id = :id AND food_id IS NULL")
+    suspend fun linkFood(id: String, foodId: String): Int
+
     @Query("DELETE FROM food_entry WHERE id = :id")
     suspend fun deleteById(id: String)
 
