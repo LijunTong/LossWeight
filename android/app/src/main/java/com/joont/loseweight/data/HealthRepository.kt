@@ -152,7 +152,9 @@ class HealthRepository(
         db.withTransaction {
             val existingRows = db.foodDao().getAllItems().associateBy { it.id }
             val incomingIds = foods.items.map { it.id }.toSet()
-            val entities = foods.items.map { item ->
+            // 用户改过的内置食物已转为自己维护的条目，后续升级食物库时不再覆盖它。
+            val editedBuiltinIds = incomingIds.filter { existingRows[it]?.isBuiltin == false }.toSet()
+            val entities = foods.items.filter { it.id !in editedBuiltinIds }.map { item ->
                 FoodItemEntity(
                     id = item.id, name = item.name, aliases = item.aliases.joinToString("|"), category = item.category,
                     kcalPer100g = item.kcalPer100g, proteinPer100g = item.proteinPer100g,
@@ -167,7 +169,7 @@ class HealthRepository(
             db.foodDao().upsertItems(entities)
             val ids = entities.map { it.id }
             db.foodDao().deletePortions(ids)
-            db.foodDao().upsertPortions(foods.items.flatMap { item ->
+            db.foodDao().upsertPortions(foods.items.filter { it.id !in editedBuiltinIds }.flatMap { item ->
                 item.portions.map { p -> FoodPortionEntity(p.id, item.id, p.label, p.grams, p.sortOrder, p.isDefault) }
             })
             val removedBuiltinIds = existingRows.values
@@ -425,6 +427,48 @@ class HealthRepository(
                 id = "user_portion_${UUID.randomUUID()}", foodId = foodId, label = values.portionLabel,
                 grams = values.portionGrams, sortOrder = 0, isDefault = true,
             )))
+        }
+        return error
+    }
+    /** 修改任意可用的本机食物；内置条目修改后转为用户维护，之后升级食物库不再覆盖。 */
+    suspend fun updateCustomFood(foodId: String, draft: CustomFoodDraft, nowMillis: Long): String? {
+        val values = when (val validation = CustomFoodRules.validate(draft)) {
+            is CustomFoodValidation.Invalid -> return validation.message
+            is CustomFoodValidation.Valid -> validation.values
+        }
+        var error: String? = null
+        db.withTransaction {
+            val existing = db.foodDao().getItem(foodId)
+            if (existing == null || existing.isArchived) {
+                error = "这条食物已不存在或已归档，无法编辑。"
+                return@withTransaction
+            }
+            val duplicate = db.foodDao().findAvailableByName(values.name)
+            if (duplicate != null && duplicate.id != foodId) {
+                error = "已有同名食物，可以直接搜索使用。"
+                return@withTransaction
+            }
+            db.foodDao().upsertItems(listOf(existing.copy(
+                name = values.name,
+                kcalPer100g = values.kcalPer100g,
+                proteinPer100g = values.proteinPer100g,
+                fatPer100g = values.fatPer100g,
+                carbsPer100g = values.carbsPer100g,
+                isBuiltin = false,
+                updatedAtMillis = nowMillis,
+                icon = values.icon.name,
+            )))
+            val portions = db.foodDao().portionsFor(foodId)
+            val defaultPortion = portions.firstOrNull { it.isDefault } ?: portions.firstOrNull()
+            val updatedPortion = (defaultPortion ?: FoodPortionEntity(
+                id = "user_portion_${UUID.randomUUID()}",
+                foodId = foodId,
+                label = values.portionLabel,
+                grams = values.portionGrams,
+                sortOrder = 0,
+                isDefault = true,
+            )).copy(label = values.portionLabel, grams = values.portionGrams, isDefault = true)
+            db.foodDao().upsertPortions(listOf(updatedPortion))
         }
         return error
     }

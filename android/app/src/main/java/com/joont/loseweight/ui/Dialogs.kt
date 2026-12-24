@@ -551,6 +551,9 @@ internal fun AddFoodPage(
     var comboNameRequest by remember { mutableStateOf<MealComboNameRequest?>(null) }
     var deleteComboId by remember { mutableStateOf<String?>(null) }
     var creatingCustom by remember { mutableStateOf(false) }
+    var editingFood by remember { mutableStateOf<FoodWithPortions?>(null) }
+    var pendingRefreshFoodId by remember { mutableStateOf<String?>(null) }
+    var pendingRefreshAfterMillis by remember { mutableStateOf(0L) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
     var meal by remember(day, initialMeal) {
@@ -679,6 +682,25 @@ internal fun AddFoodPage(
             .firstOrNull { p -> portion != null && kotlin.math.abs(p.grams - portion.grams) < 0.001 }
         return preset?.label ?: portion?.label
     }
+    LaunchedEffect(s.foods, pendingRefreshFoodId) {
+        val id = pendingRefreshFoodId ?: return@LaunchedEffect
+        val refreshed = s.foods.firstOrNull { it.food.id == id } ?: return@LaunchedEffect
+        if (refreshed.food.updatedAtMillis <= pendingRefreshAfterMillis) return@LaunchedEffect
+        if (selected?.food?.id == id) {
+            val previousDefault = selected?.portions?.firstOrNull { it.isDefault } ?: selected?.portions?.firstOrNull()
+            val stillFollowingDefault = previousDefault != null && grams.toDoubleOrNull() == previousDefault.grams
+            val newDefault = refreshed.portions.firstOrNull { it.isDefault } ?: refreshed.portions.firstOrNull()
+            if (stillFollowingDefault && newDefault != null) {
+                grams = newDefault.grams.toDisplayText()
+                val preset = HouseholdPortionCatalog.presetsFor(id).firstOrNull { abs(it.grams - newDefault.grams) < 0.001 }
+                label = preset?.label ?: newDefault.label
+            } else if (!stillFollowingDefault) {
+                label = null
+            }
+            selected = refreshed
+        }
+        pendingRefreshFoodId = null
+    }
     fun goBackStep(): Boolean = when {
         showReusePanel -> {
             showReusePanel = false
@@ -687,10 +709,12 @@ internal fun AddFoodPage(
         }
         creatingCustom -> {
             creatingCustom = false
+            editingFood = null
             true
         }
         selected != null -> {
             selected = null
+            pendingRefreshFoodId = null
             true
         }
         expandedBatchId != null -> {
@@ -722,7 +746,7 @@ internal fun AddFoodPage(
                     Spacer(Modifier.width(12.dp))
                     val eyebrow = when {
                         showReusePanel -> "不用从头选"
-                        creatingCustom -> "只保存在这台手机里"
+                        creatingCustom -> if (editingFood != null) "改完只影响之后的记录" else "只保存在这台手机里"
                         else -> null
                     }
                     Column(Modifier.weight(1f)) {
@@ -733,7 +757,7 @@ internal fun AddFoodPage(
                         Text(
                             when {
                                 showReusePanel -> "复用与组合"
-                                creatingCustom -> "记一个自定义食物"
+                                creatingCustom -> if (editingFood != null) "编辑食物" else "记一个自定义食物"
                                 selected != null -> "选择份量"
                                 else -> "记一餐"
                             },
@@ -784,8 +808,20 @@ internal fun AddFoodPage(
                     }
                     if (creatingCustom) {
                         CustomFoodForm(
-                            vm = vm, initialName = query.trim(), foods = s.foods,
-                            onSaved = { savedName -> query = savedName; filter = FoodFilter.ALL; category = null; creatingCustom = false },
+                            vm = vm, initialName = query.trim(), initial = editingFood, foods = s.foods,
+                            onSaved = { savedName ->
+                                val edited = editingFood
+                                query = savedName
+                                filter = FoodFilter.ALL
+                                category = null
+                                creatingCustom = false
+                                editingFood = null
+                                if (edited != null) {
+                                    pendingRefreshFoodId = edited.food.id
+                                    pendingRefreshAfterMillis = edited.food.updatedAtMillis
+                                    showTransientNotice("已更新「$savedName」，之后的记录按新营养计算。")
+                                }
+                            },
                         )
                     } else {
                     val chosen = selected
@@ -1099,7 +1135,12 @@ internal fun AddFoodPage(
                                 name = chosen.food.name,
                                 source = chosen.food.source,
                                 referenceLabel = "每 100 g 的营养参考",
-                                nutritionText = "${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g\n碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g",
+                                nutritionText = "${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()}g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()}g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()}g",
+                                onEdit = {
+                                    editingFood = chosen
+                                    creatingCustom = true
+                                    transientNotice = null
+                                },
                             )
                             Spacer(Modifier.height(10.dp))
                             val isFavorite = chosen.food.id in s.favorites
@@ -1515,7 +1556,7 @@ private fun BudgetPreview(kcal: Int, protein: Int) {
     }
 }
 
-/** 记一餐与改记录共用的食物参考卡：名称在上，图标与整组文字垂直居中，四周保持紧凑。 */
+/** 份量选择与改记录共用的食物参考卡；图标在左，名称与来源一行，营养读数保持单行。 */
 @Composable
 private fun FoodReferenceCard(
     icon: FoodIcon,
@@ -1523,29 +1564,51 @@ private fun FoodReferenceCard(
     source: String?,
     referenceLabel: String,
     nutritionText: String,
+    onEdit: (() -> Unit)? = null,
 ) {
+    val sourceLabel = FoodSourceLabels.textOrNull(source)
     SoftCard(
         modifier = Modifier.fillMaxWidth(),
         shape = AppShapes.CardInset,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FoodIconTile(icon, tileSize = 46.dp)
-            Spacer(Modifier.width(11.dp))
+            if (onEdit != null) {
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit)
+                        .semantics { contentDescription = "编辑$name" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FoodIconTile(icon, tileSize = 44.dp)
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(19.dp).clip(CircleShape).background(Amber)
+                            .border(1.5.dp, Paper, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(AppGlyph.EDIT, AmberInk, Modifier.size(10.dp), strokeWidth = 2.dp)
+                    }
+                }
+                Spacer(Modifier.width(7.dp))
+            } else {
+                FoodIconTile(icon, tileSize = 46.dp)
+                Spacer(Modifier.width(11.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        FoodSourceLabels.text(source),
-                        color = if (FoodSourceLabels.isAiEstimate(source)) AmberInk else Muted,
-                        fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 16.sp, maxLines = 1,
-                    )
+                    if (sourceLabel != null) {
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            sourceLabel,
+                            color = if (FoodSourceLabels.isAiEstimate(source)) Amber else Muted,
+                            fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 15.sp, maxLines = 1,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(1.dp))
                 Text(referenceLabel, color = InkSoft, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, lineHeight = 17.sp)
                 Spacer(Modifier.height(1.dp))
-                Text(nutritionText, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(nutritionText, color = Muted, fontSize = 11.5.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1618,9 +1681,9 @@ internal fun EditFoodLogDialog(
                                 source = entry.source,
                                 referenceLabel = if (source != null) "每 100 g 的营养参考" else "原记录营养 · 按克数折算",
                                 nutritionText = if (source != null) {
-                                    "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()} g\n碳水 ${source.carbsPer100g.toDisplayText()} g · 脂肪 ${source.fatPer100g.toDisplayText()} g"
+                                    "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()}g · 碳水 ${source.carbsPer100g.toDisplayText()}g · 脂肪 ${source.fatPer100g.toDisplayText()}g"
                                 } else {
-                                    "${entry.kcal} kcal · 蛋白 ${entry.proteinG.toDisplayText()} g\n碳水 ${entry.carbsG.toDisplayText()} g · 脂肪 ${entry.fatG.toDisplayText()} g"
+                                    "${entry.kcal} kcal · 蛋白 ${entry.proteinG.toDisplayText()}g · 碳水 ${entry.carbsG.toDisplayText()}g · 脂肪 ${entry.fatG.toDisplayText()}g"
                                 },
                             )
                             if (usesRecordedSnapshot) {
@@ -1650,7 +1713,7 @@ internal fun EditFoodLogDialog(
                             if (validation is FoodEntryEditValidation.Valid) {
                                 val n = validation.snapshot
                                 NoteBox(
-                                    "${FoodSourceLabels.text(entry.source)} · 调整后约 ${n.kcal} kcal",
+                                    "${FoodSourceLabels.textOrNull(entry.source)?.let { "$it · " }.orEmpty()}调整后约 ${n.kcal} kcal",
                                     "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g。保存后会按新份量重算并写入营养快照。",
                                 )
                                 if (entry.portionLabel != null && parsedGrams != entry.grams) {
@@ -1700,23 +1763,33 @@ private fun DeleteLogButton(text: String, onDelete: () -> Unit) {
 private fun ColumnScope.CustomFoodForm(
     vm: LoseWeightViewModel,
     initialName: String,
+    initial: FoodWithPortions? = null,
     foods: List<FoodWithPortions>,
     onSaved: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var kcal by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
-    var fat by remember { mutableStateOf("") }
-    var carbs by remember { mutableStateOf("") }
-    var portionLabel by remember { mutableStateOf("1 份") }
-    var portionGrams by remember { mutableStateOf("100") }
-    var icon by remember { mutableStateOf(FoodIcon.DEFAULT) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val editingId = initial?.food?.id
+    val initialPortion = initial?.portions?.firstOrNull { it.isDefault } ?: initial?.portions?.firstOrNull()
+    var name by remember(editingId) { mutableStateOf(initial?.food?.name ?: initialName) }
+    var kcal by remember(editingId) { mutableStateOf(initial?.food?.kcalPer100g?.toDisplayText().orEmpty()) }
+    var protein by remember(editingId) { mutableStateOf(initial?.food?.proteinPer100g?.toDisplayText().orEmpty()) }
+    var fat by remember(editingId) { mutableStateOf(initial?.food?.fatPer100g?.toDisplayText().orEmpty()) }
+    var carbs by remember(editingId) { mutableStateOf(initial?.food?.carbsPer100g?.toDisplayText().orEmpty()) }
+    var portionLabel by remember(editingId) { mutableStateOf(initialPortion?.label ?: "1 份") }
+    var portionGrams by remember(editingId) { mutableStateOf(initialPortion?.grams?.toDisplayText() ?: "100") }
+    var icon by remember(editingId) { mutableStateOf(FoodIcon.fromStored(initial?.food?.icon)) }
+    var error by remember(editingId) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
-            Text("照着你手边的包装或食谱填", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            Text(
+                if (initial != null) "营养和份量都能改，已有记录保持当时的快照" else "照着你手边的包装或食谱填",
+                color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp,
+            )
             Spacer(Modifier.height(3.dp))
-            Text("营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(
+                if (initial != null) "之后记这条食物时按新营养计算；修改内置于手机里的食物后，会转成你自己的食物，不再随食物库更新。"
+                else "营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。",
+                color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
+            )
             Spacer(Modifier.height(14.dp))
             QingheField(
                 value = name,
@@ -1796,17 +1869,17 @@ private fun ColumnScope.CustomFoodForm(
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             ConfirmButton(
-                "保存自定义食物",
+                if (initial != null) "保存修改" else "保存自定义食物",
                 onClick = {
                     val draft = CustomFoodDraft(name, kcal, protein, fat, carbs, portionLabel, portionGrams, icon)
                     when (val result = CustomFoodRules.validate(draft)) {
                         is CustomFoodValidation.Invalid -> error = result.message
                         is CustomFoodValidation.Valid -> {
-                            if (foods.any { it.food.name.equals(result.values.name, ignoreCase = true) }) {
+                            if (foods.any { it.food.id != editingId && it.food.name.equals(result.values.name, ignoreCase = true) }) {
                                 error = "已有同名食物，可以直接搜索使用。"
                             } else {
                                 error = null
-                                vm.addCustomFood(draft)
+                                if (editingId == null) vm.addCustomFood(draft) else vm.updateCustomFood(editingId, draft)
                                 onSaved(result.values.name)
                             }
                         }

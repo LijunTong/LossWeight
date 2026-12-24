@@ -1576,12 +1576,15 @@ private fun MealLedger(
                         Column(Modifier.weight(1f)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    FoodSourceLabels.text(e.source),
-                                    color = if (FoodSourceLabels.isAiEstimate(e.source)) AmberInk else Muted,
-                                    style = AppText.Caption, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
-                                )
+                                val sourceLabel = FoodSourceLabels.textOrNull(e.source)
+                                if (sourceLabel != null) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        sourceLabel,
+                                        color = if (FoodSourceLabels.isAiEstimate(e.source)) Amber else Muted,
+                                        style = AppText.Caption, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 1,
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(1.dp))
                             val gramsText = if (e.grams == e.grams.toInt().toDouble()) e.grams.toInt().toString() else "%.1f".format(Locale.US, e.grams)

@@ -9,10 +9,13 @@ object FoodSourceLabels {
 
     fun isAiEstimate(source: String?): Boolean = normalized(source) == AI_ESTIMATE
 
-    fun text(source: String?): String = when (normalized(source)) {
+    /** 旧记录没留来源时不补猜，也不在列表里写“未记录”。 */
+    fun textOrNull(source: String?): String? = when (normalized(source)) {
         AI_ESTIMATE -> "AI 估算 · 仅供参考"
         USER_INPUT -> "我的自定义食物"
-        null -> "来源未记录"
+        null -> null
         else -> "其他来源"
     }
+
+    fun text(source: String?): String = textOrNull(source) ?: "来源未记录"
 }

@@ -20,4 +20,13 @@ class FoodSourceLabelsTest {
         assertEquals("来源未记录", FoodSourceLabels.text("  "))
         assertEquals("其他来源", FoodSourceLabels.text("imported"))
     }
+
+    @Test
+    fun recordRowsOmitSourcesThatWereNeverStored() {
+        assertEquals("AI 估算 · 仅供参考", FoodSourceLabels.textOrNull("ai_estimate"))
+        assertEquals("我的自定义食物", FoodSourceLabels.textOrNull("user_input"))
+        assertEquals("其他来源", FoodSourceLabels.textOrNull("imported"))
+        assertEquals(null, FoodSourceLabels.textOrNull(null))
+        assertEquals(null, FoodSourceLabels.textOrNull("  "))
+    }
 }

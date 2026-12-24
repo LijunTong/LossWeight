@@ -405,6 +405,9 @@ class LoseWeightViewModel(
         null
     }
     fun addCustomFood(draft: CustomFoodDraft) = act("自定义食物已保存在本机") { repo.addCustomFood(draft, now()) }
+    fun updateCustomFood(foodId: String, draft: CustomFoodDraft) = act("食物已更新，之后按新营养记录") {
+        repo.updateCustomFood(foodId, draft, now())
+    }
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
