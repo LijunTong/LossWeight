@@ -17,6 +17,7 @@ import com.joont.loseweight.data.local.PlanEntity
 import com.joont.loseweight.data.local.ScreeningStateEntity
 import com.joont.loseweight.data.local.UserProfileEntity
 import com.joont.loseweight.data.reminder.ReminderScheduler
+import com.joont.loseweight.data.reminder.OnboardingReminderOutcome
 import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.DailyTargets
 import com.joont.loseweight.domain.model.EnergySex
@@ -124,6 +125,12 @@ class HealthRepository(
         reminderScheduler.sync(settings.current())
     }
     suspend fun syncReminders() = withContext(Dispatchers.IO) { reminderScheduler.sync(settings.current()) }
+    /** 只启用用户明确勾选并授权的类别，保存后立即同步调度；返回测试通知是否实际发出。 */
+    suspend fun enableOnboardingReminders(kinds: Set<String>): OnboardingReminderOutcome = withContext(Dispatchers.IO) {
+        settings.enableReminders(kinds)
+        reminderScheduler.sync(settings.current())
+        if (reminderScheduler.showTestReminder()) OnboardingReminderOutcome.TEST_SHOWN else OnboardingReminderOutcome.TEST_NOT_SHOWN
+    }
 
     private suspend fun importDemoFoodsIfNeeded() {
         val manifestText = context.assets.open("food/manifest.json").bufferedReader().use { it.readText() }
@@ -353,7 +360,7 @@ class HealthRepository(
         }
     }
 
-    suspend fun addFoodEntry(foodId: String, grams: Double, meal: String, day: Long, nowMillis: Long, portionLabel: String?): String? {
+    suspend fun addFoodEntry(entryId: String, foodId: String, grams: Double, meal: String, day: Long, nowMillis: Long, portionLabel: String?): String? {
         if (!grams.isFinite() || grams !in 1.0..2000.0) return "份量需在 1–2000 克之间。"
         val item = db.foodDao().getItem(foodId) ?: return "食物不存在或已下架。"
         if (item.isArchived) return "该食物已归档，不能再添加。"
@@ -361,15 +368,17 @@ class HealthRepository(
             item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g, grams,
         )
         db.foodEntryDao().upsert(FoodEntryEntity(
-            UUID.randomUUID().toString(), day, meal, item.id, item.name, grams, kcal.kcal,
+            entryId, day, meal, item.id, item.name, grams, kcal.kcal,
             kcal.proteinG, kcal.fatG, kcal.carbsG, portionLabel, null, nowMillis, nowMillis, nowMillis,
+            source = item.source,
         ))
         return null
     }
 
     /** 多项食物一次写入；先全部校验，再在同一事务内保存，避免只加入一部分。 */
-    suspend fun addFoodEntries(items: List<FoodBatchItem>, meal: String, day: Long, nowMillis: Long): String? {
+    suspend fun addFoodEntries(entryIds: List<String>, items: List<FoodBatchItem>, meal: String, day: Long, nowMillis: Long): String? {
         if (items.isEmpty()) return "请至少选择一种食物。"
+        if (entryIds.size != items.size) return "记录参数不完整，请重试。"
         if (MealType.entries.none { it.name == meal }) return "请选择要放进哪一餐。"
         val entities = ArrayList<FoodEntryEntity>(items.size)
         for ((index, draft) in items.withIndex()) {
@@ -380,8 +389,9 @@ class HealthRepository(
                 item.kcalPer100g, item.proteinPer100g, item.fatPer100g, item.carbsPer100g, draft.grams,
             )
             entities += FoodEntryEntity(
-                UUID.randomUUID().toString(), day, meal, item.id, item.name, draft.grams, kcal.kcal,
+                entryIds[index], day, meal, item.id, item.name, draft.grams, kcal.kcal,
                 kcal.proteinG, kcal.fatG, kcal.carbsG, draft.portionLabel, null, nowMillis, nowMillis, nowMillis,
+                source = item.source,
             )
         }
         db.withTransaction { db.foodEntryDao().upsertAll(entities) }
@@ -414,6 +424,10 @@ class HealthRepository(
         return error
     }
     suspend fun deleteFoodEntry(id: String) = db.foodEntryDao().deleteById(id)
+    suspend fun deleteFoodEntries(ids: List<String>) {
+        if (ids.isEmpty()) return
+        db.withTransaction { db.foodEntryDao().deleteByIds(ids) }
+    }
     suspend fun updateFoodEntry(id: String, grams: Double, meal: String, nowMillis: Long): String? {
         val existing = db.foodEntryDao().getById(id) ?: return "这条记录已不存在，可能已被删除。"
         val edit = if (existing.foodId == null) {

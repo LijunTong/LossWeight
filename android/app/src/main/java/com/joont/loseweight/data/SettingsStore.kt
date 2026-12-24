@@ -16,10 +16,52 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.UUID
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+
+@Serializable
+data class SavedMealItem(
+    val foodId: String,
+    val name: String,
+    val grams: Double,
+    val portionLabel: String? = null,
+)
+
+@Serializable
+data class SavedMealCombo(
+    val id: String,
+    val name: String,
+    val items: List<SavedMealItem> = emptyList(),
+)
+
+private val mealComboJson = Json { ignoreUnknownKeys = true }
+private const val MAX_MEAL_COMBOS = 30
+internal const val MAX_MEAL_COMBO_ITEMS = 30
+
+internal fun sanitizeMealCombos(values: List<SavedMealCombo>): List<SavedMealCombo> =
+    values.take(MAX_MEAL_COMBOS).mapNotNull { combo ->
+        val name = combo.name.trim().take(30)
+        val items = combo.items.take(MAX_MEAL_COMBO_ITEMS).mapNotNull { item ->
+            if (item.foodId.isBlank() || item.grams !in 1.0..2000.0 || item.grams.isNaN()) null
+            else item.copy(name = item.name.trim().take(60), portionLabel = item.portionLabel?.trim()?.take(20)?.takeIf(String::isNotBlank))
+        }
+        if (combo.id.isBlank() || name.isBlank() || items.isEmpty()) null
+        else SavedMealCombo(combo.id.take(64), name, items)
+    }
+
+internal fun encodeMealCombos(values: List<SavedMealCombo>): String =
+    mealComboJson.encodeToString(sanitizeMealCombos(values))
+
+internal fun decodeMealCombos(raw: String?): List<SavedMealCombo> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching { sanitizeMealCombos(mealComboJson.decodeFromString<List<SavedMealCombo>>(raw)) }
+        .getOrDefault(emptyList())
+}
 
 @Serializable
 data class AppPreferences(
@@ -39,10 +81,13 @@ data class AppPreferences(
     val weeklyReviewEnabled: Boolean = false,
     val waterGoalMl: Int = 1500,
     val waterServingMl: Int = 250,
+    val foodCategory: String = "CN_DISH",
     val stepGoal: Int = 6000,
     val exerciseGoalMinutes: Int = 30,
     val themeMode: String = ThemeMode.SYSTEM,
     val themePalette: String = ThemePalette.AMBER,
+    val backupReminderDismissed: Boolean = false,
+    val mealCombos: List<SavedMealCombo> = emptyList(),
     val aiProvider: String = AiProviderPreset.CUSTOM.id,
     val aiBaseUrl: String = "",
     val aiModel: String = "",
@@ -168,10 +213,14 @@ class SettingsStore(private val context: Context) {
         val waterMinutes = intPreferencesKey("water_minutes")
         val weeklyReviewEnabled = booleanPreferencesKey("weekly_review_enabled")
         val waterGoalMl = intPreferencesKey("water_goal_ml")
+        val waterServingMl = intPreferencesKey("water_serving_ml")
+        val foodCategory = stringPreferencesKey("food_category")
         val stepGoal = intPreferencesKey("step_goal")
         val exerciseGoalMinutes = intPreferencesKey("exercise_goal_minutes")
         val themeMode = stringPreferencesKey("theme_mode")
         val themePalette = stringPreferencesKey("theme_palette")
+        val backupReminderDismissed = booleanPreferencesKey("backup_reminder_dismissed")
+        val mealCombosJson = stringPreferencesKey("meal_combos_json")
         val aiProvider = stringPreferencesKey("ai_provider")
         val aiBaseUrl = stringPreferencesKey("ai_base_url")
         val aiModel = stringPreferencesKey("ai_model")
@@ -208,10 +257,14 @@ class SettingsStore(private val context: Context) {
                 waterMinutes = p[Keys.waterMinutes] ?: defaults.waterMinutes,
                 weeklyReviewEnabled = p[Keys.weeklyReviewEnabled] ?: defaults.weeklyReviewEnabled,
                 waterGoalMl = (p[Keys.waterGoalMl] ?: defaults.waterGoalMl).coerceIn(500, 5000),
+                waterServingMl = (p[Keys.waterServingMl] ?: defaults.waterServingMl).coerceIn(50, 1000),
+                foodCategory = p[Keys.foodCategory].takeIf { it in setOf("CN_DISH", "WEST_DISH", "DISH", "OTHER", "") } ?: defaults.foodCategory,
                 stepGoal = (p[Keys.stepGoal] ?: defaults.stepGoal).coerceIn(1000, 50000),
                 exerciseGoalMinutes = (p[Keys.exerciseGoalMinutes] ?: defaults.exerciseGoalMinutes).coerceIn(5, 300),
                 themeMode = ThemeMode.sanitize(p[Keys.themeMode]),
                 themePalette = ThemePalette.sanitize(p[Keys.themePalette]),
+                backupReminderDismissed = p[Keys.backupReminderDismissed] ?: defaults.backupReminderDismissed,
+                mealCombos = decodeMealCombos(p[Keys.mealCombosJson]),
                 aiProvider = AiProviderPreset.fromId(p[Keys.aiProvider])?.id ?: AiProviderPreset.CUSTOM.id,
                 aiBaseUrl = p[Keys.aiBaseUrl].orEmpty().take(500),
                 aiModel = p[Keys.aiModel].orEmpty().take(200),
@@ -251,14 +304,33 @@ class SettingsStore(private val context: Context) {
             "WATER" -> { it[Keys.waterEnabled] = enabled; it[Keys.waterMinutes] = clamped }
         }
     }
+    /** 首次引导只打开用户选中的项，保留已有时间和未选中的关闭状态。 */
+    suspend fun enableReminders(kinds: Set<String>) = edit { prefs ->
+        if ("BREAKFAST" in kinds) prefs[Keys.breakfastEnabled] = true
+        if ("LUNCH" in kinds) prefs[Keys.lunchEnabled] = true
+        if ("DINNER" in kinds) prefs[Keys.dinnerEnabled] = true
+        if ("WEIGHT" in kinds) prefs[Keys.weightEnabled] = true
+        if ("WAIST" in kinds) prefs[Keys.waistEnabled] = true
+        if ("WATER" in kinds) prefs[Keys.waterEnabled] = true
+        if ("WEEKLY" in kinds) prefs[Keys.weeklyReviewEnabled] = true
+    }
     suspend fun saveWeeklyReview(enabled: Boolean) = edit { it[Keys.weeklyReviewEnabled] = enabled }
-    suspend fun saveGoals(waterMl: Int, steps: Int, exerciseMinutes: Int) = edit {
+    suspend fun saveGoals(waterMl: Int, steps: Int, exerciseMinutes: Int, waterServingMl: Int) = edit {
         it[Keys.waterGoalMl] = waterMl.coerceIn(500, 5000)
+        it[Keys.waterServingMl] = waterServingMl.coerceIn(50, 1000)
         it[Keys.stepGoal] = steps.coerceIn(1000, 50000)
         it[Keys.exerciseGoalMinutes] = exerciseMinutes.coerceIn(5, 300)
     }
+    suspend fun saveWaterServing(ml: Int) = edit { it[Keys.waterServingMl] = ml.coerceIn(50, 1000) }
+    suspend fun saveFoodCategory(category: String?) = edit {
+        it[Keys.foodCategory] = category?.takeIf { value -> value in setOf("CN_DISH", "WEST_DISH", "DISH", "OTHER") } ?: ""
+    }
     suspend fun saveThemeMode(value: String) = edit { it[Keys.themeMode] = ThemeMode.sanitize(value) }
     suspend fun saveThemePalette(value: String) = edit { it[Keys.themePalette] = ThemePalette.sanitize(value) }
+    suspend fun dismissBackupReminder() = edit { it[Keys.backupReminderDismissed] = true }
+    suspend fun saveMealCombos(values: List<SavedMealCombo>) = edit {
+        it[Keys.mealCombosJson] = encodeMealCombos(values)
+    }
     suspend fun saveAiConfiguration(
         providerId: String,
         baseUrl: String,
@@ -326,10 +398,14 @@ class SettingsStore(private val context: Context) {
         it[Keys.waterMinutes] = value.waterMinutes.coerceIn(0, 1439)
         it[Keys.weeklyReviewEnabled] = value.weeklyReviewEnabled
         it[Keys.waterGoalMl] = value.waterGoalMl.coerceIn(500, 5000)
+        it[Keys.waterServingMl] = value.waterServingMl.coerceIn(50, 1000)
+        it[Keys.foodCategory] = value.foodCategory.takeIf { it in setOf("CN_DISH", "WEST_DISH", "DISH", "OTHER", "") } ?: "CN_DISH"
         it[Keys.stepGoal] = value.stepGoal.coerceIn(1000, 50000)
         it[Keys.exerciseGoalMinutes] = value.exerciseGoalMinutes.coerceIn(5, 300)
         it[Keys.themeMode] = ThemeMode.sanitize(value.themeMode)
         it[Keys.themePalette] = ThemePalette.sanitize(value.themePalette)
+        it[Keys.backupReminderDismissed] = value.backupReminderDismissed
+        it[Keys.mealCombosJson] = encodeMealCombos(value.mealCombos)
         it[Keys.aiPreferencesEnabled] = value.aiPreferencesEnabled
         it[Keys.aiPreferencesJson] = AiUserPreferences.encode(AiUserPreferences.decode(value.aiPreferencesJson))
         it[Keys.diagnosticLogRetentionDays] = DiagnosticLogPolicy.sanitizeRetentionDays(value.diagnosticLogRetentionDays)

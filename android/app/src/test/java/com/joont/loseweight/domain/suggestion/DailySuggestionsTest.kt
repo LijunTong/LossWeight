@@ -81,8 +81,11 @@ class DailySuggestionsTest {
 
         val suggestion = result.single()
         assertEquals(DailySuggestionKind.BALANCED_DAY, suggestion.kind)
-        assertTrue(suggestion.title.contains("先把搭配吃均衡"))
+        assertTrue(suggestion.title.contains("蛋白质约 10 g"))
+        assertTrue(suggestion.title.contains("下一餐先补一份"))
+        assertTrue(suggestion.action.contains("下一餐优先选"))
         assertTrue(suggestion.basis.contains("1 条"))
+        assertTrue(suggestion.basis.contains("约 300 kcal"))
         assertTrue(suggestion.basis.contains("暂不估算全天热量"))
         assertFalse(result.any { it.kind == DailySuggestionKind.ENERGY_BUDGET || it.kind == DailySuggestionKind.PROTEIN })
     }

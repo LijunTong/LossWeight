@@ -1,0 +1,18 @@
+package com.joont.loseweight.domain.model
+
+/** 饮食来源的持久化取值与展示口径；旧记录没有来源时保持未知，不追溯猜测。 */
+object FoodSourceLabels {
+    const val AI_ESTIMATE = "ai_estimate"
+    const val USER_INPUT = "user_input"
+
+    private fun normalized(source: String?): String? = source?.trim()?.takeIf(String::isNotEmpty)
+
+    fun isAiEstimate(source: String?): Boolean = normalized(source) == AI_ESTIMATE
+
+    fun text(source: String?): String = when (normalized(source)) {
+        AI_ESTIMATE -> "AI 估算 · 仅供参考"
+        USER_INPUT -> "我的自定义食物"
+        null -> "来源未记录"
+        else -> "其他来源"
+    }
+}

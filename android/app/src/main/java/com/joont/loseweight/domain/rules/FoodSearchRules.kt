@@ -25,6 +25,23 @@ object FoodSearchRules {
 
     fun labelForCategory(category: String): String = categoryLabels.firstOrNull { it.first == category }?.second ?: "其他"
 
+    /** 首屏筛选入口只显示当前类别，避免五个类别常驻占满页面。 */
+    fun categoryButtonLabel(category: String?): String = when (category) {
+        null -> "全部类别"
+        "CN_DISH" -> "中餐"
+        "WEST_DISH" -> "西餐"
+        "DISH" -> "我的菜品"
+        "OTHER" -> "自定义"
+        else -> labelForCategory(category)
+    }
+
+    /** 没有个人记录时只说明通用排序，不暗示结果来自用户的常吃或收藏。 */
+    fun sortExplanation(usesPersonalRanking: Boolean): String = if (usesPersonalRanking) {
+        "排序：收藏、常吃优先，再看餐次常见程度"
+    } else {
+        "排序：暂按餐次常见程度；收藏或记过后会优先"
+    }
+
     fun filterAndSort(
         candidates: List<FoodSearchCandidate>,
         query: String,

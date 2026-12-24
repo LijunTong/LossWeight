@@ -61,7 +61,7 @@ object EnergyPlanCalculator {
         ) {
             return PlanOutcome.Rejected(
                 PlanRejectReason.GOAL_UNSAFE,
-                "这个目标低于 12 周的安全范围，建议先把目标定在 ${formatOneDecimal(safeMinimumGoal)} kg 或以上。",
+                "这个目标低于可设置的安全范围，建议先把目标定在 ${formatOneDecimal(safeMinimumGoal)} kg 或以上。",
             )
         }
         val bmr = bmr(input)

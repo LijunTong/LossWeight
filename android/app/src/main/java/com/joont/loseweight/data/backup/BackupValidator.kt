@@ -100,7 +100,7 @@ object BackupValidator {
             if (e.id.isBlank() || e.id.length > 100 || !entryIds.add(e.id) || !validDay(e.loggedEpochDay)) return RECORD_INVALID
             if (e.mealType !in mealNames || !StoredRecordLimits.isValidFoodName(e.nameSnapshot) || !e.grams.isFinite() || e.grams !in StoredRecordLimits.ENTRY_GRAMS) return RECORD_INVALID
             if (!StoredRecordLimits.isValidEntryNutrition(e.kcal, e.proteinG, e.fatG, e.carbsG)) return RECORD_INVALID
-            if ((e.foodId?.length ?: 0) > 100 || (e.portionLabel?.length ?: 0) > StoredRecordLimits.MAX_PORTION_LABEL || (e.note?.length ?: 0) > StoredRecordLimits.MAX_NOTE || !validTime(e.loggedAtMillis) || !validTime(e.createdAtMillis) || !validTime(e.updatedAtMillis)) return RECORD_INVALID
+            if ((e.foodId?.length ?: 0) > 100 || (e.source?.length ?: 0) > StoredRecordLimits.MAX_SOURCE || (e.portionLabel?.length ?: 0) > StoredRecordLimits.MAX_PORTION_LABEL || (e.note?.length ?: 0) > StoredRecordLimits.MAX_NOTE || !validTime(e.loggedAtMillis) || !validTime(e.createdAtMillis) || !validTime(e.updatedAtMillis)) return RECORD_INVALID
         }
 
         val exerciseIds = HashSet<String>()

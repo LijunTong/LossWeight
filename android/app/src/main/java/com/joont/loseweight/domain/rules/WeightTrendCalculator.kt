@@ -91,6 +91,23 @@ object WeightTrendCalculator {
         }.sortedBy { it.first }
     }
 
+    /**
+     * 仅在真实称重日返回展示用的 7 日均值：该日及前 6 个自然日内至少两次有效称重才画点。
+     * 单次称重没有可展示的平滑趋势，不用原始值冒充均线。
+     */
+    fun movingAverageAtReadings(readings: List<WeightReading>, days: Long = WINDOW_DAYS): List<WeightReading> {
+        require(days > 0) { "窗口天数必须为正" }
+        val daysWithReadings = readings
+            .filter { it.weightKg.isFinite() && it.weightKg > 0.0 }
+            .map { it.epochDay }
+            .distinct()
+            .sorted()
+        return daysWithReadings.mapNotNull { epochDay ->
+            val window = meanForWindow(readings, epochDay, days)
+            window.meanKg?.takeIf { window.validReadings >= 2 }?.let { WeightReading(epochDay, it) }
+        }
+    }
+
     fun bmi(weightKg: Double, heightCm: Double): Double? {
         if (!weightKg.isFinite() || !heightCm.isFinite() || weightKg <= 0 || heightCm <= 0) return null
         val heightM = heightCm / 100.0

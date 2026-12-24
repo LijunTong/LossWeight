@@ -41,7 +41,7 @@ class BackupV2Test {
             exportedAtMillis = 1_700_000_000_000,
         )
         val decoded = BackupCodec.decode(encoded) as BackupParseResult.Success
-        assertEquals(2, decoded.envelope.schemaVersion)
+        assertEquals(3, decoded.envelope.schemaVersion)
         assertEquals(listOf(component), decoded.envelope.payload.recipeComponents)
     }
 

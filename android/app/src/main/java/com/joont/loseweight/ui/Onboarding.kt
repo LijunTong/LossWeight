@@ -1,5 +1,8 @@
 package com.joont.loseweight.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,22 +61,29 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.joont.loseweight.data.backup.BackupCodec
+import com.joont.loseweight.data.reminder.OnboardingReminderOutcome
+import com.joont.loseweight.domain.model.DailyTargets
 import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.EnergySex
 import com.joont.loseweight.domain.model.PlanInput
 import com.joont.loseweight.domain.model.PlanOutcome
 import com.joont.loseweight.domain.model.PlanRejectReason
 import com.joont.loseweight.domain.rules.EnergyPlanCalculator
+import com.joont.loseweight.domain.rules.PlanOutlook
+import com.joont.loseweight.domain.rules.PlanOutlookCalculator
 import com.joont.loseweight.domain.rules.ScreeningAnswers
 import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.ScreeningRules
 import com.joont.loseweight.domain.rules.ScreeningStatus
+import com.joont.loseweight.domain.reminder.OnboardingReminderSelection
 import com.joont.loseweight.ui.theme.*
 import com.joont.loseweight.ui.ai.AiAssistantViewModel
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 @Composable
 fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCancel: (() -> Unit)? = null) {
@@ -89,6 +99,7 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
     }
     var stage by rememberSaveable { mutableStateOf(OnboardingStage.WELCOME) }
     var blocked by remember { mutableStateOf<ScreeningResult?>(null) }
+    var pendingManualOnly by rememberSaveable { mutableStateOf(false) }
     BackHandler(
         enabled = stage != OnboardingStage.WELCOME && stage != OnboardingStage.IDENTITY || onCancel != null,
     ) {
@@ -100,6 +111,7 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
                 blocked = null
                 stage = OnboardingStage.SCREENING
             }
+            OnboardingStage.REMINDERS -> stage = OnboardingStage.RESULT
             OnboardingStage.WELCOME, OnboardingStage.IDENTITY -> onCancel?.invoke()
         }
     }
@@ -129,7 +141,7 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
             val range = EnergyPlanCalculator.safeGoalRange(PlanInput(30, h, w, w - 0.5, sex, activity))
             when {
                 range == null -> "按目前的身高和体重，暂时无法估算安全的 12 周目标，请咨询专业人士。"
-                g < range.start -> "这个目标低于 12 周的安全范围，建议先把目标定在 ${
+                g < range.start -> "这个目标低于可设置的安全范围，建议先把目标定在 ${
                     "%.1f".format(Locale.US, range.start)
                 } kg 或以上。"
                 else -> null
@@ -141,6 +153,9 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
     val input = if (ageInt != null && h != null && w != null && g != null) PlanInput(ageInt, h, w, g, sex, activity) else null
     val outcome: PlanOutcome = input?.let { EnergyPlanCalculator.evaluate(it, screeningPassed = true) }
         ?: PlanOutcome.Rejected(PlanRejectReason.INVALID_BODY_METRICS, "请填写完整的年龄、身高、体重和目标。")
+    val outlook = if (outcome is PlanOutcome.Eligible && w != null && g != null) {
+        PlanOutlookCalculator.forTargets(w, g, outcome.targets)
+    } else null
     AnimatedContent(
         targetState = stage,
         transitionSpec = {
@@ -164,6 +179,7 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
             OnboardingStage.BODY -> BodyPage(
                 height, { height = it }, weight, { weight = it }, goal, { goal = it },
                 bodyError, canContinueBody,
+                outlook = outlook,
                 onBack = { stage = OnboardingStage.IDENTITY },
                 onNext = { if (canContinueBody) stage = OnboardingStage.LIFESTYLE },
             )
@@ -186,20 +202,41 @@ fun OnboardingRoot(vm: LoseWeightViewModel, onFinished: () -> Unit = {}, onCance
             OnboardingStage.RESULT -> PlanReadyPage(
                 name = name,
                 outcome = outcome,
+                outlook = outlook,
                 onBack = { blocked = null; stage = OnboardingStage.SCREENING },
                 onCreate = {
                     if (input != null && outcome is PlanOutcome.Eligible) {
-                        vm.createPlan(input, outcome.targets, name)
-                        onFinished()
+                        pendingManualOnly = false
+                        stage = OnboardingStage.REMINDERS
                     }
                 },
-                onManualOnly = { vm.enterManualOnly(); onFinished() },
+                onManualOnly = {
+                    pendingManualOnly = true
+                    stage = OnboardingStage.REMINDERS
+                },
+            )
+            OnboardingStage.REMINDERS -> ReminderSetupPage(
+                vm = vm,
+                onBack = { stage = OnboardingStage.RESULT },
+                onDone = { reminderMessage ->
+                    if (pendingManualOnly) {
+                        vm.enterManualOnly(reminderMessage ?: "已进入仅记录模式")
+                    } else if (input != null && outcome is PlanOutcome.Eligible) {
+                        vm.createPlan(
+                            input,
+                            outcome.targets,
+                            name,
+                            reminderMessage ?: "你的 12 周计划已生成",
+                        )
+                    }
+                    onFinished()
+                },
             )
         }
     }
 }
 
-private enum class OnboardingStage { WELCOME, IDENTITY, BODY, LIFESTYLE, SCREENING, RESULT }
+private enum class OnboardingStage { WELCOME, IDENTITY, BODY, LIFESTYLE, SCREENING, RESULT, REMINDERS }
 
 internal data class ScreeningDraft(
     val pregnancyOrLactation: Boolean = false,
@@ -248,7 +285,7 @@ private fun OnboardingScaffold(
     title: String,
     subtitle: String,
     step: Int? = null,
-    totalSteps: Int = 4,
+    totalSteps: Int = 5,
     completed: Boolean = false,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -517,6 +554,7 @@ private fun BodyPage(
     onGoal: (String) -> Unit,
     bodyError: String?,
     canContinue: Boolean,
+    outlook: PlanOutlook?,
     onBack: () -> Unit,
     onNext: () -> Unit,
 ) {
@@ -563,7 +601,11 @@ private fun BodyPage(
                     AppIcon(AppGlyph.CHECK, SageTint, Modifier.size(14.dp), 2.2.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("目标在 12 周的温和范围内。", color = SageTint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("目标可设置，下面是按当前计划的估算。", color = SageTint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            if (outlook != null) {
+                Spacer(Modifier.height(8.dp))
+                PlanOutlookDetails(outlook)
             }
         }
     }
@@ -792,6 +834,7 @@ private enum class ScreeningItem { PREGNANCY, MEDICAL_NUTRITION, EATING_DISORDER
 private fun PlanReadyPage(
     name: String,
     outcome: PlanOutcome,
+    outlook: PlanOutlook?,
     onBack: () -> Unit,
     onCreate: () -> Unit,
     onManualOnly: () -> Unit,
@@ -801,7 +844,6 @@ private fun PlanReadyPage(
         if (eligible) "计划已准备好" else "还不能开始计划",
         if (eligible) "这是根据你的资料估算的每日预算。" else "先看看下面的原因，再决定下一步。",
         step = 4,
-        completed = eligible,
         footer = {
             if (outcome is PlanOutcome.Eligible) {
                 OnboardingFooter(primaryText = "生成我的 12 周计划", onPrimary = onCreate, onBack = onBack)
@@ -840,11 +882,153 @@ private fun PlanReadyPage(
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                 Spacer(Modifier.height(12.dp))
-                Text("预计每周约 ${"%.1f".format(Locale.US, t.predictedWeeklyKg)} kg，12 周约 ${"%.1f".format(Locale.US, t.predicted12WeekKg)} kg。只是估算，不保证实际结果。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                if (outlook != null) {
+                    PlanOutlookDetails(outlook)
+                }
                 Spacer(Modifier.height(14.dp))
                 InfoCard("估算依据", "Mifflin–St Jeor 公式 · 基础代谢约 ${t.bmrKcal.toInt()} kcal，日常消耗约 ${t.tdeeKcal.toInt()} kcal，计划缺口约 ${t.deficitKcal.toInt()} kcal/天。${if (t.isConservativeEstimate) "已采用保守估算。" else ""}")
             }
             is PlanOutcome.Rejected -> InfoCard("为什么还不能生成？", outcome.message)
+        }
+    }
+}
+
+private data class ReminderSetupOption(
+    val kind: String,
+    val label: String,
+    val time: String,
+    val description: String,
+    val glyph: AppGlyph,
+    val tintBg: Color,
+    val tint: Color,
+)
+
+@Composable
+private fun ReminderSetupPage(vm: LoseWeightViewModel, onBack: () -> Unit, onDone: (String?) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selected by remember { mutableStateOf(OnboardingReminderSelection.recommended) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var noticeIsError by remember { mutableStateOf(false) }
+    val reminderSetupOptions = listOf(
+        ReminderSetupOption("BREAKFAST", "早餐", "08:00", "记早餐时提醒我", AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk),
+        ReminderSetupOption("LUNCH", "午餐", "12:15", "别忙过饭点", AppGlyph.MEAL, AccentSoft, Amber),
+        ReminderSetupOption("DINNER", "晚餐", "18:30", "晚饭前后记一下", AppGlyph.MEAL, AccentSoft, Amber),
+        ReminderSetupOption("WATER", "喝水", "10:00", "喝点水，按自己的节奏", AppGlyph.DROP, Mist, MistInk),
+        ReminderSetupOption("WEIGHT", "称重", "09:00", "选个相近的时间，数字只是一条线索", AppGlyph.SCALE, ApricotSoft, ApricotInk),
+        ReminderSetupOption("WAIST", "腰围（周日）", "09:00", "每周日最多一次，按你的节奏", AppGlyph.SCALE, Mist, MistInk),
+        ReminderSetupOption("WEEKLY", "周回顾", "10:00", "每 14 天看看这段时间的变化", AppGlyph.CALENDAR, AccentSoft, Amber),
+    )
+
+    fun enableSelected() {
+        if (busy) return
+        busy = true
+        notice = null
+        scope.launch {
+            when (vm.enableOnboardingReminders(OnboardingReminderSelection.enabledAfterPermission(selected, notificationGranted = true))) {
+                OnboardingReminderOutcome.TEST_SHOWN -> {
+                    busy = false
+                    onDone("提醒已开启，测试通知已发出。")
+                }
+                OnboardingReminderOutcome.TEST_NOT_SHOWN -> {
+                    busy = false
+                    onDone("提醒已保存，但测试通知没有显示，请检查系统通知权限。")
+                }
+                OnboardingReminderOutcome.FAILED -> {
+                    notice = "提醒没有保存成功，请重试；也可以先暂不开启。"
+                    noticeIsError = true
+                    busy = false
+                }
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            enableSelected()
+        } else {
+            notice = "未获得通知权限，提醒没有开启。你可以暂不开启进入首页，之后在「我的 → 目标与偏好 → 通知提醒」再开。"
+            noticeIsError = true
+        }
+    }
+
+    fun requestEnable() {
+        if (busy) return
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            enableSelected()
+        } else {
+            notice = null
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    OnboardingScaffold(
+        title = "要不要我按时提醒你？",
+        subtitle = "记东西容易忘。可以让我在饭点、喝水和称重时轻轻提醒你。",
+        step = 5,
+        totalSteps = 5,
+        footer = {
+            PrimaryButton(
+                text = when {
+                    busy -> "正在开启…"
+                    selected.isEmpty() -> "暂不开启，进入首页"
+                    else -> "开启选中的提醒（${selected.size}）"
+                },
+                onClick = { if (selected.isEmpty()) onDone(null) else requestEnable() },
+                enabled = !busy,
+            )
+            if (selected.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = !busy) { onDone(null) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) { Text("暂不开启，先进入首页", color = InkSoft, style = AppText.Body, fontWeight = FontWeight.Medium) }
+            }
+        },
+    ) {
+        Spacer(Modifier.height(14.dp))
+        Text("已勾选 ${selected.size} 项", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+        Spacer(Modifier.height(8.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            reminderSetupOptions.forEachIndexed { index, option ->
+                val checked = option.kind in selected
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(option.tintBg), contentAlignment = Alignment.Center) {
+                        AppIcon(option.glyph, option.tint, Modifier.size(18.dp), 1.8.dp)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(option.label, color = Ink, fontWeight = FontWeight.Medium, style = AppText.Body)
+                            Spacer(Modifier.width(7.dp))
+                            Text(option.time, color = if (checked) Amber else Muted, style = AppText.Micro, fontWeight = FontWeight.SemiBold)
+                            if (option.kind in OnboardingReminderSelection.recommended) {
+                                Spacer(Modifier.width(6.dp))
+                                TinyTag("推荐", Amber.copy(alpha = .14f), Amber)
+                            }
+                        }
+                        Text(option.description, color = Muted, style = AppText.Caption)
+                    }
+                    CompactSwitch(checked) {
+                        if (!busy) {
+                            selected = OnboardingReminderSelection.toggle(selected, option.kind)
+                            notice = null
+                        }
+                    }
+                }
+                if (index < reminderSetupOptions.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("现在没有替你开启任何一项。只有点下面的按钮并允许系统通知后才生效；提醒只在这台手机上调度，之后可在「我的 → 目标与偏好 → 通知提醒」修改或关闭。", color = Muted, style = AppText.Subtitle, modifier = Modifier.padding(horizontal = 4.dp))
+        if (notice != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(notice!!, color = if (noticeIsError) Danger else InkSoft, style = AppText.Body, modifier = Modifier.padding(horizontal = 4.dp))
         }
     }
 }

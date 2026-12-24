@@ -19,7 +19,7 @@ import java.time.format.DateTimeParseException
 /** 只认本应用 v1 JSON；先做大小、编码、白名单、校验和与字段检查，任何失败都不触碰现有数据。 */
 object BackupCodec {
     const val FORMAT = "loseweight-backup"
-    const val SCHEMA_VERSION = 2
+    const val SCHEMA_VERSION = 3
     const val MAX_BYTES = 50 * 1024 * 1024
     private const val FILE_FORMAT_ERROR = "这不是可识别的「减肥」完整备份文件。"
     private const val DIGEST_ERROR = "备份完整性校验失败，文件可能损坏或被修改，未导入。"

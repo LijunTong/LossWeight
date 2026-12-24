@@ -10,6 +10,9 @@ import com.joont.loseweight.data.FoodBatchItem
 import com.joont.loseweight.data.HealthRepository
 import com.joont.loseweight.data.PRIVACY_VERSION
 import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.SavedMealCombo
+import com.joont.loseweight.data.SavedMealItem
+import com.joont.loseweight.data.MAX_MEAL_COMBO_ITEMS
 import com.joont.loseweight.data.StepSensorSource
 import com.joont.loseweight.data.USER_NOTICE_VERSION
 import com.joont.loseweight.data.backup.BackupCodec
@@ -57,6 +60,7 @@ import com.joont.loseweight.domain.rules.ScreeningResult
 import com.joont.loseweight.domain.rules.WeightReading
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import com.joont.loseweight.domain.update.LatestRelease
 import com.joont.loseweight.domain.update.UpdateCheckResult
@@ -66,11 +70,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 data class ReviewSession(
     val advice: ReviewAdvice,
@@ -105,10 +111,12 @@ data class AppUiState(
     val steps: List<DailyStepsEntity> = emptyList(),
     val stepSensorAvailable: Boolean = false,
     val stepAuto: Boolean = false,
+    val stepPermissionDenied: Boolean = false,
     val prefs: AppPreferences = AppPreferences(),
     val today: LocalDate = LocalDate.now(),
     val message: String? = null,
     val canUndoWater: Boolean = false,
+    val canUndoFood: Boolean = false,
     val reviewSession: ReviewSession? = null,
     val reviewBusy: Boolean = false,
     val reviewDue: Boolean = false,
@@ -149,6 +157,7 @@ class LoseWeightViewModel(
     private val io = viewModelScope
     private var stepSensorJob: Job? = null
     private var lastUpdateCheckStartedAtMillis: Long? = null
+    private var pendingFoodUndoIds: List<String> = emptyList()
 
     private fun log(
         level: DiagnosticLogLevel,
@@ -184,7 +193,7 @@ class LoseWeightViewModel(
                     DiagnosticLogStage.APP_INIT,
                     error = error,
                 )
-                _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。", canUndoWater = false) }
+                _state.update { it.copy(loading = false, message = "本地数据初始化失败，请重试。", canUndoWater = false, canUndoFood = false) }
             }
             _state.update { it.copy(loading = false) }
             launch { repo.consentFlow.collect { v -> _state.update { it.copy(consent = v) } } }
@@ -237,17 +246,29 @@ class LoseWeightViewModel(
         _state.update {
             it.copy(
                 stepAuto = auto,
+                stepPermissionDenied = !granted && it.stepSensorAvailable,
                 message = if (granted) it.message else "未开启自动计步，仍可手动填写步数。",
                 canUndoWater = false,
+                canUndoFood = false,
             )
         }
         if (auto) startStepSync()
+    }
+
+    /** 已授权但尚未收到传感器读数时，重新注册监听；不改动手动值或步数规则。 */
+    fun retryAutoSteps() {
+        if (!stepSensorSource.canAutoCount()) return
+        stepSensorJob?.cancel()
+        stepSensorJob = null
+        _state.update { it.copy(stepAuto = true, stepPermissionDenied = false) }
+        startStepSync()
     }
 
     private fun now() = System.currentTimeMillis()
     private fun act(
         success: String = "已记录",
         canUndo: Boolean = false,
+        foodUndoIds: List<String> = emptyList(),
         failureCode: DiagnosticLogCode = DiagnosticLogCode.DATA_WRITE_FAILED,
         failureArea: DiagnosticLogArea = DiagnosticLogArea.DATA,
         failureStage: DiagnosticLogStage = DiagnosticLogStage.DATA_WRITE,
@@ -268,19 +289,32 @@ class LoseWeightViewModel(
                 )
                 "保存失败，请稍后重试。"
             }
-            _state.update { it.copy(message = err ?: success, canUndoWater = err == null && canUndo) }
+            pendingFoodUndoIds = if (err == null) foodUndoIds else emptyList()
+            _state.update {
+                it.copy(
+                    message = err ?: success,
+                    canUndoWater = err == null && canUndo,
+                    canUndoFood = err == null && foodUndoIds.isNotEmpty(),
+                )
+            }
         }
     }
-    fun clearMessage() = _state.update { it.copy(message = null, canUndoWater = false) }
+    fun clearMessage() {
+        _state.update { it.copy(message = null, canUndoWater = false, canUndoFood = false) }
+    }
     fun refreshToday() {
         val today = LocalDate.now()
         _state.update { if (it.today == today) it else it.copy(today = today) }
     }
     fun acceptConsent() = act("已了解，开始设置") { repo.acceptConsent(now()); null }
     fun saveScreening(result: ScreeningResult) = act("筛查结果已保存") { repo.saveScreening(result, now()); null }
-    fun enterManualOnly() = act("已进入仅记录模式") { if (repo.enterManualOnly(now())) null else "筛查状态已变化，请重新筛查。" }
-    fun createPlan(input: PlanInput, targets: com.joont.loseweight.domain.model.DailyTargets, name: String) =
-        act("你的 12 周计划已生成") { repo.createInitialPlan(input, name, targets, _state.value.today.toEpochDay(), now()) }
+    fun enterManualOnly(success: String = "已进入仅记录模式") = act(success) { if (repo.enterManualOnly(now())) null else "筛查状态已变化，请重新筛查。" }
+    fun createPlan(
+        input: PlanInput,
+        targets: com.joont.loseweight.domain.model.DailyTargets,
+        name: String,
+        success: String = "你的 12 周计划已生成",
+    ) = act(success) { repo.createInitialPlan(input, name, targets, _state.value.today.toEpochDay(), now()) }
     fun resetPlan(onResult: (String?) -> Unit = {}) {
         io.launch {
             val error = try {
@@ -301,6 +335,7 @@ class LoseWeightViewModel(
                 it.copy(
                     message = error ?: "计划已从今天重新计算，当前为第 1 周",
                     canUndoWater = false,
+                    canUndoFood = false,
                 )
             }
             onResult(error)
@@ -314,14 +349,61 @@ class LoseWeightViewModel(
         repo.revisePlan(input, targets, _state.value.today, now(), confirmedAnomaly)
     }
 
-    fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate) =
-        act("已记入摄入") { repo.addFoodEntry(foodId, grams, meal, day.toEpochDay(), now(), label) }
-    fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate) =
-        act("已将 ${items.size} 种食物记入摄入") { repo.addFoodEntries(items, meal, day.toEpochDay(), now()) }
+    fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate): Unit {
+        val entryId = UUID.randomUUID().toString()
+        act("已记入摄入", foodUndoIds = listOf(entryId)) {
+            repo.addFoodEntry(entryId, foodId, grams, meal, day.toEpochDay(), now(), label)
+        }
+    }
+    fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate): Unit {
+        val entryIds = items.map { UUID.randomUUID().toString() }
+        act("已将 ${items.size} 种食物记入摄入", foodUndoIds = entryIds) {
+            repo.addFoodEntries(entryIds, items, meal, day.toEpochDay(), now())
+        }
+    }
+    fun undoFoodAdd() {
+        val ids = pendingFoodUndoIds
+        if (ids.isEmpty()) return
+        pendingFoodUndoIds = emptyList()
+        act(if (ids.size == 1) "已撤回刚才这条记录" else "已撤回刚才这 ${ids.size} 条记录") {
+            repo.deleteFoodEntries(ids)
+            null
+        }
+    }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
     fun updateFood(id: String, grams: Double, meal: String) =
         act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now()) }
     fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
+    fun saveMealCombo(name: String, items: List<SavedMealItem>) = act("已保存为我的组合") {
+        val cleanName = name.trim().take(30)
+        if (cleanName.isBlank() || items.isEmpty()) return@act "请填写组合名称并至少选一种食物。"
+        val combo = SavedMealCombo(
+            id = UUID.randomUUID().toString(),
+            name = cleanName,
+            items = items.take(MAX_MEAL_COMBO_ITEMS).map {
+                it.copy(
+                    name = it.name.trim().take(60),
+                    portionLabel = it.portionLabel?.trim()?.take(20)?.takeIf(String::isNotBlank),
+                )
+            },
+        )
+        repo.settings.saveMealCombos(listOf(combo) + _state.value.prefs.mealCombos.filterNot { it.name == cleanName }.take(29))
+        null
+    }
+    fun deleteMealCombo(id: String) = act("组合已删除") {
+        repo.settings.saveMealCombos(_state.value.prefs.mealCombos.filterNot { it.id == id })
+        null
+    }
+    fun renameMealCombo(id: String, name: String) = act("组合已改名") {
+        val cleanName = name.trim().take(30)
+        if (cleanName.isBlank()) return@act "请填写组合名称。"
+        val current = _state.value.prefs.mealCombos
+        if (current.none { it.id == id }) return@act "这个组合已经不在了。"
+        repo.settings.saveMealCombos(
+            current.filterNot { it.name == cleanName }.map { if (it.id == id) it.copy(name = cleanName) else it },
+        )
+        null
+    }
     fun addCustomFood(draft: CustomFoodDraft) = act("自定义食物已保存在本机") { repo.addCustomFood(draft, now()) }
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
@@ -338,7 +420,7 @@ class LoseWeightViewModel(
         act("已更新这条运动记录") { repo.updateExercise(id, typeId, minutes, intensity, manualKcal, note, strengthCompleted, now()) }
 
     fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
-    fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false) }
+    fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false, canUndoFood = false) }
     fun checkForUpdate(force: Boolean = false) {
         if (_state.value.updateCheck.checking) return
         val startedAtMillis = SystemClock.elapsedRealtime()
@@ -407,6 +489,22 @@ class LoseWeightViewModel(
         repo.syncReminders()
         null
     }
+    suspend fun enableOnboardingReminders(kinds: Set<String>): com.joont.loseweight.data.reminder.OnboardingReminderOutcome = withContext(Dispatchers.IO) {
+        try {
+            repo.enableOnboardingReminders(kinds)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            log(
+                DiagnosticLogLevel.ERROR,
+                DiagnosticLogArea.DATA,
+                DiagnosticLogCode.REMINDER_SYNC_FAILED,
+                DiagnosticLogStage.REMINDER_SYNC,
+                error = error,
+            )
+            com.joont.loseweight.data.reminder.OnboardingReminderOutcome.FAILED
+        }
+    }
     fun saveWeeklyReview(enabled: Boolean) = act(
         "回顾提醒已更新",
         failureCode = DiagnosticLogCode.REMINDER_SYNC_FAILED,
@@ -417,9 +515,17 @@ class LoseWeightViewModel(
         repo.syncReminders()
         null
     }
-    fun saveGoals(water: Int, steps: Int, exerciseMinutes: Int) = act("目标已更新") { repo.settings.saveGoals(water, steps, exerciseMinutes); null }
+    fun saveGoals(water: Int, steps: Int, exerciseMinutes: Int, waterServingMl: Int) = act("目标已更新") {
+        repo.settings.saveGoals(water, steps, exerciseMinutes, waterServingMl)
+        null
+    }
+    fun saveWaterServing(ml: Int) = act("之后每杯按 $ml ml 记") {
+        repo.settings.saveWaterServing(ml)
+        null
+    }
     fun setThemeMode(mode: String) = io.launch { repo.settings.saveThemeMode(mode) }
     fun setThemePalette(palette: String) = io.launch { repo.settings.saveThemePalette(palette) }
+    fun setFoodCategory(category: String?) = io.launch { repo.settings.saveFoodCategory(category) }
     fun clearAll() = act(
         "数据已清空，可重新开始",
         failureCode = DiagnosticLogCode.APP_DATA_CLEAR_FAILED,
@@ -447,7 +553,7 @@ class LoseWeightViewModel(
                 )
                 "日志保存期限未更新，请重试。"
             }
-            if (error != null) _state.update { it.copy(message = error, canUndoWater = false) }
+            if (error != null) _state.update { it.copy(message = error, canUndoWater = false, canUndoFood = false) }
         }
     }
 
@@ -470,6 +576,7 @@ class LoseWeightViewModel(
                     diagnosticBusy = false,
                     message = error ?: "系统日志已导出，请妥善保管这个未加密文件。",
                     canUndoWater = false,
+                    canUndoFood = false,
                 )
             }
         }
@@ -499,7 +606,7 @@ class LoseWeightViewModel(
                 )
             }
             _state.update {
-                it.copy(backupBusy = false, message = error ?: "明细已导出，请妥善保管这个未加密的压缩包。", canUndoWater = false)
+                it.copy(backupBusy = false, message = error ?: "明细已导出，请妥善保管这个未加密的压缩包。", canUndoWater = false, canUndoFood = false)
             }
         }
     }
@@ -509,7 +616,17 @@ class LoseWeightViewModel(
         io.launch {
             var cause: Throwable? = null
             val error = try {
-                repo.backup.writeBackupTo(uri)
+                val writeError = repo.backup.writeBackupTo(uri)
+                if (writeError == null) {
+                    try {
+                        repo.settings.dismissBackupReminder()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        // 文件已经导出成功；提醒状态写入失败不该误报导出失败。
+                    }
+                }
+                writeError
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -526,8 +643,11 @@ class LoseWeightViewModel(
                     cause,
                 )
             }
-            _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。", canUndoWater = false) }
+            _state.update { it.copy(backupBusy = false, message = error ?: "备份已导出，请妥善保管这个文件。", canUndoWater = false, canUndoFood = false) }
         }
+    }
+    fun dismissBackupReminder() {
+        io.launch { repo.settings.dismissBackupReminder() }
     }
     fun pickBackup(uri: Uri) {
         if (_state.value.backupBusy) return
@@ -543,7 +663,7 @@ class LoseWeightViewModel(
                 BackupParseResult.Failure("无法读取备份文件，未导入。")
             }
             when (result) {
-                is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null, canUndoWater = false) }
+                is BackupParseResult.Success -> _state.update { it.copy(backupBusy = false, pendingRestore = result.envelope, message = null, canUndoWater = false, canUndoFood = false) }
                 is BackupParseResult.Failure -> {
                     log(
                         DiagnosticLogLevel.WARN,
@@ -553,7 +673,7 @@ class LoseWeightViewModel(
                         result.message,
                         cause,
                     )
-                    _state.update { it.copy(backupBusy = false, message = result.message, canUndoWater = false) }
+                    _state.update { it.copy(backupBusy = false, message = result.message, canUndoWater = false, canUndoFood = false) }
                 }
             }
         }
@@ -601,7 +721,7 @@ class LoseWeightViewModel(
                     )
                 }
             }
-            _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。", canUndoWater = false) }
+            _state.update { it.copy(backupBusy = false, pendingRestore = null, message = error ?: "备份已恢复，已回到这台手机。", canUndoWater = false, canUndoFood = false) }
         }
     }
 

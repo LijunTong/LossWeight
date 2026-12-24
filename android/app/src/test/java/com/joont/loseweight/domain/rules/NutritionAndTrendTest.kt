@@ -67,6 +67,31 @@ class NutritionAndTrendTest {
     }
 
     @Test
+    fun movingAverageChartPointsUseOnlyRealWeighingDaysWithEnoughWindowReadings() {
+        val end = LocalDate.of(2026, 1, 7).toEpochDay()
+        val weights = listOf(65.0, 65.2, 64.8, 65.1, 64.6, 64.9, 64.7)
+        val readings = weights.mapIndexed { index, kg -> WeightReading(end - 6 + index, kg) }
+        val series = WeightTrendCalculator.movingAverageAtReadings(readings)
+        // 第一天窗口里只有一次称重，不用原始值冒充均线；从第二天起才有点。
+        assertEquals(readings.drop(1).map { it.epochDay }, series.map { it.epochDay })
+        assertEquals(65.1, series.first().weightKg, 1e-9)
+        assertEquals(end, series.last().epochDay)
+        assertEquals(64.9, series.last().weightKg, 1e-9)
+
+        val sparse = listOf(
+            WeightReading(end - 10, 65.0),
+            WeightReading(end - 3, 64.0),
+            WeightReading(end, 65.0),
+        )
+        val sparseSeries = WeightTrendCalculator.movingAverageAtReadings(sparse)
+        assertEquals(listOf(end), sparseSeries.map { it.epochDay })
+        assertEquals(64.5, sparseSeries.single().weightKg, 1e-9)
+
+        assertTrue(WeightTrendCalculator.movingAverageAtReadings(listOf(WeightReading(end, 64.0))).isEmpty())
+        assertTrue(WeightTrendCalculator.movingAverageAtReadings(emptyList()).isEmpty())
+    }
+
+    @Test
     fun trendComparesRecentSevenDaysWithPriorSevenDays() {
         val date = LocalDate.of(2026, 1, 15)
         val end = date.toEpochDay()

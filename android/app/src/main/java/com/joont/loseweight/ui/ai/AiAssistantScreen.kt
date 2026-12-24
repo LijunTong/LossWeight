@@ -264,6 +264,8 @@ private fun AiSetupContent(
         mutableStateOf(state.baseUrl.ifBlank { initialProvider.baseUrl })
     }
     var model by rememberSaveable(state.model) { mutableStateOf(state.model) }
+    var configureStarted by rememberSaveable(state.hasKey) { mutableStateOf(state.hasKey) }
+    var providerChosen by rememberSaveable(state.hasKey) { mutableStateOf(state.hasKey) }
     val key = apiKeyDraft
     var keyVisible by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -296,6 +298,45 @@ private fun AiSetupContent(
     ) {
         DetailPageHeader("AI 服务", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            if (!configureStarted && !state.hasKey) {
+                Spacer(Modifier.height(8.dp))
+                Text("AI 是可选功能", color = Ink, style = AppText.Title)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "不配置 AI 也能完整记录饮食、体重和运动，并查看趋势与今日建议。只有你主动发消息或测试连接时，才由手机直接发送给你选择的服务商，不经过应用自建服务器。",
+                    color = InkSoft,
+                    style = AppText.Body,
+                )
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton("去配置 AI 服务", { configureStarted = true })
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("暂不使用，继续手动记录", onCancel)
+            } else if (!providerChosen) {
+                Spacer(Modifier.height(8.dp))
+                Text("选择你的 AI 服务商", color = Ink, style = AppText.Title)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "先选你已有账号或 API Key 的服务商。选择后会显示对应的 Key 和模型配置；不想配置也可以随时返回手动记录。",
+                    color = Muted,
+                    style = AppText.Body,
+                )
+                Spacer(Modifier.height(12.dp))
+                AiProviderPreset.selectable.forEach { option ->
+                    SecondaryButton(
+                        text = option.displayName,
+                        onClick = {
+                            providerId = option.id
+                            providerChosen = true
+                            keyVisible = false
+                            if (option != AiProviderPreset.CUSTOM) baseUrl = option.baseUrl
+                            model = ""
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("不确定选哪个？可以先用「自定义」并填写服务商提供的兼容地址。", color = Muted, style = AppText.Caption)
+            } else {
             Box(Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -341,7 +382,11 @@ private fun AiSetupContent(
                                 if (providerId != option.id) {
                                     providerId = option.id
                                     keyVisible = false
-                                    if (option != AiProviderPreset.CUSTOM) baseUrl = option.baseUrl
+                                    baseUrl = if (option == AiProviderPreset.CUSTOM) {
+                                        if (provider == AiProviderPreset.CUSTOM) baseUrl else ""
+                                    } else {
+                                        option.baseUrl
+                                    }
                                     model = ""
                                 }
                                 providerMenu = false
@@ -350,15 +395,24 @@ private fun AiSetupContent(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            QingheField(
-                value = baseUrl,
-                onValueChange = { baseUrl = it },
-                label = "服务地址",
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = provider.baseUrl.ifBlank { "https://api.example.com/v1" },
-                keyboardType = KeyboardType.Uri,
-            )
+            if (provider == AiProviderPreset.CUSTOM) {
+                Spacer(Modifier.height(8.dp))
+                QingheField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    label = "服务地址",
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = "填写服务商提供的 OpenAI 兼容地址，例如 https://api.example.com/v1",
+                    keyboardType = KeyboardType.Uri,
+                )
+            } else {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "服务地址使用 ${provider.displayName} 预设，无需手填。",
+                    color = Muted,
+                    style = AppText.Caption,
+                )
+            }
             Spacer(Modifier.height(8.dp))
             QingheField(
                 value = key,
@@ -517,6 +571,7 @@ private fun AiSetupContent(
             if (!state.hasKey) {
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton("暂不使用，继续手动记录", onCancel)
+            }
             }
             Spacer(Modifier.height(24.dp))
         }

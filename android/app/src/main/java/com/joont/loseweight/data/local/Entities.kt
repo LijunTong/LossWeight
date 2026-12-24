@@ -163,6 +163,8 @@ data class FoodEntryEntity(
     @ColumnInfo(name = "logged_at_millis") val loggedAtMillis: Long,
     @ColumnInfo(name = "created_at_millis") val createdAtMillis: Long,
     @ColumnInfo(name = "updated_at_millis") val updatedAtMillis: Long,
+    /** 入账时的来源快照；旧记录无此字段时为 null，不推断成 AI 估算。 */
+    val source: String? = null,
 )
 
 @Entity(tableName = "exercise_catalog")

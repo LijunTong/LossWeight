@@ -1,0 +1,23 @@
+package com.joont.loseweight.domain.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FoodSourceLabelsTest {
+    @Test
+    fun aiEstimateAlwaysCarriesReferenceOnlyLabel() {
+        assertTrue(FoodSourceLabels.isAiEstimate("ai_estimate"))
+        assertEquals("AI 估算 · 仅供参考", FoodSourceLabels.text("ai_estimate"))
+    }
+
+    @Test
+    fun customAndLegacySourcesAreNotMislabeledAsAi() {
+        assertFalse(FoodSourceLabels.isAiEstimate("user_input"))
+        assertEquals("我的自定义食物", FoodSourceLabels.text("user_input"))
+        assertEquals("来源未记录", FoodSourceLabels.text(null))
+        assertEquals("来源未记录", FoodSourceLabels.text("  "))
+        assertEquals("其他来源", FoodSourceLabels.text("imported"))
+    }
+}

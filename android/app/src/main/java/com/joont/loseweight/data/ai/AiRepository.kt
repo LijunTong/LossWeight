@@ -416,6 +416,7 @@ class AiRepository(
                                 id, day.toEpochDay(), meal, local?.id, name, grams,
                                 nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG,
                                 null, "AI 记录", now, now, now,
+                                source = if (local != null) db.foodDao().getItem(local.id)?.source else "ai_estimate",
                             )
                         foodIds += id
                         resolvedDrafts += draft.copy(date = day.toString())

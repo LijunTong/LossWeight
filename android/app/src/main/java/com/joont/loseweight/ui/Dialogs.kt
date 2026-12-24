@@ -1,12 +1,17 @@
 package com.joont.loseweight.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,16 +68,28 @@ import com.joont.loseweight.domain.rules.FoodEntryEditValidation
 import com.joont.loseweight.domain.rules.FoodFilter
 import com.joont.loseweight.domain.rules.FoodSearchCandidate
 import com.joont.loseweight.domain.rules.FoodSearchRules
+import com.joont.loseweight.domain.rules.HouseholdPortionCatalog
+import com.joont.loseweight.domain.rules.MealReuseEntry
+import com.joont.loseweight.domain.rules.MealReuseItem
+import com.joont.loseweight.domain.rules.MealReuseRules
+import com.joont.loseweight.domain.rules.MealReuseSelection
+import com.joont.loseweight.data.SavedMealCombo
+import com.joont.loseweight.data.SavedMealItem
 import com.joont.loseweight.domain.rules.MealFoodUsage
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.PlanOutlookCalculator
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
+import com.joont.loseweight.domain.model.FoodSourceLabels
 import com.joont.loseweight.ui.ai.AiMark
 import com.joont.loseweight.ui.theme.*
 import java.time.LocalDate
 import java.time.LocalTime
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private fun Double.toDisplayText(): String = if (this == toLong().toDouble()) toLong().toString() else "%.1f".format(Locale.US, this)
 
@@ -97,6 +114,55 @@ private fun ConfirmButton(text: String, enabled: Boolean = true, danger: Boolean
 @Composable
 private fun CancelButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     ActionButton(text = text, onClick = onClick, enabled = enabled, filled = false)
+}
+
+/**
+ * 输入弹层统一铺到系统栏下方再按输入法让位；正文可滚动，操作按钮留在键盘上方。
+ * 默认 Dialog 会把输入法当成窗口平移/裁剪，系统栏与输入法 inset 不可靠，所以这里显式关闭 decorFitsSystemWindows。
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeyboardAwareFormDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable ColumnScope.() -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    scrollState: ScrollState = rememberScrollState(),
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().navigationBarsPadding().imePadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val availableHeight = maxHeight
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(max = availableHeight),
+                shape = RoundedCornerShape(20.dp),
+                color = Paper,
+                shadowElevation = 12.dp,
+            ) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)) {
+                    title()
+                    Spacer(Modifier.height(12.dp))
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(scrollState)) { text() }
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -157,6 +223,46 @@ internal fun TimeDialog(initial: String, onDismiss: () -> Unit, onSave: (Int) ->
 }
 
 @Composable
+internal fun WaterServingDialog(currentMl: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var value by remember { mutableStateOf(currentMl.toString()) }
+    val parsed = value.toIntOrNull()
+    val valid = parsed != null && parsed in 50..1000
+    KeyboardAwareFormDialog(
+        onDismissRequest = onDismiss,
+        title = { DialogTitle("喝水", "每杯记多少") },
+        text = {
+            Text(
+                "点一下「喝水」就按这里选的数量记。常用 250、300 或 500 ml，也可以填你常喝的水杯容量。只改变之后的记录，已有的饮水记录不会变。",
+                color = InkSoft,
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(250, 300, 500).forEach { ml ->
+                    SelectPill("$ml ml", parsed == ml, { value = ml.toString() }, Modifier.weight(1f), compact = true)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = value,
+                onValueChange = { value = it.filter(Char::isDigit).take(4) },
+                label = "每杯水量",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "ml",
+                helperText = "可填 50–1000 ml",
+                isError = !valid,
+            )
+        },
+        confirmButton = {
+            ActionButton("保存杯量", { if (parsed != null && valid) onSave(parsed) }, enabled = valid)
+        },
+        dismissButton = { ActionButton("取消", onDismiss, filled = false) },
+    )
+}
+
+@Composable
 internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     val p = s.profile
     if (p == null) {
@@ -188,6 +294,9 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
         EnergyPlanCalculator.evaluate(PlanInput(a, h, w, g, selectedSex, activity), true)
     } else {
         null
+    }
+    val outlook = (outcome as? PlanOutcome.Eligible)?.let { eligible ->
+        if (w != null && g != null) PlanOutlookCalculator.forTargets(w, g, eligible.targets) else null
     }
     val hasChanges = profileEditHasChanges(
         profile = p,
@@ -300,7 +409,13 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     when {
         !hasChanges && !nameChanged -> Text("没有修改时不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         !hasChanges -> Text("称呼会立即保存；身体信息未改动，不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        outcome is PlanOutcome.Eligible -> BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
+        outcome is PlanOutcome.Eligible -> Column {
+            BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
+            if (outlook != null) {
+                Spacer(Modifier.height(10.dp))
+                PlanOutlookDetails(outlook, Modifier.padding(horizontal = 4.dp))
+            }
+        }
         outcome is PlanOutcome.Rejected -> NoteBox("暂不能按这组信息调整", outcome.message, ApricotSoft.copy(alpha = .72f))
         else -> NoteBox("请填写完整", "年龄、身高、当前体重、目标体重与性别都需要填写，才能重新估算。")
     }
@@ -422,7 +537,7 @@ private fun AiSparkleButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-internal fun AddFoodDialog(
+internal fun AddFoodPage(
     s: AppUiState,
     vm: LoseWeightViewModel,
     day: LocalDate,
@@ -433,9 +548,19 @@ internal fun AddFoodDialog(
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(FoodFilter.ALL) }
-    var category by remember { mutableStateOf<String?>(null) }
+    var category by remember { mutableStateOf(s.prefs.foodCategory.ifBlank { null }) }
     var multiSelect by remember { mutableStateOf(false) }
     var selectedForBatch by remember { mutableStateOf(setOf<String>()) }
+    var batchGrams by remember { mutableStateOf(mapOf<String, String>()) }
+    var batchLabels by remember { mutableStateOf(mapOf<String, String?>()) }
+    var reusing by remember { mutableStateOf(false) }
+    var showReusePanel by remember { mutableStateOf(false) }
+    var expandedBatchId by remember { mutableStateOf<String?>(null) }
+    var transientNotice by remember { mutableStateOf<String?>(null) }
+    var transientNoticeSerial by remember { mutableStateOf(0) }
+    var managingCombos by remember { mutableStateOf(false) }
+    var comboNameRequest by remember { mutableStateOf<MealComboNameRequest?>(null) }
+    var deleteComboId by remember { mutableStateOf<String?>(null) }
     var creatingCustom by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
@@ -477,11 +602,100 @@ internal fun AddFoodDialog(
     )
     val byId = s.foods.associateBy { it.food.id }
     val filtered = ordered.mapNotNull { byId[it] }
+    val shownFoods = if (multiSelect && reusing) filtered.sortedByDescending { it.food.id in selectedForBatch } else filtered
     val batchFoods = s.foods.filter { it.food.id in selectedForBatch }
+    val batchItems = batchFoods.mapNotNull { item ->
+        val g = batchGrams[item.food.id]?.toDoubleOrNull()
+        if (g != null && g in 1.0..2000.0) FoodBatchItem(item.food.id, g, batchLabels[item.food.id]) else null
+    }
+    val allBatchValid = batchFoods.isNotEmpty() && batchItems.size == batchFoods.size
+    val batchKcal = batchDraftKcal(
+        batchFoods.map {
+            BatchDraftFood(
+                id = it.food.id,
+                kcalPer100g = it.food.kcalPer100g,
+                proteinPer100g = it.food.proteinPer100g,
+                fatPer100g = it.food.fatPer100g,
+                carbsPer100g = it.food.carbsPer100g,
+            )
+        },
+        batchGrams,
+    )
+    val reuseEntries = remember(s.entries) {
+        s.entries.mapNotNull { entry ->
+            val foodId = entry.foodId ?: return@mapNotNull null
+            MealReuseEntry(entry.loggedEpochDay, entry.mealType, foodId, entry.grams, entry.portionLabel, entry.loggedAtMillis)
+        }
+    }
+    val recentReuse = remember(reuseEntries) { MealReuseRules.latestMeal(reuseEntries) }
+    val yesterdayReuse = remember(reuseEntries, day) {
+        MealReuseRules.latestMealOnDay(reuseEntries, day.minusDays(1).toEpochDay())
+    }
+    val yesterdayName = yesterdayReuse?.let { selection ->
+        MealType.entries.firstOrNull { it.name == selection.mealType }?.label
+    }
+    val canReuseAny = yesterdayReuse != null || recentReuse != null || s.prefs.mealCombos.isNotEmpty()
+    fun clearBatchState() {
+        selectedForBatch = emptySet()
+        batchGrams = emptyMap()
+        batchLabels = emptyMap()
+        reusing = false
+        expandedBatchId = null
+        showReusePanel = false
+        transientNotice = null
+    }
+    fun showTransientNotice(message: String) {
+        transientNotice = message
+        transientNoticeSerial += 1
+    }
+    fun loadReuse(selection: MealReuseSelection, label: String) {
+        val available = selection.items.filter { it.foodId in byId }
+        if (available.isEmpty()) {
+            showReusePanel = false
+            managingCombos = false
+            showTransientNotice("这顿里的食物已不在本机食物库，可以搜索或用自定义食物记录。")
+            return
+        }
+        if (selection.mealType in MealType.entries.map { it.name }) meal = selection.mealType
+        query = ""
+        filter = FoodFilter.ALL
+        category = null
+        creatingCustom = false
+        managingCombos = false
+        expandedBatchId = null
+        showReusePanel = false
+        multiSelect = true
+        reusing = true
+        selectedForBatch = available.map { it.foodId }.toSet()
+        batchGrams = available.associate { it.foodId to it.grams.toDisplayText() }
+        batchLabels = available.associate { it.foodId to it.portionLabel }
+        val missing = selection.items.size - available.size
+        showTransientNotice(if (missing > 0) {
+            "$label：已带入 ${available.size} 项，另有 $missing 项已不在本机食物库。"
+        } else {
+            "$label：已带入 ${available.size} 项，可逐项改份量或克数；点记入才会保存。"
+        })
+    }
+    LaunchedEffect(transientNoticeSerial) {
+        if (transientNotice != null) {
+            delay(5_000)
+            transientNotice = null
+        }
+    }
     val defaultPortion: (FoodWithPortions) -> com.joont.loseweight.data.local.FoodPortionEntity? = { item ->
         item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
     }
+    fun defaultPortionLabel(item: FoodWithPortions, portion: com.joont.loseweight.data.local.FoodPortionEntity?): String? {
+        val preset = HouseholdPortionCatalog.presetsFor(item.food.id)
+            .firstOrNull { p -> portion != null && kotlin.math.abs(p.grams - portion.grams) < 0.001 }
+        return preset?.label ?: portion?.label
+    }
     fun goBackStep(): Boolean = when {
+        showReusePanel -> {
+            showReusePanel = false
+            managingCombos = false
+            true
+        }
         creatingCustom -> {
             creatingCustom = false
             true
@@ -490,39 +704,61 @@ internal fun AddFoodDialog(
             selected = null
             true
         }
+        expandedBatchId != null -> {
+            expandedBatchId = null
+            true
+        }
         multiSelect -> {
             multiSelect = false
-            selectedForBatch = emptySet()
+            clearBatchState()
             true
         }
         else -> false
     }
-    Dialog(
-        onDismissRequest = { if (!goBackStep()) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(.93f), shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp) {
-                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
-                    Spacer(Modifier.height(14.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val hasBack = creatingCustom || selected != null || multiSelect
-                        IconCircleButton(
-                            if (hasBack) AppGlyph.ARROW_BACK else AppGlyph.CLOSE,
-                            if (hasBack) "返回" else "关闭",
-                            onClick = { if (!goBackStep()) onDismiss() },
-                            background = Paper,
-                            tint = Amber,
-                            size = 48.dp,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            LabelText(when { creatingCustom -> "只保存在这台手机里"; selected != null -> "选择份量"; multiSelect -> "可一次勾选多种"; else -> "今天的摄入" })
+    BackHandler(enabled = comboNameRequest == null && deleteComboId == null) {
+        if (!goBackStep()) onDismiss()
+    }
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        Surface(Modifier.fillMaxSize(), color = Bg) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = AppSpacing.PageHorizontal).padding(top = 10.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconCircleButton(
+                        AppGlyph.ARROW_BACK,
+                        "返回",
+                        onClick = { if (!goBackStep()) onDismiss() },
+                        background = Paper,
+                        tint = Amber,
+                        size = 48.dp,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    val eyebrow = when {
+                        showReusePanel -> "不用从头选"
+                        creatingCustom -> "只保存在这台手机里"
+                        selected != null -> "选择份量"
+                        else -> null
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (eyebrow != null) {
+                            LabelText(eyebrow)
                             Spacer(Modifier.height(3.dp))
-                            Text(when { creatingCustom -> "记一个自定义食物"; selected != null -> selected?.food?.name ?: "记一餐"; multiSelect -> "多选食物"; else -> "记一餐" }, style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (selected == null && !creatingCustom) {
+                        Text(
+                            when {
+                                showReusePanel -> "复用与组合"
+                                creatingCustom -> "记一个自定义食物"
+                                selected != null -> selected?.food?.name ?: "记一餐"
+                                else -> "记一餐"
+                            },
+                            style = MaterialTheme.typography.headlineMedium, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (selected == null && !creatingCustom && !showReusePanel) {
+                        if (multiSelect) {
+                            QuietTextAction("取消多选", onClick = {
+                                multiSelect = false
+                                clearBatchState()
+                            })
+                        } else {
                             AiSparkleButton(
                                 onClick = {
                                     if (query.isNotBlank()) {
@@ -538,8 +774,9 @@ internal fun AddFoodDialog(
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    if (!creatingCustom) {
+                }
+                Spacer(Modifier.height(10.dp))
+                    if (!creatingCustom && !showReusePanel) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MealType.entries.forEach { m ->
                                 SelectPill(
@@ -565,76 +802,155 @@ internal fun AddFoodDialog(
                     } else {
                     val chosen = selected
                     if (chosen == null) {
+                        if (showReusePanel) {
+                            FoodReusePanel(
+                                s = s,
+                                recentReuse = recentReuse,
+                                yesterdayReuse = yesterdayReuse,
+                                managingCombos = managingCombos,
+                                onToggleManage = { managingCombos = !managingCombos },
+                                onReuse = { selection, label -> loadReuse(selection, label) },
+                                onLoadCombo = { combo ->
+                                    loadReuse(
+                                        MealReuseSelection(
+                                            mealType = meal,
+                                            items = combo.items.map { MealReuseItem(it.foodId, it.grams, it.portionLabel) },
+                                        ),
+                                        "组合「${combo.name}」",
+                                    )
+                                },
+                                onRename = { combo -> comboNameRequest = MealComboNameRequest(combo.id, combo.name) },
+                                onDelete = { combo -> deleteComboId = combo.id },
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             CompactSearchField(query, { query = it }, "燕麦、鸡蛋、牛奶…", Modifier.weight(1f))
                             var categoryMenu by remember { mutableStateOf(false) }
                             Box {
                                 val filterShape = RoundedCornerShape(10.dp)
+                                val filterActive = category != null || filter != FoodFilter.ALL
                                 Box(
-                                    Modifier.size(Dimens.TouchMin)
-                                        .clickable(role = Role.Button) { categoryMenu = true },
+                                    Modifier.heightIn(min = Dimens.TouchMin)
+                                        .clip(filterShape)
+                                        .background(if (filterActive) AccentSoft else Paper)
+                                        .border(1.dp, if (filterActive) Amber.copy(alpha = .45f) else Line, filterShape)
+                                        .clickable(role = Role.Button) { categoryMenu = true }
+                                        .padding(horizontal = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Box(
-                                        Modifier.size(42.dp).clip(filterShape)
-                                            .background(if (category != null) AccentSoft else Paper)
-                                            .border(1.dp, if (category != null) Amber.copy(alpha = .45f) else Line, filterShape),
-                                        contentAlignment = Alignment.Center,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        AppIcon(AppGlyph.FILTER, if (category != null) Amber else Muted, Modifier.size(18.dp), 1.8.dp)
+                                        AppIcon(AppGlyph.FILTER, if (filterActive) Amber else Muted, Modifier.size(16.dp), 1.8.dp)
+                                        Text(
+                                            FoodSearchRules.categoryButtonLabel(category),
+                                            color = if (filterActive) Amber else InkSoft,
+                                            style = AppText.Caption,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            modifier = Modifier.widthIn(max = 92.dp),
+                                        )
+                                        AppIcon(AppGlyph.CHEVRON_DOWN, if (filterActive) Amber else Muted, Modifier.size(14.dp), 1.8.dp)
                                     }
                                 }
                                 DropdownMenu(expanded = categoryMenu, onDismissRequest = { categoryMenu = false }, containerColor = Paper) {
+                                    listOf(
+                                        FoodFilter.ALL to "全部食物",
+                                        FoodFilter.FREQUENT to "常吃",
+                                        FoodFilter.FAVORITE to "我的收藏",
+                                    ).forEach { (option, text) ->
+                                        DropdownMenuItem(
+                                            text = { Text(text, color = if (filter == option) Amber else InkSoft, fontSize = 13.sp) },
+                                            onClick = { filter = option; categoryMenu = false },
+                                        )
+                                    }
+                                    HorizontalDivider(color = Hairline)
                                     DropdownMenuItem(
                                         text = { Text("全部类别", color = if (category == null) Amber else InkSoft, fontSize = 13.sp) },
-                                        onClick = { category = null; categoryMenu = false },
+                                        onClick = { category = null; vm.setFoodCategory(null); categoryMenu = false },
                                     )
                                     FoodSearchRules.categoryLabels.forEach { (key, text) ->
                                         DropdownMenuItem(
                                             text = { Text(text, color = if (category == key) Amber else InkSoft, fontSize = 13.sp) },
-                                            onClick = { category = key; categoryMenu = false },
+                                            onClick = { category = key; vm.setFoodCategory(key); categoryMenu = false },
                                         )
                                     }
+                                    HorizontalDivider(color = Hairline)
+                                    DropdownMenuItem(
+                                        text = { Text("＋ 记一个自定义食物", color = Amber, fontSize = 13.sp) },
+                                        onClick = { categoryMenu = false; clearBatchState(); creatingCustom = true },
+                                    )
                                 }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SelectPill("常吃", filter == FoodFilter.FREQUENT, { filter = if (filter == FoodFilter.FREQUENT) FoodFilter.ALL else FoodFilter.FREQUENT }, compact = true)
-                            SelectPill(
-                                "收藏", filter == FoodFilter.FAVORITE, { filter = if (filter == FoodFilter.FAVORITE) FoodFilter.ALL else FoodFilter.FAVORITE },
-                                leadingGlyph = AppGlyph.STAR, leadingTint = ApricotInk, leadingFilled = filter == FoodFilter.FAVORITE, role = Role.Checkbox, compact = true,
-                            )
-                            CompactButton(if (multiSelect) "完成" else "多选", { multiSelect = !multiSelect; selectedForBatch = emptySet() }, compact = true, filled = multiSelect)
-                            CompactButton("自定义", { multiSelect = false; selectedForBatch = emptySet(); creatingCustom = true }, leadingGlyph = AppGlyph.PLUS, compact = true)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (query.isBlank() && filter == FoodFilter.ALL && category == null && !multiSelect) {
-                                Text(
-                                    "首屏按${mealType?.label ?: "这一餐"}常吃、收藏和常见搭配排序。",
-                                    color = Muted,
-                                    style = AppText.Caption,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            } else {
-                                Spacer(Modifier.weight(1f))
+                            if (!multiSelect) {
+                                if (canReuseAny) {
+                                    QuietTextAction("复用与组合", onClick = {
+                                        managingCombos = false
+                                        transientNotice = null
+                                        showReusePanel = true
+                                    })
+                                }
+                                QuietTextAction("多选", onClick = {
+                                    multiSelect = true
+                                    filter = FoodFilter.ALL
+                                    clearBatchState()
+                                    showTransientNotice("勾选一起吃的食物，逐项改份量或克数，再一起记入。")
+                                })
+                                QuietTextAction("＋ 自定义", onClick = { clearBatchState(); creatingCustom = true })
+                            } else if (allBatchValid) {
+                                QuietTextAction("存为组合", onClick = {
+                                    comboNameRequest = MealComboNameRequest(
+                                        comboId = null,
+                                        initialName = "${MealType.entries.firstOrNull { it.name == meal }?.label ?: ""}组合",
+                                    )
+                                })
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.weight(1f))
+                            val filterLabel = when (filter) {
+                                FoodFilter.FREQUENT -> "常吃 · "
+                                FoodFilter.FAVORITE -> "收藏 · "
+                                FoodFilter.ALL -> ""
+                            }
                             Text(
-                                "${filtered.size} 种",
+                                "$filterLabel${shownFoods.size} 种",
                                 color = Muted,
                                 style = AppText.Caption,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        if (filtered.isEmpty()) {
+                        if (query.isBlank()) {
+                            Text(
+                                FoodSearchRules.sortExplanation(
+                                    usesPersonalRanking = shownFoods.any { it.food.id in s.favorites || (usage[it.food.id] ?: 0) > 0 },
+                                ),
+                                color = Muted,
+                                style = AppText.Caption,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        AnimatedVisibility(visible = transientNotice != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+                            Column {
+                                Spacer(Modifier.height(6.dp))
+                                Box(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(AccentSoft).padding(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    Text(transientNotice.orEmpty(), color = InkSoft, fontSize = 12.sp, lineHeight = 17.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        if (shownFoods.isEmpty()) {
                             Column(Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Box(Modifier.size(60.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) { AppIcon(AppGlyph.SEARCH, Amber, Modifier.size(26.dp), 1.8.dp) }
                                 Spacer(Modifier.height(12.dp))
@@ -666,55 +982,130 @@ internal fun AddFoodDialog(
                             }
                         } else {
                             var visibleCount by remember(query, filter, category) { mutableStateOf(20) }
-                            LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-                                items(filtered.take(visibleCount), key = { it.food.id }) { item ->
-                                    val tone = toneForFood(item.food.name)
-                                    val isChecked = item.food.id in selectedForBatch
-                                    SoftCard(
-                                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = if (isChecked) AccentSoft else Paper,
-                                        onClick = {
-                                            if (multiSelect) {
-                                                selectedForBatch = if (isChecked) selectedForBatch - item.food.id else selectedForBatch + item.food.id
-                                            } else {
-                                                val portion = defaultPortion(item)
-                                                selected = item
-                                                grams = portion?.grams?.toDisplayText() ?: "100"
-                                                label = portion?.label
+                            SoftCard(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                shape = AppShapes.Card,
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                LazyColumn(Modifier.fillMaxSize()) {
+                                    items(shownFoods.take(visibleCount), key = { it.food.id }) { item ->
+                                        val tone = toneForFood(item.food.name)
+                                        val isChecked = item.food.id in selectedForBatch
+                                        val currentGrams = batchGrams[item.food.id] ?: "100"
+                                        val currentG = currentGrams.toDoubleOrNull()
+                                        val expanded = multiSelect && isChecked && expandedBatchId == item.food.id
+                                        val portionSummary = if (currentG != null && currentG in 1.0..2000.0) {
+                                            val labelPrefix = batchLabels[item.food.id]?.let { "$it · " }.orEmpty()
+                                            val kcal = NutritionCalculator.forEntry(
+                                                item.food.kcalPer100g, item.food.proteinPer100g,
+                                                item.food.fatPer100g, item.food.carbsPer100g, currentG,
+                                            ).kcal
+                                            "${labelPrefix}${currentG.toDisplayText()} g · 约 $kcal kcal"
+                                        } else {
+                                            "克数需在 1–2000 g"
+                                        }
+                                        Column(
+                                            Modifier.fillMaxWidth()
+                                                .background(if (multiSelect && isChecked) AccentSoft else Color.Transparent),
+                                        ) {
+                                            Row(
+                                                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                                                    .clickable(role = Role.Button) {
+                                                        if (multiSelect) {
+                                                            if (isChecked) {
+                                                                selectedForBatch = selectedForBatch - item.food.id
+                                                                batchGrams = batchGrams - item.food.id
+                                                                batchLabels = batchLabels - item.food.id
+                                                                if (expandedBatchId == item.food.id) expandedBatchId = null
+                                                            } else {
+                                                                val portion = defaultPortion(item)
+                                                                selectedForBatch = selectedForBatch + item.food.id
+                                                                batchGrams = batchGrams + (item.food.id to (portion?.grams?.toDisplayText() ?: "100"))
+                                                                batchLabels = batchLabels + (item.food.id to defaultPortionLabel(item, portion))
+                                                                expandedBatchId = null
+                                                            }
+                                                        } else {
+                                                            val portion = defaultPortion(item)
+                                                            selected = item
+                                                            grams = portion?.grams?.toDisplayText() ?: "100"
+                                                            label = defaultPortionLabel(item, portion)
+                                                        }
+                                                    }
+                                                    .padding(start = 12.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(tone.background), contentAlignment = Alignment.Center) {
+                                                    AppIcon(tone.glyph, tone.foreground, Modifier.size(14.dp), 1.8.dp)
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(item.food.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    if (multiSelect && isChecked) {
+                                                        Spacer(Modifier.height(1.dp))
+                                                        Text(portionSummary, color = if (currentG != null && currentG in 1.0..2000.0) InkSoft else Danger, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
+                                                if (multiSelect && isChecked) {
+                                                    QuietTextAction(if (expanded) "收起" else "改量", onClick = {
+                                                        expandedBatchId = if (expanded) null else item.food.id
+                                                    })
+                                                } else {
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        "${item.food.kcalPer100g.toDisplayText()} kcal/100g",
+                                                        color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(if (multiSelect) 4.dp else 5.dp))
+                                                if (multiSelect) {
+                                                    Box(
+                                                        Modifier.size(22.dp).clip(CircleShape)
+                                                            .background(if (isChecked) Amber else Color.Transparent)
+                                                            .border(1.5.dp, if (isChecked) Amber else Muted.copy(alpha = .5f), CircleShape),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        if (isChecked) AppIcon(AppGlyph.CHECK, AmberInk, Modifier.size(12.dp), 2.dp)
+                                                    }
+                                                } else {
+                                                    AppIcon(AppGlyph.CHEVRON_RIGHT, Muted, Modifier.size(14.dp), 1.8.dp)
+                                                }
                                             }
-                                        },
-                                        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(tone.background), contentAlignment = Alignment.Center) {
-                                                AppIcon(tone.glyph, tone.foreground, Modifier.size(16.dp), 1.8.dp)
+                                            if (expanded) {
+                                                BatchPortionEditor(
+                                                    item = item,
+                                                    grams = currentGrams,
+                                                    selectedLabel = batchLabels[item.food.id],
+                                                    onGramsChange = { raw ->
+                                                        batchGrams = batchGrams + (item.food.id to raw)
+                                                        batchLabels = batchLabels + (item.food.id to null)
+                                                    },
+                                                    onPreset = { presetLabel, presetGrams ->
+                                                        batchGrams = batchGrams + (item.food.id to presetGrams.toDisplayText())
+                                                        batchLabels = batchLabels + (item.food.id to presetLabel)
+                                                    },
+                                                )
                                             }
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(Modifier.weight(1f)) {
-                                                Text(item.food.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Spacer(Modifier.height(2.dp))
-                                                val estimatePrefix = if (item.food.source == "ai_estimate") "AI估算 · " else ""
-                                                Text("$estimatePrefix 每 100 g · ${item.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${item.food.proteinPer100g.toDisplayText()} g", color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            Box(Modifier.size(28.dp).clip(CircleShape).background(if (isChecked) Amber else AccentSoft), contentAlignment = Alignment.Center) {
-                                                AppIcon(if (isChecked) AppGlyph.CHECK else AppGlyph.PLUS, if (isChecked) AmberInk else Amber, Modifier.size(13.dp), 2.dp)
+                                            HorizontalDivider(color = Hairline)
+                                        }
+                                    }
+                                    if (shownFoods.size > visibleCount) {
+                                        item {
+                                            LaunchedEffect(visibleCount) { visibleCount += 20 }
+                                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
+                                                Text("正在加载更多…", color = Muted, fontSize = 12.sp)
                                             }
                                         }
                                     }
-                                }
-                                if (filtered.size > visibleCount) {
                                     item {
-                                        LaunchedEffect(visibleCount) { visibleCount += 20 }
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.Center) {
-                                            Text("正在加载更多…", color = Muted, fontSize = 12.sp)
+                                        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
+                                            AppIcon(AppGlyph.INFO, Muted, Modifier.padding(top = 1.dp).size(14.dp), 1.6.dp)
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("内置菜品均为项目生成的 AI 粗略估算，不是权威检测数据，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                                         }
                                     }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AppIcon(AppGlyph.INFO, Muted, Modifier.size(14.dp), 1.6.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text("内置菜品均为项目生成的 AI 粗略估算，不是权威检测数据，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
-                            }
+                        }
                         }
                     } else {
                         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
@@ -726,7 +1117,8 @@ internal fun AddFoodDialog(
                                     }
                                     Spacer(Modifier.width(11.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (chosen.food.source == "ai_estimate") "AI估算 · 每 100 g 营养参考" else "每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                        Text(FoodSourceLabels.text(chosen.food.source), color = if (FoodSourceLabels.isAiEstimate(chosen.food.source)) AmberInk else Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                        Text("每 100 g 的营养参考", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                                         Spacer(Modifier.height(2.dp))
                                         Text("${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()} g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()} g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()} g", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                                     }
@@ -746,11 +1138,29 @@ internal fun AddFoodDialog(
                             Spacer(Modifier.height(14.dp))
                             SectionTitle("选一份量")
                             Spacer(Modifier.height(8.dp))
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                chosen.portions.forEach { portion ->
-                                    SelectPill("${portion.label} · ${portion.grams.toDisplayText()} g", label == portion.label, onClick = {
-                                        grams = portion.grams.toDisplayText(); label = portion.label
-                                    })
+                            val household = HouseholdPortionCatalog.presetsFor(chosen.food.id)
+                            if (household.isEmpty()) {
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    chosen.portions.forEach { portion ->
+                                        SelectPill("${portion.label} · ${portion.grams.toDisplayText()} g", label == portion.label, onClick = {
+                                            grams = portion.grams.toDisplayText(); label = portion.label
+                                        })
+                                    }
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    household.forEach { preset ->
+                                        val presetKcal = NutritionCalculator.forEntry(
+                                            chosen.food.kcalPer100g, chosen.food.proteinPer100g,
+                                            chosen.food.fatPer100g, chosen.food.carbsPer100g, preset.grams,
+                                        ).kcal
+                                        SelectPill(
+                                            "${preset.label} · ${preset.grams.toDisplayText()} g · 约 $presetKcal kcal",
+                                            label == preset.label,
+                                            onClick = { grams = preset.grams.toDisplayText(); label = preset.label },
+                                        )
+                                    }
+                                    Text("家常份量按常见家用碗估算，仅作份量参考；仍可在下面改实际克数。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
@@ -781,30 +1191,328 @@ internal fun AddFoodDialog(
                             }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true,
                         )
                     }
-                    if (multiSelect) {
-                        Spacer(Modifier.height(8.dp))
-                        if (batchFoods.isNotEmpty()) {
-                            Text("已选 ${batchFoods.size} 种 · 每项先按默认份量，加入${MealType.entries.firstOrNull { it.name == meal }?.label ?: "这一餐"}", color = InkSoft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        } else {
-                            Text("勾选几种常一起吃的食物，再统一选餐次；每一种都会按默认份量记录。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                        }
+                    if (multiSelect && batchFoods.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton(
-                            if (batchFoods.isEmpty()) "先勾选食物" else "记入摄入 · 已选 ${batchFoods.size} 种",
+                            when {
+                                !allBatchValid -> "已选 ${batchFoods.size} 种 · 请先修正标红的克数"
+                                else -> "记入摄入 · 已选 ${batchFoods.size} 种 · 约 $batchKcal kcal"
+                            },
                             onClick = {
-                                val items = batchFoods.map { item ->
-                                    val portion = defaultPortion(item)
-                                    FoodBatchItem(item.food.id, portion?.grams ?: 100.0, portion?.label)
-                                }
-                                vm.addFoods(items, meal, day)
+                                vm.addFoods(batchItems, meal, day)
                                 onDismiss()
                             },
-                            enabled = batchFoods.isNotEmpty(),
+                            enabled = allBatchValid,
                         )
                     }
                     }
                 }
             }
+            comboNameRequest?.let { request ->
+                MealComboNameDialog(
+                    initialName = request.initialName,
+                    isRename = request.comboId != null,
+                    existingNames = s.prefs.mealCombos.filter { it.id != request.comboId }.map { it.name.trim() },
+                    onDismiss = { comboNameRequest = null },
+                    onConfirm = { name ->
+                        if (request.comboId == null) {
+                            val items = batchFoods.mapNotNull { item ->
+                                val g = batchGrams[item.food.id]?.toDoubleOrNull()?.takeIf { it in 1.0..2000.0 } ?: return@mapNotNull null
+                                SavedMealItem(item.food.id, item.food.name, g, batchLabels[item.food.id])
+                            }
+                            if (items.isNotEmpty()) vm.saveMealCombo(name, items)
+                        } else {
+                            vm.renameMealCombo(request.comboId, name)
+                        }
+                        comboNameRequest = null
+                    },
+                )
+            }
+            deleteComboId?.let { id ->
+                val combo = s.prefs.mealCombos.firstOrNull { it.id == id }
+                if (combo != null) {
+                    DeleteConfirmDialog(
+                        title = "删除组合「${combo.name}」？",
+                        message = "只删除这个组合，已经记下的饮食记录不会受影响。",
+                        onDismiss = { deleteComboId = null },
+                        onConfirm = {
+                            vm.deleteMealCombo(id)
+                            deleteComboId = null
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+@Composable
+private fun QuietTextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Amber,
+) {
+    Box(
+        modifier.defaultMinSize(minWidth = Dimens.TouchMin, minHeight = Dimens.TouchMin)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FoodReusePanel(
+    s: AppUiState,
+    recentReuse: MealReuseSelection?,
+    yesterdayReuse: MealReuseSelection?,
+    managingCombos: Boolean,
+    onToggleManage: () -> Unit,
+    onReuse: (MealReuseSelection, String) -> Unit,
+    onLoadCombo: (SavedMealCombo) -> Unit,
+    onRename: (SavedMealCombo) -> Unit,
+    onDelete: (SavedMealCombo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val recentMeal = recentReuse?.let { selection ->
+        MealType.entries.firstOrNull { it.name == selection.mealType }?.label ?: "同餐"
+    }
+    val yesterdayMeal = yesterdayReuse?.let { selection ->
+        MealType.entries.firstOrNull { it.name == selection.mealType }?.label ?: "同餐"
+    }
+    val combos = s.prefs.mealCombos
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            "从最近吃过的或我的组合带入。先确认餐次和份量，再点记入；不会直接保存一条记录。",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp,
+        )
+        if (recentReuse != null || yesterdayReuse != null) {
+            Spacer(Modifier.height(14.dp))
+            SectionTitle("最近吃过的")
+            Spacer(Modifier.height(6.dp))
+            SoftCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.CardInset,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+            ) {
+                if (recentReuse != null) {
+                    ReuseFoodRow(
+                        glyph = AppGlyph.CLOCK,
+                        title = "复用最近一餐",
+                        detail = "${recentMeal ?: "同餐"} · ${recentReuse.items.size} 项",
+                        onClick = { onReuse(recentReuse, "复用最近一餐") },
+                    )
+                }
+                if (recentReuse != null && yesterdayReuse != null) HorizontalDivider(color = Hairline)
+                if (yesterdayReuse != null) {
+                    ReuseFoodRow(
+                        glyph = AppGlyph.CALENDAR,
+                        title = "复用昨日${yesterdayMeal ?: "同餐"}",
+                        detail = "${yesterdayReuse.items.size} 项",
+                        onClick = { onReuse(yesterdayReuse, "复用昨日${yesterdayMeal ?: "同餐"}") },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle("我的组合") }
+            if (combos.isNotEmpty()) {
+                QuietTextAction(if (managingCombos) "完成管理" else "管理", onClick = onToggleManage)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        if (combos.isEmpty()) {
+            SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
+                Text("还没有保存的组合。多选几样一起吃的食物后，把底部出现的搭配存下来，之后在这里就能一键带入。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        } else {
+            SoftCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.CardInset,
+                contentPadding = PaddingValues(vertical = 2.dp),
+            ) {
+                combos.forEachIndexed { index, combo ->
+                    if (managingCombos) {
+                        Row(
+                            Modifier.fillMaxWidth().defaultMinSize(minHeight = 60.dp).padding(start = 12.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(combo.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${combo.items.size} 项", color = Muted, fontSize = 11.5.sp)
+                            }
+                            QuietTextAction("改名", onClick = { onRename(combo) })
+                            QuietTextAction("删除", onClick = { onDelete(combo) }, color = Danger)
+                        }
+                    } else {
+                        Row(
+                            Modifier.fillMaxWidth().defaultMinSize(minHeight = 60.dp)
+                                .clickable(role = Role.Button) { onLoadCombo(combo) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
+                                AppIcon(AppGlyph.STAR, Amber, Modifier.size(16.dp), 1.8.dp)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(combo.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(1.dp))
+                                Text(
+                                    combo.items.joinToString("、") { it.name },
+                                    color = Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("${combo.items.size} 项", color = Muted, fontSize = 11.5.sp)
+                                Text("带入", color = Amber, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    if (index < combos.lastIndex) HorizontalDivider(color = Hairline)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun ReuseFoodRow(
+    glyph: AppGlyph,
+    title: String,
+    detail: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(AccentSoft), contentAlignment = Alignment.Center) {
+            AppIcon(glyph, Amber, Modifier.size(17.dp), 1.8.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = Muted, fontSize = 11.5.sp)
+        }
+        AppIcon(AppGlyph.CHEVRON_RIGHT, Muted, Modifier.size(15.dp), 1.8.dp)
+    }
+}
+
+private data class MealComboNameRequest(val comboId: String?, val initialName: String)
+
+@Composable
+private fun MealComboNameDialog(
+    initialName: String,
+    isRename: Boolean,
+    existingNames: List<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    val trimmed = name.trim()
+    val duplicate = existingNames.any { it.equals(trimmed, ignoreCase = true) }
+    val valid = trimmed.length in 1..30 && !duplicate
+    val hint = when {
+        trimmed.isEmpty() -> "给组合起个名字，例如「早餐固定搭配」"
+        trimmed.length > 30 -> "最多 30 个字"
+        duplicate -> "已有同名组合，换个名字"
+        else -> "${trimmed.length}/30 个字"
+    }
+    KeyboardAwareFormDialog(
+        onDismissRequest = onDismiss,
+        title = { DialogTitle("我的组合", if (isRename) "给组合改名" else "把这份搭配存为组合") },
+        text = {
+            Text(
+                if (isRename) "只改名字，组合里的食物和份量不变。" else "只保存食物、份量和餐次；之后可一键带入，改完份量再记入。",
+                color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = name,
+                onValueChange = { name = it.replace("\n", " ").take(40) },
+                label = "组合名称",
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = "早餐固定搭配",
+                helperText = hint,
+                isError = trimmed.length > 30 || duplicate,
+            )
+        },
+        confirmButton = {
+            ConfirmButton(if (isRename) "保存名字" else "保存组合", enabled = valid) {
+                if (valid) onConfirm(trimmed)
+            }
+        },
+        dismissButton = { CancelButton("取消", onClick = onDismiss) },
+    )
+}
+
+@Composable
+private fun BatchPortionEditor(
+    item: FoodWithPortions,
+    grams: String,
+    selectedLabel: String?,
+    onGramsChange: (String) -> Unit,
+    onPreset: (String, Double) -> Unit,
+) {
+    val household = HouseholdPortionCatalog.presetsFor(item.food.id)
+    val default = item.portions.firstOrNull { it.isDefault } ?: item.portions.firstOrNull()
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Paper.copy(alpha = 0.72f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            default?.let { portion ->
+                if (household.none { kotlin.math.abs(it.grams - portion.grams) < 0.001 }) {
+                    SelectPill(
+                        "${portion.label} · ${portion.grams.toDisplayText()} g",
+                        selectedLabel == portion.label,
+                        onClick = { onPreset(portion.label, portion.grams) },
+                        compact = true,
+                    )
+                }
+            }
+            household.forEach { preset ->
+                SelectPill(
+                    "${preset.label} · ${preset.grams.toDisplayText()} g",
+                    selectedLabel == preset.label,
+                    onClick = { onPreset(preset.label, preset.grams) },
+                    compact = true,
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        QingheField(
+            value = grams,
+            onValueChange = { onGramsChange(it.filter { c -> c.isDigit() || c == '.' }.take(6)) },
+            label = "这一项实际克数",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Number,
+            suffix = "g",
+            helperText = "范围 1–2000 g",
+        )
+        Spacer(Modifier.height(4.dp))
+        val g = grams.toDoubleOrNull()
+        if (g != null && g in 1.0..2000.0) {
+            val n = NutritionCalculator.forEntry(
+                item.food.kcalPer100g, item.food.proteinPer100g,
+                item.food.fatPer100g, item.food.carbsPer100g, g,
+            )
+            Text(
+                "这一项约 ${n.kcal} kcal · 蛋白 ${n.proteinG.toDisplayText()} g",
+                color = InkSoft,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        } else {
+            Text("请输入 1–2000 g 之间的克数。", color = Danger, fontSize = 12.sp)
         }
     }
 }
@@ -861,13 +1569,16 @@ internal fun EditFoodLogDialog(
     }
     val valid = validation is FoodEntryEditValidation.Valid
     val changed = meal != initialMeal || parsedGrams != entry.grams
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
             Surface(
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(.84f),
                 shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), color = Bg, shadowElevation = 18.dp,
             ) {
-                Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
+                Column(Modifier.fillMaxSize().padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 16.dp, bottom = 12.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Line))
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -900,8 +1611,9 @@ internal fun EditFoodLogDialog(
                                     }
                                     Spacer(Modifier.width(11.dp))
                                     Column(Modifier.weight(1f)) {
+                                        Text(FoodSourceLabels.text(entry.source), color = if (FoodSourceLabels.isAiEstimate(entry.source)) AmberInk else Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                         Text(
-                                            if (source != null) "每 100 g 的营养参考" else stringResource(R.string.food_edit_snapshot_title),
+                                            if (source != null) "每 100 g 的营养参考" else "原记录营养 · 按克数折算",
                                             color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.5.sp,
                                         )
                                         Spacer(Modifier.height(2.dp))
@@ -943,7 +1655,7 @@ internal fun EditFoodLogDialog(
                             if (validation is FoodEntryEditValidation.Valid) {
                                 val n = validation.snapshot
                                 NoteBox(
-                                    "调整后约 ${n.kcal} kcal",
+                                    "${FoodSourceLabels.text(entry.source)} · 调整后约 ${n.kcal} kcal",
                                     "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g。保存后会按新份量重算并写入营养快照。",
                                 )
                                 if (entry.portionLabel != null && parsedGrams != entry.grams) {
@@ -1139,11 +1851,11 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
         waist = s.waist.lastOrNull { it.epochDay == candidate.toEpochDay() }?.waistCm?.toDisplayText() ?: ""
         confirmAnomaly = false
     }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
+    KeyboardAwareFormDialog(
+        onDismissRequest = onDismiss,
         title = { DialogTitle("身体的变化", "记录体重和腰围") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column {
                 Text("记录日期 · 可补记 30 天", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1274,11 +1986,11 @@ internal fun ExerciseDialog(
             exerciseScroll.animateScrollTo(exerciseScroll.maxValue)
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
+    KeyboardAwareFormDialog(
+        onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "记录运动" else "编辑运动", style = MaterialTheme.typography.headlineMedium, color = Ink) },
         text = {
-            Column(Modifier.verticalScroll(exerciseScroll)) {
+            Column {
                 Text("选择运动", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
                 s.catalog.chunked(2).forEach { rowItems ->
@@ -1382,6 +2094,7 @@ internal fun ExerciseDialog(
                 }
             }
         },
+        scrollState = exerciseScroll,
         confirmButton = {
             ConfirmButton("保存记录", enabled = valid) {
                 selected?.let {
@@ -1424,11 +2137,35 @@ internal fun StepsDialog(
     day: LocalDate,
     onDismiss: () -> Unit,
     onRequestAutoSteps: () -> Unit,
+    onRetryAutoSteps: () -> Unit = {},
     onSave: (Int) -> Unit,
 ) {
-    var text by remember(day) { mutableStateOf(s.steps.firstOrNull { it.epochDay == day.toEpochDay() }?.steps?.toString().orEmpty()) }
+    val saved = s.steps.firstOrNull { it.epochDay == day.toEpochDay() }
+    var text by remember(day) { mutableStateOf(saved?.steps?.toString().orEmpty()) }
     val value = text.toIntOrNull()
     val valid = value != null && value in 0..200000
+    val updatedClock = saved?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.updatedAtMillis)) }.orEmpty()
+    val noteTitle = when {
+        s.stepAuto && saved?.source == "system" -> "已读取设备计步：今日 ${saved.steps} 步（$updatedClock 更新）"
+        s.stepAuto && saved?.source == "manual" -> "今日已手动记录 ${saved.steps} 步"
+        s.stepAuto -> "尚未读取到设备步数"
+        s.stepPermissionDenied -> "未获得计步权限，尚未读取设备步数"
+        s.stepSensorAvailable -> "手动填写或开启自动计步"
+        else -> "手动记录步数"
+    }
+    val noteBody = when {
+        s.stepAuto && saved?.source == "system" ->
+            "已在本机自动读取设备计步；手动修改并保存会覆盖自动值。步数不会加回摄入预算。"
+        s.stepAuto && saved?.source == "manual" ->
+            "已开启自动计步，但当天手动值优先，自动读数不会覆盖它。步数不会加回摄入预算。"
+        s.stepAuto ->
+            "已允许读取，但还没有收到设备回传的计步数据。可以重新读取，或直接手动填写今天的步数；手动值保存后会覆盖自动值。步数不会加回摄入预算。"
+        s.stepPermissionDenied ->
+            "你可以重新授权读取设备计步，或直接手动填写；步数不会加回摄入预算，原始数据不上传。"
+        s.stepSensorAvailable ->
+            "可以直接填写今天的步数；也可以在本机读取设备计步，原始数据不上传。步数不会加回摄入预算。"
+        else -> "当前设备不支持自动计步，可以手动填写；步数不会加回摄入预算。"
+    }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
         title = { DialogTitle("日常活动", "记录今日步数") },
@@ -1446,22 +2183,22 @@ internal fun StepsDialog(
                 )
                 Spacer(Modifier.height(9.dp))
                 NoteBox(
-                    when {
-                        s.stepAuto -> "自动读取中，可手动覆盖"
-                        s.stepSensorAvailable -> "手动填写或开启自动计步"
-                        else -> "手动记录步数"
-                    },
-                    when {
-                        s.stepAuto -> "已在本机自动读取设备计步，手动修改当天步数会覆盖自动值；步数不会加回摄入预算。"
-                        s.stepSensorAvailable -> "可以直接填写今天的步数；也可以在本机读取设备计步，原始数据不上传。步数不会加回摄入预算。"
-                        else -> "当前设备不支持自动计步，可以手动填写；步数不会加回摄入预算。"
-                    },
+                    noteTitle,
+                    noteBody,
                 )
                 if (s.stepSensorAvailable && !s.stepAuto) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(
-                        text = "开启自动计步",
+                        text = if (s.stepPermissionDenied) "重新授权自动计步" else "开启自动计步",
                         onClick = onRequestAutoSteps,
+                        leadingGlyph = AppGlyph.WALK,
+                    )
+                }
+                if (s.stepAuto && saved?.source != "system") {
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton(
+                        text = "重新读取设备计步",
+                        onClick = onRetryAutoSteps,
                         leadingGlyph = AppGlyph.WALK,
                     )
                 }

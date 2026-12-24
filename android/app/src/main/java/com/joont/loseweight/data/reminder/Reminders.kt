@@ -25,6 +25,9 @@ import com.joont.loseweight.domain.reminder.ReminderSchedule
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
+/** 引导里主动开启提醒后的真实结果，供界面如实告知用户，不把已保存当成系统一定能显示。 */
+enum class OnboardingReminderOutcome { TEST_SHOWN, TEST_NOT_SHOWN, FAILED }
+
 /** 本地非精确提醒：只调度用户主动开启且时间合法的类别，不申请精确闹钟权限。 */
 class ReminderScheduler(context: Context) {
     private val appContext = context.applicationContext
@@ -73,6 +76,34 @@ class ReminderScheduler(context: Context) {
         }
     }
 
+    /** 用户刚授权并开启提醒后立即送出一条测试通知，确认系统真的能显示。 */
+    fun showTestReminder(): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        val manager = NotificationManagerCompat.from(appContext)
+        if (!manager.areNotificationsEnabled()) return false
+        ensureReminderChannels(appContext)
+        val openApp = PendingIntent.getActivity(
+            appContext, 0, Intent(appContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val body = "提醒已经准备好了。以后到点我会轻轻提醒你，不用一直记着打开应用。"
+        val notification = NotificationCompat.Builder(appContext, ReminderWorker.CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(appContext.getString(R.string.app_name) + " · 测试提醒")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        return runCatching {
+            manager.notify(TEST_NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
+    }
+
     fun cancelAll() {
         val manager = WorkManager.getInstance(appContext)
         manager.cancelAllWorkByTag(TAG_REMINDER)
@@ -84,6 +115,7 @@ class ReminderScheduler(context: Context) {
     companion object {
         const val TAG_REMINDER = "local_reminder"
         const val WEEKLY_MINUTES = 10 * 60
+        private const val TEST_NOTIFICATION_ID = 0x52454d31
     }
 }
 
@@ -95,7 +127,7 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
         val manager = NotificationManagerCompat.from(appContext)
         if (!manager.areNotificationsEnabled()) return Result.success()
-        ensureChannels(appContext)
+        ensureReminderChannels(appContext)
         val isWeekly = kind == "WEEKLY"
         val body = when (kind) {
             "BREAKFAST" -> "早餐时间到了。如果还没记，花 20 秒记一下就好。"
@@ -124,19 +156,19 @@ class ReminderWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         return Result.success()
     }
 
-    private fun ensureChannels(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val reminders = NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_DEFAULT)
-        reminders.description = context.getString(R.string.channel_reminders_description)
-        val weekly = NotificationChannel(CHANNEL_WEEKLY, context.getString(R.string.channel_weekly_review), NotificationManager.IMPORTANCE_DEFAULT)
-        weekly.description = context.getString(R.string.channel_weekly_review_description)
-        manager.createNotificationChannel(reminders)
-        manager.createNotificationChannel(weekly)
-    }
-
     companion object {
         const val KEY_KIND = "reminder_kind"
         const val CHANNEL_REMINDERS = "reminders"
         const val CHANNEL_WEEKLY = "weekly_review"
     }
+}
+
+private fun ensureReminderChannels(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val reminders = NotificationChannel(ReminderWorker.CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_DEFAULT)
+    reminders.description = context.getString(R.string.channel_reminders_description)
+    val weekly = NotificationChannel(ReminderWorker.CHANNEL_WEEKLY, context.getString(R.string.channel_weekly_review), NotificationManager.IMPORTANCE_DEFAULT)
+    weekly.description = context.getString(R.string.channel_weekly_review_description)
+    manager.createNotificationChannel(reminders)
+    manager.createNotificationChannel(weekly)
 }

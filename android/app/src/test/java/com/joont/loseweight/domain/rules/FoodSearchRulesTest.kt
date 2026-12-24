@@ -50,6 +50,26 @@ class FoodSearchRulesTest {
     }
 
     @Test
+    fun `首屏类别入口显示当前类别短名称`() {
+        assertEquals("全部类别", FoodSearchRules.categoryButtonLabel(null))
+        assertEquals("中餐", FoodSearchRules.categoryButtonLabel("CN_DISH"))
+        assertEquals("西餐", FoodSearchRules.categoryButtonLabel("WEST_DISH"))
+        assertEquals("我的菜品", FoodSearchRules.categoryButtonLabel("DISH"))
+        assertEquals("自定义", FoodSearchRules.categoryButtonLabel("OTHER"))
+        assertEquals("其他", FoodSearchRules.categoryButtonLabel("GRAIN"))
+    }
+
+    @Test
+    fun `排序说明在新用户与有个人记录时如实区分`() {
+        val fresh = FoodSearchRules.sortExplanation(usesPersonalRanking = false)
+        val personal = FoodSearchRules.sortExplanation(usesPersonalRanking = true)
+        assertEquals("排序：暂按餐次常见程度；收藏或记过后会优先", fresh)
+        assertEquals("排序：收藏、常吃优先，再看餐次常见程度", personal)
+        assertEquals(true, fresh.contains("暂按"))
+        assertEquals(false, fresh.contains("收藏、常吃优先"))
+    }
+
+    @Test
     fun `无餐次时排序行为保持不变`() {
         assertEquals(
             listOf("favorite", "frequent", "alias", "plain", "prefix"),

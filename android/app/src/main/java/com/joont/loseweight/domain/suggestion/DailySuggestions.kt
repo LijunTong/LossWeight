@@ -2,6 +2,7 @@ package com.joont.loseweight.domain.suggestion
 
 import com.joont.loseweight.domain.model.ExerciseType
 import com.joont.loseweight.domain.rules.ExerciseCatalog
+import com.joont.loseweight.domain.rules.DailyBudgetRules
 import kotlin.math.roundToInt
 
 data class LoggedExercise(
@@ -48,9 +49,6 @@ object DailySuggestions {
     const val RULE_VERSION = "daily-suggestion-v3"
     const val MAX_COUNT = 3
 
-    /** 当天至少记下两顿正餐，才把已记热量和蛋白质与计划对比，避免把没记全的一餐当成真实缺口。 */
-    private const val MIN_LOGGED_MAIN_MEALS_FOR_DAILY_TOTALS = 2
-
     /** 蛋白质低于目标八成时，才给全天补蛋白质的具体吃法。 */
     private const val PROTEIN_REMINDER_RATIO = 0.8
 
@@ -60,8 +58,9 @@ object DailySuggestions {
 
     fun evaluate(input: DailySuggestionInput): List<DailySuggestion> {
         val suggestions = mutableListOf<DailySuggestion>()
-        val hasEnoughFoodData = input.foodEntryCount > 0 &&
-            input.loggedMainMealCount >= MIN_LOGGED_MAIN_MEALS_FOR_DAILY_TOTALS
+        val hasEnoughFoodData = DailyBudgetRules.hasEnoughForWholeDay(
+            input.foodEntryCount, input.loggedMainMealCount,
+        )
         val exercise = exerciseSuggestion(input)
         // 有运动建议时，把同时存在的蛋白质缺口并进饮食建议，保留「饮食 + 饮水 + 运动」三条的位置。
         val foldProteinIntoDiet = exercise != null && input.planActive &&
@@ -69,14 +68,38 @@ object DailySuggestions {
         val foldedProteinGapG = if (foldProteinIntoDiet) proteinGapGrams(input) else null
 
         if (!hasEnoughFoodData) {
+            val proteinGap = proteinGapGrams(input)
+            val title = when {
+                input.foodEntryCount <= 0 -> "今天的三餐，试着这样搭"
+                proteinGap != null && input.proteinG > 0.0 ->
+                    "已记蛋白质约 ${input.proteinG.roundToInt()} g，下一餐先补一份"
+                input.consumedKcal > 0 -> "已记约 ${input.consumedKcal} kcal，下一餐这样搭"
+                else -> "今天的三餐，先把搭配吃均衡"
+            }
+            val action = when {
+                input.foodEntryCount <= 0 ->
+                    "每餐放上一掌心蛋白质、一拳主食和一到两拳蔬菜；鱼禽肉、蛋、奶和豆制品可以换着吃，烹调少油。"
+                proteinGap != null && input.proteinG > 0.0 ->
+                    "已记下的先保留；下一餐优先选鸡蛋、牛奶、豆浆、豆腐或一掌心鱼禽瘦肉，再配一到两拳蔬菜，主食按平时的量来。"
+                else ->
+                    "已记下的先保留；下一餐放上一掌心蛋白质、一拳主食和一到两拳蔬菜，吃到舒服就好。"
+            }
             suggestions += DailySuggestion(
                 kind = DailySuggestionKind.BALANCED_DAY,
-                title = if (input.foodEntryCount <= 0) "今天的三餐，试着这样搭" else "今天的三餐，先把搭配吃均衡",
-                action = "每餐放上一掌心蛋白质、一拳主食和一到两拳蔬菜；鱼禽肉、蛋、奶和豆制品可以换着吃，烹调少油。",
+                title = title,
+                action = action,
                 basis = if (input.foodEntryCount <= 0) {
                     "今天还没有饮食记录，先给出一份不依赖记录的整天吃法。"
                 } else {
-                    "今天已有 ${input.foodEntryCount} 条饮食记录，正餐还不足两顿，暂不估算全天热量。"
+                    buildString {
+                        append("今天已有 ${input.foodEntryCount} 条饮食记录")
+                        val recorded = buildList {
+                            if (input.consumedKcal > 0) add("约 ${input.consumedKcal} kcal")
+                            if (input.proteinTargetG > 0 && input.proteinG > 0) add("蛋白质约 ${input.proteinG.roundToInt()} g")
+                        }
+                        if (recorded.isNotEmpty()) append("（${recorded.joinToString("、")}）")
+                        append("，正餐还不足两顿，暂不估算全天热量。")
+                    }
                 },
             )
         } else if (input.planActive && input.targetKcal > 0) {
