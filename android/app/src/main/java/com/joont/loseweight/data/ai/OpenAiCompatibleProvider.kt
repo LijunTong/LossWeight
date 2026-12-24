@@ -19,6 +19,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -36,10 +39,17 @@ class OpenAiCompatibleProvider(
         when (val raw = request(config, endpoint, method = "GET", body = null)) {
             is RawResult.Failure -> AiModelsResult.Failure(raw.kind)
             is RawResult.Success -> {
+                val root = parseJsonObject(raw.body)
+                    ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                errorEnvelopeKind(root)?.let { return@withContext AiModelsResult.Failure(it) }
                 val dto = runCatching { json.decodeFromString<ModelsDto>(raw.body) }.getOrNull()
                     ?: return@withContext AiModelsResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
                 val models = dto.data.mapNotNull { it.id?.takeIf(String::isNotBlank) }.distinct()
-                AiModelsResult.Success(models)
+                if (models.isEmpty() && isModelUnavailable(raw.body.lowercase())) {
+                    AiModelsResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE)
+                } else {
+                    AiModelsResult.Success(models)
+                }
             }
         }
     }
@@ -69,18 +79,25 @@ class OpenAiCompatibleProvider(
                     return@withContext AiCompletionResult.Failure(raw.kind)
                 }
                 is RawResult.Success -> {
+                    val root = parseJsonObject(raw.body)
+                        ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    errorEnvelopeKind(root)?.let { return@withContext AiCompletionResult.Failure(it) }
                     val dto = runCatching { json.decodeFromString<ChatResponseDto>(raw.body) }.getOrNull()
                         ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
                     val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
-                    return@withContext if (content.isBlank()) {
-                        AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
-                    } else {
-                        AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
+                    if (content.isBlank()) {
+                        val kind = when {
+                            isModelUnavailable(raw.body.lowercase()) -> AiProvider.ErrorKind.MODEL_UNAVAILABLE
+                            dto.choices.isEmpty() -> AiProvider.ErrorKind.INVALID_RESPONSE
+                            else -> AiProvider.ErrorKind.EMPTY_RESPONSE
+                        }
+                        return@withContext AiCompletionResult.Failure(kind)
                     }
+                    return@withContext AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
                 }
             }
         }
-        AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+        AiCompletionResult.Failure(AiProvider.ErrorKind.UNKNOWN)
     }
 
     override fun stream(
@@ -105,6 +122,8 @@ class OpenAiCompatibleProvider(
                     val content = StringBuilder()
                     var responseModel = config.model
                     var overflow = false
+                    var sawData = false
+                    var sawChunk = false
                     val lineReader = BoundedLineReader(reader)
                     while (true) {
                         currentCoroutineContext().ensureActive()
@@ -121,7 +140,15 @@ class OpenAiCompatibleProvider(
                         val data = trimmed.removePrefix("data:").trim()
                         if (data.isBlank()) continue
                         if (data == "[DONE]") break
+                        sawData = true
+                        parseJsonObject(data)?.let { root ->
+                            errorEnvelopeKind(root)?.let { kind ->
+                                emit(AiStreamEvent.Failure(kind))
+                                return@use
+                            }
+                        }
                         val chunk = runCatching { json.decodeFromString<StreamChunkDto>(data) }.getOrNull() ?: continue
+                        sawChunk = true
                         responseModel = chunk.model?.takeIf(String::isNotBlank) ?: responseModel
                         val piece = chunk.choices.firstOrNull()?.delta?.content.orEmpty()
                         if (piece.isEmpty()) continue
@@ -132,19 +159,28 @@ class OpenAiCompatibleProvider(
                         content.append(piece)
                         emit(AiStreamEvent.Delta(piece))
                     }
-                    if (overflow || content.isBlank()) {
-                        emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
-                    } else {
-                        emit(AiStreamEvent.Completed(content.toString(), responseModel))
+                    when {
+                        overflow -> emit(AiStreamEvent.Failure(AiProvider.ErrorKind.RESPONSE_TOO_LONG))
+                        content.isNotBlank() -> emit(AiStreamEvent.Completed(content.toString(), responseModel))
+                        sawData && !sawChunk -> emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                        else -> emit(AiStreamEvent.Failure(AiProvider.ErrorKind.EMPTY_RESPONSE))
                     }
                 } else {
                     val rawText = readLimited(reader, MAX_RESPONSE_CHARS)
+                        ?: return@use emit(AiStreamEvent.Failure(AiProvider.ErrorKind.RESPONSE_TOO_LONG))
+                    val root = parseJsonObject(rawText)
                         ?: return@use emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                    errorEnvelopeKind(root)?.let { return@use emit(AiStreamEvent.Failure(it)) }
                     val dto = runCatching { json.decodeFromString<ChatResponseDto>(rawText) }.getOrNull()
                         ?: return@use emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
                     val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
                     if (content.isBlank()) {
-                        emit(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE))
+                        val kind = when {
+                            isModelUnavailable(rawText.lowercase()) -> AiProvider.ErrorKind.MODEL_UNAVAILABLE
+                            dto.choices.isEmpty() -> AiProvider.ErrorKind.INVALID_RESPONSE
+                            else -> AiProvider.ErrorKind.EMPTY_RESPONSE
+                        }
+                        emit(AiStreamEvent.Failure(kind))
                     } else {
                         val responseModel = dto.model?.takeIf(String::isNotBlank) ?: config.model
                         emit(AiStreamEvent.Delta(content))
@@ -283,7 +319,7 @@ class OpenAiCompatibleProvider(
             val stream = connection.inputStream
             val text = stream.bufferedReader(Charsets.UTF_8).use { reader ->
                 readLimited(reader, MAX_RESPONSE_CHARS)
-            } ?: return RawResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+            } ?: return RawResult.Failure(AiProvider.ErrorKind.RESPONSE_TOO_LONG)
             RawResult.Success(text)
         } catch (e: CancellationException) {
             throw e
@@ -294,14 +330,46 @@ class OpenAiCompatibleProvider(
         }
     }
 
-    private fun errorKind(code: Int, errorBody: String?): AiProvider.ErrorKind = when {
-        code == 403 && errorBody?.contains("EntitlementError") == true -> AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED
-        code == 401 || code == 403 -> AiProvider.ErrorKind.AUTH
-        code == 404 -> AiProvider.ErrorKind.NOT_FOUND
-        code == 429 -> AiProvider.ErrorKind.RATE_LIMIT
-        code in 500..599 -> AiProvider.ErrorKind.SERVER
-        else -> AiProvider.ErrorKind.INVALID_RESPONSE
+    private fun errorKind(code: Int, errorBody: String?): AiProvider.ErrorKind {
+        val normalized = errorBody.orEmpty().lowercase()
+        return when {
+            isSubscriptionRequired(normalized) -> AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED
+            isModelUnavailable(normalized) -> AiProvider.ErrorKind.MODEL_UNAVAILABLE
+            code == 401 || code == 403 -> AiProvider.ErrorKind.AUTH
+            code == 408 -> AiProvider.ErrorKind.NETWORK
+            code == 404 -> AiProvider.ErrorKind.NOT_FOUND
+            code == 429 -> AiProvider.ErrorKind.RATE_LIMIT
+            code in 500..599 -> AiProvider.ErrorKind.SERVER
+            code == 400 || code == 422 -> AiProvider.ErrorKind.BAD_REQUEST
+            else -> AiProvider.ErrorKind.UNKNOWN
+        }
     }
+
+    private fun parseJsonObject(raw: String): JsonObject? =
+        runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+
+    /** 有些服务即使返回 HTTP 200，也会在正文或 SSE 数据里给出错误对象。 */
+    private fun errorEnvelopeKind(payload: JsonObject): AiProvider.ErrorKind? {
+        val errorNode = payload["error"]
+        val type = (payload["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if ((errorNode == null || errorNode is JsonNull) && type != "error") return null
+        val normalized = payload.toString().lowercase()
+        return when {
+            isSubscriptionRequired(normalized) -> AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED
+            isModelUnavailable(normalized) -> AiProvider.ErrorKind.MODEL_UNAVAILABLE
+            containsAny(normalized, AUTH_ERROR_MARKERS) -> AiProvider.ErrorKind.AUTH
+            containsAny(normalized, RATE_LIMIT_ERROR_MARKERS) -> AiProvider.ErrorKind.RATE_LIMIT
+            else -> AiProvider.ErrorKind.UNKNOWN
+        }
+    }
+
+    private fun isSubscriptionRequired(normalized: String): Boolean =
+        "entitlementerror" in normalized || "subscription required" in normalized
+
+    private fun isModelUnavailable(normalized: String): Boolean =
+        containsAny(normalized, MODEL_UNAVAILABLE_MARKERS) || MODEL_UNAVAILABLE_REGEX.containsMatchIn(normalized)
+
+    private fun containsAny(text: String, markers: List<String>): Boolean = markers.any { it in text }
 
     private fun isReasoningRejected(code: Int, errorBody: String?): Boolean {
         if (code != 400 && code != 422) return false
@@ -408,5 +476,27 @@ class OpenAiCompatibleProvider(
         const val MAX_ERROR_CHARS = 8_192
         const val MAX_SSE_LINE_CHARS = 1_000_000
         const val DEFAULT_REASONING_EFFORT = "low"
+
+        val MODEL_UNAVAILABLE_REGEX = Regex(
+            """(?:\bmodel\b[^\n]{0,120}?\b(?:not found|does not exist|doesn't exist|not exist|not available|unavailable|not supported|unsupported)\b|(?:该|当前|所选的)?模型[^\n]{0,60}?(?:不存在|不可用|未找到|不支持|已下线))""",
+        )
+        val MODEL_UNAVAILABLE_MARKERS = listOf(
+            "model_not_found", "model_not_available", "model_unavailable", "model_not_exist",
+            "modelnotfound", "modelnotexist", "invalid_model", "unknown_model",
+            "unsupported_model", "model_not_supported",
+            "model not found", "model does not exist", "model doesn't exist", "model not exist",
+            "no such model", "unknown model", "invalid model", "unsupported model",
+            "model not available", "model is not available", "model unavailable", "model is unavailable",
+            "model not supported", "model is not supported",
+            "no endpoints found for", "no available channel", "no available channels",
+            "模型不存在", "模型不可用", "模型未找到", "找不到模型", "模型不支持", "无可用渠道",
+        )
+        val AUTH_ERROR_MARKERS = listOf(
+            "authenticationerror", "permissiondeniederror", "authentication error",
+            "invalid_api_key", "invalid api key", "incorrect api key", "unauthorized",
+        )
+        val RATE_LIMIT_ERROR_MARKERS = listOf(
+            "ratelimiterror", "rate_limit", "rate limit", "too many requests",
+        )
     }
 }

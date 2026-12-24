@@ -442,7 +442,7 @@ class AiAssistantViewModel(
                         DiagnosticLogStage.MODEL_LIST,
                         result.kind.name,
                     )
-                    _state.update { it.copy(loadingModels = false, error = messageFor(result.kind)) }
+                    _state.update { it.copy(loadingModels = false, error = aiErrorMessageFor(result.kind)) }
                 }
             }
         }
@@ -477,7 +477,7 @@ class AiAssistantViewModel(
                         DiagnosticLogStage.CONNECTION_TEST,
                         result.kind.name,
                     )
-                    _state.update { it.copy(testing = false, error = messageFor(result.kind)) }
+                    _state.update { it.copy(testing = false, error = aiErrorMessageFor(result.kind)) }
                 }
             }
         }
@@ -1141,9 +1141,9 @@ class AiAssistantViewModel(
                 }
             } else {
                 val partial = _state.value.streamingReply
-                val kind = failure ?: AiProvider.ErrorKind.INVALID_RESPONSE
+                val kind = failure ?: AiProvider.ErrorKind.UNKNOWN
                 val messageId = userMessageId
-                retryRequest = if (kind.isRetryable()) RetryRequest(text, messageId, effectiveTask) else null
+                retryRequest = if (aiErrorCanRetry(kind)) RetryRequest(text, messageId, effectiveTask) else null
                 val canRetry = retryRequest != null
                 _state.update {
                     it.copy(
@@ -1152,7 +1152,7 @@ class AiAssistantViewModel(
                         streamingCreatedAtMillis = null,
                         insightLoading = false,
                         input = if (partial.isBlank()) text else "",
-                        error = messageFor(kind),
+                        error = aiErrorMessageFor(kind),
                         canRetry = canRetry,
                     )
                 }
@@ -1188,7 +1188,7 @@ class AiAssistantViewModel(
                     streamingCreatedAtMillis = null,
                     insightLoading = false,
                     input = text,
-                    error = messageFor(AiProvider.ErrorKind.NETWORK),
+                    error = aiErrorMessageFor(AiProvider.ErrorKind.UNKNOWN),
                     canRetry = canRetry,
                 )
             }
@@ -1408,30 +1408,6 @@ class AiAssistantViewModel(
     fun resolveDish(entry: AiChatEntry, foods: List<LocalFoodSnapshot>, existing: LocalFoodSnapshot? = null): DishResolution? {
         val dish = entry.envelope?.dish ?: return null
         return (DishNutritionResolver.resolve(dish, foods, existing) as? DishResolutionResult.Success)?.resolution
-    }
-
-    private fun messageFor(kind: AiProvider.ErrorKind): String = when (kind) {
-        AiProvider.ErrorKind.CONFIG -> "服务配置不完整，请检查服务地址和 API Key"
-        AiProvider.ErrorKind.AUTH -> "API Key 未被服务商接受，请更新 Key"
-        AiProvider.ErrorKind.RATE_LIMIT -> "服务商暂时限流，请稍后再试"
-        AiProvider.ErrorKind.NOT_FOUND -> "没有找到当前模型或接口"
-        AiProvider.ErrorKind.NETWORK -> "无法连接 AI 服务，请检查网络"
-        AiProvider.ErrorKind.SERVER -> "AI 服务暂时不可用"
-        AiProvider.ErrorKind.INVALID_RESPONSE -> "AI 返回格式无法识别"
-        AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED -> "这个 Key 没有可用的 OpenCode Go 订阅，或当前模型不在订阅范围内"
-    }
-
-    private fun AiProvider.ErrorKind.isRetryable(): Boolean = when (this) {
-        AiProvider.ErrorKind.RATE_LIMIT,
-        AiProvider.ErrorKind.NETWORK,
-        AiProvider.ErrorKind.SERVER,
-        AiProvider.ErrorKind.INVALID_RESPONSE,
-        -> true
-        AiProvider.ErrorKind.CONFIG,
-        AiProvider.ErrorKind.AUTH,
-        AiProvider.ErrorKind.NOT_FOUND,
-        AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED,
-        -> false
     }
 
     private fun insightTaskPrompt(task: AiInsightTask): String = when (task) {

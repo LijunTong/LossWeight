@@ -107,12 +107,12 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
-    fun `超长 SSE 单行被拒绝且不产生完成事件`() = runBlocking {
+    fun `超长 SSE 单行按响应过长拒绝且不产生完成事件`() = runBlocking {
         streamBody = "data: " + "x".repeat(1_000_001) + "\ndata: [DONE]\n\n"
 
         val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
 
-        assertEquals(listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)), events)
+        assertEquals(listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.RESPONSE_TOO_LONG)), events)
     }
 
     @Test
@@ -212,6 +212,191 @@ class OpenAiCompatibleProviderTest {
         assertEquals(
             AiCompletionResult.Failure(AiProvider.ErrorKind.SERVER),
             provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `模型不可用错误不被归类为响应格式错误`() = runBlocking {
+        status = 400
+        body = """{"error":{"message":"The model `missing-model` does not exist or you do not have access to it.","type":"invalid_request_error","code":"model_not_found"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+
+        body = """{"error":{"message":"模型不存在或当前账号无权使用。"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+
+        body = """{"error":{"message":"当前模型 gpt-4 不存在，请更换后重试。"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `普通请求参数错误不再显示为响应格式错误`() = runBlocking {
+        status = 400
+        body = """{"error":{"message":"Invalid value for 'temperature'.","type":"invalid_request_error"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.BAD_REQUEST),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `找不到模型与找不到接口分开归类`() = runBlocking {
+        status = 404
+        body = """{"error":{"message":"The model `missing-model` does not exist","code":"model_not_found"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+
+        body = """{"error":{"message":"Not Found"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.NOT_FOUND),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `无法明确归类的失败使用通用错误`() = runBlocking {
+        status = 409
+        body = """{"error":{"message":"Conflicting request state"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.UNKNOWN),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `HTTP 200 的错误对象也按错误类型归类`() = runBlocking {
+        status = 200
+        body = """{"error":{"message":"The model `missing-model` does not exist","code":"model_not_found"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+
+        body = """{"error":{"message":"Something went wrong"}}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.UNKNOWN),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `HTTP 200 的模型不存在文本也能归类`() = runBlocking {
+        status = 200
+        body = """{"code":20012,"message":"Model does not exist.","data":null}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `模型列表中的模型不可用错误按错误类型返回`() = runBlocking {
+        status = 400
+        body = """{"error":{"message":"The requested model is not available.","code":"model_not_available"}}"""
+        assertEquals(
+            AiModelsResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().listModels(config()),
+        )
+
+        status = 200
+        body = """{"error":{"message":"The requested model is not available.","code":"model_not_available"}}"""
+        assertEquals(
+            AiModelsResult.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE),
+            provider().listModels(config()),
+        )
+    }
+
+    @Test
+    fun `SSE 中的订阅权益错误立即失败且不产生完成事件`() = runBlocking {
+        streamBody = listOf(
+            """data: {"type":"error","error":{"type":"EntitlementError","message":"OpenCode Go subscription required."}}""",
+            "",
+        ).joinToString("\n")
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(
+            listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.SUBSCRIPTION_REQUIRED)),
+            events,
+        )
+    }
+
+    @Test
+    fun `SSE 中的模型不可用错误不被归类为响应格式错误`() = runBlocking {
+        streamBody = listOf(
+            """data: {"type":"error","error":{"type":"ModelError","message":"The model `missing-model` does not exist","code":"model_not_found"}}""",
+            "",
+        ).joinToString("\n")
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(
+            listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE)),
+            events,
+        )
+    }
+
+    @Test
+    fun `SSE 中无法归类的错误使用通用错误`() = runBlocking {
+        streamBody = listOf(
+            """data: {"type":"error","error":{"message":"upstream failed unexpectedly"}}""",
+            "",
+        ).joinToString("\n")
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.UNKNOWN)), events)
+    }
+
+    @Test
+    fun `非流式响应中的错误对象按错误类型归类`() = runBlocking {
+        body = """{"error":{"message":"The model `missing-model` does not exist","code":"model_not_found"}}"""
+
+        val events = provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList()
+
+        assertEquals(
+            listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.MODEL_UNAVAILABLE)),
+            events,
+        )
+    }
+
+    @Test
+    fun `空白回复与真正的格式错误分开归类`() = runBlocking {
+        body = """{"choices":[{"message":{"content":"   "}}]}"""
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.EMPTY_RESPONSE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+
+        body = "not json"
+        assertEquals(
+            AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE),
+            provider().complete(config(), listOf(AiChatMessage("user", "x"))),
+        )
+    }
+
+    @Test
+    fun `流式回复为空与格式错误分开归类`() = runBlocking {
+        streamBody = "data: [DONE]\n\n"
+        assertEquals(
+            listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.EMPTY_RESPONSE)),
+            provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList(),
+        )
+
+        streamBody = "data: {not-json}\n\n"
+        assertEquals(
+            listOf(AiStreamEvent.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)),
+            provider().stream(config(), listOf(AiChatMessage("user", "你好"))).toList(),
         )
     }
 

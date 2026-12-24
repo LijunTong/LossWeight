@@ -37,6 +37,11 @@ interface AiProvider {
         SERVER,
         INVALID_RESPONSE,
         SUBSCRIPTION_REQUIRED,
+        MODEL_UNAVAILABLE,
+        BAD_REQUEST,
+        EMPTY_RESPONSE,
+        RESPONSE_TOO_LONG,
+        UNKNOWN,
     }
 
     suspend fun listModels(config: AiProviderConfig): AiModelsResult
