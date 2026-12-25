@@ -338,7 +338,7 @@ class AiRepository(
         kind: PhotoKind,
         mimeType: String,
         base64: String,
-        note: String = "",
+        userText: String = "",
     ): AiPhotoResult {
         val prefs = settings.current()
         val key = readKey() ?: return AiPhotoResult.Failed(AiProvider.ErrorKind.AUTH)
@@ -347,7 +347,7 @@ class AiRepository(
         }
         val response = provider.completeWithImage(
             providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key),
-            PhotoNutritionPrompt.forKind(kind, note),
+            PhotoNutritionPrompt.forKind(kind, userText),
             AiImageInput(mimeType, base64),
         )
         return when (response) {

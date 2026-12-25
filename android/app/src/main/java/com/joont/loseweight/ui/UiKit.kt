@@ -74,7 +74,7 @@ enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, EXPAND, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, OPEN_EXTERNAL, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
-    PROFILE, HABITS, LICENSE, PHOTO, LABEL,
+    PROFILE, HABITS, LICENSE, PHOTO, LABEL, REFRESH,
 }
 
 /**
@@ -598,6 +598,14 @@ fun AppIcon(
                 line(.34f, .5f, .58f, .5f)
                 line(.34f, .66f, .62f, .66f)
                 drawCircle(tint, w * .05f, at(.68f, .66f))
+            }
+            AppGlyph.REFRESH -> {
+                drawArc(tint, -50f, 295f, false, at(.16f, .16f), Size(w * .68f, h * .68f), style = stroke)
+                path {
+                    moveTo(w * .66f, h * .28f)
+                    lineTo(w * .82f, h * .32f)
+                    lineTo(w * .75f, h * .17f)
+                }
             }
         }
     }

@@ -842,7 +842,7 @@ class AiAssistantViewModel(
         kind: PhotoKind,
         mimeType: String,
         base64: String,
-        note: String = "",
+        userText: String = "",
         onFinished: (String?) -> Unit,
     ) {
         val state = _state.value
@@ -860,8 +860,8 @@ class AiAssistantViewModel(
         photoJob = viewModelScope.launch {
             var outcome: String? = null
             try {
-                val cleanNote = note.trim().take(120)
-                when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanNote)) {
+                val cleanText = userText.trim()
+                when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanText)) {
                     is AiPhotoResult.Recognized -> {
                         val payload = result.payload
                         val reply = photoReplyText(payload)
@@ -870,7 +870,7 @@ class AiAssistantViewModel(
                             text = reply,
                             photo = payload,
                         )
-                        repository.appendMessage(conversationId, "user", photoUserText(kind, cleanNote))
+                        repository.appendMessage(conversationId, "user", photoUserText(kind, cleanText))
                         repository.appendMessage(
                             conversationId = conversationId,
                             role = "assistant",

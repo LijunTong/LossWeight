@@ -48,55 +48,6 @@ internal suspend fun preparePhotoForAi(context: Context, uri: Uri): PhotoPrepara
         preparePhotoBlocking(context, uri)
     }
 
-/** 把已压缩的预览顺时针旋转 90°；预览和待发送字节始终来自同一张图。 */
-internal suspend fun rotatePreparedPhoto(base64: String): PhotoPreparationResult =
-    withContext(Dispatchers.IO) {
-        var source: Bitmap? = null
-        var rotated: Bitmap? = null
-        var handedOff = false
-        try {
-            val bytes = Base64.decode(base64, Base64.NO_WRAP)
-            source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: return@withContext PhotoPreparationResult.Failed(PhotoPrepareFailure.UNREADABLE)
-            val matrix = Matrix().apply { postRotate(90f) }
-            rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-            if (rotated !== source) {
-                source.recycle()
-                source = null
-            }
-            var output = compressJpeg(rotated, JPEG_QUALITY)
-            if (output.size > AI_PHOTO_MAX_BASE64_CHARS * 3 / 4) {
-                val edge = max(rotated.width, rotated.height)
-                if (edge > 1200) {
-                    val ratio = 1200f / edge
-                    val smaller = Bitmap.createScaledBitmap(
-                        rotated,
-                        max(1, (rotated.width * ratio).roundToInt()),
-                        max(1, (rotated.height * ratio).roundToInt()),
-                        true,
-                    )
-                    if (smaller !== rotated) rotated.recycle()
-                    rotated = smaller
-                    output = compressJpeg(rotated, 74)
-                }
-            }
-            val encoded = Base64.encodeToString(output, Base64.NO_WRAP)
-            if (encoded.length > AI_PHOTO_MAX_BASE64_CHARS) {
-                return@withContext PhotoPreparationResult.Failed(PhotoPrepareFailure.TOO_LARGE)
-            }
-            val preview = rotated.asImageBitmap()
-            handedOff = true
-            PhotoPreparationResult.Ready(preview = preview, base64 = encoded, mimeType = "image/jpeg")
-        } catch (_: IllegalArgumentException) {
-            PhotoPreparationResult.Failed(PhotoPrepareFailure.UNREADABLE)
-        } catch (_: OutOfMemoryError) {
-            PhotoPreparationResult.Failed(PhotoPrepareFailure.UNREADABLE)
-        } finally {
-            if (source != null && !source.isRecycled) source.recycle()
-            if (!handedOff && rotated != null && !rotated.isRecycled) rotated.recycle()
-        }
-    }
-
 private fun preparePhotoBlocking(context: Context, uri: Uri): PhotoPreparationResult {
     var decoded: Bitmap? = null
     var resized: Bitmap? = null

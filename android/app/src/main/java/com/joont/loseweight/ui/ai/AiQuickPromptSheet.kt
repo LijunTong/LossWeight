@@ -136,6 +136,7 @@ object AiQuickPromptRules {
 @Composable
 fun AiAttachmentSheet(
     prompts: List<AiQuickPrompt>,
+    hasExistingPhoto: Boolean = false,
     onDismiss: () -> Unit,
     onTakePhoto: (PhotoKind) -> Unit,
     onPickPhoto: (PhotoKind) -> Unit,
@@ -156,14 +157,20 @@ fun AiAttachmentSheet(
             item(key = "photo_entry") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Text(
-                        stringResource(R.string.ai_photo_panel_title),
+                        stringResource(
+                            if (hasExistingPhoto) R.string.ai_photo_panel_title_reselect
+                            else R.string.ai_photo_panel_title,
+                        ),
                         color = Ink,
                         style = AppText.Emphasis,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        stringResource(R.string.ai_photo_add_subtitle),
+                        stringResource(
+                            if (hasExistingPhoto) R.string.ai_photo_add_subtitle_reselect
+                            else R.string.ai_photo_add_subtitle,
+                        ),
                         color = Muted,
                         style = AppText.Caption,
                     )
@@ -193,15 +200,17 @@ fun AiAttachmentSheet(
                         color = Muted,
                         style = AppText.Caption,
                     )
-                    Spacer(Modifier.height(18.dp))
-                    HorizontalDivider(thickness = 1.dp, color = Line)
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        stringResource(R.string.ai_photo_prompts_heading),
-                        color = Ink,
-                        style = AppText.Title,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    if (prompts.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        HorizontalDivider(thickness = 1.dp, color = Line)
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.ai_photo_prompts_heading),
+                            color = Ink,
+                            style = AppText.Title,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
             AiQuickPromptGroup.entries.forEach { group ->

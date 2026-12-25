@@ -3,7 +3,9 @@ package com.joont.loseweight.ui.ai
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
@@ -27,9 +29,12 @@ import com.joont.loseweight.domain.ai.AiInsight
 import com.joont.loseweight.domain.ai.AiInsightSuggestion
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidate
+import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -431,5 +436,73 @@ class AiInsightChatTest {
         compose.onNodeWithText("撤销").performClick()
         compose.waitForIdle()
         assertEquals(1, undone)
+    }
+
+    @Test
+    fun `图片就绪或有文字时可发送而准备中不可发送`() {
+        val ready = AiComposerPhoto.Ready(
+            kind = PhotoKind.DISH_PHOTO,
+            preview = ImageBitmap(8, 8),
+            base64 = "AA==",
+            mimeType = "image/jpeg",
+        )
+
+        assertFalse(aiComposerCanSend("", null))
+        assertFalse(aiComposerCanSend("   ", null))
+        assertTrue(aiComposerCanSend("", ready))
+        assertTrue(aiComposerCanSend("这碗只吃一半", ready))
+        assertTrue(aiComposerCanSend("这碗只吃一半", null))
+        assertFalse(aiComposerCanSend("", AiComposerPhoto.Preparing(PhotoKind.NUTRITION_LABEL)))
+        assertFalse(aiComposerCanSend("说明", AiComposerPhoto.Preparing(PhotoKind.DISH_PHOTO)))
+    }
+
+    @Test
+    fun `输入框图片可随文字一起发送也可重新选择或移除`() {
+        var sends = 0
+        var removed = 0
+        var reselected = 0
+        val ready = AiComposerPhoto.Ready(
+            kind = PhotoKind.DISH_PHOTO,
+            preview = ImageBitmap(8, 8),
+            base64 = "AA==",
+            mimeType = "image/jpeg",
+        )
+        compose.setContent {
+            LoseWeightTheme {
+                AiComposer(
+                    input = "这碗只吃一半",
+                    onInputChange = {},
+                    sending = false,
+                    onSend = { sends += 1 },
+                    onStop = {},
+                    onOpenPrompts = {},
+                    expanded = false,
+                    onExpand = {},
+                    onCollapse = {},
+                    model = "model",
+                    models = emptyList(),
+                    loadingModels = false,
+                    onLoadModels = {},
+                    onSelectModel = {},
+                    onFocusChanged = {},
+                    autoFocus = false,
+                    onAutoFocusConsumed = {},
+                    photo = ready,
+                    onRemovePhoto = { removed += 1 },
+                    onReselectPhoto = { reselected += 1 },
+                )
+            }
+        }
+
+        compose.onNodeWithText("拍实物").assertExists()
+        compose.onNodeWithText("会随下一条消息一起发送").assertExists()
+        compose.onNodeWithContentDescription("发送").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("重新选择图片").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("移除图片").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, sends)
+        assertEquals(1, reselected)
+        assertEquals(1, removed)
     }
 }

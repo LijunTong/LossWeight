@@ -1,40 +1,24 @@
 package com.joont.loseweight.ui.ai
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.joont.loseweight.R
@@ -47,11 +31,7 @@ import com.joont.loseweight.domain.photo.PhotoNutritionPayload
 import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.domain.photo.ReadingConfidence
 import com.joont.loseweight.ui.AppGlyph
-import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
-import com.joont.loseweight.ui.ActionButton
-import com.joont.loseweight.ui.IconActionButton
-import com.joont.loseweight.ui.QingheField
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AppShapes
@@ -60,223 +40,10 @@ import com.joont.loseweight.ui.theme.Hairline
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
 import com.joont.loseweight.ui.theme.Muted
-import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.SurfaceSink
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-/** 一次拍照选择的界面状态；原图只在内存中用于预览和本次请求，不进入聊天记录。 */
-internal data class AiPhotoSheetState(
-    val kind: PhotoKind,
-    val preview: ImageBitmap?,
-    val base64: String? = null,
-    val mimeType: String? = null,
-    val note: String = "",
-    val busy: Boolean = false,
-    val rotating: Boolean = false,
-    val error: String? = null,
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun AiPhotoTaskSheet(
-    state: AiPhotoSheetState,
-    onDismiss: () -> Unit,
-    onRetry: () -> Unit,
-    onReselect: () -> Unit,
-    onNoteChange: (String) -> Unit,
-    onSend: () -> Unit,
-    onRotate: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isLabel = state.kind == PhotoKind.NUTRITION_LABEL
-    val kindTitle = stringResource(
-        if (isLabel) R.string.ai_photo_label_title else R.string.ai_photo_dish_title,
-    )
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Paper,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-    ) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = kindTitle,
-                    modifier = Modifier.weight(1f),
-                    color = Ink,
-                    style = AppText.Emphasis,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                IconActionButton(
-                    glyph = AppGlyph.CLOSE,
-                    label = stringResource(R.string.ai_photo_close),
-                    onClick = onDismiss,
-                    tint = InkSoft,
-                )
-            }
-            val ready = !state.busy && state.error == null && state.base64 != null && state.mimeType != null
-            if (state.preview != null) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(18.dp))
-                        .background(SurfaceSink),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        bitmap = state.preview,
-                        contentDescription = kindTitle,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    if (state.rotating) {
-                        Box(
-                            modifier = Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Paper),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = Amber,
-                                strokeWidth = 2.dp,
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            when {
-                state.busy -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Amber,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(
-                                if (isLabel) R.string.ai_photo_busy_label else R.string.ai_photo_busy_dish,
-                            ),
-                            color = Ink,
-                            style = AppText.Emphasis,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.ai_photo_busy_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Muted,
-                        style = AppText.Caption,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    ActionButton(
-                        text = stringResource(R.string.ai_photo_close),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        filled = false,
-                    )
-                }
-                ready -> {
-                    Text(
-                        text = stringResource(
-                            if (isLabel) R.string.ai_photo_source_label_hint else R.string.ai_photo_source_dish_hint,
-                        ),
-                        color = InkSoft,
-                        style = AppText.Body,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionButton(
-                            text = stringResource(R.string.ai_photo_rotate),
-                            onClick = onRotate,
-                            modifier = Modifier.weight(1f),
-                            enabled = !state.rotating,
-                            filled = false,
-                        )
-                        ActionButton(
-                            text = stringResource(R.string.ai_photo_reselect),
-                            onClick = onReselect,
-                            modifier = Modifier.weight(1f),
-                            enabled = !state.rotating,
-                            filled = false,
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    QingheField(
-                        value = state.note,
-                        onValueChange = { onNoteChange(it.take(120)) },
-                        label = stringResource(R.string.ai_photo_note_label),
-                        placeholder = stringResource(R.string.ai_photo_note_hint),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.ai_photo_confirm_hint),
-                        color = Muted,
-                        style = AppText.Caption,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ActionButton(
-                        text = stringResource(R.string.ai_photo_confirm_send),
-                        onClick = onSend,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !state.rotating,
-                        leadingGlyph = AppGlyph.SEND,
-                    )
-                }
-                state.error != null -> {
-                    Text(
-                        text = stringResource(R.string.ai_photo_error_title),
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Ink,
-                        style = AppText.Emphasis,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = state.error,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = InkSoft,
-                        style = AppText.Body,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    ActionButton(
-                        text = stringResource(R.string.ai_photo_retry),
-                        onClick = onRetry,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = state.base64 != null && state.mimeType != null,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    ActionButton(
-                        text = stringResource(R.string.ai_photo_reselect),
-                        onClick = onReselect,
-                        modifier = Modifier.fillMaxWidth(),
-                        filled = false,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    ActionButton(
-                        text = stringResource(R.string.ai_photo_close),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        filled = false,
-                    )
-                }
-            }
-        }
-    }
-}
 
 /** 对话里的照片结果卡。标签与实物共用同一套读取顺序，但每个数值各自标明来源。 */
 @Composable

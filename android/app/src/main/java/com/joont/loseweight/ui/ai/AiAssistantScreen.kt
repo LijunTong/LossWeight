@@ -1187,7 +1187,7 @@ private fun AiChatContent(
     var confirmClearChat by remember { mutableStateOf(false) }
     var confirmDeleteMessage by remember { mutableStateOf<AiChatEntry?>(null) }
     var showPromptSheet by remember { mutableStateOf(false) }
-    var photoSheet by remember { mutableStateOf<AiPhotoSheetState?>(null) }
+    var composerPhoto by remember { mutableStateOf<AiComposerPhoto?>(null) }
     var photoRequestSerial by remember { mutableStateOf(0) }
     var cameraCapturePath by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraKindName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1217,99 +1217,70 @@ private fun AiChatContent(
             actionSnackbar.showSnackbar("已复制消息")
         }
     }
+    val submitPhoto: (AiComposerPhoto.Ready, String, Int) -> Unit = { attachment, text, request ->
+        vm.recognizePhoto(attachment.kind, attachment.mimeType, attachment.base64, text) { outcome ->
+            if (photoRequestSerial == request && outcome != null) {
+                if (composerPhoto == null) {
+                    composerPhoto = attachment
+                    if (vm.state.value.input.isBlank() && text.isNotBlank()) {
+                        vm.updateInput(text)
+                    }
+                }
+                coroutineScope.launch {
+                    actionSnackbar.showSnackbar(outcome)
+                }
+            }
+        }
+    }
     val sendCurrent = {
-        composerExpanded = false
-        focusManager.clearFocus()
-        vm.send(contextInput, insightInput)
+        if (!state.sending) {
+            when (val attachment = composerPhoto) {
+                is AiComposerPhoto.Ready -> {
+                    val text = state.input
+                    val request = ++photoRequestSerial
+                    composerExpanded = false
+                    focusManager.clearFocus()
+                    composerPhoto = null
+                    vm.updateInput("")
+                    submitPhoto(attachment, text, request)
+                }
+                null -> {
+                    photoRequestSerial++
+                    composerExpanded = false
+                    focusManager.clearFocus()
+                    vm.send(contextInput, insightInput)
+                }
+                is AiComposerPhoto.Preparing -> Unit
+            }
+        }
     }
     val collapseComposer = {
         focusManager.clearFocus()
         composerExpanded = false
     }
-    val submitPhoto: (PhotoKind, String, String, String) -> Unit = { kind, mimeType, base64, note ->
-        val request = ++photoRequestSerial
-        val current = photoSheet
-        photoSheet = AiPhotoSheetState(
-            kind = kind,
-            preview = current?.preview,
-            base64 = base64,
-            mimeType = mimeType,
-            note = note,
-            busy = true,
-        )
-        vm.recognizePhoto(kind, mimeType, base64, note) { outcome ->
-            if (photoRequestSerial == request) {
-                val latest = photoSheet
-                if (outcome == null) {
-                    photoSheet = null
-                } else if (latest != null && latest.kind == kind) {
-                    photoSheet = latest.copy(busy = false, error = outcome)
-                } else {
-                    photoSheet = AiPhotoSheetState(
-                        kind = kind,
-                        preview = current?.preview,
-                        base64 = base64,
-                        mimeType = mimeType,
-                        note = note,
-                        busy = false,
-                        error = outcome,
-                    )
-                }
-            }
-        }
-    }
-    val rotatePhoto: (AiPhotoSheetState) -> Unit = { current ->
-        val base64 = current.base64
-        if (!current.busy && !current.rotating && base64 != null) {
-            photoSheet = current.copy(rotating = true)
-            coroutineScope.launch {
-                val rotated = rotatePreparedPhoto(base64)
-                val latest = photoSheet
-                if (latest != null && latest.kind == current.kind && latest.base64 == base64) {
-                    when (rotated) {
-                        is PhotoPreparationResult.Ready -> {
-                            photoSheet = latest.copy(
-                                preview = rotated.preview,
-                                base64 = rotated.base64,
-                                mimeType = rotated.mimeType,
-                                rotating = false,
-                                error = null,
-                            )
-                        }
-                        is PhotoPreparationResult.Failed -> {
-                            photoSheet = latest.copy(rotating = false)
-                            actionSnackbar.showSnackbar(
-                                photoPrepareFailed,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    val removePhoto = {
+        photoRequestSerial++
+        composerPhoto = null
     }
     val preparePhoto: (PhotoKind, Uri, File?) -> Unit = { kind, uri, captureFile ->
         val request = ++photoRequestSerial
-        photoSheet = AiPhotoSheetState(kind = kind, preview = null, busy = true)
+        val previousReady = composerPhoto as? AiComposerPhoto.Ready
+        composerPhoto = AiComposerPhoto.Preparing(kind)
         coroutineScope.launch {
             try {
                 when (val prepared = preparePhotoForAi(context, uri)) {
                     is PhotoPreparationResult.Failed -> {
-                        if (photoRequestSerial == request && photoSheet?.kind == kind) {
-                            photoSheet = AiPhotoSheetState(
-                                kind = kind,
-                                preview = null,
-                                busy = false,
-                                error = if (prepared.failure == PhotoPrepareFailure.TOO_LARGE) {
-                                    photoTooLarge
-                                } else {
-                                    photoPrepareFailed
-                                },
+                        if (photoRequestSerial == request) {
+                            composerPhoto = previousReady
+                            actionSnackbar.showSnackbar(
+                                if (prepared.failure == PhotoPrepareFailure.TOO_LARGE) photoTooLarge
+                                else photoPrepareFailed,
                             )
                         }
                     }
                     is PhotoPreparationResult.Ready -> {
-                        if (photoRequestSerial == request && photoSheet?.kind == kind) {
-                            photoSheet = AiPhotoSheetState(
+                        if (photoRequestSerial == request) {
+                            composerPhoto = AiComposerPhoto.Ready(
                                 kind = kind,
                                 preview = prepared.preview,
                                 base64 = prepared.base64,
@@ -1609,6 +1580,9 @@ private fun AiChatContent(
                 onFocusChanged = { composerFocused = it },
                 autoFocus = focusComposerOnOpen,
                 onAutoFocusConsumed = onFocusComposerHandled,
+                photo = composerPhoto,
+                onRemovePhoto = removePhoto,
+                onReselectPhoto = { showPromptSheet = true },
             )
         }
         }
@@ -1631,6 +1605,9 @@ private fun AiChatContent(
                 onFocusChanged = { composerFocused = it },
                 autoFocus = false,
                 onAutoFocusConsumed = {},
+                photo = composerPhoto,
+                onRemovePhoto = removePhoto,
+                onReselectPhoto = { showPromptSheet = true },
             )
         }
         SnackbarHost(
@@ -1647,7 +1624,8 @@ private fun AiChatContent(
     }
     if (showPromptSheet) {
         AiAttachmentSheet(
-            prompts = AiQuickPromptRules.initialPrompts(),
+            prompts = if (composerPhoto == null) AiQuickPromptRules.initialPrompts() else emptyList(),
+            hasExistingPhoto = composerPhoto != null,
             onDismiss = { showPromptSheet = false },
             onTakePhoto = { kind ->
                 showPromptSheet = false
@@ -1662,46 +1640,6 @@ private fun AiChatContent(
                 showPromptSheet = false
                 vm.sendInsightTask(task, contextInput, insightInput, promptText = prompt)
             },
-        )
-    }
-    photoSheet?.let { current ->
-        AiPhotoTaskSheet(
-            state = current,
-            onDismiss = {
-                val wasSending = current.busy
-                photoRequestSerial++
-                photoSheet = null
-                if (wasSending) vm.cancelStreaming()
-            },
-            onRetry = {
-                val latest = photoSheet ?: return@AiPhotoTaskSheet
-                val base64 = latest.base64
-                val mimeType = latest.mimeType
-                if (!latest.busy && !latest.rotating && base64 != null && mimeType != null) {
-                    submitPhoto(latest.kind, mimeType, base64, latest.note)
-                }
-            },
-            onReselect = {
-                val wasSending = photoSheet?.busy == true
-                photoRequestSerial++
-                photoSheet = null
-                showPromptSheet = true
-                if (wasSending) vm.cancelStreaming()
-            },
-            onNoteChange = { note ->
-                photoSheet?.let { latest ->
-                    if (!latest.busy) photoSheet = latest.copy(note = note)
-                }
-            },
-            onSend = {
-                val latest = photoSheet ?: return@AiPhotoTaskSheet
-                val base64 = latest.base64
-                val mimeType = latest.mimeType
-                if (!latest.busy && !latest.rotating && base64 != null && mimeType != null) {
-                    submitPhoto(latest.kind, mimeType, base64, latest.note)
-                }
-            },
-            onRotate = { photoSheet?.let(rotatePhoto) },
         )
     }
     if (confirmClearChat) {

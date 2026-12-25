@@ -283,6 +283,9 @@ internal fun AiTypingDots() {
     }
 }
 
+internal fun aiComposerCanSend(input: String, photo: AiComposerPhoto?): Boolean =
+    photo !is AiComposerPhoto.Preparing && (input.isNotBlank() || photo is AiComposerPhoto.Ready)
+
 @Composable
 internal fun AiComposer(
     input: String,
@@ -302,8 +305,12 @@ internal fun AiComposer(
     onFocusChanged: (Boolean) -> Unit,
     autoFocus: Boolean,
     onAutoFocusConsumed: () -> Unit,
+    photo: AiComposerPhoto? = null,
+    onRemovePhoto: () -> Unit = {},
+    onReselectPhoto: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(22.dp)
+    val canSend = aiComposerCanSend(input, photo)
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -348,6 +355,14 @@ internal fun AiComposer(
                     .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
                     .padding(start = 8.dp, top = 12.dp, end = 6.dp, bottom = 6.dp),
             ) {
+                photo?.let { attachment ->
+                    AiComposerPhotoStrip(
+                        photo = attachment,
+                        enabled = !sending,
+                        onReselect = onReselectPhoto,
+                        onRemove = onRemovePhoto,
+                    )
+                }
                 BasicTextField(
                     value = textValue,
                     onValueChange = {
@@ -392,7 +407,7 @@ internal fun AiComposer(
                     )
                     Spacer(Modifier.width(2.dp))
                     AiSendButton(
-                        enabled = sending || input.isNotBlank(),
+                        enabled = sending || canSend,
                         sending = sending,
                         onSend = onSend,
                         onStop = onStop,
@@ -403,70 +418,79 @@ internal fun AiComposer(
         return
     }
 
-    Row(
+    Column(
         Modifier.fillMaxWidth().padding(start = 14.dp, top = 8.dp, end = 14.dp, bottom = if (imeVisible) 6.dp else 8.dp)
             .softShadow(shape, 16.dp).clip(shape).background(Paper).border(1.dp, Line, shape)
             .padding(start = 7.dp, top = 4.dp, end = 6.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.Bottom,
     ) {
-        IconActionButton(
-            AppGlyph.PLUS,
-            "打开建议问题",
-            onOpenPrompts,
-            enabled = !sending,
-            tint = Amber,
-        )
-        BasicTextField(
-            value = textValue,
-            onValueChange = {
-                textValue = it
-                onInputChange(it.text)
-            },
-            textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 21.sp),
-            cursorBrush = SolidColor(Amber),
-            maxLines = 4,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = {
-                if (!sending && input.isNotBlank()) {
-                    focusManager.clearFocus()
-                    onSend()
-                }
-            }),
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp)
-                .focusRequester(focusRequester)
-                .onFocusChanged { onFocusChanged(it.isFocused) }
-                .padding(vertical = 13.dp),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (input.isEmpty()) Text("和 AI 说说…", color = Muted, style = AppText.Body.copy(fontSize = 14.sp))
-                    inner()
-                }
-            },
-        )
-        if (input.isNotEmpty()) {
-            IconActionButton(
-                AppGlyph.EXPAND,
-                "展开全屏输入",
-                onExpand,
+        photo?.let { attachment ->
+            AiComposerPhotoStrip(
+                photo = attachment,
                 enabled = !sending,
-                tint = InkSoft,
-            )
-        } else {
-            AiModelChip(
-                model = model,
-                models = models,
-                loading = loadingModels,
-                onLoadModels = onLoadModels,
-                onSelectModel = onSelectModel,
+                onReselect = onReselectPhoto,
+                onRemove = onRemovePhoto,
             )
         }
-        Spacer(Modifier.width(2.dp))
-        AiSendButton(
-            enabled = sending || input.isNotBlank(),
-            sending = sending,
-            onSend = onSend,
-            onStop = onStop,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            IconActionButton(
+                AppGlyph.PLUS,
+                "打开建议问题",
+                onOpenPrompts,
+                enabled = !sending,
+                tint = Amber,
+            )
+            BasicTextField(
+                value = textValue,
+                onValueChange = {
+                    textValue = it
+                    onInputChange(it.text)
+                },
+                textStyle = TextStyle(color = Ink, fontSize = 15.sp, lineHeight = 21.sp),
+                cursorBrush = SolidColor(Amber),
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = {
+                    if (!sending && canSend) {
+                        focusManager.clearFocus()
+                        onSend()
+                    }
+                }),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 112.dp)
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { onFocusChanged(it.isFocused) }
+                    .padding(vertical = 13.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (input.isEmpty()) Text("和 AI 说说…", color = Muted, style = AppText.Body.copy(fontSize = 14.sp))
+                        inner()
+                    }
+                },
+            )
+            if (input.isNotEmpty()) {
+                IconActionButton(
+                    AppGlyph.EXPAND,
+                    "展开全屏输入",
+                    onExpand,
+                    enabled = !sending,
+                    tint = InkSoft,
+                )
+            } else {
+                AiModelChip(
+                    model = model,
+                    models = models,
+                    loading = loadingModels,
+                    onLoadModels = onLoadModels,
+                    onSelectModel = onSelectModel,
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+            AiSendButton(
+                enabled = sending || canSend,
+                sending = sending,
+                onSend = onSend,
+                onStop = onStop,
+            )
+        }
     }
 }
 
