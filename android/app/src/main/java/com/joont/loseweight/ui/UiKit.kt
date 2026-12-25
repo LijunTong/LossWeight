@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1096,7 +1097,8 @@ fun QingheField(
                         .padding(
                             start = if (leading != null) 48.dp else 16.dp,
                             end = if (trailingContent != null || suffix != null) 48.dp else 16.dp,
-                        ),
+                        )
+                        .offset(y = 5.dp),
                 )
             }
         }
