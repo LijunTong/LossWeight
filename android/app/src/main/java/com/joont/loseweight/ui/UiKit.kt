@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1038,51 +1038,68 @@ fun QingheField(
 ) {
     val shape = RoundedCornerShape(12.dp)
     val fieldHeight = Dimens.TouchMin + Dimens.FormFieldLabelAllowance * LocalDensity.current.fontScale
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Column(modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text(label, fontSize = 12.sp) },
-            placeholder = placeholder?.let {
-                { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.offset(y = (-4).dp)) }
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            singleLine = singleLine,
-            isError = isError,
-            leadingIcon = leading,
-            trailingIcon = when {
-                trailingContent != null -> trailingContent
-                suffix != null -> {
-                    {
-                        Text(
-                            suffix,
-                            color = if (isError) Danger else Muted,
-                            style = AppText.Body,
-                            modifier = Modifier.padding(end = 2.dp),
-                        )
+        Box(Modifier.fillMaxWidth().height(fieldHeight)) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                label = { Text(label, fontSize = 12.sp) },
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                singleLine = singleLine,
+                isError = isError,
+                leadingIcon = leading,
+                trailingIcon = when {
+                    trailingContent != null -> trailingContent
+                    suffix != null -> {
+                        {
+                            Text(
+                                suffix,
+                                color = if (isError) Danger else Muted,
+                                style = AppText.Body,
+                                modifier = Modifier.padding(end = 2.dp),
+                            )
+                        }
                     }
-                }
-                else -> null
-            },
-            visualTransformation = visualTransformation,
-            shape = shape,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
-            modifier = Modifier.fillMaxWidth().height(fieldHeight),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Ink,
-                unfocusedTextColor = Ink,
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedBorderColor = Amber,
-                unfocusedBorderColor = Line,
-                focusedLabelColor = Amber,
-                unfocusedLabelColor = Muted,
-                cursorColor = Amber,
-                errorBorderColor = Danger,
-                errorContainerColor = Color.Transparent,
-                errorLabelColor = Danger,
-            ),
-        )
+                    else -> null
+                },
+                visualTransformation = visualTransformation,
+                interactionSource = interactionSource,
+                shape = shape,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink),
+                modifier = Modifier.fillMaxWidth().height(fieldHeight),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Ink,
+                    unfocusedTextColor = Ink,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedBorderColor = Amber,
+                    unfocusedBorderColor = Line,
+                    focusedLabelColor = Amber,
+                    unfocusedLabelColor = Muted,
+                    cursorColor = Amber,
+                    errorBorderColor = Danger,
+                    errorContainerColor = Color.Transparent,
+                    errorLabelColor = Danger,
+                ),
+            )
+            if (isFocused && value.isEmpty() && placeholder != null) {
+                Text(
+                    placeholder,
+                    color = Muted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(
+                            start = if (leading != null) 48.dp else 16.dp,
+                            end = if (trailingContent != null || suffix != null) 48.dp else 16.dp,
+                        ),
+                )
+            }
+        }
         if (helperText != null) {
             Text(
                 helperText,
