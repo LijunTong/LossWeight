@@ -1,5 +1,6 @@
 package com.joont.loseweight.ui.ai
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
@@ -36,6 +37,7 @@ import com.joont.loseweight.domain.ai.AiModelCatalog
 import com.joont.loseweight.domain.ai.AiModelCatalogRules
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiParseResult
+import com.joont.loseweight.domain.ai.AiPhotoMealDraftFactory
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderPreset
 import com.joont.loseweight.domain.ai.AiPromptComposer
@@ -99,6 +101,8 @@ data class AiUiState(
     val testing: Boolean = false,
     val modelTestMessage: String? = null,
     val messages: List<AiChatEntry> = emptyList(),
+    /** 只保留本次进程内成功识别的聊天缩略图；不做磁盘持久化。 */
+    val photoPreviews: Map<String, ImageBitmap> = emptyMap(),
     val hasEarlierMessages: Boolean = false,
     val loadingEarlierMessages: Boolean = false,
     val input: String = "",
@@ -291,6 +295,7 @@ class AiAssistantViewModel(
         _state.update {
             it.copy(
                 messages = emptyList(),
+                photoPreviews = emptyMap(),
                 hasEarlierMessages = false,
                 loadingEarlierMessages = false,
                 pendingLocalAnalysis = null,
@@ -687,6 +692,7 @@ class AiAssistantViewModel(
         _state.update {
             it.copy(
                 messages = emptyList(),
+                photoPreviews = emptyMap(),
                 hasEarlierMessages = false,
                 loadingEarlierMessages = false,
                 sending = false,
@@ -721,6 +727,7 @@ class AiAssistantViewModel(
                 _state.update { current ->
                     current.copy(
                         messages = current.messages.filterNot { it.id == entry.id },
+                        photoPreviews = current.photoPreviews - entry.id,
                         pendingLocalAnalysis = current.pendingLocalAnalysis?.takeUnless {
                             it.userMessageId == entry.id || it.clarificationMessageId == entry.id
                         },
@@ -843,6 +850,7 @@ class AiAssistantViewModel(
         mimeType: String,
         base64: String,
         userText: String = "",
+        preview: ImageBitmap? = null,
         onFinished: (String?) -> Unit,
     ) {
         val state = _state.value
@@ -859,6 +867,7 @@ class AiAssistantViewModel(
         }
         photoJob = viewModelScope.launch {
             var outcome: String? = null
+            val requestConversationId = conversationId
             try {
                 val cleanText = userText.trim()
                 when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanText)) {
@@ -870,9 +879,14 @@ class AiAssistantViewModel(
                             text = reply,
                             photo = payload,
                         )
-                        repository.appendMessage(conversationId, "user", photoUserText(kind, cleanText))
+                        val userMessage = repository.appendMessage(requestConversationId, "user", photoUserText(kind, cleanText))
+                        if (preview != null && conversationId == requestConversationId) {
+                            _state.update { current ->
+                                current.copy(photoPreviews = current.photoPreviews + (userMessage.id to preview))
+                            }
+                        }
                         repository.appendMessage(
-                            conversationId = conversationId,
+                            conversationId = requestConversationId,
                             role = "assistant",
                             text = reply,
                             structuredJson = AiStoredEnvelopeCodec.encodePhoto(envelope),
@@ -1414,6 +1428,58 @@ class AiAssistantViewModel(
                     it.copy(
                         error = error,
                         lastActionMessage = if (error == null) "草稿已准备好，确认后才会写入" else null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                log(
+                    DiagnosticLogLevel.ERROR,
+                    DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                    DiagnosticLogStage.DRAFT_PREPARE,
+                    error = error,
+                )
+                _state.update { it.copy(error = "草稿准备失败，请重试", lastActionMessage = null) }
+            } finally {
+                _state.update { it.copy(preparingDraftFor = null) }
+            }
+        }
+    }
+
+    fun preparePhotoDraft(entry: AiChatEntry, today: LocalDate) {
+        if (_state.value.preparingDraftFor != null) return
+        val payload = entry.envelope?.photo
+        if (payload == null) {
+            _state.update { it.copy(error = "这份照片识别结果已失效，请重新拍照识别") }
+            return
+        }
+        _state.update { it.copy(preparingDraftFor = entry.id, error = null, lastActionMessage = null) }
+        viewModelScope.launch {
+            try {
+                val question = _state.value.messages.let { messages ->
+                    val index = messages.indexOfFirst { it.id == entry.id }
+                    if (index > 0) messages.take(index) else emptyList()
+                }.lastOrNull { it.role == "user" }?.text
+                val meal = question?.let(MealSuggestionRules::questionMeal)
+                    ?: MealSuggestionRules.mealForHour(LocalTime.now().hour)
+                val draft = AiPhotoMealDraftFactory.draftFrom(payload, today, meal)
+                if (draft == null) {
+                    _state.update { it.copy(error = "这份识别结果还不够完整，暂时不能生成草稿", lastActionMessage = null) }
+                    return@launch
+                }
+                val error = repository.appendPhotoMealDraft(entry.id, draft)
+                if (error != null) {
+                    log(
+                        DiagnosticLogLevel.WARN,
+                        DiagnosticLogCode.AI_DRAFT_PREPARE_FAILED,
+                        DiagnosticLogStage.DRAFT_PREPARE,
+                        error,
+                    )
+                }
+                _state.update {
+                    it.copy(
+                        error = error,
+                        lastActionMessage = if (error == null) "照片识别草稿已准备好，确认后才会写入" else null,
                     )
                 }
             } catch (error: CancellationException) {

@@ -8,6 +8,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.photo.AnalysisReading
+import com.joont.loseweight.domain.photo.MeasureOrigin
 import com.joont.loseweight.domain.photo.PhotoNutritionEvaluator
 import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlin.math.roundToInt
@@ -212,6 +213,9 @@ object AiEnvelopeParser {
                         carbsG = carbs,
                         matchedFoodId = item.string("matchedFoodId"),
                         assumptions = item.strings("assumptions"),
+                        photoOrigin = item.string("photoOrigin")?.let { raw ->
+                            MeasureOrigin.entries.firstOrNull { it.name == raw }
+                        },
                     )
                 }
                 "WEIGHT", "BODY_WEIGHT" -> {

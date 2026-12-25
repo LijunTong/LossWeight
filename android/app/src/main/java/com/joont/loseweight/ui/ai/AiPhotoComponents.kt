@@ -32,6 +32,7 @@ import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.domain.photo.ReadingConfidence
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppText
+import com.joont.loseweight.ui.CompactButton
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AppShapes
@@ -47,7 +48,12 @@ import kotlin.math.roundToInt
 
 /** 对话里的照片结果卡。标签与实物共用同一套读取顺序，但每个数值各自标明来源。 */
 @Composable
-internal fun AiPhotoResultCard(payload: PhotoNutritionPayload) {
+internal fun AiPhotoResultCard(
+    payload: PhotoNutritionPayload,
+    onPrepareDraft: (() -> Unit)? = null,
+    preparingDraft: Boolean = false,
+    canPrepareDraft: Boolean = true,
+) {
     val isLabelKind = payload.kind == PhotoKind.NUTRITION_LABEL
     val total = payload.total
     val names = (payload.names.map { it.text.trim() } + payload.candidateNames.map { it.text.trim() })
@@ -208,6 +214,26 @@ internal fun AiPhotoResultCard(payload: PhotoNutritionPayload) {
             color = Muted,
             style = AppText.Caption,
         )
+        if (onPrepareDraft != null) {
+            Spacer(Modifier.height(10.dp))
+            CompactButton(
+                text = stringResource(
+                    if (preparingDraft) R.string.ai_photo_prepare_draft_loading else R.string.ai_photo_prepare_draft,
+                ),
+                onClick = onPrepareDraft,
+                enabled = canPrepareDraft && !preparingDraft,
+                filled = true,
+                fillWidth = true,
+            )
+            if (!canPrepareDraft) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.ai_photo_draft_unavailable),
+                    color = Muted,
+                    style = AppText.Caption,
+                )
+            }
+        }
     }
 }
 

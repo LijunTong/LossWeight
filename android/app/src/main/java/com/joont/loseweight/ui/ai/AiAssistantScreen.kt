@@ -1,15 +1,18 @@
 package com.joont.loseweight.ui.ai
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +76,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -102,6 +106,7 @@ import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiInsightPlanFacts
 import com.joont.loseweight.domain.ai.AiInsightTodayFacts
 import com.joont.loseweight.domain.ai.AiMarkdownFormatter
+import com.joont.loseweight.domain.ai.AiPhotoMealDraftFactory
 import com.joont.loseweight.domain.ai.AiFoodCandidateSelector
 import com.joont.loseweight.domain.ai.AiFoodCandidateSource
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
@@ -1190,8 +1195,7 @@ private fun AiChatContent(
     var composerPhoto by remember { mutableStateOf<AiComposerPhoto?>(null) }
     var photoRequestSerial by remember { mutableStateOf(0) }
     var cameraCapturePath by rememberSaveable { mutableStateOf<String?>(null) }
-    var cameraKindName by rememberSaveable { mutableStateOf<String?>(null) }
-    var galleryKindName by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoPickerKindName by rememberSaveable { mutableStateOf<String?>(null) }
     var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(
@@ -1207,8 +1211,8 @@ private fun AiChatContent(
     val context = LocalContext.current
     val photoPrepareFailed = stringResource(R.string.ai_photo_prepare_failed)
     val photoTooLarge = stringResource(R.string.ai_photo_too_large)
-    val photoCameraUnavailable = stringResource(R.string.ai_photo_camera_unavailable)
-    val photoGalleryUnavailable = stringResource(R.string.ai_photo_gallery_unavailable)
+    val photoPickerUnavailable = stringResource(R.string.ai_photo_picker_unavailable)
+    val photoChooserTitle = stringResource(R.string.ai_photo_choose_title)
     val focusManager = LocalFocusManager.current
     val copyMessage: (AiChatEntry) -> Unit = { entry ->
         context.getSystemService(ClipboardManager::class.java)
@@ -1218,7 +1222,13 @@ private fun AiChatContent(
         }
     }
     val submitPhoto: (AiComposerPhoto.Ready, String, Int) -> Unit = { attachment, text, request ->
-        vm.recognizePhoto(attachment.kind, attachment.mimeType, attachment.base64, text) { outcome ->
+        vm.recognizePhoto(
+            attachment.kind,
+            attachment.mimeType,
+            attachment.base64,
+            text,
+            photoChatThumbnail(attachment.preview),
+        ) { outcome ->
             if (photoRequestSerial == request && outcome != null) {
                 if (composerPhoto == null) {
                     composerPhoto = attachment
@@ -1294,81 +1304,67 @@ private fun AiChatContent(
             }
         }
     }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+    val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val path = cameraCapturePath
-        val kind = photoKindFromName(cameraKindName)
+        val kind = photoKindFromName(photoPickerKindName)
         cameraCapturePath = null
-        cameraKindName = null
-        if (path != null) {
-            val file = File(path)
-            if (success && file.exists() && file.length() > 0 && kind != null) {
+        photoPickerKindName = null
+        val captureFile = path?.let(::File)
+        val pickedUri = result.data?.data
+        when {
+            pickedUri != null && kind != null -> {
+                captureFile?.delete()
+                preparePhoto(kind, pickedUri, null)
+            }
+            result.resultCode == Activity.RESULT_OK && captureFile != null && kind != null &&
+                captureFile.exists() && captureFile.length() > 0 -> {
                 try {
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    preparePhoto(kind, uri, file)
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", captureFile)
+                    preparePhoto(kind, uri, captureFile)
                 } catch (_: IllegalArgumentException) {
-                    file.delete()
+                    captureFile.delete()
                     coroutineScope.launch {
                         actionSnackbar.showSnackbar(photoPrepareFailed)
                     }
                 }
-            } else {
-                file.delete()
             }
+            else -> captureFile?.delete()
         }
     }
-    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val kind = photoKindFromName(galleryKindName)
-        galleryKindName = null
-        if (uri != null && kind != null) {
-            preparePhoto(kind, uri, null)
+    fun cleanupPhotoPickerLaunch(file: File) {
+        file.delete()
+        cameraCapturePath = null
+        photoPickerKindName = null
+        coroutineScope.launch {
+            actionSnackbar.showSnackbar(photoPickerUnavailable)
         }
     }
-    val takePhoto: (PhotoKind) -> Unit = { kind ->
+    val launchPhotoPicker: (PhotoKind) -> Unit = { kind ->
         val file = createPhotoCaptureFile(context)
         try {
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val captureUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val captureIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, captureUri)
+                clipData = ClipData.newRawUri("", captureUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val galleryIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(galleryIntent, photoChooserTitle).apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(captureIntent))
+            }
             cameraCapturePath = file.absolutePath
-            cameraKindName = kind.name
-            cameraLauncher.launch(uri)
+            photoPickerKindName = kind.name
+            photoPickerLauncher.launch(chooser)
         } catch (_: ActivityNotFoundException) {
-            file.delete()
-            cameraCapturePath = null
-            cameraKindName = null
-            coroutineScope.launch {
-                actionSnackbar.showSnackbar(photoCameraUnavailable)
-            }
+            cleanupPhotoPickerLaunch(file)
         } catch (_: IllegalArgumentException) {
-            file.delete()
-            cameraCapturePath = null
-            cameraKindName = null
-            coroutineScope.launch {
-                actionSnackbar.showSnackbar(photoCameraUnavailable)
-            }
+            cleanupPhotoPickerLaunch(file)
         } catch (_: SecurityException) {
-            file.delete()
-            cameraCapturePath = null
-            cameraKindName = null
-            coroutineScope.launch {
-                actionSnackbar.showSnackbar(photoCameraUnavailable)
-            }
-        }
-    }
-    val pickPhoto: (PhotoKind) -> Unit = { kind ->
-        galleryKindName = kind.name
-        try {
-            galleryLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
-        } catch (_: ActivityNotFoundException) {
-            galleryKindName = null
-            coroutineScope.launch {
-                actionSnackbar.showSnackbar(photoGalleryUnavailable)
-            }
-        } catch (_: SecurityException) {
-            galleryKindName = null
-            coroutineScope.launch {
-                actionSnackbar.showSnackbar(photoGalleryUnavailable)
-            }
+            cleanupPhotoPickerLaunch(file)
         }
     }
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
@@ -1505,7 +1501,27 @@ private fun AiChatContent(
                                                 .border(1.dp, Amber.copy(alpha = .16f), shape)
                                                 .padding(horizontal = 13.dp, vertical = 10.dp),
                                         ) {
-                                            Text(entry.text, color = Ink, style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp))
+                                            Column {
+                                                state.photoPreviews[entry.id]?.let { preview ->
+                                                    Image(
+                                                        bitmap = preview,
+                                                        contentDescription = stringResource(R.string.ai_photo_sent_cd),
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier
+                                                            .width(172.dp)
+                                                            .height(120.dp)
+                                                            .clip(RoundedCornerShape(12.dp)),
+                                                    )
+                                                    if (entry.text.isNotBlank()) Spacer(Modifier.height(6.dp))
+                                                }
+                                                if (entry.text.isNotBlank()) {
+                                                    Text(
+                                                        entry.text,
+                                                        color = Ink,
+                                                        style = AppText.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                     Spacer(Modifier.width(8.dp))
@@ -1627,13 +1643,9 @@ private fun AiChatContent(
             prompts = if (composerPhoto == null) AiQuickPromptRules.initialPrompts() else emptyList(),
             hasExistingPhoto = composerPhoto != null,
             onDismiss = { showPromptSheet = false },
-            onTakePhoto = { kind ->
+            onPhotoClick = { kind ->
                 showPromptSheet = false
-                takePhoto(kind)
-            },
-            onPickPhoto = { kind ->
-                showPromptSheet = false
-                pickPhoto(kind)
+                launchPhotoPicker(kind)
             },
             onPrompt = { task, prompt ->
                 composerExpanded = false
@@ -1827,7 +1839,7 @@ private fun AiAssistantCard(
             AiResponseKind.RECORD_DRAFTS -> {
                 val localMatches = remember(entry.id, localFoodIndex) {
                     envelope.drafts.map { draft ->
-                        if (draft is FoodDraft) localFoodIndex.match(draft.name) else null
+                        if (draft is FoodDraft && draft.photoOrigin == null) localFoodIndex.match(draft.name) else null
                     }
                 }
                 val editedDrafts = remember(entry.id) {
@@ -1845,8 +1857,15 @@ private fun AiAssistantCard(
                         })
                     }
                 }
-                val preparedDrafts = editedDrafts.mapIndexed { index, draft ->
-                    if (draft is FoodDraft && draft.matchedFoodId.isNullOrBlank()) {
+                val displayDrafts = editedDrafts.mapIndexed { index, draft ->
+                    if (draft is FoodDraft) {
+                        scaledPhotoDraft(envelope.drafts.getOrNull(index) as? FoodDraft, draft)
+                    } else {
+                        draft
+                    }
+                }
+                val preparedDrafts = displayDrafts.mapIndexed { index, draft ->
+                    if (draft is FoodDraft && draft.photoOrigin == null && draft.matchedFoodId.isNullOrBlank()) {
                         localMatches[index]?.let { local ->
                             draft.copy(matchedFoodId = local.id)
                         } ?: draft
@@ -1869,7 +1888,7 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    AiDraftEditorList(editedDrafts, localMatches, s.today, onDraftFocusChanged) { index, draft ->
+                    AiDraftEditorList(displayDrafts, localMatches, s.today, onDraftFocusChanged) { index, draft ->
                         editedDrafts[index] = draft
                     }
                 }
@@ -2045,7 +2064,12 @@ private fun AiAssistantCard(
             AiResponseKind.PHOTO_NUTRITION -> {
                 val photo = envelope.photo ?: return@SoftCard
                 Spacer(Modifier.height(10.dp))
-                AiPhotoResultCard(photo)
+                AiPhotoResultCard(
+                    payload = photo,
+                    onPrepareDraft = { vm.preparePhotoDraft(entry, s.today) },
+                    preparingDraft = preparingDraft,
+                    canPrepareDraft = AiPhotoMealDraftFactory.canPrepare(photo),
+                )
             }
             else -> Unit
             }
@@ -2187,6 +2211,21 @@ private fun AiUndoConfirmDialog(
     )
 }
 
+private fun scaledPhotoDraft(source: FoodDraft?, draft: FoodDraft): FoodDraft {
+    if (draft.photoOrigin == null || source == null || source.photoOrigin == null) return draft
+    val sourceGrams = source.grams ?: return draft
+    val grams = draft.grams ?: return draft
+    if (!sourceGrams.isFinite() || sourceGrams <= 0.0 || !grams.isFinite() || grams !in 1.0..2000.0) return draft
+    if (grams == sourceGrams) return draft
+    val ratio = grams / sourceGrams
+    return draft.copy(
+        kcal = source.kcal?.times(ratio),
+        proteinG = source.proteinG?.times(ratio),
+        fatG = source.fatG?.times(ratio),
+        carbsG = source.carbsG?.times(ratio),
+    )
+}
+
 @Composable
 private fun AiDraftEditorList(
     drafts: List<AiRecordDraft>,
@@ -2269,8 +2308,13 @@ private fun AiDraftEditorRow(
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (localFood != null) "饮食 · 本机数据库" else "饮食 · AI估算",
-                            color = if (localFood != null) Success else Muted,
+                            when {
+                                localFood != null -> "饮食 · 本机数据库"
+                                draft.photoOrigin == MeasureOrigin.LABEL -> "饮食 · 标签读数"
+                                draft.photoOrigin == MeasureOrigin.ESTIMATE -> "饮食 · 模型估算"
+                                else -> "饮食 · AI估算"
+                            },
+                            color = if (localFood != null || draft.photoOrigin == MeasureOrigin.LABEL) Success else Muted,
                             style = AppText.Caption,
                         )
                         Text(draft.name, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold, maxLines = 1)

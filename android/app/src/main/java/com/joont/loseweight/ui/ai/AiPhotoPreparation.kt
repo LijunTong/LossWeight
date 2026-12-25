@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -31,12 +32,27 @@ internal sealed interface PhotoPreparationResult {
 
 internal const val AI_PHOTO_MAX_EDGE = 1600
 internal const val AI_PHOTO_MAX_BASE64_CHARS = 3_000_000
+internal const val AI_CHAT_THUMB_MAX_EDGE = 480
 private const val JPEG_QUALITY = 82
 
 internal fun createPhotoCaptureFile(context: Context): File {
     val directory = File(context.cacheDir, "photos")
     if (!directory.exists()) directory.mkdirs()
     return File(directory, "photo_capture_${System.currentTimeMillis()}.jpg")
+}
+
+/** 聊天记录只保留小尺寸缩略图，避免整个 1600 px 预览长期占用内存。 */
+internal fun photoChatThumbnail(preview: ImageBitmap): ImageBitmap {
+    val source = preview.asAndroidBitmap()
+    val maxEdge = max(source.width, source.height)
+    if (maxEdge <= AI_CHAT_THUMB_MAX_EDGE) return preview
+    val ratio = AI_CHAT_THUMB_MAX_EDGE / maxEdge.toFloat()
+    return Bitmap.createScaledBitmap(
+        source,
+        max(1, (source.width * ratio).roundToInt()),
+        max(1, (source.height * ratio).roundToInt()),
+        true,
+    ).asImageBitmap()
 }
 
 /**

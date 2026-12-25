@@ -4,6 +4,7 @@ package com.joont.loseweight.domain.model
 object FoodSourceLabels {
     const val AI_ESTIMATE = "ai_estimate"
     const val USER_INPUT = "user_input"
+    const val PHOTO_LABEL = "photo_label"
 
     private fun normalized(source: String?): String? = source?.trim()?.takeIf(String::isNotEmpty)
 
@@ -12,6 +13,7 @@ object FoodSourceLabels {
     /** 旧记录没留来源时不补猜，也不在列表里写“未记录”。 */
     fun textOrNull(source: String?): String? = when (normalized(source)) {
         AI_ESTIMATE -> "AI 估算 · 仅供参考"
+        PHOTO_LABEL -> "标签读数 · 拍图记录"
         USER_INPUT -> "我的自定义食物"
         null -> null
         else -> "其他来源"

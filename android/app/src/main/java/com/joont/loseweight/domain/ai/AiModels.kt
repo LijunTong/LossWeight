@@ -1,6 +1,7 @@
 package com.joont.loseweight.domain.ai
 
 import com.joont.loseweight.domain.photo.PhotoNutritionPayload
+import com.joont.loseweight.domain.photo.MeasureOrigin
 
 enum class AiResponseKind {
     ANSWER,
@@ -41,6 +42,7 @@ data class FoodDraft(
     val carbsG: Double?,
     val matchedFoodId: String? = null,
     val assumptions: List<String> = emptyList(),
+    val photoOrigin: MeasureOrigin? = null,
 ) : AiRecordDraft
 
 data class WeightDraft(

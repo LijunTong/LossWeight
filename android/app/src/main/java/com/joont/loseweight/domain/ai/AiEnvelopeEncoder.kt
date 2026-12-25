@@ -25,6 +25,7 @@ object AiEnvelopeEncoder {
                                 draft.carbsG?.let { put("carbsG", it) }
                                 draft.matchedFoodId?.let { put("matchedFoodId", it) }
                                 put("assumptions", buildJsonArray { draft.assumptions.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+                                draft.photoOrigin?.let { put("photoOrigin", it.name) }
                             }
                             is WeightDraft -> {
                                 put("type", "WEIGHT")

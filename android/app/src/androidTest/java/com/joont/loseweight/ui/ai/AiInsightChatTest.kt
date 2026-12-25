@@ -29,7 +29,13 @@ import com.joont.loseweight.domain.ai.AiInsight
 import com.joont.loseweight.domain.ai.AiInsightSuggestion
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidate
+import com.joont.loseweight.domain.photo.MeasureOrigin
+import com.joont.loseweight.domain.photo.NameReading
+import com.joont.loseweight.domain.photo.NutrientRangeSet
+import com.joont.loseweight.domain.photo.NumericRange
 import com.joont.loseweight.domain.photo.PhotoKind
+import com.joont.loseweight.domain.photo.PhotoNutritionPayload
+import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.ui.theme.LoseWeightTheme
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -206,12 +212,12 @@ class AiInsightChatTest {
         }
 
         compose.onNodeWithText("晚餐").assertExists()
-        compose.onNodeWithText("展开").assertExists()
+        compose.onNodeWithText("更多").assertExists()
         compose.onNodeWithText("收起").assertDoesNotExist()
         compose.onNodeWithText("今天还能吃多少").assertDoesNotExist()
         compose.onNodeWithText("早餐吃什么").assertDoesNotExist()
 
-        compose.onNodeWithText("展开").performClick()
+        compose.onNodeWithText("更多").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("收起").assertExists()
         compose.onNodeWithText("今天还能吃多少").assertExists()
@@ -229,7 +235,7 @@ class AiInsightChatTest {
 
         compose.onNodeWithText("收起").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("展开").assertExists()
+        compose.onNodeWithText("更多").assertExists()
         compose.onNodeWithText("今天还能吃多少").assertDoesNotExist()
     }
 
@@ -546,5 +552,32 @@ class AiInsightChatTest {
         assertEquals(1, sends)
         assertEquals(1, reselected)
         assertEquals(1, removed)
+    }
+
+    @Test
+    fun `照片估算卡提供准备一份草稿入口`() {
+        var prepared = 0
+        val payload = PhotoNutritionPayload(
+            status = PhotoStatus.ANALYZED,
+            kind = PhotoKind.DISH_PHOTO,
+            names = listOf(NameReading("番茄炒蛋盖饭")),
+            total = NutrientRangeSet(
+                kcal = NumericRange(420.0, 620.0, "kcal", MeasureOrigin.ESTIMATE),
+                proteinG = NumericRange(16.0, 24.0, "g", MeasureOrigin.ESTIMATE),
+                fatG = NumericRange(12.0, 22.0, "g", MeasureOrigin.ESTIMATE),
+                carbsG = NumericRange(45.0, 70.0, "g", MeasureOrigin.ESTIMATE),
+            ),
+            totalGrams = NumericRange(180.0, 260.0, "g", MeasureOrigin.ESTIMATE),
+        )
+        compose.setContent {
+            LoseWeightTheme {
+                AiPhotoResultCard(payload = payload, onPrepareDraft = { prepared += 1 })
+            }
+        }
+
+        compose.onNodeWithText("准备一份草稿").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, prepared)
     }
 }

@@ -47,6 +47,8 @@ import com.joont.loseweight.domain.ai.NutritionSource
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.model.FoodSourceLabels
+import com.joont.loseweight.domain.photo.MeasureOrigin
 import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.domain.photo.PhotoFailure
 import com.joont.loseweight.domain.photo.PhotoNutritionEvaluator
@@ -252,6 +254,31 @@ class AiRepository(
         return null
     }
 
+    suspend fun appendPhotoMealDraft(sourceMessageId: String, draft: FoodDraft): String? {
+        if (draft.photoOrigin == null) return "这不是照片识别草稿"
+        val source = db.aiMessageDao().getById(sourceMessageId) ?: return "原消息已不存在"
+        if (source.role != "user") return "原消息类型不支持"
+        if (!NutritionCalculator.isValidGrams(draft.grams ?: 0.0)) return "这份草稿的份量无效"
+        val id = photoDraftMessageId(sourceMessageId)
+        if (db.aiMessageDao().getById(id) != null) return null
+        val envelope = AiEnvelope(
+            kind = com.joont.loseweight.domain.ai.AiResponseKind.RECORD_DRAFTS,
+            text = INLINE_DRAFT_BANNER,
+            drafts = listOf(draft),
+        )
+        db.aiMessageDao().upsert(
+            AiMessageEntity(
+                id = id,
+                conversationId = source.conversationId,
+                role = "assistant",
+                text = INLINE_DRAFT_BANNER,
+                structuredJson = AiEnvelopeEncoder.encodeRecordDrafts(envelope),
+                createdAtMillis = System.currentTimeMillis(),
+            ),
+        )
+        return null
+    }
+
     suspend fun recordDraftPrepared(
         messageId: String,
         slot: AiInsightSlot,
@@ -430,8 +457,12 @@ class AiRepository(
                             ?: return@withTransaction AiApplyResult.Rejected("食物餐次无效")
                         val grams = draft.grams ?: return@withTransaction AiApplyResult.Rejected("食物克数缺失")
                         if (!NutritionCalculator.isValidGrams(grams)) return@withTransaction AiApplyResult.Rejected("食物克数超出范围")
-                        val local = draft.matchedFoodId?.let { id -> localFoods.firstOrNull { it.id == id } }
-                            ?: localIndex.match(draft.name)
+                        val local = if (draft.photoOrigin != null) {
+                            null
+                        } else {
+                            draft.matchedFoodId?.let { id -> localFoods.firstOrNull { it.id == id } }
+                                ?: localIndex.match(draft.name)
+                        }
                         val name = local?.name ?: draft.name.trim()
                         if (!StoredRecordLimits.isValidFoodName(name)) {
                             return@withTransaction AiApplyResult.Rejected("食物名称过长或为空")
@@ -461,7 +492,11 @@ class AiRepository(
                                 id, day.toEpochDay(), meal, local?.id, name, grams,
                                 nutrition.kcal, nutrition.proteinG, nutrition.fatG, nutrition.carbsG,
                                 null, "AI 记录", now, now, now,
-                                source = if (local != null) db.foodDao().getItem(local.id)?.source else "ai_estimate",
+                                source = when {
+                                    draft.photoOrigin == MeasureOrigin.LABEL -> FoodSourceLabels.PHOTO_LABEL
+                                    local != null -> db.foodDao().getItem(local.id)?.source
+                                    else -> FoodSourceLabels.AI_ESTIMATE
+                                },
                             )
                         foodIds += id
                         resolvedDrafts += draft.copy(date = day.toString())
@@ -742,7 +777,9 @@ class AiRepository(
             val created = FoodItemEntity(
                 foodId, values.name, "", "DISH",
                 values.kcalPer100g, values.proteinPer100g, values.fatPer100g, values.carbsPer100g,
-                false, false, "ai_estimate", "ai-record-v1", now, now,
+                false, false,
+                if (draft.photoOrigin == MeasureOrigin.LABEL) FoodSourceLabels.PHOTO_LABEL else FoodSourceLabels.AI_ESTIMATE,
+                "ai-record-v1", now, now,
             )
             db.foodDao().upsertItems(listOf(created))
             linkedFoods += created
@@ -828,6 +865,8 @@ class AiRepository(
         const val CONVERSATION_ID = "default"
         const val CONVERSATION_PAGE_SIZE = 40
         const val INLINE_DRAFT_BANNER = "这是建议草稿，不代表已经吃过；确认后才会写入"
+        fun photoDraftMessageId(sourceMessageId: String): String =
+            "photo-draft-${UUID.nameUUIDFromBytes("$sourceMessageId:photo-meal-draft".toByteArray(Charsets.UTF_8))}"
         val SYSTEM_PROMPT: String get() = AiPromptComposer.BASE_SYSTEM_PROMPT
     }
 }

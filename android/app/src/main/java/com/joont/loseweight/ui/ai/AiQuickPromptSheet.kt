@@ -7,9 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,9 +40,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiInsightTask
@@ -51,7 +51,6 @@ import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
-import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AppShapes
@@ -168,8 +167,7 @@ fun AiAttachmentSheet(
     prompts: List<AiQuickPrompt>,
     hasExistingPhoto: Boolean = false,
     onDismiss: () -> Unit,
-    onTakePhoto: (PhotoKind) -> Unit,
-    onPickPhoto: (PhotoKind) -> Unit,
+    onPhotoClick: (PhotoKind) -> Unit,
     onPrompt: (AiInsightTask, String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -195,51 +193,33 @@ fun AiAttachmentSheet(
                         style = AppText.Emphasis,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        stringResource(
-                            if (hasExistingPhoto) R.string.ai_photo_add_subtitle_reselect
-                            else R.string.ai_photo_add_subtitle,
-                        ),
-                        color = Muted,
-                        style = AppText.Caption,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    PhotoTaskRow(
-                        glyph = AppGlyph.LABEL,
-                        title = stringResource(R.string.ai_photo_label_title),
-                        description = stringResource(R.string.ai_photo_label_row_hint),
-                        takeContentDescription = stringResource(R.string.ai_photo_take_label_cd),
-                        pickContentDescription = stringResource(R.string.ai_photo_pick_label_cd),
-                        onTake = { onTakePhoto(PhotoKind.NUTRITION_LABEL) },
-                        onPick = { onPickPhoto(PhotoKind.NUTRITION_LABEL) },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    PhotoTaskRow(
-                        glyph = AppGlyph.PHOTO,
-                        title = stringResource(R.string.ai_photo_dish_title),
-                        description = stringResource(R.string.ai_photo_dish_row_hint),
-                        takeContentDescription = stringResource(R.string.ai_photo_take_dish_cd),
-                        pickContentDescription = stringResource(R.string.ai_photo_pick_dish_cd),
-                        onTake = { onTakePhoto(PhotoKind.DISH_PHOTO) },
-                        onPick = { onPickPhoto(PhotoKind.DISH_PHOTO) },
-                    )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PhotoTaskCard(
+                            glyph = AppGlyph.LABEL,
+                            title = stringResource(R.string.ai_photo_label_title),
+                            onClick = { onPhotoClick(PhotoKind.NUTRITION_LABEL) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                        PhotoTaskCard(
+                            glyph = AppGlyph.PHOTO,
+                            title = stringResource(R.string.ai_photo_dish_title),
+                            onClick = { onPhotoClick(PhotoKind.DISH_PHOTO) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.ai_photo_source_privacy),
                         color = Muted,
                         style = AppText.Caption,
                     )
                     if (prompts.isNotEmpty()) {
-                        Spacer(Modifier.height(18.dp))
+                        Spacer(Modifier.height(14.dp))
                         HorizontalDivider(thickness = 1.dp, color = Line)
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            stringResource(R.string.ai_photo_prompts_heading),
-                            color = Ink,
-                            style = AppText.Title,
-                            fontWeight = FontWeight.SemiBold,
-                        )
                     }
                 }
             }
@@ -256,7 +236,7 @@ fun AiAttachmentSheet(
 
 /**
  * 「＋」面板的固定快捷区：只展示当前时段对应的一个餐次入口，
- * 其余快捷问题默认收起，由用户通过「展开 / 收起」手动切换。
+ * 其余快捷问题默认收起，由用户通过「更多 / 收起」手动切换。
  */
 @Composable
 internal fun AiAttachmentQuickPrompts(
@@ -273,26 +253,35 @@ internal fun AiAttachmentQuickPrompts(
     }
     val mealShortcut = AiQuickPromptRules.mealShortcutForHour(hour)
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.ai_quick_group_today),
-            color = InkSoft,
-            style = AppText.Label,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.ai_quick_group_today),
+                modifier = Modifier.weight(1f),
+                color = InkSoft,
+                style = AppText.Label,
+                fontWeight = FontWeight.SemiBold,
+            )
+            QuickPromptFoldToggle(
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+            )
+        }
         QuickMealShortcutItem(mealShortcut, onPrompt)
-        Spacer(Modifier.height(8.dp))
-        QuickPromptFoldToggle(
-            expanded = expanded,
-            onToggle = { expanded = !expanded },
-        )
         if (expanded) {
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val remainingPrompts = prompts.filterNot {
+                    it.promptRes == mealShortcut.prompt.promptRes
+                }
                 AiQuickPromptGroup.entries.forEach { group ->
-                    val groupPrompts = prompts.filter { it.group == group }
+                    val groupPrompts = remainingPrompts.filter { it.group == group }
                     if (groupPrompts.isNotEmpty()) {
-                        QuickPromptGroupHeader(group)
+                        if (group != AiQuickPromptGroup.TODAY) {
+                            QuickPromptGroupHeader(group)
+                        }
                         AiQuickPromptGrid(groupPrompts, onPrompt)
                     }
                 }
@@ -342,7 +331,7 @@ private fun QuickPromptFoldToggle(
             .heightIn(min = 48.dp)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onToggle)
-            .padding(horizontal = 4.dp),
+            .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -350,11 +339,11 @@ private fun QuickPromptFoldToggle(
                 if (expanded) R.string.ai_photo_more_prompts_collapse
                 else R.string.ai_photo_more_prompts_expand,
             ),
-            color = Ink,
-            style = AppText.Body,
+            color = InkSoft,
+            style = AppText.Label,
             fontWeight = FontWeight.SemiBold,
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(2.dp))
         AppIcon(
             AppGlyph.CHEVRON_DOWN,
             Amber,
@@ -365,103 +354,38 @@ private fun QuickPromptFoldToggle(
 }
 
 @Composable
-private fun PhotoTaskRow(
+private fun PhotoTaskCard(
     glyph: AppGlyph,
     title: String,
-    description: String,
-    takeContentDescription: String,
-    pickContentDescription: String,
-    onTake: () -> Unit,
-    onPick: () -> Unit,
-) {
-    val singleColumnActions = LocalDensity.current.fontScale >= 1.4f
-    SoftCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = AppShapes.CardInset,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        if (singleColumnActions) {
-            PhotoTaskHeading(glyph, title, description)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PhotoTaskButton(
-                    text = stringResource(R.string.ai_photo_source_camera),
-                    contentDescription = takeContentDescription,
-                    onClick = onTake,
-                    modifier = Modifier.weight(1f),
-                )
-                PhotoTaskButton(
-                    text = stringResource(R.string.ai_photo_source_gallery),
-                    contentDescription = pickContentDescription,
-                    onClick = onPick,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    PhotoTaskHeading(glyph, title, description)
-                }
-                Spacer(Modifier.width(6.dp))
-                PhotoTaskButton(
-                    text = stringResource(R.string.ai_photo_source_camera),
-                    contentDescription = takeContentDescription,
-                    onClick = onTake,
-                )
-                Spacer(Modifier.width(6.dp))
-                PhotoTaskButton(
-                    text = stringResource(R.string.ai_photo_source_gallery),
-                    contentDescription = pickContentDescription,
-                    onClick = onPick,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PhotoTaskHeading(glyph: AppGlyph, title: String, description: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).background(AccentSoft),
-            contentAlignment = Alignment.Center,
-        ) {
-            AppIcon(glyph, Amber, Modifier.size(18.dp), 1.8.dp)
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, style = AppText.Body, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Muted, style = AppText.Caption)
-        }
-    }
-}
-
-@Composable
-private fun PhotoTaskButton(
-    text: String,
-    contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = AppShapes.Control
-    Box(
+    val shape = AppShapes.CardInset
+    Column(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 52.dp)
+            .heightIn(min = 92.dp)
             .clip(shape)
             .background(SurfaceSoft)
             .border(1.dp, Line, shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
-            .padding(horizontal = 11.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 10.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(AccentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(glyph, Amber, Modifier.size(20.dp), 1.8.dp)
+        }
+        Spacer(Modifier.height(8.dp))
         Text(
-            text,
+            title,
             color = Ink,
             style = AppText.Body,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
