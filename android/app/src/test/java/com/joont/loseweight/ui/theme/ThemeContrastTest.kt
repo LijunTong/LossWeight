@@ -20,6 +20,7 @@ class ThemeContrastTest {
                 assertContrast("$palette-$mode accent/paper", c.accent, c.paper, 4.5)
                 assertContrast("$palette-$mode onAccent/accent", c.onAccent, c.accent, 4.5)
                 assertContrast("$palette-$mode accent/accentSoft", c.accent, c.accentSoft, 4.5)
+                assertContrast("$palette-$mode accent/surfaceSoft", c.accent, c.surfaceSoft, 4.5)
                 assertContrast("$palette-$mode onBrand/brandSurface", c.onBrand, c.brandSurface, 4.5)
                 assertContrast("$palette-$mode success/paper", c.success, c.paper, 4.5)
                 assertContrast("$palette-$mode success/successSoft", c.success, c.successSoft, 4.5)
@@ -49,6 +50,7 @@ class ThemeContrastTest {
                 assertContrast("$label accent/paper", c.accent, c.paper, 4.5)
                 assertContrast("$label onAccent/accent", c.onAccent, c.accent, 4.5)
                 assertContrast("$label accent/accentSoft", c.accent, c.accentSoft, 4.5)
+                assertContrast("$label accent/surfaceSoft", c.accent, c.surfaceSoft, 4.5)
                 assertContrast("$label onBrand/brandSurface", c.onBrand, c.brandSurface, 4.5)
             }
         }

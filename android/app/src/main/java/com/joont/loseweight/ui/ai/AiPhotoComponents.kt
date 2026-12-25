@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,7 +53,7 @@ import com.joont.loseweight.ui.ActionButton
 import com.joont.loseweight.ui.IconActionButton
 import com.joont.loseweight.ui.QingheField
 import com.joont.loseweight.ui.theme.AccentSoft
-import com.joont.loseweight.ui.theme.AmberInk
+import com.joont.loseweight.ui.theme.Amber
 import com.joont.loseweight.ui.theme.AppShapes
 import com.joont.loseweight.ui.theme.DisplayFont
 import com.joont.loseweight.ui.theme.Hairline
@@ -133,11 +134,16 @@ internal fun AiPhotoTaskSheet(
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (state.rotating) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center).size(28.dp),
-                            color = AmberInk,
-                            strokeWidth = 2.dp,
-                        )
+                        Box(
+                            modifier = Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Paper),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = Amber,
+                                strokeWidth = 2.dp,
+                            )
+                        }
                     }
                 }
             }
@@ -151,7 +157,7 @@ internal fun AiPhotoTaskSheet(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = AmberInk,
+                            color = Amber,
                             strokeWidth = 2.dp,
                         )
                         Spacer(Modifier.width(10.dp))
@@ -480,7 +486,7 @@ private fun NutrientRow(
 private fun OriginTag(origin: MeasureOrigin?) {
     val (textRes, background, foreground) = when (origin) {
         MeasureOrigin.LABEL -> Triple(R.string.ai_photo_origin_label, SurfaceSink, InkSoft)
-        MeasureOrigin.ESTIMATE -> Triple(R.string.ai_photo_origin_estimate, AccentSoft, AmberInk)
+        MeasureOrigin.ESTIMATE -> Triple(R.string.ai_photo_origin_estimate, AccentSoft, Amber)
         MeasureOrigin.USER_INPUT -> Triple(R.string.ai_photo_origin_user, SurfaceSink, InkSoft)
         null -> Triple(R.string.ai_photo_origin_missing, SurfaceSink, InkSoft)
     }

@@ -46,7 +46,6 @@ import com.joont.loseweight.ui.AppText
 import com.joont.loseweight.ui.SoftCard
 import com.joont.loseweight.ui.theme.AccentSoft
 import com.joont.loseweight.ui.theme.Amber
-import com.joont.loseweight.ui.theme.AmberInk
 import com.joont.loseweight.ui.theme.AppShapes
 import com.joont.loseweight.ui.theme.Ink
 import com.joont.loseweight.ui.theme.InkSoft
@@ -284,7 +283,7 @@ private fun PhotoTaskHeading(glyph: AppGlyph, title: String, description: String
             Modifier.size(32.dp).clip(CircleShape).background(AccentSoft),
             contentAlignment = Alignment.Center,
         ) {
-            AppIcon(glyph, AmberInk, Modifier.size(18.dp), 1.8.dp)
+            AppIcon(glyph, Amber, Modifier.size(18.dp), 1.8.dp)
         }
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
@@ -364,7 +363,7 @@ private fun QuickPromptGridItem(
             .padding(horizontal = 11.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(promptGroupGlyph(prompt.group), AmberInk, Modifier.size(18.dp), 1.8.dp)
+        AppIcon(promptGroupGlyph(prompt.group), Amber, Modifier.size(18.dp), 1.8.dp)
         Spacer(Modifier.width(8.dp))
         Text(
             label,
