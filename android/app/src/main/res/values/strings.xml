@@ -216,6 +216,8 @@
     <string name="ai_photo_take_dish_cd">拍摄实物</string>
     <string name="ai_photo_pick_dish_cd">从相册选择实物</string>
     <string name="ai_photo_prompts_heading">或者，问问这些</string>
+    <string name="ai_photo_more_prompts_expand">展开</string>
+    <string name="ai_photo_more_prompts_collapse">收起</string>
     <string name="ai_photo_source_camera">拍照</string>
     <string name="ai_photo_source_gallery">相册</string>
     <string name="ai_photo_source_privacy">照片和识别要求会发给当前 AI 服务商；原图不保存，只保留识别结果。</string>

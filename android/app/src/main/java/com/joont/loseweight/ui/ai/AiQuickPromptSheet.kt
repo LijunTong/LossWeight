@@ -27,9 +27,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,7 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiInsightTask
+import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.photo.PhotoKind
+import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.ui.AppGlyph
 import com.joont.loseweight.ui.AppIcon
 import com.joont.loseweight.ui.AppText
@@ -53,6 +61,8 @@ import com.joont.loseweight.ui.theme.Line
 import com.joont.loseweight.ui.theme.Muted
 import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.SurfaceSoft
+import java.time.LocalTime
+import kotlinx.coroutines.delay
 
 enum class AiQuickPromptGroup(@param:StringRes val labelRes: Int) {
     TODAY(R.string.ai_quick_group_today),
@@ -67,7 +77,27 @@ data class AiQuickPrompt(
     @param:StringRes val promptRes: Int = labelRes,
 )
 
+data class AiMealShortcut(
+    @param:StringRes val labelRes: Int,
+    val prompt: AiQuickPrompt,
+)
+
 object AiQuickPromptRules {
+    /**
+     * 固定餐次入口沿用现有 [MealSuggestionRules.mealForHour] 的时段：
+     * 05–09 早餐、10–13 午餐、14–16 加餐、其余晚餐。
+     * 入口只显示三餐文案，14–16 的加餐时段按下一餐显示并发送晚餐问题。
+     */
+    fun mealShortcutForHour(hour: Int): AiMealShortcut {
+        val (labelRes, fullLabelRes) = when (MealSuggestionRules.mealForHour(hour)) {
+            MealType.BREAKFAST -> R.string.meal_breakfast to R.string.ai_prompt_meal_breakfast
+            MealType.LUNCH -> R.string.meal_lunch to R.string.ai_prompt_meal_lunch
+            MealType.DINNER, MealType.SNACK -> R.string.meal_dinner to R.string.ai_prompt_meal_dinner
+        }
+        val prompt = initialPrompts().first { it.labelRes == fullLabelRes }
+        return AiMealShortcut(labelRes, prompt)
+    }
+
     fun initialPrompts(): List<AiQuickPrompt> = listOf(
         AiQuickPrompt(
             task = AiInsightTask.NEXT_MEAL,
@@ -213,20 +243,124 @@ fun AiAttachmentSheet(
                     }
                 }
             }
-            AiQuickPromptGroup.entries.forEach { group ->
-                val groupPrompts = prompts.filter { it.group == group }
-                if (groupPrompts.isNotEmpty()) {
-                    item(key = "group_${group.name}") {
-                        Box(Modifier.padding(horizontal = 16.dp)) { QuickPromptGroupHeader(group) }
-                    }
-                    item(key = "grid_${group.name}") {
-                        Box(Modifier.padding(horizontal = 16.dp)) {
-                            AiQuickPromptGrid(groupPrompts, onPrompt)
-                        }
+            if (prompts.isNotEmpty()) {
+                item(key = "quick_prompts") {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        AiAttachmentQuickPrompts(prompts, onPrompt)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * 「＋」面板的固定快捷区：只展示当前时段对应的一个餐次入口，
+ * 其余快捷问题默认收起，由用户通过「展开 / 收起」手动切换。
+ */
+@Composable
+internal fun AiAttachmentQuickPrompts(
+    prompts: List<AiQuickPrompt>,
+    onPrompt: (AiInsightTask, String) -> Unit,
+    nowHour: () -> Int = { LocalTime.now().hour },
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val hour by produceState(initialValue = nowHour()) {
+        while (true) {
+            delay(30_000)
+            value = nowHour()
+        }
+    }
+    val mealShortcut = AiQuickPromptRules.mealShortcutForHour(hour)
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.ai_quick_group_today),
+            color = InkSoft,
+            style = AppText.Label,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        QuickMealShortcutItem(mealShortcut, onPrompt)
+        Spacer(Modifier.height(8.dp))
+        QuickPromptFoldToggle(
+            expanded = expanded,
+            onToggle = { expanded = !expanded },
+        )
+        if (expanded) {
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AiQuickPromptGroup.entries.forEach { group ->
+                    val groupPrompts = prompts.filter { it.group == group }
+                    if (groupPrompts.isNotEmpty()) {
+                        QuickPromptGroupHeader(group)
+                        AiQuickPromptGrid(groupPrompts, onPrompt)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickMealShortcutItem(
+    shortcut: AiMealShortcut,
+    onPrompt: (AiInsightTask, String) -> Unit,
+) {
+    val label = stringResource(shortcut.labelRes)
+    val sentText = stringResource(shortcut.prompt.promptRes)
+    val shape = AppShapes.CardInset
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(SurfaceSoft)
+            .border(1.dp, Line, shape)
+            .clickable(role = Role.Button) { onPrompt(shortcut.prompt.task, sentText) }
+            .padding(horizontal = 11.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(AppGlyph.MEAL, Amber, Modifier.size(18.dp), 1.8.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label,
+            color = Ink,
+            style = AppText.Body,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun QuickPromptFoldToggle(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    val shape = AppShapes.Control
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(
+                if (expanded) R.string.ai_photo_more_prompts_collapse
+                else R.string.ai_photo_more_prompts_expand,
+            ),
+            color = Ink,
+            style = AppText.Body,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.width(4.dp))
+        AppIcon(
+            AppGlyph.CHEVRON_DOWN,
+            Amber,
+            Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+            1.8.dp,
+        )
     }
 }
 

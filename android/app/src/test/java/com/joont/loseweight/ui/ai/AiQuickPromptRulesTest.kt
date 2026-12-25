@@ -8,6 +8,35 @@ import org.junit.Test
 
 class AiQuickPromptRulesTest {
     @Test
+    fun `固定餐次入口沿用现有四个时段但只显示三餐文案`() {
+        val expected = mapOf(
+            0 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+            4 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+            5 to Triple(R.string.meal_breakfast, R.string.ai_prompt_meal_breakfast, R.string.ai_prompt_meal_breakfast_send),
+            9 to Triple(R.string.meal_breakfast, R.string.ai_prompt_meal_breakfast, R.string.ai_prompt_meal_breakfast_send),
+            10 to Triple(R.string.meal_lunch, R.string.ai_prompt_meal_lunch, R.string.ai_prompt_meal_lunch_send),
+            13 to Triple(R.string.meal_lunch, R.string.ai_prompt_meal_lunch, R.string.ai_prompt_meal_lunch_send),
+            14 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+            16 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+            17 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+            23 to Triple(R.string.meal_dinner, R.string.ai_prompt_meal_dinner, R.string.ai_prompt_meal_dinner_send),
+        )
+
+        for ((hour, expectedParts) in expected) {
+            val shortcut = AiQuickPromptRules.mealShortcutForHour(hour)
+
+            assertEquals("hour=$hour label", expectedParts.first, shortcut.labelRes)
+            assertEquals("hour=$hour task", AiInsightTask.NEXT_MEAL, shortcut.prompt.task)
+            assertEquals("hour=$hour prompt label", expectedParts.second, shortcut.prompt.labelRes)
+            assertEquals("hour=$hour prompt", expectedParts.third, shortcut.prompt.promptRes)
+        }
+        assertEquals(
+            setOf(R.string.meal_breakfast, R.string.meal_lunch, R.string.meal_dinner),
+            (0..23).map { AiQuickPromptRules.mealShortcutForHour(it).labelRes }.toSet(),
+        )
+    }
+
+    @Test
     fun `快捷建议按今天最近和接下来分组且每项有独立标签和具体发送文本`() {
         val prompts = AiQuickPromptRules.initialPrompts()
 

@@ -192,6 +192,48 @@ class AiInsightChatTest {
     }
 
     @Test
+    fun `快捷面板默认只展示固定入口并可展开收起其他问题`() {
+        val prompts = AiQuickPromptRules.initialPrompts()
+        val sent = mutableListOf<Pair<AiInsightTask, String>>()
+        compose.setContent {
+            LoseWeightTheme {
+                AiAttachmentQuickPrompts(
+                    prompts = prompts,
+                    onPrompt = { task, text -> sent += task to text },
+                    nowHour = { 19 },
+                )
+            }
+        }
+
+        compose.onNodeWithText("晚餐").assertExists()
+        compose.onNodeWithText("展开").assertExists()
+        compose.onNodeWithText("收起").assertDoesNotExist()
+        compose.onNodeWithText("今天还能吃多少").assertDoesNotExist()
+        compose.onNodeWithText("早餐吃什么").assertDoesNotExist()
+
+        compose.onNodeWithText("展开").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("收起").assertExists()
+        compose.onNodeWithText("今天还能吃多少").assertExists()
+        compose.onNodeWithText("早餐吃什么").assertExists()
+
+        compose.onNodeWithText("晚餐").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            listOf(
+                AiInsightTask.NEXT_MEAL to
+                    "结合今天剩下的热量和蛋白质，推荐一份具体的晚餐：主食、蛋白质和蔬菜各吃什么、吃多少，尽量选常见食物。",
+            ),
+            sent,
+        )
+
+        compose.onNodeWithText("收起").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("展开").assertExists()
+        compose.onNodeWithText("今天还能吃多少").assertDoesNotExist()
+    }
+
+    @Test
     fun `AI返回本机记录标记后在消息内显示摘要确认卡`() {
         var confirmed = 0
         var dismissed = 0
