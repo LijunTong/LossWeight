@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val appVersionName = "0.4.0"
+val appVersionName = "0.4.1"
 val appTargetSdk = 36
 
 val releaseSigningProps = Properties().apply {
@@ -30,7 +30,7 @@ android {
         applicationId = "com.joont.loseweight"
         minSdk = 26
         targetSdk = appTargetSdk
-        versionCode = 17
+        versionCode = 18
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
