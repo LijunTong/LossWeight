@@ -9,7 +9,6 @@ import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.domain.photo.PhotoNutritionPayload
 import com.joont.loseweight.domain.photo.PhotoStatus
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,8 +29,7 @@ class AiPhotoMealDraftFactoryTest {
             grams = range(200.0, 300.0, "g", MeasureOrigin.LABEL),
         )
 
-        assertTrue(AiPhotoMealDraftFactory.canPrepare(payload))
-        val draft = AiPhotoMealDraftFactory.draftFrom(payload, today, MealType.DINNER)!!
+        val draft = AiPhotoMealDraftFactory.draftFrom(payload, today, MealType.DINNER)
 
         assertEquals("全麦吐司", draft.name)
         assertEquals(today.toString(), draft.date)
@@ -43,7 +41,7 @@ class AiPhotoMealDraftFactoryTest {
         assertEquals(33.0, draft.carbsG!!, 0.0)
         assertEquals(MeasureOrigin.LABEL, draft.photoOrigin)
         assertNull(draft.matchedFoodId)
-        assertTrue(draft.assumptions.any { "不是精确读数" in it })
+        assertTrue(draft.assumptions.any { "标签读数按当前份量换算" in it })
         assertTrue(draft.assumptions.any { "300–320 kcal" in it })
     }
 
@@ -63,8 +61,8 @@ class AiPhotoMealDraftFactoryTest {
             carbs = range(30.0, 36.0, "g", MeasureOrigin.ESTIMATE),
         )
 
-        val dishDraft = AiPhotoMealDraftFactory.draftFrom(dish, today, MealType.LUNCH)!!
-        val mixedDraft = AiPhotoMealDraftFactory.draftFrom(mixed, today, MealType.BREAKFAST)!!
+        val dishDraft = AiPhotoMealDraftFactory.draftFrom(dish, today, MealType.LUNCH)
+        val mixedDraft = AiPhotoMealDraftFactory.draftFrom(mixed, today, MealType.BREAKFAST)
 
         assertEquals("番茄炒蛋盖饭", dishDraft.name)
         assertEquals(180.0, dishDraft.grams!!, 0.0)
@@ -73,17 +71,70 @@ class AiPhotoMealDraftFactoryTest {
     }
 
     @Test
-    fun `缺少完整区间或需要澄清的结果不能生成草稿`() {
+    fun `缺少完整区间或需要澄清的结果仍生成可补填草稿`() {
         val missingProtein = payload(protein = null)
         val needsClarification = payload(status = PhotoStatus.NEEDS_CLARIFICATION)
         val missingGrams = payload(grams = null)
         val invalidRange = payload(kcal = NumericRange(500.0, 400.0, "kcal", MeasureOrigin.ESTIMATE))
         val invalidUserGrams = payload(userGrams = 0.0)
 
-        for (payload in listOf(missingProtein, needsClarification, missingGrams, invalidRange, invalidUserGrams)) {
-            assertFalse(AiPhotoMealDraftFactory.canPrepare(payload))
-            assertNull(AiPhotoMealDraftFactory.draftFrom(payload, today, MealType.DINNER))
-        }
+        val missingProteinDraft = AiPhotoMealDraftFactory.draftFrom(missingProtein, today, MealType.DINNER)
+        assertNull(missingProteinDraft.proteinG)
+        assertEquals(300.0, missingProteinDraft.kcal!!, 0.0)
+        assertEquals(250.0, missingProteinDraft.grams!!, 0.0)
+        assertTrue(missingProteinDraft.assumptions.any { "部分营养值未识别" in it })
+
+        val clarificationDraft = AiPhotoMealDraftFactory.draftFrom(needsClarification, today, MealType.DINNER)
+        assertEquals(300.0, clarificationDraft.kcal!!, 0.0)
+        assertEquals(250.0, clarificationDraft.grams!!, 0.0)
+
+        val missingGramsDraft = AiPhotoMealDraftFactory.draftFrom(missingGrams, today, MealType.DINNER)
+        assertNull(missingGramsDraft.grams)
+        assertEquals(300.0, missingGramsDraft.kcal!!, 0.0)
+
+        val invalidRangeDraft = AiPhotoMealDraftFactory.draftFrom(invalidRange, today, MealType.DINNER)
+        assertNull(invalidRangeDraft.kcal)
+        assertEquals(21.0, invalidRangeDraft.proteinG!!, 0.0)
+
+        val invalidUserGramsDraft = AiPhotoMealDraftFactory.draftFrom(invalidUserGrams, today, MealType.DINNER)
+        assertNull(invalidUserGramsDraft.grams)
+        assertEquals(300.0, invalidUserGramsDraft.kcal!!, 0.0)
+    }
+
+    @Test
+    fun `标签缺少一项营养时保留空值并标为手动补填`() {
+        val draft = AiPhotoMealDraftFactory.draftFrom(
+            payload(
+                kind = PhotoKind.NUTRITION_LABEL,
+                origin = MeasureOrigin.LABEL,
+                protein = null,
+            ),
+            today,
+            MealType.BREAKFAST,
+        )
+
+        assertNull(draft.proteinG)
+        assertEquals(300.0, draft.kcal!!, 0.0)
+        assertEquals(MeasureOrigin.USER_INPUT, draft.photoOrigin)
+        assertTrue(draft.assumptions.any { "部分营养值未识别" in it })
+    }
+
+    @Test
+    fun `只有毫升份量时按一比一换算克数并说明假设`() {
+        val draft = AiPhotoMealDraftFactory.draftFrom(
+            payload(
+                kind = PhotoKind.NUTRITION_LABEL,
+                origin = MeasureOrigin.LABEL,
+                grams = null,
+                volumeMl = range(300.0, 350.0, "ml", MeasureOrigin.LABEL),
+            ),
+            today,
+            MealType.LUNCH,
+        )
+
+        assertEquals(325.0, draft.grams!!, 0.0)
+        assertEquals(MeasureOrigin.LABEL, draft.photoOrigin)
+        assertTrue(draft.assumptions.any { "1 毫升≈1 克" in it })
     }
 
     @Test
@@ -127,14 +178,18 @@ class AiPhotoMealDraftFactoryTest {
         fat: NumericRange? = range(8.0, 10.0, "g", origin),
         carbs: NumericRange? = range(30.0, 36.0, "g", origin),
         grams: NumericRange? = range(200.0, 300.0, "g", origin),
+        volumeMl: NumericRange? = null,
         userGrams: Double? = null,
+        userVolumeMl: Double? = null,
     ) = PhotoNutritionPayload(
         status = status,
         kind = kind,
         names = names,
         total = NutrientRangeSet(kcal = kcal, proteinG = protein, fatG = fat, carbsG = carbs),
         totalGrams = grams,
+        totalVolumeMl = volumeMl,
         userGrams = userGrams,
+        userVolumeMl = userVolumeMl,
         candidateNames = candidates,
         assumptions = listOf("按一份估算"),
     )

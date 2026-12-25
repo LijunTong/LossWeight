@@ -1463,10 +1463,6 @@ class AiAssistantViewModel(
                 val meal = question?.let(MealSuggestionRules::questionMeal)
                     ?: MealSuggestionRules.mealForHour(LocalTime.now().hour)
                 val draft = AiPhotoMealDraftFactory.draftFrom(payload, today, meal)
-                if (draft == null) {
-                    _state.update { it.copy(error = "这份识别结果还不够完整，暂时不能生成草稿", lastActionMessage = null) }
-                    return@launch
-                }
                 val error = repository.appendPhotoMealDraft(entry.id, draft)
                 if (error != null) {
                     log(

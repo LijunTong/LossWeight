@@ -236,11 +236,10 @@
     <string name="ai_photo_result_dish_kind">实物估算</string>
     <string name="ai_photo_prepare_draft">准备一份草稿</string>
     <string name="ai_photo_prepare_draft_loading">正在准备…</string>
-    <string name="ai_photo_draft_unavailable">结果不完整，暂时不能准备草稿</string>
     <string name="ai_photo_origin_label">标签读数</string>
     <string name="ai_photo_origin_estimate">模型估算</string>
     <string name="ai_photo_origin_missing">未识别</string>
-    <string name="ai_photo_origin_user">按所填克数换算</string>
+    <string name="ai_photo_origin_user">按所填份量换算</string>
     <string name="ai_photo_unknown_food">未确认名称</string>
     <string name="ai_photo_status_review">有项目需要核对</string>
     <string name="ai_photo_status_clarify">信息还不完整</string>
@@ -272,7 +271,10 @@
     <string name="ai_photo_portion_dish">图中这一份</string>
     <string name="ai_photo_portion_label_single">%1$s 克</string>
     <string name="ai_photo_portion_label_range">%1$s–%2$s 克</string>
+    <string name="ai_photo_portion_label_ml_single">%1$s 毫升</string>
+    <string name="ai_photo_portion_label_ml_range">%1$s–%2$s 毫升</string>
     <string name="ai_photo_portion_user">按 %1$s 克换算</string>
+    <string name="ai_photo_portion_user_ml">按 %1$s 毫升换算</string>
     <string name="ai_photo_issue_image_blur">图片有些模糊，数值可能读错</string>
     <string name="ai_photo_issue_glare">有反光遮挡，部分数值可能读错</string>
     <string name="ai_photo_issue_tilt">拍摄有倾斜，已按内容尽力读取</string>
@@ -288,7 +290,8 @@
     <string name="ai_photo_issue_missing_energy">没能确认能量</string>
     <string name="ai_photo_issue_missing_macro">部分宏量营养素缺失</string>
     <string name="ai_photo_issue_unknown_serving">没看到每份的克数，份量换算不确定</string>
-    <string name="ai_photo_issue_serving_ambiguous">每份克数不够确定，已按范围展示</string>
+    <string name="ai_photo_issue_unknown_serving_volume">没看到每份的毫升数，份量换算不确定</string>
+    <string name="ai_photo_issue_serving_ambiguous">每份份量不够确定，已按范围展示</string>
     <string name="ai_photo_issue_unit_ambiguous">单位不够明确，已按常见单位理解，请核对</string>
     <string name="ai_photo_issue_implausible_value">有数值明显异常，没有当作可靠读数</string>
     <string name="ai_photo_issue_inconsistent_macros">三大营养素折算的热量与标示热量不太一致</string>

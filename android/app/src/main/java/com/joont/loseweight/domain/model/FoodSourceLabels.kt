@@ -5,6 +5,7 @@ object FoodSourceLabels {
     const val AI_ESTIMATE = "ai_estimate"
     const val USER_INPUT = "user_input"
     const val PHOTO_LABEL = "photo_label"
+    const val PHOTO_MANUAL = "photo_manual"
 
     private fun normalized(source: String?): String? = source?.trim()?.takeIf(String::isNotEmpty)
 
@@ -14,6 +15,7 @@ object FoodSourceLabels {
     fun textOrNull(source: String?): String? = when (normalized(source)) {
         AI_ESTIMATE -> "AI 估算 · 仅供参考"
         PHOTO_LABEL -> "标签读数 · 拍图记录"
+        PHOTO_MANUAL -> "照片草稿 · 手动补填"
         USER_INPUT -> "我的自定义食物"
         null -> null
         else -> "其他来源"

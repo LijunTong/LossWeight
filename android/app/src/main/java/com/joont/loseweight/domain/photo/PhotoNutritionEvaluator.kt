@@ -24,6 +24,8 @@ object PhotoNutritionEvaluator {
     private const val SODIUM_PER_BASIS_MAX = 40_000.0
     private const val USER_GRAMS_MIN = 1.0
     private const val USER_GRAMS_MAX = 3_000.0
+    private const val USER_VOLUME_ML_MIN = 1.0
+    private const val USER_VOLUME_ML_MAX = 3_000.0
 
     private val retakeIssues = setOf(
         PhotoIssueCode.IMAGE_BLUR,
@@ -38,6 +40,7 @@ object PhotoNutritionEvaluator {
         PhotoIssueCode.MIXED_DISH,
         PhotoIssueCode.MISSING_MACRO,
         PhotoIssueCode.UNKNOWN_SERVING_GRAMS,
+        PhotoIssueCode.UNKNOWN_SERVING_VOLUME,
         PhotoIssueCode.SERVING_AMBIGUOUS,
         PhotoIssueCode.UNIT_AMBIGUOUS,
     )
@@ -66,7 +69,11 @@ object PhotoNutritionEvaluator {
     fun decode(raw: String): PhotoNutritionPayload? =
         runCatching { payloadJson.decodeFromString(PhotoNutritionPayload.serializer(), raw) }.getOrNull()
 
-    fun evaluate(reading: AnalysisReading, userGrams: Double? = null): PhotoNutritionPayload {
+    fun evaluate(
+        reading: AnalysisReading,
+        userGrams: Double? = null,
+        userVolumeMl: Double? = null,
+    ): PhotoNutritionPayload {
         val issues = reading.issues.mapNotNull { raw ->
             val code = raw.trim().uppercase().replace('-', '_').replace(' ', '_')
             PhotoIssueCode.entries.firstOrNull { it.name == code } ?: PhotoIssueCode.UNRECOGNIZED_MODEL_ISSUE
@@ -74,9 +81,12 @@ object PhotoNutritionEvaluator {
         if (userGrams != null && (userGrams < USER_GRAMS_MIN || userGrams > USER_GRAMS_MAX)) {
             issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
         }
+        if (userVolumeMl != null && (userVolumeMl < USER_VOLUME_ML_MIN || userVolumeMl > USER_VOLUME_ML_MAX)) {
+            issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
+        }
         val names = reading.names.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }.distinctBy { it.text.lowercase() }
         if (names.isEmpty()) issues += PhotoIssueCode.MISSING_FIELDS
-        val evaluating = Evaluator(reading, names, issues, userGrams)
+        val evaluating = Evaluator(reading, names, issues, userGrams, userVolumeMl)
         return when (reading.kind) {
             PhotoKind.NUTRITION_LABEL -> evaluating.evaluateLabel()
             PhotoKind.DISH_PHOTO -> evaluating.evaluateDish()
@@ -113,14 +123,18 @@ object PhotoNutritionEvaluator {
         val names: List<NameReading>,
         val issues: MutableSet<PhotoIssueCode>,
         val userGrams: Double?,
+        val userVolumeMl: Double?,
     ) {
         var confidence = reading.confidence
         var per100g: NutrientRangeSet? = null
+        var per100ml: NutrientRangeSet? = null
         var total: NutrientRangeSet? = null
         var shownPortion: NumericRange? = null
         var totalGrams: NumericRange? = null
+        var totalVolumeMl: NumericRange? = null
         var derivedFromUserGrams = false
         var userOutside = false
+        var derivedFromUserVolumeMl = false
 
         fun evaluateLabel(): PhotoNutritionPayload {
             val energy = readLabelAmount(reading.kcal, PhotoIssueCode.MISSING_ENERGY, canonicalUnit = "kcal")
@@ -134,18 +148,17 @@ object PhotoNutritionEvaluator {
             val sodium = readLabelAmount(reading.sodiumMg, null, canonicalUnit = "mg")
             val basis = reading.basis
             val servingGrams = readGrams(reading.serving, canBeUnknown = true)
-            val shown = readGrams(reading.shownPortion, canBeUnknown = false)
+            val servingVolume = readVolume(reading.serving, canBeUnknown = true)
+            val shownGrams = readGrams(reading.shownPortion, canBeUnknown = true)
+            val shownVolume = readVolume(reading.shownPortion, canBeUnknown = true)
             val baseEnergy = energy; val baseProtein = protein; val baseFat = fat; val baseCarbs = carbs; val baseSodium = sodium
-            val maxEnergy = if (basis == NutrientBasis.PER_100_G) LABEL_KCAL_PER_100G_MAX else LABEL_KCAL_PER_SERVING_MAX
+            val maxEnergy = if (basis == NutrientBasis.PER_SERVING) LABEL_KCAL_PER_SERVING_MAX else LABEL_KCAL_PER_100G_MAX
             if (baseEnergy != null && (baseEnergy.value > maxEnergy || baseEnergy.value < 0)) issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
             listOfNotNull(baseProtein, baseFat, baseCarbs).forEach {
                 if (it.value < 0 || it.value > MACRO_PER_BASIS_MAX) issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
             }
             if (baseSodium != null && (baseSodium.value < 0 || baseSodium.value > SODIUM_PER_BASIS_MAX)) {
                 issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
-            }
-            if (basis == NutrientBasis.PER_SERVING && servingGrams == null) {
-                issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
             }
             // 一致性只看标签印出的原值；模型估算的换算值不能替代原值校验。
             if (baseEnergy != null && baseProtein != null && baseFat != null && baseCarbs != null) {
@@ -155,49 +168,94 @@ object PhotoNutritionEvaluator {
                     issues += PhotoIssueCode.INCONSISTENT_MACROS
                 }
             }
-            val per100 = when (basis) {
-                NutrientBasis.PER_100_G -> labelSet(baseEnergy, baseProtein, baseFat, baseCarbs, baseSodium, MeasureOrigin.LABEL)
-                NutrientBasis.PER_SERVING -> {
-                    val grams = servingGrams?.low
-                    if (grams != null && grams > 0) {
-                        scaleLabelSet(
-                            labelSet(baseEnergy, baseProtein, baseFat, baseCarbs, baseSodium, MeasureOrigin.LABEL),
-                            100.0 / grams,
-                        )
-                    } else null
-                }
-            }
-            per100g = per100
-            val labelShown = shown ?: servingGrams?.let { NumericRange(it.low, it.high, "g", MeasureOrigin.LABEL) }
-                ?: if (basis == NutrientBasis.PER_100_G) NumericRange(100.0, 100.0, "g", MeasureOrigin.LABEL) else null
-            shownPortion = labelShown
-            val target = userGrams?.takeIf { it in USER_GRAMS_MIN..USER_GRAMS_MAX }
-            when {
-                target != null -> {
-                    val from100 = per100
-                    if (from100 == null) {
-                        issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
-                    } else {
-                        total = scaleLabelSet(from100, target / 100.0)
-                        totalGrams = NumericRange(target, target, "g", MeasureOrigin.USER_INPUT)
+            val base = labelSet(baseEnergy, baseProtein, baseFat, baseCarbs, baseSodium, MeasureOrigin.LABEL)
+            val targetGrams = userGrams?.takeIf { it in USER_GRAMS_MIN..USER_GRAMS_MAX }
+            val targetVolume = userVolumeMl?.takeIf { it in USER_VOLUME_ML_MIN..USER_VOLUME_ML_MAX }
+            when (basis) {
+                NutrientBasis.PER_100_G -> {
+                    if (reading.shownPortion != null && shownGrams == null) issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
+                    per100g = base
+                    val labelShown = shownGrams ?: servingGrams ?: NumericRange(100.0, 100.0, "g", MeasureOrigin.LABEL)
+                    shownPortion = labelShown
+                    if (targetGrams != null) {
+                        total = scaleLabelSet(base, targetGrams / 100.0)
+                        totalGrams = NumericRange(targetGrams, targetGrams, "g", MeasureOrigin.USER_INPUT)
                         derivedFromUserGrams = true
+                    } else {
+                        val default100 = reading.shownPortion == null && shownGrams == null && servingGrams == null
+                        total = if (default100) {
+                            base
+                        } else {
+                            scaleLabelSet(base, labelShown.low / 100.0).also {
+                                if (labelShown.low != labelShown.high) issues += PhotoIssueCode.SERVING_AMBIGUOUS
+                            }
+                        }
+                        totalGrams = labelShown
                     }
                 }
-                basis == NutrientBasis.PER_100_G && per100 != null && labelShown != null -> {
-                    // 标签只给每100克、未给份量时，以100克展示，并明示这是默认份量。
-                    total = if (labelShown.low == 100.0 && labelShown.high == 100.0 && reading.shownPortion == null) {
-                        per100
+                NutrientBasis.PER_100_ML -> {
+                    if (reading.shownPortion != null && shownVolume == null) issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
+                    per100ml = base
+                    val labelShown = shownVolume ?: servingVolume ?: NumericRange(100.0, 100.0, "ml", MeasureOrigin.LABEL)
+                    shownPortion = labelShown
+                    if (targetVolume != null) {
+                        total = scaleLabelSet(base, targetVolume / 100.0)
+                        totalVolumeMl = NumericRange(targetVolume, targetVolume, "ml", MeasureOrigin.USER_INPUT)
+                        derivedFromUserVolumeMl = true
                     } else {
-                        scaleLabelSet(per100, labelShown.low / 100.0).also {
-                            if (labelShown.low != labelShown.high) issues += PhotoIssueCode.SERVING_AMBIGUOUS
+                        val default100 = reading.shownPortion == null && shownVolume == null && servingVolume == null
+                        total = if (default100) {
+                            base
+                        } else {
+                            scaleLabelSet(base, labelShown.low / 100.0).also {
+                                if (labelShown.low != labelShown.high) issues += PhotoIssueCode.SERVING_AMBIGUOUS
+                            }
+                        }
+                        totalVolumeMl = labelShown
+                    }
+                }
+                NutrientBasis.PER_SERVING -> {
+                    val useVolume = servingGrams == null &&
+                        (servingVolume != null || (shownGrams == null && shownVolume != null))
+                    if (useVolume) {
+                        if (servingVolume == null) issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
+                        per100ml = servingVolume?.let { scaleLabelSet(base, 100.0 / it.low) }
+                        val labelShown = shownVolume ?: servingVolume
+                        shownPortion = labelShown
+                        if (targetVolume != null) {
+                            val from100 = per100ml
+                            if (from100 == null) {
+                                issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
+                            } else {
+                                total = scaleLabelSet(from100, targetVolume / 100.0)
+                                totalVolumeMl = NumericRange(targetVolume, targetVolume, "ml", MeasureOrigin.USER_INPUT)
+                                derivedFromUserVolumeMl = true
+                            }
+                        } else {
+                            if (labelShown == null) issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
+                            total = base
+                            totalVolumeMl = labelShown
+                        }
+                    } else {
+                        if (servingGrams == null) issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
+                        per100g = servingGrams?.let { scaleLabelSet(base, 100.0 / it.low) }
+                        val labelShown = shownGrams ?: servingGrams
+                        shownPortion = labelShown
+                        if (targetGrams != null) {
+                            val from100 = per100g
+                            if (from100 == null) {
+                                issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
+                            } else {
+                                total = scaleLabelSet(from100, targetGrams / 100.0)
+                                totalGrams = NumericRange(targetGrams, targetGrams, "g", MeasureOrigin.USER_INPUT)
+                                derivedFromUserGrams = true
+                            }
+                        } else {
+                            if (labelShown == null) issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
+                            total = base
+                            totalGrams = labelShown
                         }
                     }
-                    totalGrams = labelShown
-                }
-                else -> {
-                    if (labelShown == null) issues += PhotoIssueCode.UNKNOWN_SERVING_GRAMS
-                    total = labelSet(baseEnergy, baseProtein, baseFat, baseCarbs, baseSodium, MeasureOrigin.LABEL)
-                    totalGrams = labelShown
                 }
             }
             return buildPayload()
@@ -288,12 +346,16 @@ object PhotoNutritionEvaluator {
                 names = names,
                 reading = reading,
                 per100g = if (status == PhotoStatus.NEEDS_RETAKE) null else per100g,
+                per100ml = if (status == PhotoStatus.NEEDS_RETAKE) null else per100ml,
                 total = if (status == PhotoStatus.NEEDS_RETAKE) null else total,
                 shownPortion = shownPortion,
                 totalGrams = totalGrams,
+                totalVolumeMl = totalVolumeMl,
                 userGrams = userGrams?.takeIf { it in USER_GRAMS_MIN..USER_GRAMS_MAX },
                 derivedFromUserGrams = derivedFromUserGrams,
                 userGramsOutsideEstimate = userOutside,
+                userVolumeMl = userVolumeMl?.takeIf { it in USER_VOLUME_ML_MIN..USER_VOLUME_ML_MAX },
+                derivedFromUserVolumeMl = derivedFromUserVolumeMl,
                 confidence = confidence,
                 issues = issues.toList(),
                 assumptions = reading.assumptions.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
@@ -400,12 +462,31 @@ object PhotoNutritionEvaluator {
             return NumericRange(low, high, "g", origin)
         }
 
+        private fun readVolume(serving: ServingReading?, canBeUnknown: Boolean): NumericRange? {
+            if (serving == null) return null
+            val low = serving.volumeMlLow; val high = serving.volumeMlHigh
+            if (low == null || high == null) {
+                if (!canBeUnknown) issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
+                return null
+            }
+            if (!low.isFinite() || !high.isFinite() || low <= 0 || high < low || high > USER_VOLUME_ML_MAX) {
+                issues += PhotoIssueCode.IMPLAUSIBLE_VALUE
+                return null
+            }
+            val origin = when (serving.origin) {
+                MeasureOrigin.LABEL -> MeasureOrigin.LABEL
+                else -> MeasureOrigin.ESTIMATE
+            }
+            return NumericRange(low, high, "ml", origin)
+        }
+
         private fun normalizeUnit(raw: String?): String? = raw?.trim()?.lowercase()?.replace(" ", "")?.let {
             when (it) {
                 "kcal", "千卡", "大卡" -> "kcal"
                 "kj", "千焦" -> "kj"
                 "g", "克" -> "g"
                 "mg", "毫克" -> "mg"
+                "ml", "毫升" -> "ml"
                 else -> it
             }
         }

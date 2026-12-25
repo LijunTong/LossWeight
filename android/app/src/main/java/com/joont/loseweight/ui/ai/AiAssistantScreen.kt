@@ -1857,14 +1857,7 @@ private fun AiAssistantCard(
                         })
                     }
                 }
-                val displayDrafts = editedDrafts.mapIndexed { index, draft ->
-                    if (draft is FoodDraft) {
-                        scaledPhotoDraft(envelope.drafts.getOrNull(index) as? FoodDraft, draft)
-                    } else {
-                        draft
-                    }
-                }
-                val preparedDrafts = displayDrafts.mapIndexed { index, draft ->
+                val preparedDrafts = editedDrafts.mapIndexed { index, draft ->
                     if (draft is FoodDraft && draft.photoOrigin == null && draft.matchedFoodId.isNullOrBlank()) {
                         localMatches[index]?.let { local ->
                             draft.copy(matchedFoodId = local.id)
@@ -1875,7 +1868,7 @@ private fun AiAssistantCard(
                 }
                 val missingFields = preparedDrafts.any { !it.isReadyToApply(s.today) }
                 val missingNutrition = preparedDrafts.filterIsInstance<FoodDraft>().any {
-                    it.matchedFoodId.isNullOrBlank() && !it.hasCompleteNutrition()
+                    it.photoOrigin == null && it.matchedFoodId.isNullOrBlank() && !it.hasCompleteNutrition()
                 }
                 Spacer(Modifier.height(10.dp))
                 if (entry.applied) {
@@ -1888,8 +1881,17 @@ private fun AiAssistantCard(
                         )
                     }
                 } else {
-                    AiDraftEditorList(displayDrafts, localMatches, s.today, onDraftFocusChanged) { index, draft ->
-                        editedDrafts[index] = draft
+                    AiDraftEditorList(editedDrafts, localMatches, s.today, onDraftFocusChanged) { index, draft ->
+                        val previous = editedDrafts[index]
+                        editedDrafts[index] = if (draft is FoodDraft && previous is FoodDraft) {
+                            applyPhotoDraftEdit(
+                                previous = previous,
+                                updated = draft,
+                                source = envelope.drafts.getOrNull(index) as? FoodDraft,
+                            )
+                        } else {
+                            draft
+                        }
                     }
                 }
                 Spacer(Modifier.height(if (entry.applied) 12.dp else 8.dp))
@@ -2068,7 +2070,6 @@ private fun AiAssistantCard(
                     payload = photo,
                     onPrepareDraft = { vm.preparePhotoDraft(entry, s.today) },
                     preparingDraft = preparingDraft,
-                    canPrepareDraft = AiPhotoMealDraftFactory.canPrepare(photo),
                 )
             }
             else -> Unit
@@ -2211,18 +2212,25 @@ private fun AiUndoConfirmDialog(
     )
 }
 
-private fun scaledPhotoDraft(source: FoodDraft?, draft: FoodDraft): FoodDraft {
-    if (draft.photoOrigin == null || source == null || source.photoOrigin == null) return draft
-    val sourceGrams = source.grams ?: return draft
-    val grams = draft.grams ?: return draft
-    if (!sourceGrams.isFinite() || sourceGrams <= 0.0 || !grams.isFinite() || grams !in 1.0..2000.0) return draft
-    if (grams == sourceGrams) return draft
-    val ratio = grams / sourceGrams
-    return draft.copy(
-        kcal = source.kcal?.times(ratio),
-        proteinG = source.proteinG?.times(ratio),
-        fatG = source.fatG?.times(ratio),
-        carbsG = source.carbsG?.times(ratio),
+private fun applyPhotoDraftEdit(previous: FoodDraft, updated: FoodDraft, source: FoodDraft?): FoodDraft {
+    if (updated.photoOrigin == null || updated.grams == previous.grams) return updated
+    val newGrams = updated.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 } ?: return updated
+    val previousGrams = previous.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 }
+    val sourceGrams = source?.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 }
+    val baseGrams = previousGrams ?: sourceGrams ?: return updated
+    val base = if (previousGrams != null) {
+        previous
+    } else {
+        previous.takeIf { draft ->
+            listOf(draft.kcal, draft.proteinG, draft.fatG, draft.carbsG).any { it != null }
+        } ?: source
+    } ?: return updated
+    val ratio = newGrams / baseGrams
+    return updated.copy(
+        kcal = base.kcal?.times(ratio),
+        proteinG = base.proteinG?.times(ratio),
+        fatG = base.fatG?.times(ratio),
+        carbsG = base.carbsG?.times(ratio),
     )
 }
 
@@ -2312,6 +2320,7 @@ private fun AiDraftEditorRow(
                                 localFood != null -> "饮食 · 本机数据库"
                                 draft.photoOrigin == MeasureOrigin.LABEL -> "饮食 · 标签读数"
                                 draft.photoOrigin == MeasureOrigin.ESTIMATE -> "饮食 · 模型估算"
+                                draft.photoOrigin == MeasureOrigin.USER_INPUT -> "饮食 · 手动补填"
                                 else -> "饮食 · AI估算"
                             },
                             color = if (localFood != null || draft.photoOrigin == MeasureOrigin.LABEL) Success else Muted,
@@ -2359,6 +2368,11 @@ private fun AiDraftEditorRow(
                         color = Muted,
                         style = AppText.Caption,
                     )
+                } else if (draft.photoOrigin != null) {
+                    PhotoNutritionDraftFields(draft, onChange, onDraftFocusChanged)
+                    if (!draft.hasCompleteNutrition() || draft.grams == null) {
+                        Text("识别结果不完整，请补全缺失项后再确认。", color = Muted, style = AppText.Caption)
+                    }
                 } else if (listOf(draft.kcal, draft.proteinG, draft.fatG, draft.carbsG).all { it != null }) {
                     Text(
                         listOfNotNull(
@@ -2438,6 +2452,70 @@ private fun AiDraftEditorRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PhotoNutritionDraftFields(
+    draft: FoodDraft,
+    onChange: (FoodDraft) -> Unit,
+    onDraftFocusChanged: (Boolean) -> Unit,
+) {
+    var kcalText by remember(draft.grams) { mutableStateOf(draft.kcal?.let(::formatDraftNumber).orEmpty()) }
+    var proteinText by remember(draft.grams) { mutableStateOf(draft.proteinG?.let(::formatDraftNumber).orEmpty()) }
+    var fatText by remember(draft.grams) { mutableStateOf(draft.fatG?.let(::formatDraftNumber).orEmpty()) }
+    var carbsText by remember(draft.grams) { mutableStateOf(draft.carbsG?.let(::formatDraftNumber).orEmpty()) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CompactField(
+            "热量",
+            kcalText,
+            { value ->
+                kcalText = value.filter { it.isDigit() || it == '.' }.take(7)
+                onChange(draft.copy(kcal = kcalText.toDoubleOrNull()))
+            },
+            Modifier.weight(1f),
+            placeholder = "kcal",
+            keyboardType = KeyboardType.Decimal,
+            onFocusChanged = onDraftFocusChanged,
+        )
+        CompactField(
+            "蛋白质",
+            proteinText,
+            { value ->
+                proteinText = value.filter { it.isDigit() || it == '.' }.take(7)
+                onChange(draft.copy(proteinG = proteinText.toDoubleOrNull()))
+            },
+            Modifier.weight(1f),
+            placeholder = "g",
+            keyboardType = KeyboardType.Decimal,
+            onFocusChanged = onDraftFocusChanged,
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CompactField(
+            "脂肪",
+            fatText,
+            { value ->
+                fatText = value.filter { it.isDigit() || it == '.' }.take(7)
+                onChange(draft.copy(fatG = fatText.toDoubleOrNull()))
+            },
+            Modifier.weight(1f),
+            placeholder = "g",
+            keyboardType = KeyboardType.Decimal,
+            onFocusChanged = onDraftFocusChanged,
+        )
+        CompactField(
+            "碳水",
+            carbsText,
+            { value ->
+                carbsText = value.filter { it.isDigit() || it == '.' }.take(7)
+                onChange(draft.copy(carbsG = carbsText.toDoubleOrNull()))
+            },
+            Modifier.weight(1f),
+            placeholder = "g",
+            keyboardType = KeyboardType.Decimal,
+            onFocusChanged = onDraftFocusChanged,
+        )
     }
 }
 
@@ -2542,10 +2620,20 @@ internal fun describePhotoForCopy(payload: PhotoNutritionPayload): String {
         val high = copyPhotoAmount(grams.high, !isLabel)
         if (low == high) "$low 克" else "$low–$high 克"
     }
+    val volume = payload.totalVolumeMl
+    val volumeText = if (volume == null) {
+        null
+    } else {
+        val low = copyPhotoAmount(volume.low, !isLabel)
+        val high = copyPhotoAmount(volume.high, !isLabel)
+        if (low == high) "$low 毫升" else "$low–$high 毫升"
+    }
     val shown = payload.reading?.shownPortion?.description?.trim().orEmpty()
     val portion = when {
         payload.userGrams != null && gramsText != null -> "按 $gramsText 换算"
+        payload.userVolumeMl != null && volumeText != null -> "按 $volumeText 换算"
         isLabel && shown.isNotEmpty() -> shown
+        isLabel && volumeText != null -> "标签标示的份量（$volumeText）"
         isLabel && gramsText != null -> "标签标示的份量（$gramsText）"
         isLabel -> "标签标示的份量"
         shown.isNotEmpty() && gramsText != null -> "$shown · $gramsText"
@@ -2602,7 +2690,7 @@ private fun copyPhotoAmount(value: Double, estimate: Boolean): String {
 private fun photoCopyOrigin(origin: MeasureOrigin): String = when (origin) {
     MeasureOrigin.LABEL -> "标签读数"
     MeasureOrigin.ESTIMATE -> "模型估算"
-    MeasureOrigin.USER_INPUT -> "按所填克数换算"
+    MeasureOrigin.USER_INPUT -> "按所填份量换算"
 }
 
 private fun describeDraft(draft: AiRecordDraft, today: LocalDate): String {

@@ -52,9 +52,9 @@ internal fun AiPhotoResultCard(
     payload: PhotoNutritionPayload,
     onPrepareDraft: (() -> Unit)? = null,
     preparingDraft: Boolean = false,
-    canPrepareDraft: Boolean = true,
 ) {
     val isLabelKind = payload.kind == PhotoKind.NUTRITION_LABEL
+    val canPrepare = PhotoIssueCode.NOT_FOOD !in payload.issues
     val total = payload.total
     val names = (payload.names.map { it.text.trim() } + payload.candidateNames.map { it.text.trim() })
         .filter { it.isNotEmpty() }.distinct()
@@ -214,25 +214,17 @@ internal fun AiPhotoResultCard(
             color = Muted,
             style = AppText.Caption,
         )
-        if (onPrepareDraft != null) {
+        if (onPrepareDraft != null && canPrepare) {
             Spacer(Modifier.height(10.dp))
             CompactButton(
                 text = stringResource(
                     if (preparingDraft) R.string.ai_photo_prepare_draft_loading else R.string.ai_photo_prepare_draft,
                 ),
                 onClick = onPrepareDraft,
-                enabled = canPrepareDraft && !preparingDraft,
+                enabled = !preparingDraft,
                 filled = true,
                 fillWidth = true,
             )
-            if (!canPrepareDraft) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.ai_photo_draft_unavailable),
-                    color = Muted,
-                    style = AppText.Caption,
-                )
-            }
         }
     }
 }
@@ -325,14 +317,28 @@ private fun formatAmount(value: Double, estimate: Boolean): String {
 @Composable
 private fun portionSummary(payload: PhotoNutritionPayload): String {
     val grams = payload.totalGrams
+    val volume = payload.totalVolumeMl
     val shown = payload.reading?.shownPortion?.description?.trim().orEmpty()
     val userGrams = payload.userGrams
     if (userGrams != null && grams != null) {
         return stringResource(R.string.ai_photo_portion_user, formatAmount(grams.low, true))
     }
+    val userVolume = payload.userVolumeMl
+    if (userVolume != null && volume != null) {
+        return stringResource(R.string.ai_photo_portion_user_ml, formatAmount(volume.low, true))
+    }
     if (payload.kind == PhotoKind.NUTRITION_LABEL) {
         return when {
             shown.isNotEmpty() -> shown
+            volume != null -> {
+                val low = formatAmount(volume.low, false)
+                val high = formatAmount(volume.high, false)
+                if (low == high) {
+                    stringResource(R.string.ai_photo_portion_label_ml_single, low)
+                } else {
+                    stringResource(R.string.ai_photo_portion_label_ml_range, low, high)
+                }
+            }
             grams != null -> {
                 val low = formatAmount(grams.low, false)
                 val high = formatAmount(grams.high, false)
@@ -381,6 +387,7 @@ private fun issueLabelRes(code: PhotoIssueCode): Int = when (code) {
     PhotoIssueCode.MISSING_ENERGY -> R.string.ai_photo_issue_missing_energy
     PhotoIssueCode.MISSING_MACRO -> R.string.ai_photo_issue_missing_macro
     PhotoIssueCode.UNKNOWN_SERVING_GRAMS -> R.string.ai_photo_issue_unknown_serving
+    PhotoIssueCode.UNKNOWN_SERVING_VOLUME -> R.string.ai_photo_issue_unknown_serving_volume
     PhotoIssueCode.SERVING_AMBIGUOUS -> R.string.ai_photo_issue_serving_ambiguous
     PhotoIssueCode.UNIT_AMBIGUOUS -> R.string.ai_photo_issue_unit_ambiguous
     PhotoIssueCode.IMPLAUSIBLE_VALUE -> R.string.ai_photo_issue_implausible_value

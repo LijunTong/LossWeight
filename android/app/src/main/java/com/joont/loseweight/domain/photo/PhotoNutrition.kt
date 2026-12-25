@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 enum class PhotoKind { NUTRITION_LABEL, DISH_PHOTO }
 
 @Serializable
-enum class NutrientBasis { PER_100_G, PER_SERVING }
+enum class NutrientBasis { PER_100_G, PER_100_ML, PER_SERVING }
 
 @Serializable
 enum class MeasureOrigin { LABEL, USER_INPUT, ESTIMATE }
@@ -35,6 +35,7 @@ enum class PhotoIssueCode {
     MISSING_ENERGY,
     MISSING_MACRO,
     UNKNOWN_SERVING_GRAMS,
+    UNKNOWN_SERVING_VOLUME,
     SERVING_AMBIGUOUS,
     UNIT_AMBIGUOUS,
     IMPLAUSIBLE_VALUE,
@@ -64,6 +65,8 @@ data class ServingReading(
     val gramsLow: Double? = null,
     val gramsHigh: Double? = null,
     val origin: MeasureOrigin? = null,
+    val volumeMlLow: Double? = null,
+    val volumeMlHigh: Double? = null,
 )
 
 /** 模型一次识别返回的读数。标签用 Label 保存印在包装上的原值；实物只能用 Estimate。 */
@@ -127,7 +130,7 @@ data class NutrientRangeSet(
     val sodiumMg: NumericRange? = null,
 )
 
-/** 统一营养结果。标签与实物共用；total 为当前份量（或用户改填克数后）的入账区间。 */
+/** 统一营养结果。标签与实物共用；total 为当前份量（或用户改填克数/毫升后）的入账区间。 */
 @Serializable
 data class PhotoNutritionPayload(
     val status: PhotoStatus,
@@ -135,12 +138,16 @@ data class PhotoNutritionPayload(
     val names: List<NameReading> = emptyList(),
     val reading: AnalysisReading? = null,
     val per100g: NutrientRangeSet? = null,
+    val per100ml: NutrientRangeSet? = null,
     val total: NutrientRangeSet? = null,
     val shownPortion: NumericRange? = null,
     val totalGrams: NumericRange? = null,
+    val totalVolumeMl: NumericRange? = null,
     val userGrams: Double? = null,
     val derivedFromUserGrams: Boolean = false,
     val userGramsOutsideEstimate: Boolean = false,
+    val userVolumeMl: Double? = null,
+    val derivedFromUserVolumeMl: Boolean = false,
     val confidence: ReadingConfidence = ReadingConfidence.LOW,
     val issues: List<PhotoIssueCode> = emptyList(),
     val assumptions: List<String> = emptyList(),

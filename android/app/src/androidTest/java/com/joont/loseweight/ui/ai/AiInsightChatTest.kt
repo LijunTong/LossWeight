@@ -33,6 +33,7 @@ import com.joont.loseweight.domain.photo.MeasureOrigin
 import com.joont.loseweight.domain.photo.NameReading
 import com.joont.loseweight.domain.photo.NutrientRangeSet
 import com.joont.loseweight.domain.photo.NumericRange
+import com.joont.loseweight.domain.photo.PhotoIssueCode
 import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.domain.photo.PhotoNutritionPayload
 import com.joont.loseweight.domain.photo.PhotoStatus
@@ -579,5 +580,49 @@ class AiInsightChatTest {
         compose.waitForIdle()
 
         assertEquals(1, prepared)
+    }
+
+    @Test
+    fun `照片结果不完整时仍可准备草稿`() {
+        var prepared = 0
+        val payload = PhotoNutritionPayload(
+            status = PhotoStatus.NEEDS_CLARIFICATION,
+            kind = PhotoKind.NUTRITION_LABEL,
+            names = listOf(NameReading("某饮料")),
+            total = NutrientRangeSet(
+                kcal = NumericRange(80.0, 100.0, "kcal", MeasureOrigin.LABEL),
+                proteinG = null,
+                fatG = null,
+                carbsG = null,
+            ),
+            totalVolumeMl = NumericRange(250.0, 250.0, "ml", MeasureOrigin.LABEL),
+            issues = listOf(PhotoIssueCode.MISSING_MACRO),
+        )
+        compose.setContent {
+            LoseWeightTheme {
+                AiPhotoResultCard(payload = payload, onPrepareDraft = { prepared += 1 })
+            }
+        }
+
+        compose.onNodeWithText("准备一份草稿").assertIsEnabled().performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, prepared)
+    }
+
+    @Test
+    fun `照片不是食物时不提供草稿入口`() {
+        val payload = PhotoNutritionPayload(
+            status = PhotoStatus.NEEDS_RETAKE,
+            kind = PhotoKind.DISH_PHOTO,
+            issues = listOf(PhotoIssueCode.NOT_FOOD),
+        )
+        compose.setContent {
+            LoseWeightTheme {
+                AiPhotoResultCard(payload = payload, onPrepareDraft = {})
+            }
+        }
+
+        compose.onNodeWithText("准备一份草稿").assertDoesNotExist()
     }
 }

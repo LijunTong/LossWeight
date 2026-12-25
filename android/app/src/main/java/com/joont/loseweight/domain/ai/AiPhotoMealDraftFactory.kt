@@ -5,69 +5,38 @@ import com.joont.loseweight.domain.photo.MeasureOrigin
 import com.joont.loseweight.domain.photo.NumericRange
 import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.domain.photo.PhotoNutritionPayload
-import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.domain.rules.StoredRecordLimits
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-/** 把照片识别结果变成可编辑草稿；区间只取中值用于草稿，来源和范围仍明确保留。 */
+/** 把照片识别结果变成可编辑草稿；不完整的结果也保留，缺失项由用户补填。 */
 object AiPhotoMealDraftFactory {
-    private data class DraftValues(
-        val name: String,
-        val grams: Double,
-        val kcal: NumericRange,
-        val protein: NumericRange,
-        val fat: NumericRange,
-        val carbs: NumericRange,
-        val origin: MeasureOrigin,
-    )
-
-    fun canPrepare(payload: PhotoNutritionPayload): Boolean = values(payload) != null
-
     fun draftFrom(
         payload: PhotoNutritionPayload,
         today: LocalDate,
         meal: MealType,
-    ): FoodDraft? {
-        val values = values(payload) ?: return null
-        val note = "按识别区间中值准备草稿，不是精确读数；请在确认前核对份量。"
-        val rangeNote = "原始区间：热量 ${format(values.kcal.low)}–${format(values.kcal.high)} kcal，" +
-            "蛋白质 ${format(values.protein.low)}–${format(values.protein.high)} g，" +
-            "脂肪 ${format(values.fat.low)}–${format(values.fat.high)} g，" +
-            "碳水 ${format(values.carbs.low)}–${format(values.carbs.high)} g。"
-        return FoodDraft(
-            date = today.toString(),
-            meal = meal.name,
-            name = values.name,
-            grams = values.grams,
-            kcal = values.kcal.midpoint(),
-            proteinG = values.protein.midpoint(),
-            fatG = values.fat.midpoint(),
-            carbsG = values.carbs.midpoint(),
-            matchedFoodId = null,
-            assumptions = listOf(note, rangeNote),
-            photoOrigin = values.origin,
-        )
-    }
-
-    private fun values(payload: PhotoNutritionPayload): DraftValues? {
-        if (payload.status != PhotoStatus.ANALYZED && payload.status != PhotoStatus.NEEDS_REVIEW) return null
-        val total = payload.total ?: return null
-        val kcal = usable(total.kcal, 0.0..5000.0) ?: return null
-        val protein = usable(total.proteinG, 0.0..1000.0) ?: return null
-        val fat = usable(total.fatG, 0.0..1000.0) ?: return null
-        val carbs = usable(total.carbsG, 0.0..1000.0) ?: return null
-        val gramsRange = payload.totalGrams?.takeIf {
-            it.low.isFinite() && it.high.isFinite() && it.low <= it.high
-        }
-        val grams = payload.userGrams ?: gramsRange?.midpoint() ?: return null
-        if (!grams.isFinite() || grams !in 1.0..2000.0) return null
-        val origin = if (payload.kind == PhotoKind.NUTRITION_LABEL &&
-            listOf(kcal, protein, fat, carbs).all { it.origin == MeasureOrigin.LABEL }
-        ) {
-            MeasureOrigin.LABEL
-        } else {
-            MeasureOrigin.ESTIMATE
+    ): FoodDraft {
+        val total = payload.total
+        val kcal = usable(total?.kcal, 0.0..5000.0)
+        val protein = usable(total?.proteinG, 0.0..1000.0)
+        val fat = usable(total?.fatG, 0.0..1000.0)
+        val carbs = usable(total?.carbsG, 0.0..1000.0)
+        val gramsRange = payload.totalGrams?.takeIf(::validRange)
+        val volumeRange = payload.totalVolumeMl?.takeIf(::validRange)
+        val gramsFromVolume = payload.userVolumeMl ?: volumeRange?.midpoint()
+        val grams = (payload.userGrams ?: gramsRange?.midpoint() ?: gramsFromVolume)
+            ?.takeIf { it.isFinite() && it in 1.0..2000.0 }
+        val usedVolume = payload.userGrams == null && gramsRange == null && gramsFromVolume != null
+        val nutrients = listOf(kcal, protein, fat, carbs)
+        val hasAnyNutrient = nutrients.any { it != null }
+        val origin = when {
+            payload.kind == PhotoKind.NUTRITION_LABEL && hasAnyNutrient &&
+                nutrients.all { it?.origin == MeasureOrigin.LABEL } -> MeasureOrigin.LABEL
+            payload.kind == PhotoKind.NUTRITION_LABEL &&
+                nutrients.any { it?.origin == MeasureOrigin.ESTIMATE } -> MeasureOrigin.ESTIMATE
+            payload.kind == PhotoKind.NUTRITION_LABEL -> MeasureOrigin.USER_INPUT
+            hasAnyNutrient -> MeasureOrigin.ESTIMATE
+            else -> MeasureOrigin.USER_INPUT
         }
         val name = (payload.names + payload.candidateNames)
             .mapNotNull { it.text.trim().takeIf(String::isNotEmpty) }
@@ -76,8 +45,39 @@ object AiPhotoMealDraftFactory {
             ?.trim()
             ?.takeIf(String::isNotEmpty)
             ?: "未确认名称"
-        return DraftValues(name, grams, kcal, protein, fat, carbs, origin)
+        val assumptions = buildList {
+            when {
+                origin == MeasureOrigin.LABEL -> add("标签读数按当前份量换算；请在确认前核对份量。")
+                hasAnyNutrient -> add("按识别区间中值准备草稿，不是精确读数；请在确认前核对份量。")
+                else -> add("营养值未识别，请在确认前补全。")
+            }
+            if (usedVolume) add("按 1 毫升≈1 克换算为克数记录。")
+            val ranges = listOfNotNull(
+                kcal?.let { "热量 ${format(it.low)}–${format(it.high)} kcal" },
+                protein?.let { "蛋白质 ${format(it.low)}–${format(it.high)} g" },
+                fat?.let { "脂肪 ${format(it.low)}–${format(it.high)} g" },
+                carbs?.let { "碳水 ${format(it.low)}–${format(it.high)} g" },
+            )
+            if (ranges.isNotEmpty()) add("原始区间：${ranges.joinToString("，")}。")
+            if (hasAnyNutrient && nutrients.any { it == null }) add("部分营养值未识别，请在确认前补全。")
+        }
+        return FoodDraft(
+            date = today.toString(),
+            meal = meal.name,
+            name = name,
+            grams = grams,
+            kcal = kcal?.midpoint(),
+            proteinG = protein?.midpoint(),
+            fatG = fat?.midpoint(),
+            carbsG = carbs?.midpoint(),
+            matchedFoodId = null,
+            assumptions = assumptions,
+            photoOrigin = origin,
+        )
     }
+
+    private fun validRange(range: NumericRange): Boolean =
+        range.low.isFinite() && range.high.isFinite() && range.low > 0.0 && range.low <= range.high
 
     private fun usable(range: NumericRange?, bounds: ClosedFloatingPointRange<Double>): NumericRange? {
         if (range == null) return null

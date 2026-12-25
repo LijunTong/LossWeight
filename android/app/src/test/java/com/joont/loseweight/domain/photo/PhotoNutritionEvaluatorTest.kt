@@ -14,7 +14,7 @@ class PhotoNutritionEvaluatorTest {
         carbs: AmountReading = label(22.0, "g"),
         sodium: AmountReading = label(320.0, "mg"),
         basis: NutrientBasis = NutrientBasis.PER_100_G,
-        serving: ServingReading = ServingReading("每100克", 100.0, 100.0, MeasureOrigin.LABEL),
+        serving: ServingReading? = ServingReading("每100克", 100.0, 100.0, MeasureOrigin.LABEL),
         shown: ServingReading = ServingReading("每份30克", 30.0, 30.0, MeasureOrigin.LABEL),
         issues: List<String> = emptyList(),
     ) = AnalysisReading(
@@ -80,6 +80,97 @@ class PhotoNutritionEvaluatorTest {
         assertEquals(135.0, payload.total!!.kcal!!.high, 1e-9)
         assertEquals(7.5 / 45.0 * 100.0, payload.per100g!!.proteinG!!.low, 1e-9)
         assertEquals(PhotoStatus.ANALYZED, payload.status)
+    }
+
+    @Test
+    fun `per 100ml label scales shown volume and keeps per100ml`() {
+        val payload = PhotoNutritionEvaluator.evaluate(
+            label(
+                kcal = label(45.0, "kcal"),
+                protein = label(0.0, "g"),
+                fat = label(0.0, "g"),
+                carbs = label(11.0, "g"),
+                sodium = label(20.0, "mg"),
+                basis = NutrientBasis.PER_100_ML,
+                serving = ServingReading("每100毫升", volumeMlLow = 100.0, volumeMlHigh = 100.0, origin = MeasureOrigin.LABEL),
+                shown = ServingReading("每瓶330毫升", volumeMlLow = 330.0, volumeMlHigh = 330.0, origin = MeasureOrigin.LABEL),
+            ),
+        )
+
+        assertEquals(PhotoStatus.ANALYZED, payload.status)
+        assertEquals(45.0, payload.per100ml!!.kcal!!.low, 1e-9)
+        assertEquals(148.5, payload.total!!.kcal!!.low, 1e-9)
+        assertEquals(330.0, payload.totalVolumeMl!!.low, 1e-9)
+        assertEquals(330.0, payload.shownPortion!!.high, 1e-9)
+        assertEquals("ml", payload.totalVolumeMl!!.unit)
+        assertTrue(payload.derivedFromUserVolumeMl.not())
+    }
+
+    @Test
+    fun `per 100ml label with user volume scales total and marks user input`() {
+        val payload = PhotoNutritionEvaluator.evaluate(
+            label(
+                kcal = label(45.0, "kcal"),
+                protein = label(0.0, "g"),
+                fat = label(0.0, "g"),
+                carbs = label(11.0, "g"),
+                sodium = label(20.0, "mg"),
+                basis = NutrientBasis.PER_100_ML,
+                serving = ServingReading("每100毫升", volumeMlLow = 100.0, volumeMlHigh = 100.0, origin = MeasureOrigin.LABEL),
+                shown = ServingReading("每瓶330毫升", volumeMlLow = 330.0, volumeMlHigh = 330.0, origin = MeasureOrigin.LABEL),
+            ),
+            userVolumeMl = 500.0,
+        )
+
+        assertEquals(PhotoStatus.ANALYZED, payload.status)
+        assertEquals(225.0, payload.total!!.kcal!!.low, 1e-9)
+        assertEquals(500.0, payload.totalVolumeMl!!.low, 1e-9)
+        assertEquals(MeasureOrigin.USER_INPUT, payload.totalVolumeMl!!.origin)
+        assertEquals(500.0, payload.userVolumeMl!!, 0.0)
+        assertTrue(payload.derivedFromUserVolumeMl)
+    }
+
+    @Test
+    fun `per serving label with milliliters converts to per hundred milliliters`() {
+        val payload = PhotoNutritionEvaluator.evaluate(
+            label(
+                kcal = label(100.0, "kcal"),
+                protein = label(2.0, "g"),
+                fat = label(2.0, "g"),
+                carbs = label(18.0, "g"),
+                sodium = label(60.0, "mg"),
+                basis = NutrientBasis.PER_SERVING,
+                serving = ServingReading("每份250毫升", volumeMlLow = 250.0, volumeMlHigh = 250.0, origin = MeasureOrigin.LABEL),
+                shown = ServingReading("每份250毫升", volumeMlLow = 250.0, volumeMlHigh = 250.0, origin = MeasureOrigin.LABEL),
+            ),
+        )
+
+        assertEquals(PhotoStatus.ANALYZED, payload.status)
+        assertEquals(40.0, payload.per100ml!!.kcal!!.low, 1e-9)
+        assertEquals(100.0, payload.total!!.kcal!!.low, 1e-9)
+        assertEquals(250.0, payload.totalVolumeMl!!.low, 1e-9)
+        assertNull(payload.per100g)
+    }
+
+    @Test
+    fun `per 100ml label with unknown shown volume asks for clarification`() {
+        val payload = PhotoNutritionEvaluator.evaluate(
+            label(
+                kcal = label(45.0, "kcal"),
+                protein = label(0.0, "g"),
+                fat = label(0.0, "g"),
+                carbs = label(11.0, "g"),
+                sodium = label(20.0, "mg"),
+                basis = NutrientBasis.PER_100_ML,
+                serving = null,
+                shown = ServingReading("每瓶", origin = MeasureOrigin.LABEL),
+            ),
+        )
+
+        assertEquals(PhotoStatus.NEEDS_CLARIFICATION, payload.status)
+        assertTrue(PhotoIssueCode.UNKNOWN_SERVING_VOLUME in payload.issues)
+        assertEquals(100.0, payload.totalVolumeMl!!.low, 1e-9)
+        assertEquals(45.0, payload.total!!.kcal!!.low, 1e-9)
     }
 
     @Test

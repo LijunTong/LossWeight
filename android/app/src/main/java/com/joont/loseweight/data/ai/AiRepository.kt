@@ -258,7 +258,6 @@ class AiRepository(
         if (draft.photoOrigin == null) return "这不是照片识别草稿"
         val source = db.aiMessageDao().getById(sourceMessageId) ?: return "原消息已不存在"
         if (source.role != "user") return "原消息类型不支持"
-        if (!NutritionCalculator.isValidGrams(draft.grams ?: 0.0)) return "这份草稿的份量无效"
         val id = photoDraftMessageId(sourceMessageId)
         if (db.aiMessageDao().getById(id) != null) return null
         val envelope = AiEnvelope(
@@ -494,6 +493,7 @@ class AiRepository(
                                 null, "AI 记录", now, now, now,
                                 source = when {
                                     draft.photoOrigin == MeasureOrigin.LABEL -> FoodSourceLabels.PHOTO_LABEL
+                                    draft.photoOrigin == MeasureOrigin.USER_INPUT -> FoodSourceLabels.PHOTO_MANUAL
                                     local != null -> db.foodDao().getItem(local.id)?.source
                                     else -> FoodSourceLabels.AI_ESTIMATE
                                 },
@@ -778,7 +778,11 @@ class AiRepository(
                 foodId, values.name, "", "DISH",
                 values.kcalPer100g, values.proteinPer100g, values.fatPer100g, values.carbsPer100g,
                 false, false,
-                if (draft.photoOrigin == MeasureOrigin.LABEL) FoodSourceLabels.PHOTO_LABEL else FoodSourceLabels.AI_ESTIMATE,
+                when (draft.photoOrigin) {
+                    MeasureOrigin.LABEL -> FoodSourceLabels.PHOTO_LABEL
+                    MeasureOrigin.USER_INPUT -> FoodSourceLabels.PHOTO_MANUAL
+                    else -> FoodSourceLabels.AI_ESTIMATE
+                },
                 "ai-record-v1", now, now,
             )
             db.foodDao().upsertItems(listOf(created))
