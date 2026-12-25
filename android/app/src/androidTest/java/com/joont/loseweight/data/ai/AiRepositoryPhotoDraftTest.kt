@@ -10,11 +10,14 @@ import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiEnvelope
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
+import com.joont.loseweight.domain.ai.AiResponseKind
 import com.joont.loseweight.domain.ai.AiStreamEvent
 import com.joont.loseweight.domain.ai.FoodDraft
+import com.joont.loseweight.domain.model.FoodSourceLabels
 import com.joont.loseweight.domain.photo.MeasureOrigin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -22,8 +25,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class AiRepositoryPhotoDraftTest {
@@ -92,6 +97,17 @@ class AiRepositoryPhotoDraftTest {
 
             assertNull(repository.appendPhotoMealDraft("photo-result", draft))
             assertEquals(2, dao.getConversation("conversation").size)
+
+            val renamed = draft.copy(name = "雪碧（改名）", photoOrigin = MeasureOrigin.USER_INPUT)
+            val result = repository.applyDraft(
+                AiRepository.photoDraftMessageId("photo-result"),
+                AiEnvelope(AiResponseKind.RECORD_DRAFTS, "请确认", drafts = listOf(renamed)),
+                LocalDate.of(2026, 12, 25),
+            )
+            assertTrue(result is AiApplyResult.Applied)
+            val entry = db.foodEntryDao().getForDay(LocalDate.of(2026, 12, 25).toEpochDay()).single()
+            assertEquals("雪碧（改名）", entry.nameSnapshot)
+            assertEquals(FoodSourceLabels.PHOTO_MANUAL, entry.source)
         } finally {
             db.close()
         }

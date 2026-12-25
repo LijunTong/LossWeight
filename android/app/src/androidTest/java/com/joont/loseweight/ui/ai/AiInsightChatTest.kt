@@ -12,10 +12,12 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -23,12 +25,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.joont.loseweight.R
+import com.joont.loseweight.domain.ai.AiPhotoMealDraftFactory
 import com.joont.loseweight.domain.ai.AiEvidenceFact
 import com.joont.loseweight.domain.ai.AiEvidenceKind
 import com.joont.loseweight.domain.ai.AiInsight
 import com.joont.loseweight.domain.ai.AiInsightSuggestion
 import com.joont.loseweight.domain.ai.AiInsightTask
 import com.joont.loseweight.domain.ai.AiFoodCandidate
+import com.joont.loseweight.domain.ai.FoodDraft
+import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.photo.MeasureOrigin
 import com.joont.loseweight.domain.photo.NameReading
 import com.joont.loseweight.domain.photo.NutrientRangeSet
@@ -44,6 +49,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 class AiInsightChatTest {
     @get:Rule
@@ -624,5 +630,74 @@ class AiInsightChatTest {
         }
 
         compose.onNodeWithText("准备一份草稿").assertDoesNotExist()
+    }
+
+    @Test
+    fun `未确认名称的照片草稿可以改名并清除待补提示`() {
+        val day = LocalDate.of(2026, 12, 25)
+        val draft = FoodDraft(
+            date = day.toString(),
+            meal = MealType.LUNCH.name,
+            name = AiPhotoMealDraftFactory.UNCONFIRMED_NAME,
+            grams = 100.0,
+            kcal = 36.0,
+            proteinG = 0.0,
+            fatG = 0.0,
+            carbsG = 9.0,
+            photoOrigin = MeasureOrigin.LABEL,
+        )
+        var current by mutableStateOf(draft)
+        compose.setContent {
+            LoseWeightTheme {
+                AiDraftEditorRow(
+                    draft = current,
+                    localFood = null,
+                    today = day,
+                    onDraftFocusChanged = {},
+                    onChange = { current = it as FoodDraft },
+                )
+            }
+        }
+
+        compose.onNodeWithText("请填写食物名称后再确认。").assertExists()
+        compose.onNodeWithText("请填写食物名称").assertExists()
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("雪碧")
+        compose.waitForIdle()
+
+        assertEquals("雪碧", current.name)
+        assertEquals(100.0, current.grams!!, 0.0)
+        assertEquals(36.0, current.kcal!!, 0.0)
+        assertEquals(MeasureOrigin.LABEL, current.photoOrigin)
+        compose.onNodeWithText("请填写食物名称后再确认。").assertDoesNotExist()
+    }
+
+    @Test
+    fun `已发送照片缩略图可点击查看`() {
+        var opened = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiSentPhotoThumbnail(preview = ImageBitmap(8, 8), onClick = { opened += 1 })
+            }
+        }
+
+        compose.onNodeWithContentDescription("已发送的照片，点击查看大图").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `已发送照片查看器可关闭`() {
+        var closed = 0
+        compose.setContent {
+            LoseWeightTheme {
+                AiPhotoViewerDialog(preview = ImageBitmap(8, 8), onDismiss = { closed += 1 })
+            }
+        }
+
+        compose.onNodeWithContentDescription("关闭图片").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, closed)
     }
 }

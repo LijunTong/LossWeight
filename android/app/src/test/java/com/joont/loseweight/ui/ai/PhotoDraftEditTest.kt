@@ -1,10 +1,14 @@
 package com.joont.loseweight.ui.ai
 
 import com.joont.loseweight.domain.ai.FoodDraft
+import com.joont.loseweight.domain.ai.AiPhotoMealDraftFactory
 import com.joont.loseweight.domain.photo.MeasureOrigin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class PhotoDraftEditTest {
     private val source = FoodDraft(
@@ -60,5 +64,28 @@ class PhotoDraftEditTest {
 
         assertEquals(35.6, updated.kcal!!, 0.0001)
         assertNull(updated.photoOrigin)
+    }
+
+    @Test
+    fun `照片草稿改名后确认仍保留新名称`() {
+        val renamed = source.copy(name = "自制沙拉")
+        val updated = applyPhotoDraftEdit(renamed, renamed.copy(grams = 200.0), source)
+
+        assertEquals("自制沙拉", updated.name)
+        assertEquals(71.2, updated.kcal!!, 0.0001)
+        assertEquals(MeasureOrigin.LABEL, updated.photoOrigin)
+    }
+
+    @Test
+    fun `照片草稿名称为空占位或超长时不可确认`() {
+        val today = LocalDate.of(2026, 12, 25)
+
+        assertTrue(source.isReadyToApply(today))
+        assertTrue(source.copy(name = "自制沙拉").isReadyToApply(today))
+        assertFalse(source.copy(name = "").isReadyToApply(today))
+        assertFalse(source.copy(name = "   ").isReadyToApply(today))
+        assertFalse(source.copy(name = AiPhotoMealDraftFactory.UNCONFIRMED_NAME).isReadyToApply(today))
+        assertFalse(source.copy(name = "a".repeat(201)).isReadyToApply(today))
+        assertTrue(source.copy(name = "a".repeat(200)).isReadyToApply(today))
     }
 }

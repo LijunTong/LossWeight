@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -74,8 +75,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +97,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.R
@@ -134,6 +139,7 @@ import com.joont.loseweight.domain.photo.PhotoKind
 import com.joont.loseweight.domain.photo.PhotoNutritionPayload
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
+import com.joont.loseweight.domain.rules.StoredRecordLimits
 import com.joont.loseweight.domain.rules.WeightReading
 import com.joont.loseweight.domain.review.NutritionAssessmentEvaluator
 import com.joont.loseweight.domain.review.NutritionAssessmentInput
@@ -149,6 +155,7 @@ import com.joont.loseweight.ui.CompactSwitch
 import com.joont.loseweight.ui.DangerCompactButton
 import com.joont.loseweight.ui.DetailPageHeader
 import com.joont.loseweight.ui.IconActionButton
+import com.joont.loseweight.ui.IconCircleButton
 import com.joont.loseweight.ui.PageSectionHeader
 import com.joont.loseweight.ui.PrimaryButton
 import com.joont.loseweight.ui.QingheField
@@ -1197,6 +1204,7 @@ private fun AiChatContent(
     var cameraCapturePath by rememberSaveable { mutableStateOf<String?>(null) }
     var photoPickerKindName by rememberSaveable { mutableStateOf<String?>(null) }
     var composerExpanded by remember { mutableStateOf(false) }
+    var viewedPhoto by remember { mutableStateOf<ImageBitmap?>(null) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(
         s,
@@ -1503,15 +1511,7 @@ private fun AiChatContent(
                                         ) {
                                             Column {
                                                 state.photoPreviews[entry.id]?.let { preview ->
-                                                    Image(
-                                                        bitmap = preview,
-                                                        contentDescription = stringResource(R.string.ai_photo_sent_cd),
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier
-                                                            .width(172.dp)
-                                                            .height(120.dp)
-                                                            .clip(RoundedCornerShape(12.dp)),
-                                                    )
+                                                    AiSentPhotoThumbnail(preview = preview, onClick = { viewedPhoto = preview })
                                                     if (entry.text.isNotBlank()) Spacer(Modifier.height(6.dp))
                                                 }
                                                 if (entry.text.isNotBlank()) {
@@ -1703,6 +1703,60 @@ private fun AiChatContent(
                 CompactButton("取消", { confirmDeleteMessage = null })
             },
         )
+    }
+    viewedPhoto?.let { preview ->
+        AiPhotoViewerDialog(preview = preview, onDismiss = { viewedPhoto = null })
+    }
+}
+
+@Composable
+internal fun AiSentPhotoThumbnail(
+    preview: ImageBitmap,
+    onClick: () -> Unit,
+) {
+    Image(
+        bitmap = preview,
+        contentDescription = stringResource(R.string.ai_photo_sent_view_cd),
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .width(172.dp)
+            .height(120.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+    )
+}
+
+@Composable
+internal fun AiPhotoViewerDialog(
+    preview: ImageBitmap,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
+                    detectTapGestures { onDismiss() }
+                },
+            )
+            Image(
+                bitmap = preview,
+                contentDescription = stringResource(R.string.ai_photo_sent_cd),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 64.dp),
+            )
+            IconCircleButton(
+                glyph = AppGlyph.CLOSE,
+                label = stringResource(R.string.ai_photo_viewer_close),
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp),
+            )
+        }
     }
 }
 
@@ -2252,7 +2306,7 @@ private fun AiDraftEditorList(
 }
 
 @Composable
-private fun AiDraftEditorRow(
+internal fun AiDraftEditorRow(
     draft: AiRecordDraft,
     localFood: LocalFoodSnapshot?,
     today: LocalDate,
@@ -2339,6 +2393,18 @@ private fun AiDraftEditorRow(
                         }
                     }
                 }
+                if (draft.photoOrigin != null) {
+                    CompactField(
+                        "食物名称",
+                        if (draft.name == AiPhotoMealDraftFactory.UNCONFIRMED_NAME) "" else draft.name,
+                        { value ->
+                            onChange(draft.copy(name = value.take(StoredRecordLimits.MAX_FOOD_NAME)))
+                        },
+                        Modifier.fillMaxWidth(),
+                        placeholder = "请填写食物名称",
+                        onFocusChanged = onDraftFocusChanged,
+                    )
+                }
                 CompactField(
                     "克数",
                     gramsText,
@@ -2368,6 +2434,9 @@ private fun AiDraftEditorRow(
                     PhotoNutritionDraftFields(draft, onChange, onDraftFocusChanged)
                     draft.assumptions.firstOrNull { it.contains("毫升") }?.let {
                         Text(it, color = Muted, style = AppText.Caption)
+                    }
+                    if (!hasUsableFoodName(draft.name)) {
+                        Text("请填写食物名称后再确认。", color = Muted, style = AppText.Caption)
                     }
                     if (!draft.hasCompleteNutrition() || draft.grams == null) {
                         Text("识别结果不完整，请补全缺失项后再确认。", color = Muted, style = AppText.Caption)
@@ -2525,12 +2594,13 @@ private fun AiRecordDraft.withDate(date: String): AiRecordDraft = when (this) {
     is ExerciseDraft -> copy(date = date)
 }
 
-private fun AiRecordDraft.isReadyToApply(today: LocalDate): Boolean {
+internal fun AiRecordDraft.isReadyToApply(today: LocalDate): Boolean {
     if (AiDraftDateRules.parse(date, today) == null) return false
     return when (this) {
     is FoodDraft -> {
         val localMatch = !matchedFoodId.isNullOrBlank()
         MealType.fromAiValue(meal) != null &&
+            (localMatch || hasUsableFoodName(name)) &&
             grams != null && grams in 1.0..2000.0 &&
             (localMatch || hasCompleteNutrition())
     }
@@ -2539,6 +2609,11 @@ private fun AiRecordDraft.isReadyToApply(today: LocalDate): Boolean {
     is ExerciseDraft -> name.isNotBlank() && durationMin in 1..1440 &&
         (manualKcal == null || manualKcal in 1..3000)
     }
+}
+
+private fun hasUsableFoodName(name: String): Boolean {
+    val trimmed = name.trim()
+    return trimmed != AiPhotoMealDraftFactory.UNCONFIRMED_NAME && StoredRecordLimits.isValidFoodName(trimmed)
 }
 
 private fun FoodDraft.hasCompleteNutrition(): Boolean =

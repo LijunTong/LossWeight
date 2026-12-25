@@ -11,6 +11,8 @@ import kotlin.math.roundToInt
 
 /** 把照片识别结果变成可编辑草稿；不完整的结果也保留，缺失项由用户补填。 */
 object AiPhotoMealDraftFactory {
+    const val UNCONFIRMED_NAME = "未确认名称"
+
     fun draftFrom(
         payload: PhotoNutritionPayload,
         today: LocalDate,
@@ -44,7 +46,7 @@ object AiPhotoMealDraftFactory {
             ?.take(StoredRecordLimits.MAX_FOOD_NAME)
             ?.trim()
             ?.takeIf(String::isNotEmpty)
-            ?: "未确认名称"
+            ?: UNCONFIRMED_NAME
         val assumptions = buildList {
             when {
                 origin == MeasureOrigin.LABEL -> add("标签读数按当前份量换算；请在确认前核对份量。")

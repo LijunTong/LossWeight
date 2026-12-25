@@ -120,6 +120,17 @@ class AiPhotoMealDraftFactoryTest {
     }
 
     @Test
+    fun `名称和候选都缺失时使用统一占位名`() {
+        val draft = AiPhotoMealDraftFactory.draftFrom(
+            payload(names = emptyList(), candidates = emptyList()),
+            today,
+            MealType.DINNER,
+        )
+
+        assertEquals(AiPhotoMealDraftFactory.UNCONFIRMED_NAME, draft.name)
+    }
+
+    @Test
     fun `只有毫升份量时按一比一换算克数并说明假设`() {
         val draft = AiPhotoMealDraftFactory.draftFrom(
             payload(
