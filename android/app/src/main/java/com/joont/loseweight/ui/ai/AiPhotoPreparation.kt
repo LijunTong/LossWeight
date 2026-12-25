@@ -34,6 +34,8 @@ internal const val AI_PHOTO_MAX_EDGE = 1600
 internal const val AI_PHOTO_MAX_BASE64_CHARS = 3_000_000
 internal const val AI_CHAT_THUMB_MAX_EDGE = 480
 private const val JPEG_QUALITY = 82
+private const val AI_PHOTO_PREVIEW_JPEG_QUALITY = 82
+private const val AI_PHOTO_PREVIEW_MAX_BYTES = 512 * 1024
 
 internal fun createPhotoCaptureFile(context: Context): File {
     val directory = File(context.cacheDir, "photos")
@@ -53,6 +55,44 @@ internal fun photoChatThumbnail(preview: ImageBitmap): ImageBitmap {
         max(1, (source.height * ratio).roundToInt()),
         true,
     ).asImageBitmap()
+}
+
+/** 聊天记录持久化用的 480 px 预览；不带原图与 EXIF。 */
+internal fun encodeChatPhotoPreviewJpeg(preview: ImageBitmap): ByteArray? = try {
+    val output = ByteArrayOutputStream()
+    val thumbnail = photoChatThumbnail(preview)
+    if (!thumbnail.asAndroidBitmap().compress(Bitmap.CompressFormat.JPEG, AI_PHOTO_PREVIEW_JPEG_QUALITY, output)) {
+        null
+    } else {
+        output.toByteArray().takeIf { it.isNotEmpty() && it.size <= AI_PHOTO_PREVIEW_MAX_BYTES }
+    }
+} catch (_: Exception) {
+    null
+} catch (_: OutOfMemoryError) {
+    null
+}
+
+/** 读取聊天记录持久化预览；尺寸或体积异常的文件按损坏处理，不保留空图。 */
+internal fun decodeChatPhotoPreviewJpeg(bytes: ByteArray): ImageBitmap? {
+    if (bytes.isEmpty() || bytes.size > AI_PHOTO_PREVIEW_MAX_BYTES) return null
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth !in 1..AI_CHAT_THUMB_MAX_EDGE || bounds.outHeight !in 1..AI_CHAT_THUMB_MAX_EDGE) {
+            return null
+        }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        if (bitmap.width !in 1..AI_CHAT_THUMB_MAX_EDGE || bitmap.height !in 1..AI_CHAT_THUMB_MAX_EDGE) {
+            bitmap.recycle()
+            null
+        } else {
+            bitmap.asImageBitmap()
+        }
+    } catch (_: Exception) {
+        null
+    } catch (_: OutOfMemoryError) {
+        null
+    }
 }
 
 /**

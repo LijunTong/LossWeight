@@ -11,6 +11,7 @@ import com.joont.loseweight.data.update.GitHubUpdateRepository
 import com.joont.loseweight.data.update.UpdateWorkController
 import com.joont.loseweight.data.ai.AiRepository
 import com.joont.loseweight.data.ai.AiKeyVault
+import com.joont.loseweight.data.ai.AiPhotoPreviewStore
 import com.joont.loseweight.data.ai.AndroidAiKeyVault
 import com.joont.loseweight.data.ai.OpenAiCompatibleProvider
 import com.joont.loseweight.data.diagnostics.DiagnosticLogStore
@@ -24,7 +25,8 @@ class AppContainer(context: Context) {
     val stepCounterStore: StepCounterStore = StepCounterStore(context.applicationContext)
     val stepSensorSource: StepSensorSource = StepSensorSource(context.applicationContext)
     private val aiKeyVault: AiKeyVault = AndroidAiKeyVault(context.applicationContext)
-    val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings, stepCounterStore, aiKeyVault)
+    private val aiPhotoPreviewStore: AiPhotoPreviewStore = AiPhotoPreviewStore(context.applicationContext)
+    val repository: HealthRepository = HealthRepository(context.applicationContext, database, settings, stepCounterStore, aiKeyVault, aiPhotoPreviewStore)
     val updateRepository: UpdateRepository = GitHubUpdateRepository(BuildConfig.VERSION_NAME, context.applicationContext.cacheDir)
     val updateWorkController: UpdateWorkController = UpdateWorkController(context.applicationContext)
     val aiRepository: AiRepository = AiRepository(
@@ -32,5 +34,6 @@ class AppContainer(context: Context) {
         settings,
         aiKeyVault,
         OpenAiCompatibleProvider(),
+        aiPhotoPreviewStore,
     )
 }

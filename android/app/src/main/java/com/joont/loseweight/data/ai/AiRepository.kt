@@ -140,6 +140,7 @@ class AiRepository(
     private val settings: SettingsStore,
     private val keyVault: AiKeyVault,
     private val provider: AiProvider,
+    private val photoPreviewStore: AiPhotoPreviewStore,
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -185,6 +186,12 @@ class AiRepository(
     suspend fun hasKey(): Boolean = withContext(Dispatchers.IO) { keyVault.hasKey() }
 
     suspend fun saveKey(value: String) = withContext(Dispatchers.IO) { keyVault.saveKey(value) }
+
+    suspend fun savePhotoPreview(messageId: String, jpegBytes: ByteArray): Boolean =
+        withContext(Dispatchers.IO) { photoPreviewStore.save(messageId, jpegBytes) }
+
+    suspend fun photoPreviews(messageIds: Collection<String>): Map<String, ByteArray> =
+        withContext(Dispatchers.IO) { photoPreviewStore.load(messageIds) }
 
     private suspend fun readKey(): String? = withContext(Dispatchers.IO) { keyVault.readKey() }
 
@@ -326,18 +333,27 @@ class AiRepository(
 
     suspend fun avoidedFoodIds(): Set<String> = db.aiFoodAvoidanceDao().getAllFoodIds().toSet()
 
-    suspend fun clearMessages() = db.withTransaction {
+    suspend fun clearMessages() {
         val currentConversationId = conversationId()
-        db.aiMessageDao().getConversation(currentConversationId).forEach { message ->
-            db.aiInsightFeedbackDao().deleteForMessage(message.id)
+        val messageIds = mutableListOf<String>()
+        db.withTransaction {
+            db.aiMessageDao().getConversation(currentConversationId).forEach { message ->
+                messageIds += message.id
+                db.aiInsightFeedbackDao().deleteForMessage(message.id)
+            }
+            db.aiMessageDao().clearConversation(currentConversationId)
         }
-        db.aiMessageDao().clearConversation(currentConversationId)
+        withContext(Dispatchers.IO) { messageIds.forEach { photoPreviewStore.delete(it) } }
     }
 
-    suspend fun deleteMessage(messageId: String): Boolean = db.withTransaction {
-        if (db.aiMessageDao().getById(messageId) == null) return@withTransaction false
-        db.aiInsightFeedbackDao().deleteForMessage(messageId)
-        db.aiMessageDao().deleteById(messageId) > 0
+    suspend fun deleteMessage(messageId: String): Boolean {
+        val deleted = db.withTransaction {
+            if (db.aiMessageDao().getById(messageId) == null) return@withTransaction false
+            db.aiInsightFeedbackDao().deleteForMessage(messageId)
+            db.aiMessageDao().deleteById(messageId) > 0
+        }
+        if (deleted) withContext(Dispatchers.IO) { photoPreviewStore.delete(messageId) }
+        return deleted
     }
 
     suspend fun complete(

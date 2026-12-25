@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.joont.loseweight.data.backup.BackupRepository
 import com.joont.loseweight.data.ai.AiKeyVault
+import com.joont.loseweight.data.ai.AiPhotoPreviewStore
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.local.DailyStepsEntity
 import com.joont.loseweight.data.local.ExerciseCatalogEntity
@@ -99,10 +100,11 @@ class HealthRepository(
     val settings: SettingsStore,
     private val stepCounterStore: StepCounterStore,
     private val aiKeyVault: AiKeyVault,
+    private val aiPhotoPreviewStore: AiPhotoPreviewStore,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val reminderScheduler = ReminderScheduler(context)
-    val backup: BackupRepository = BackupRepository(context.applicationContext, db, settings)
+    val backup: BackupRepository = BackupRepository(context.applicationContext, db, settings, aiPhotoPreviewStore)
     private val metaDao get() = db.metaDao()
     val profileFlow get() = db.profileDao().observe()
     val screeningFlow get() = db.screeningDao().observe()
@@ -738,6 +740,7 @@ class HealthRepository(
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
         reminderScheduler.cancelAll()
         db.clearAllTables()
+        runCatching { aiPhotoPreviewStore.clear() }
         settings.replaceAll(AppPreferences())
         stepCounterStore.clear()
         aiKeyVault.clear()

@@ -76,6 +76,7 @@ class AiRepositoryPhotoDraftTest {
                     override suspend fun test(config: AiProviderConfig): AiConnectionTestResult =
                         error("unused")
                 },
+                photoPreviewStore = AiPhotoPreviewStore(context),
             )
             val draft = FoodDraft(
                 date = "2026-12-25",

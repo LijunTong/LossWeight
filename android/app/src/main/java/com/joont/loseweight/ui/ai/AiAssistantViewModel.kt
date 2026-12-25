@@ -63,6 +63,7 @@ import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.domain.ai.LocalFoodSnapshot
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.rules.MealSuggestionRules
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -310,7 +311,12 @@ class AiAssistantViewModel(
                     historyRequestChecked = true
                     entryCache.clear()
                     _state.update {
-                        it.copy(messages = emptyList(), hasEarlierMessages = false, loadingEarlierMessages = false)
+                        it.copy(
+                            messages = emptyList(),
+                            photoPreviews = emptyMap(),
+                            hasEarlierMessages = false,
+                            loadingEarlierMessages = false,
+                        )
                     }
                 } else {
                     val recent = decodeEntries(entities)
@@ -331,7 +337,36 @@ class AiAssistantViewModel(
                             pendingLocalAnalysis = it.pendingLocalAnalysis ?: historyRequest,
                         )
                     }
+                    restorePhotoPreviews(recent, id)
                 }
+            }
+        }
+    }
+
+    private suspend fun restorePhotoPreviews(entries: List<AiChatEntry>, expectedConversationId: String) {
+        val known = _state.value.photoPreviews
+        val missing = entries.asSequence()
+            .filter { it.role == "user" && it.id !in known }
+            .map { it.id }
+            .distinct()
+            .toList()
+        if (missing.isEmpty()) return
+        val loaded = repository.photoPreviews(missing)
+        if (loaded.isEmpty()) return
+        val decoded = withContext(Dispatchers.Default) {
+            loaded.mapNotNull { (messageId, bytes) ->
+                decodeChatPhotoPreviewJpeg(bytes)?.let { messageId to it }
+            }
+        }
+        if (conversationId != expectedConversationId) return
+        _state.update { current ->
+            if (conversationId != expectedConversationId) return@update current
+            val visibleIds = current.messages.asSequence().map { it.id }.toHashSet()
+            val additions = decoded.filter { (messageId, _) -> messageId in visibleIds && messageId !in current.photoPreviews }
+            if (additions.isEmpty()) {
+                current
+            } else {
+                current.copy(photoPreviews = current.photoPreviews + additions.toMap())
             }
         }
     }
@@ -689,6 +724,7 @@ class AiAssistantViewModel(
 
     fun clearChat() {
         sendJob?.cancel()
+        photoJob?.cancel()
         retryRequest = null
         entryCache.clear()
         _state.update {
@@ -757,6 +793,7 @@ class AiAssistantViewModel(
 
     fun resetAfterLocalDataCleared() {
         sendJob?.cancel()
+        photoJob?.cancel()
         retryRequest = null
         entryCache.clear()
         _state.value = AiUiState()
@@ -785,6 +822,7 @@ class AiAssistantViewModel(
                         loadingEarlierMessages = false,
                     )
                 }
+                restorePhotoPreviews(older, requestedConversationId)
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
@@ -871,6 +909,7 @@ class AiAssistantViewModel(
             var outcome: String? = null
             var userMessageId: String? = null
             var keepUserMessage = false
+            var previewStorageFailed = false
             val requestConversationId = conversationId
             try {
                 val cleanText = userText.trim()
@@ -883,6 +922,12 @@ class AiAssistantViewModel(
                 if (preview != null && conversationId == requestConversationId) {
                     _state.update { current ->
                         current.copy(photoPreviews = current.photoPreviews + (userMessage.id to preview))
+                    }
+                }
+                if (preview != null) {
+                    val jpeg = withContext(Dispatchers.Default) { encodeChatPhotoPreviewJpeg(preview) }
+                    if (jpeg == null || !repository.savePhotoPreview(userMessage.id, jpeg)) {
+                        previewStorageFailed = true
                     }
                 }
                 when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanText)) {
@@ -919,7 +964,17 @@ class AiAssistantViewModel(
                     }
                 }
                 _state.update { it.copy(sending = false, streamingReply = "") }
-                onFinished(outcome)
+                onFinished(
+                    if (keepUserMessage && previewStorageFailed) {
+                        if (outcome == null) {
+                            "照片已发送，但预览没能保存到聊天记录；重启后可能看不到这张图"
+                        } else {
+                            "$outcome；照片预览没能保存，重启后可能看不到这张图"
+                        }
+                    } else {
+                        outcome
+                    },
+                )
             }
         }
     }

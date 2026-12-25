@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.joont.loseweight.BuildConfig
 import com.joont.loseweight.data.SettingsStore
+import com.joont.loseweight.data.ai.AiPhotoPreviewStore
 import com.joont.loseweight.data.withoutAiConfiguration
 import com.joont.loseweight.data.local.AppDatabase
 import com.joont.loseweight.data.local.MetaEntity
@@ -21,7 +22,12 @@ import java.util.UUID
 const val HEALTH_DATA_EPOCH_KEY = "health_data_epoch"
 
 /** 文件读写只在 Dispatchers.IO；导出在内存生成，不写缓存或日志。 */
-class BackupRepository(private val context: Context, private val db: AppDatabase, private val settings: SettingsStore) {
+class BackupRepository(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val settings: SettingsStore,
+    private val aiPhotoPreviewStore: AiPhotoPreviewStore,
+) {
     suspend fun collectPayload(): BackupPayload = withContext(Dispatchers.IO) {
         val safeSettings = settings.current().withoutAiConfiguration()
         db.withTransaction {
@@ -132,6 +138,7 @@ class BackupRepository(private val context: Context, private val db: AppDatabase
             }
             // 恢复后旧对话里的卡片和撤销日志不再对应当前数据；即使清理失败，epoch 也会拒绝旧撤销。
             runCatching { db.aiMessageDao().clearAll() }
+            runCatching { aiPhotoPreviewStore.clear() }
             null
         } catch (e: CancellationException) {
             throw e
