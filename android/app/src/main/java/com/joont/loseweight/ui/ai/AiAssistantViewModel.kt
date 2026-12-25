@@ -68,7 +68,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -867,9 +869,22 @@ class AiAssistantViewModel(
         }
         photoJob = viewModelScope.launch {
             var outcome: String? = null
+            var userMessageId: String? = null
+            var keepUserMessage = false
             val requestConversationId = conversationId
             try {
                 val cleanText = userText.trim()
+                val userMessage = repository.appendMessage(
+                    requestConversationId,
+                    "user",
+                    photoUserText(kind, cleanText),
+                )
+                userMessageId = userMessage.id
+                if (preview != null && conversationId == requestConversationId) {
+                    _state.update { current ->
+                        current.copy(photoPreviews = current.photoPreviews + (userMessage.id to preview))
+                    }
+                }
                 when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanText)) {
                     is AiPhotoResult.Recognized -> {
                         val payload = result.payload
@@ -879,18 +894,13 @@ class AiAssistantViewModel(
                             text = reply,
                             photo = payload,
                         )
-                        val userMessage = repository.appendMessage(requestConversationId, "user", photoUserText(kind, cleanText))
-                        if (preview != null && conversationId == requestConversationId) {
-                            _state.update { current ->
-                                current.copy(photoPreviews = current.photoPreviews + (userMessage.id to preview))
-                            }
-                        }
                         repository.appendMessage(
                             conversationId = requestConversationId,
                             role = "assistant",
                             text = reply,
                             structuredJson = AiStoredEnvelopeCodec.encodePhoto(envelope),
                         )
+                        keepUserMessage = true
                     }
                     is AiPhotoResult.Failed -> outcome = photoFailureText(result)
                 }
@@ -900,6 +910,14 @@ class AiAssistantViewModel(
             } catch (_: Exception) {
                 outcome = "这次识别没有完成，请稍后重试"
             } finally {
+                if (!keepUserMessage && userMessageId != null) {
+                    withContext(NonCancellable) {
+                        repository.deleteMessage(userMessageId)
+                        _state.update { current ->
+                            current.copy(photoPreviews = current.photoPreviews - userMessageId)
+                        }
+                    }
+                }
                 _state.update { it.copy(sending = false, streamingReply = "") }
                 onFinished(outcome)
             }

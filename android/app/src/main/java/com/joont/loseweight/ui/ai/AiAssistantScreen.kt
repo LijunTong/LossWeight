@@ -2212,19 +2212,15 @@ private fun AiUndoConfirmDialog(
     )
 }
 
-private fun applyPhotoDraftEdit(previous: FoodDraft, updated: FoodDraft, source: FoodDraft?): FoodDraft {
+internal fun applyPhotoDraftEdit(previous: FoodDraft, updated: FoodDraft, source: FoodDraft?): FoodDraft {
     if (updated.photoOrigin == null || updated.grams == previous.grams) return updated
     val newGrams = updated.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 } ?: return updated
     val previousGrams = previous.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 }
     val sourceGrams = source?.grams?.takeIf { it.isFinite() && it in 1.0..2000.0 }
-    val baseGrams = previousGrams ?: sourceGrams ?: return updated
-    val base = if (previousGrams != null) {
-        previous
-    } else {
-        previous.takeIf { draft ->
-            listOf(draft.kcal, draft.proteinG, draft.fatG, draft.carbsG).any { it != null }
-        } ?: source
-    } ?: return updated
+    // 克数被清空后，previous 里的营养值仍停留在上一次有效克数上；
+    // 此时必须回到原始标签值缩放，否则会把已经缩放过一次的营养再缩一遍。
+    val base = if (previousGrams != null) previous else source ?: return updated
+    val baseGrams = if (previousGrams != null) previousGrams else sourceGrams ?: return updated
     val ratio = newGrams / baseGrams
     return updated.copy(
         kcal = base.kcal?.times(ratio),
