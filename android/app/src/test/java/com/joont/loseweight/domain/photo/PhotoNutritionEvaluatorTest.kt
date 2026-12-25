@@ -107,6 +107,28 @@ class PhotoNutritionEvaluatorTest {
     }
 
     @Test
+    fun `per 100g basis with only milliliter description is treated as volume`() {
+        val payload = PhotoNutritionEvaluator.evaluate(
+            label(
+                kcal = label(35.6, "kcal"),
+                protein = label(0.0, "g"),
+                fat = label(0.0, "g"),
+                carbs = label(8.6, "g"),
+                sodium = label(19.0, "mg"),
+                basis = NutrientBasis.PER_100_G,
+                serving = ServingReading("每100毫升", origin = MeasureOrigin.LABEL),
+                shown = ServingReading("每100毫升", origin = MeasureOrigin.LABEL),
+            ),
+        )
+
+        assertEquals(35.6, payload.per100ml!!.kcal!!.low, 1e-9)
+        assertNull(payload.per100g)
+        assertEquals(100.0, payload.totalVolumeMl!!.low, 1e-9)
+        assertNull(payload.totalGrams)
+        assertTrue(PhotoIssueCode.UNKNOWN_SERVING_GRAMS !in payload.issues)
+    }
+
+    @Test
     fun `per 100ml label with user volume scales total and marks user input`() {
         val payload = PhotoNutritionEvaluator.evaluate(
             label(

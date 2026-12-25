@@ -257,7 +257,6 @@ class AiRepository(
     suspend fun appendPhotoMealDraft(sourceMessageId: String, draft: FoodDraft): String? {
         if (draft.photoOrigin == null) return "这不是照片识别草稿"
         val source = db.aiMessageDao().getById(sourceMessageId) ?: return "原消息已不存在"
-        if (source.role != "user") return "原消息类型不支持"
         val id = photoDraftMessageId(sourceMessageId)
         if (db.aiMessageDao().getById(id) != null) return null
         val envelope = AiEnvelope(

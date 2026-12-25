@@ -146,7 +146,14 @@ object PhotoNutritionEvaluator {
             val carbs = readLabelAmount(reading.carbsG, PhotoIssueCode.MISSING_MACRO, "g")
             if (carbs == null) issues += PhotoIssueCode.MISSING_MACRO
             val sodium = readLabelAmount(reading.sodiumMg, null, canonicalUnit = "mg")
-            val basis = reading.basis
+            val basis = when {
+                reading.basis == NutrientBasis.PER_100_G &&
+                    readGrams(reading.serving, canBeUnknown = true) == null &&
+                    readGrams(reading.shownPortion, canBeUnknown = true) == null &&
+                    (hasVolumeText(reading.serving) || hasVolumeText(reading.shownPortion)) ->
+                    NutrientBasis.PER_100_ML
+                else -> reading.basis
+            }
             val servingGrams = readGrams(reading.serving, canBeUnknown = true)
             val servingVolume = readVolume(reading.serving, canBeUnknown = true)
             val shownGrams = readGrams(reading.shownPortion, canBeUnknown = true)
@@ -464,7 +471,9 @@ object PhotoNutritionEvaluator {
 
         private fun readVolume(serving: ServingReading?, canBeUnknown: Boolean): NumericRange? {
             if (serving == null) return null
-            val low = serving.volumeMlLow; val high = serving.volumeMlHigh
+            val fromDescription = volumeFromDescription(serving.description)
+            val low = serving.volumeMlLow ?: fromDescription?.first
+            val high = serving.volumeMlHigh ?: fromDescription?.second
             if (low == null || high == null) {
                 if (!canBeUnknown) issues += PhotoIssueCode.UNKNOWN_SERVING_VOLUME
                 return null
@@ -478,6 +487,25 @@ object PhotoNutritionEvaluator {
                 else -> MeasureOrigin.ESTIMATE
             }
             return NumericRange(low, high, "ml", origin)
+        }
+
+        private fun hasVolumeText(serving: ServingReading?): Boolean {
+            val text = serving?.description ?: return false
+            return text.contains("毫升") || Regex("""(?i)\bml\b""").containsMatchIn(text)
+        }
+
+        private fun volumeFromDescription(description: String?): Pair<Double, Double>? {
+            if (description.isNullOrBlank()) return null
+            val values = Regex("""(\d+(?:\.\d+)?)\s*(?:ml|毫升)""", RegexOption.IGNORE_CASE)
+                .findAll(description)
+                .mapNotNull { it.groupValues[1].toDoubleOrNull() }
+                .distinct()
+                .toList()
+            return when (values.size) {
+                1 -> values.single().let { it to it }
+                2 -> values.min() to values.max()
+                else -> null
+            }
         }
 
         private fun normalizeUnit(raw: String?): String? = raw?.trim()?.lowercase()?.replace(" ", "")?.let {

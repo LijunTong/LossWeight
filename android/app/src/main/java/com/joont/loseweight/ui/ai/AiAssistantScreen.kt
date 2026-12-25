@@ -2370,6 +2370,9 @@ private fun AiDraftEditorRow(
                     )
                 } else if (draft.photoOrigin != null) {
                     PhotoNutritionDraftFields(draft, onChange, onDraftFocusChanged)
+                    draft.assumptions.firstOrNull { it.contains("毫升") }?.let {
+                        Text(it, color = Muted, style = AppText.Caption)
+                    }
                     if (!draft.hasCompleteNutrition() || draft.grams == null) {
                         Text("识别结果不完整，请补全缺失项后再确认。", color = Muted, style = AppText.Caption)
                     }
