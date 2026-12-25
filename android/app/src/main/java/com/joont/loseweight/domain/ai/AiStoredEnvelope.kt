@@ -56,6 +56,8 @@ object AiStoredEnvelopeCodec {
                 json.parseToJsonElement(AiEnvelopeEncoder.encodeRecordDrafts(envelope)) as JsonObject
             AiResponseKind.DISH_ESTIMATE ->
                 json.parseToJsonElement(AiEnvelopeEncoder.encodeDishEstimate(envelope)) as JsonObject
+            AiResponseKind.PHOTO_NUTRITION ->
+                json.parseToJsonElement(AiEnvelopeEncoder.encodePhoto(envelope)) as JsonObject
             else -> error("这种回复不支持附带食物候选")
         }
         return buildJsonObject {
@@ -65,6 +67,11 @@ object AiStoredEnvelopeCodec {
             put("foodIdsByCandidateId", encodeCandidateFoodIds(foodCandidates))
         }.toString()
     }
+
+    fun encodePhoto(envelope: AiEnvelope): String = buildJsonObject {
+        put("schemaVersion", 4)
+        put("response", json.parseToJsonElement(AiEnvelopeEncoder.encodePhoto(envelope)))
+    }.toString()
 
     fun decode(raw: String): AiStoredDecodeResult {
         val root = runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
@@ -77,7 +84,7 @@ object AiStoredEnvelopeCodec {
             }
         }
         val allowedKeys = setOf("schemaVersion", "response", "evidence", "foodCandidates", "foodIdsByCandidateId")
-        if ((version != 2 && version != 3) || !root.keys.all { it in allowedKeys }) {
+        if (version !in 2..4 || !root.keys.all { it in allowedKeys }) {
             return AiStoredDecodeResult.Failure("不支持的消息版本")
         }
         val response = root["response"] as? JsonObject
@@ -85,6 +92,12 @@ object AiStoredEnvelopeCodec {
         val parsed = when (val result = AiEnvelopeParser.parse(response.toString())) {
             is AiParseResult.Success -> result.envelope
             is AiParseResult.Failure -> return AiStoredDecodeResult.Failure(result.reason)
+        }
+        if (version == 4) {
+            if (parsed.kind != AiResponseKind.PHOTO_NUTRITION || parsed.photo == null) {
+                return AiStoredDecodeResult.Failure("照片识别结果无效")
+            }
+            return AiStoredDecodeResult.Success(AiStoredEnvelope(4, parsed))
         }
         if (version == 3) {
             val candidates = decodeCandidates(root)?.takeIf { it.publicCandidates.isNotEmpty() }

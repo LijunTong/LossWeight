@@ -12,6 +12,8 @@ data class AiProviderConfig(
 
 data class AiChatMessage(val role: String, val content: String)
 
+data class AiImageInput(val mimeType: String, val base64: String)
+
 sealed interface AiModelsResult {
     data class Success(val models: List<String>) : AiModelsResult
     data class Failure(val kind: AiProvider.ErrorKind) : AiModelsResult
@@ -46,6 +48,9 @@ interface AiProvider {
 
     suspend fun listModels(config: AiProviderConfig): AiModelsResult
     suspend fun complete(config: AiProviderConfig, messages: List<AiChatMessage>): AiCompletionResult
+    /** 只发送本次照片任务；默认实现保持旧 provider/测试替身兼容。 */
+    suspend fun completeWithImage(config: AiProviderConfig, prompt: String, image: AiImageInput): AiCompletionResult =
+        AiCompletionResult.Failure(AiProvider.ErrorKind.BAD_REQUEST)
     fun stream(config: AiProviderConfig, messages: List<AiChatMessage>): Flow<AiStreamEvent>
     suspend fun test(config: AiProviderConfig): AiConnectionTestResult
 }

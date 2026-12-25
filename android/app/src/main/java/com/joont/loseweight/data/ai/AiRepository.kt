@@ -24,6 +24,7 @@ import com.joont.loseweight.domain.ai.AiEnvelopeEncoder
 import com.joont.loseweight.domain.ai.AiEnvelopeParser
 import com.joont.loseweight.domain.ai.AiInlineMealDraftFactory
 import com.joont.loseweight.domain.ai.AiInsightSlot
+import com.joont.loseweight.domain.ai.AiImageInput
 import com.joont.loseweight.domain.ai.AiDraftDateRules
 import com.joont.loseweight.domain.ai.AiLocalFoodIndex
 import com.joont.loseweight.domain.ai.AiModelCatalog
@@ -46,6 +47,11 @@ import com.joont.loseweight.domain.ai.NutritionSource
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.ExerciseIntensity
+import com.joont.loseweight.domain.photo.PhotoKind
+import com.joont.loseweight.domain.photo.PhotoFailure
+import com.joont.loseweight.domain.photo.PhotoNutritionEvaluator
+import com.joont.loseweight.domain.photo.PhotoNutritionPayload
+import com.joont.loseweight.domain.photo.PhotoNutritionPrompt
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.rules.ExerciseCalculator
 import com.joont.loseweight.domain.rules.NutritionCalculator
@@ -68,6 +74,14 @@ sealed interface AiApplyResult {
     data class Applied(val entryIds: List<String>) : AiApplyResult
     data object AlreadyApplied : AiApplyResult
     data class Rejected(val message: String) : AiApplyResult
+}
+
+sealed interface AiPhotoResult {
+    data class Recognized(val payload: PhotoNutritionPayload) : AiPhotoResult
+    data class Failed(
+        val errorKind: AiProvider.ErrorKind? = null,
+        val failure: PhotoFailure? = null,
+    ) : AiPhotoResult
 }
 
 sealed interface AiMenuSaveResult {
@@ -317,6 +331,34 @@ class AiRepository(
             return@flow
         }
         emitAll(provider.stream(providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key), messages))
+    }
+
+    /** 仅发送当前照片、识别提示和所选模型；不携带聊天历史或健康摘要。 */
+    suspend fun recognizePhoto(
+        kind: PhotoKind,
+        mimeType: String,
+        base64: String,
+        note: String = "",
+    ): AiPhotoResult {
+        val prefs = settings.current()
+        val key = readKey() ?: return AiPhotoResult.Failed(AiProvider.ErrorKind.AUTH)
+        if (prefs.aiBaseUrl.isBlank() || prefs.aiModel.isBlank()) {
+            return AiPhotoResult.Failed(AiProvider.ErrorKind.CONFIG)
+        }
+        val response = provider.completeWithImage(
+            providerConfig(prefs.aiBaseUrl, prefs.aiProvider, prefs.aiModel, key),
+            PhotoNutritionPrompt.forKind(kind, note),
+            AiImageInput(mimeType, base64),
+        )
+        return when (response) {
+            is AiCompletionResult.Success -> when (
+                val parsed = PhotoNutritionEvaluator.parseModelResponse(response.content, kind)
+            ) {
+                is com.joont.loseweight.domain.photo.PhotoParseResult.Success -> AiPhotoResult.Recognized(parsed.payload)
+                is com.joont.loseweight.domain.photo.PhotoParseResult.Failure -> AiPhotoResult.Failed(failure = parsed.reason)
+            }
+            is AiCompletionResult.Failure -> AiPhotoResult.Failed(errorKind = response.kind)
+        }
     }
 
     suspend fun loadModels(

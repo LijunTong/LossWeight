@@ -3,6 +3,7 @@ package com.joont.loseweight.data.ai
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
 import com.joont.loseweight.domain.ai.AiCompletionResult
+import com.joont.loseweight.domain.ai.AiImageInput
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
@@ -82,6 +83,24 @@ class OpenAiCompatibleProviderTest {
         assertTrue(success.content.contains("ANSWER"))
         assertTrue(lastBody.contains("\"model\":\"model-a\""))
         assertTrue(lastBody.contains("\"reasoning_effort\":\"low\""))
+    }
+
+    @Test
+    fun `照片请求只携带本次图片数据并走非流式返回`() = runBlocking {
+        body = """{"choices":[{"message":{"content":"{\"kind\":\"ANSWER\",\"text\":\"看不太清。\"}"}}]}"""
+
+        val result = provider().completeWithImage(
+            config(),
+            prompt = "只识别这张照片，不要读取历史聊天。",
+            image = AiImageInput("image/jpeg", "AAAA"),
+        )
+
+        assertTrue(result is AiCompletionResult.Success)
+        assertTrue(lastBody.contains("\"type\":\"image_url\""))
+        assertTrue(lastBody.contains("\"url\":\"data:image/jpeg;base64,AAAA\""))
+        assertTrue(lastBody.contains("只识别这张照片"))
+        assertTrue(!lastBody.contains("体重") && !lastBody.contains("历史摘要"))
+        assertTrue(!lastBody.contains("\"stream\":true"))
     }
 
     @Test

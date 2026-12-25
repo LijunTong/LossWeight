@@ -1,10 +1,13 @@
 package com.joont.loseweight.domain.ai
 
+import com.joont.loseweight.domain.photo.PhotoNutritionPayload
+
 enum class AiResponseKind {
     ANSWER,
     CLARIFICATION,
     RECORD_DRAFTS,
     DISH_ESTIMATE,
+    PHOTO_NUTRITION,
     INSIGHT,
     SAFETY_BOUNDARY,
     OUT_OF_SCOPE,
@@ -20,6 +23,7 @@ data class AiEnvelope(
     val dish: DishEstimateDraft? = null,
     val safety: String? = null,
     val insight: AiInsight? = null,
+    val photo: PhotoNutritionPayload? = null,
 )
 
 sealed interface AiRecordDraft {

@@ -88,4 +88,18 @@ object AiEnvelopeEncoder {
                 })
             }
         }.toString()
+
+    fun encodePhoto(envelope: AiEnvelope): String =
+        buildJsonObject {
+            put("kind", AiResponseKind.PHOTO_NUTRITION.name)
+            put("text", envelope.text)
+            envelope.photo?.let { payload ->
+                put(
+                    "photo",
+                    kotlinx.serialization.json.Json.parseToJsonElement(
+                        com.joont.loseweight.domain.photo.PhotoNutritionEvaluator.encode(payload),
+                    ),
+                )
+            }
+        }.toString()
 }

@@ -7,11 +7,14 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.photo.AnalysisReading
+import com.joont.loseweight.domain.photo.PhotoNutritionEvaluator
 import com.joont.loseweight.domain.rules.StoredRecordLimits
 import kotlin.math.roundToInt
 
 object AiEnvelopeParser {
     private val json = Json { ignoreUnknownKeys = true }
+    private val photoJson = Json { ignoreUnknownKeys = true; classDiscriminator = "kind" }
 
     fun parseStored(raw: String): AiStoredDecodeResult = AiStoredEnvelopeCodec.decode(raw)
 
@@ -39,6 +42,7 @@ object AiEnvelopeParser {
             val display = text.ifBlank { "已识别到记录，请确认后记录" }
             return parseDrafts(drafts, display)
         }
+        if (kind == AiResponseKind.PHOTO_NUTRITION) return parsePhoto(root, text)
         if (text.isBlank() && kind != AiResponseKind.INSIGHT) {
             return AiParseResult.Failure("AI 返回缺少说明文字")
         }
@@ -72,8 +76,23 @@ object AiEnvelopeParser {
             AiResponseKind.OUT_OF_SCOPE -> AiParseResult.Success(AiEnvelope(kind, text))
             AiResponseKind.RECORD_DRAFTS -> parseDrafts(draftArray ?: JsonArray(emptyList()), text)
             AiResponseKind.DISH_ESTIMATE -> parseDish(root, text)
+            AiResponseKind.PHOTO_NUTRITION -> parsePhoto(root, text)
             AiResponseKind.INSIGHT -> parseInsight(root, text, fallbackInsightTask)
         }
+    }
+
+    private fun parsePhoto(root: JsonObject, text: String): AiParseResult {
+        val node = root["photo"] as? JsonObject ?: return AiParseResult.Failure("缺少照片识别结果")
+        val readingNode = node["reading"] as? JsonObject ?: return AiParseResult.Failure("照片识别结果字段不完整")
+        val reading = runCatching { photoJson.decodeFromJsonElement(AnalysisReading.serializer(), readingNode) }.getOrNull()
+            ?: return AiParseResult.Failure("照片识别结果字段不完整")
+        return AiParseResult.Success(
+            AiEnvelope(
+                kind = AiResponseKind.PHOTO_NUTRITION,
+                text = text.trim().ifBlank { "已完成识别，请核对下方结果。" },
+                photo = PhotoNutritionEvaluator.evaluate(reading),
+            ),
+        )
     }
 
     private fun parseInsight(

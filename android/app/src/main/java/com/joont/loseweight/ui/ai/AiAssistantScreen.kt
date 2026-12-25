@@ -2,7 +2,12 @@ package com.joont.loseweight.ui.ai
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -85,6 +90,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.joont.loseweight.data.local.FoodWithPortions
 import com.joont.loseweight.R
 import com.joont.loseweight.domain.ai.AiContextScope
@@ -117,6 +123,10 @@ import com.joont.loseweight.domain.ai.NextStepExerciseFacts
 import com.joont.loseweight.domain.ai.WaterDraft
 import com.joont.loseweight.domain.ai.WeightDraft
 import com.joont.loseweight.domain.model.MealType
+import com.joont.loseweight.domain.photo.MeasureOrigin
+import com.joont.loseweight.domain.photo.NumericRange
+import com.joont.loseweight.domain.photo.PhotoKind
+import com.joont.loseweight.domain.photo.PhotoNutritionPayload
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import com.joont.loseweight.domain.rules.WeightReading
@@ -160,6 +170,7 @@ import com.joont.loseweight.ui.theme.Paper
 import com.joont.loseweight.ui.theme.Success
 import com.joont.loseweight.ui.theme.SurfaceSoft
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -1176,6 +1187,11 @@ private fun AiChatContent(
     var confirmClearChat by remember { mutableStateOf(false) }
     var confirmDeleteMessage by remember { mutableStateOf<AiChatEntry?>(null) }
     var showPromptSheet by remember { mutableStateOf(false) }
+    var photoSheet by remember { mutableStateOf<AiPhotoSheetState?>(null) }
+    var photoRequestSerial by remember { mutableStateOf(0) }
+    var cameraCapturePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraKindName by rememberSaveable { mutableStateOf<String?>(null) }
+    var galleryKindName by rememberSaveable { mutableStateOf<String?>(null) }
     var composerExpanded by remember { mutableStateOf(false) }
     val contextInput = rememberAiContext(s)
     val insightInput = rememberAiInsightContextInput(
@@ -1189,6 +1205,10 @@ private fun AiChatContent(
     val actionSnackbar = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val photoPrepareFailed = stringResource(R.string.ai_photo_prepare_failed)
+    val photoTooLarge = stringResource(R.string.ai_photo_too_large)
+    val photoCameraUnavailable = stringResource(R.string.ai_photo_camera_unavailable)
+    val photoGalleryUnavailable = stringResource(R.string.ai_photo_gallery_unavailable)
     val focusManager = LocalFocusManager.current
     val copyMessage: (AiChatEntry) -> Unit = { entry ->
         context.getSystemService(ClipboardManager::class.java)
@@ -1205,6 +1225,180 @@ private fun AiChatContent(
     val collapseComposer = {
         focusManager.clearFocus()
         composerExpanded = false
+    }
+    val submitPhoto: (PhotoKind, String, String, String) -> Unit = { kind, mimeType, base64, note ->
+        val request = ++photoRequestSerial
+        val current = photoSheet
+        photoSheet = AiPhotoSheetState(
+            kind = kind,
+            preview = current?.preview,
+            base64 = base64,
+            mimeType = mimeType,
+            note = note,
+            busy = true,
+        )
+        vm.recognizePhoto(kind, mimeType, base64, note) { outcome ->
+            if (photoRequestSerial == request) {
+                val latest = photoSheet
+                if (outcome == null) {
+                    photoSheet = null
+                } else if (latest != null && latest.kind == kind) {
+                    photoSheet = latest.copy(busy = false, error = outcome)
+                } else {
+                    photoSheet = AiPhotoSheetState(
+                        kind = kind,
+                        preview = current?.preview,
+                        base64 = base64,
+                        mimeType = mimeType,
+                        note = note,
+                        busy = false,
+                        error = outcome,
+                    )
+                }
+            }
+        }
+    }
+    val rotatePhoto: (AiPhotoSheetState) -> Unit = { current ->
+        val base64 = current.base64
+        if (!current.busy && !current.rotating && base64 != null) {
+            photoSheet = current.copy(rotating = true)
+            coroutineScope.launch {
+                val rotated = rotatePreparedPhoto(base64)
+                val latest = photoSheet
+                if (latest != null && latest.kind == current.kind && latest.base64 == base64) {
+                    when (rotated) {
+                        is PhotoPreparationResult.Ready -> {
+                            photoSheet = latest.copy(
+                                preview = rotated.preview,
+                                base64 = rotated.base64,
+                                mimeType = rotated.mimeType,
+                                rotating = false,
+                                error = null,
+                            )
+                        }
+                        is PhotoPreparationResult.Failed -> {
+                            photoSheet = latest.copy(rotating = false)
+                            actionSnackbar.showSnackbar(
+                                photoPrepareFailed,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val preparePhoto: (PhotoKind, Uri, File?) -> Unit = { kind, uri, captureFile ->
+        val request = ++photoRequestSerial
+        photoSheet = AiPhotoSheetState(kind = kind, preview = null, busy = true)
+        coroutineScope.launch {
+            try {
+                when (val prepared = preparePhotoForAi(context, uri)) {
+                    is PhotoPreparationResult.Failed -> {
+                        if (photoRequestSerial == request && photoSheet?.kind == kind) {
+                            photoSheet = AiPhotoSheetState(
+                                kind = kind,
+                                preview = null,
+                                busy = false,
+                                error = if (prepared.failure == PhotoPrepareFailure.TOO_LARGE) {
+                                    photoTooLarge
+                                } else {
+                                    photoPrepareFailed
+                                },
+                            )
+                        }
+                    }
+                    is PhotoPreparationResult.Ready -> {
+                        if (photoRequestSerial == request && photoSheet?.kind == kind) {
+                            photoSheet = AiPhotoSheetState(
+                                kind = kind,
+                                preview = prepared.preview,
+                                base64 = prepared.base64,
+                                mimeType = prepared.mimeType,
+                            )
+                        }
+                    }
+                }
+            } finally {
+                captureFile?.delete()
+            }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val path = cameraCapturePath
+        val kind = photoKindFromName(cameraKindName)
+        cameraCapturePath = null
+        cameraKindName = null
+        if (path != null) {
+            val file = File(path)
+            if (success && file.exists() && file.length() > 0 && kind != null) {
+                try {
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    preparePhoto(kind, uri, file)
+                } catch (_: IllegalArgumentException) {
+                    file.delete()
+                    coroutineScope.launch {
+                        actionSnackbar.showSnackbar(photoPrepareFailed)
+                    }
+                }
+            } else {
+                file.delete()
+            }
+        }
+    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val kind = photoKindFromName(galleryKindName)
+        galleryKindName = null
+        if (uri != null && kind != null) {
+            preparePhoto(kind, uri, null)
+        }
+    }
+    val takePhoto: (PhotoKind) -> Unit = { kind ->
+        val file = createPhotoCaptureFile(context)
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            cameraCapturePath = file.absolutePath
+            cameraKindName = kind.name
+            cameraLauncher.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            file.delete()
+            cameraCapturePath = null
+            cameraKindName = null
+            coroutineScope.launch {
+                actionSnackbar.showSnackbar(photoCameraUnavailable)
+            }
+        } catch (_: IllegalArgumentException) {
+            file.delete()
+            cameraCapturePath = null
+            cameraKindName = null
+            coroutineScope.launch {
+                actionSnackbar.showSnackbar(photoCameraUnavailable)
+            }
+        } catch (_: SecurityException) {
+            file.delete()
+            cameraCapturePath = null
+            cameraKindName = null
+            coroutineScope.launch {
+                actionSnackbar.showSnackbar(photoCameraUnavailable)
+            }
+        }
+    }
+    val pickPhoto: (PhotoKind) -> Unit = { kind ->
+        galleryKindName = kind.name
+        try {
+            galleryLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
+        } catch (_: ActivityNotFoundException) {
+            galleryKindName = null
+            coroutineScope.launch {
+                actionSnackbar.showSnackbar(photoGalleryUnavailable)
+            }
+        } catch (_: SecurityException) {
+            galleryKindName = null
+            coroutineScope.launch {
+                actionSnackbar.showSnackbar(photoGalleryUnavailable)
+            }
+        }
     }
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
     val imeVisible = imeBottom > 0
@@ -1452,14 +1646,62 @@ private fun AiChatContent(
         }
     }
     if (showPromptSheet) {
-        AiQuickPromptSheet(
+        AiAttachmentSheet(
             prompts = AiQuickPromptRules.initialPrompts(),
             onDismiss = { showPromptSheet = false },
+            onTakePhoto = { kind ->
+                showPromptSheet = false
+                takePhoto(kind)
+            },
+            onPickPhoto = { kind ->
+                showPromptSheet = false
+                pickPhoto(kind)
+            },
             onPrompt = { task, prompt ->
                 composerExpanded = false
                 showPromptSheet = false
                 vm.sendInsightTask(task, contextInput, insightInput, promptText = prompt)
             },
+        )
+    }
+    photoSheet?.let { current ->
+        AiPhotoTaskSheet(
+            state = current,
+            onDismiss = {
+                val wasSending = current.busy
+                photoRequestSerial++
+                photoSheet = null
+                if (wasSending) vm.cancelStreaming()
+            },
+            onRetry = {
+                val latest = photoSheet ?: return@AiPhotoTaskSheet
+                val base64 = latest.base64
+                val mimeType = latest.mimeType
+                if (!latest.busy && !latest.rotating && base64 != null && mimeType != null) {
+                    submitPhoto(latest.kind, mimeType, base64, latest.note)
+                }
+            },
+            onReselect = {
+                val wasSending = photoSheet?.busy == true
+                photoRequestSerial++
+                photoSheet = null
+                showPromptSheet = true
+                if (wasSending) vm.cancelStreaming()
+            },
+            onNoteChange = { note ->
+                photoSheet?.let { latest ->
+                    if (!latest.busy) photoSheet = latest.copy(note = note)
+                }
+            },
+            onSend = {
+                val latest = photoSheet ?: return@AiPhotoTaskSheet
+                val base64 = latest.base64
+                val mimeType = latest.mimeType
+                if (!latest.busy && !latest.rotating && base64 != null && mimeType != null) {
+                    submitPhoto(latest.kind, mimeType, base64, latest.note)
+                }
+            },
+            onRotate = { photoSheet?.let(rotatePhoto) },
         )
     }
     if (confirmClearChat) {
@@ -1861,6 +2103,11 @@ private fun AiAssistantCard(
                     onPrepareDraft = { candidateId -> vm.prepareInlineDraft(entry, candidateId, s.today) },
                     onAvoidFood = { candidateId -> vm.avoidInsightFood(entry, candidateId) },
                 )
+            }
+            AiResponseKind.PHOTO_NUTRITION -> {
+                val photo = envelope.photo ?: return@SoftCard
+                Spacer(Modifier.height(10.dp))
+                AiPhotoResultCard(photo)
             }
             else -> Unit
             }
@@ -2268,6 +2515,12 @@ private fun DishResolution.toFoodDraft(today: LocalDate, meal: MealType): AiEnve
     )
 }
 
+private fun photoKindFromName(name: String?): PhotoKind? = when (name) {
+    PhotoKind.NUTRITION_LABEL.name -> PhotoKind.NUTRITION_LABEL
+    PhotoKind.DISH_PHOTO.name -> PhotoKind.DISH_PHOTO
+    else -> null
+}
+
 internal fun aiMessageCopyText(entry: AiChatEntry, today: LocalDate): String {
     val parts = mutableListOf<String>()
     entry.text.trim().takeIf(String::isNotBlank)?.let(parts::add)
@@ -2285,9 +2538,89 @@ internal fun aiMessageCopyText(entry: AiChatEntry, today: LocalDate): String {
                     .joinToString("\n")
             }
         }
+        AiResponseKind.PHOTO_NUTRITION -> envelope.photo?.let { photo ->
+            parts += describePhotoForCopy(photo)
+        }
         else -> Unit
     }
     return parts.map(String::trim).filter(String::isNotBlank).distinct().joinToString("\n\n")
+}
+
+internal fun describePhotoForCopy(payload: PhotoNutritionPayload): String {
+    val isLabel = payload.kind == PhotoKind.NUTRITION_LABEL
+    val names = (payload.names.map { it.text.trim() } + payload.candidateNames.map { it.text.trim() })
+        .filter { it.isNotEmpty() }.distinct()
+    val lines = mutableListOf<String>()
+    lines += "${if (isLabel) "配料表读取" else "实物估算"} · ${names.joinToString(" / ").ifEmpty { "未确认名称" }}"
+    val grams = payload.totalGrams
+    val gramsText = if (grams == null) {
+        null
+    } else {
+        val low = copyPhotoAmount(grams.low, !isLabel)
+        val high = copyPhotoAmount(grams.high, !isLabel)
+        if (low == high) "$low 克" else "$low–$high 克"
+    }
+    val shown = payload.reading?.shownPortion?.description?.trim().orEmpty()
+    val portion = when {
+        payload.userGrams != null && gramsText != null -> "按 $gramsText 换算"
+        isLabel && shown.isNotEmpty() -> shown
+        isLabel && gramsText != null -> "标签标示的份量（$gramsText）"
+        isLabel -> "标签标示的份量"
+        shown.isNotEmpty() && gramsText != null -> "$shown · $gramsText"
+        gramsText != null -> "图中这一份 · $gramsText"
+        shown.isNotEmpty() -> shown
+        else -> "图中这一份"
+    }
+    lines += "份量：$portion"
+    val total = payload.total
+    val missing = if (isLabel) "标签未显示" else "未能估算"
+    fun addNutrient(label: String, range: NumericRange?, unit: String) {
+        if (range == null) {
+            lines += "$label：$missing"
+            return
+        }
+        val estimate = range.origin == MeasureOrigin.ESTIMATE
+        val low = copyPhotoAmount(range.low, estimate)
+        val high = copyPhotoAmount(range.high, estimate)
+        val value = if (low == high) {
+            if (estimate) "约 $low $unit" else "$low $unit"
+        } else {
+            "约 $low–$high $unit"
+        }
+        lines += "$label：$value（${photoCopyOrigin(range.origin)}）"
+    }
+    addNutrient("热量", total?.kcal, "千卡")
+    addNutrient("蛋白质", total?.proteinG, "克")
+    addNutrient("脂肪", total?.fatG, "克")
+    addNutrient("碳水化合物", total?.carbsG, "克")
+    addNutrient("钠", total?.sodiumMg, "毫克")
+    val notes = payload.assumptions.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    if (notes.isNotEmpty()) {
+        lines += if (isLabel) "识别与换算说明：" else "估算依据："
+        notes.forEach { lines += "· $it" }
+    }
+    lines += if (isLabel) {
+        "数值来自图片中的标签，已把千焦换算为千卡；换算值请以包装原文为准。"
+    } else {
+        "模型估算不是标签读数，也不是精确值；仅供参考。"
+    }
+    return lines.joinToString("\n")
+}
+
+private fun copyPhotoAmount(value: Double, estimate: Boolean): String {
+    if (estimate) return value.roundToInt().toString()
+    val rounded = value.roundToInt()
+    return if (kotlin.math.abs(value - rounded) < 0.05 || value >= 10) {
+        rounded.toString()
+    } else {
+        String.format(Locale.US, "%.1f", value)
+    }
+}
+
+private fun photoCopyOrigin(origin: MeasureOrigin): String = when (origin) {
+    MeasureOrigin.LABEL -> "标签读数"
+    MeasureOrigin.ESTIMATE -> "模型估算"
+    MeasureOrigin.USER_INPUT -> "按所填克数换算"
 }
 
 private fun describeDraft(draft: AiRecordDraft, today: LocalDate): String {

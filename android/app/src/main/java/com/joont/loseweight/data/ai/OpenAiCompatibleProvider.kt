@@ -3,6 +3,7 @@ package com.joont.loseweight.data.ai
 import com.joont.loseweight.domain.ai.AiChatMessage
 import com.joont.loseweight.domain.ai.AiCompletionResult
 import com.joont.loseweight.domain.ai.AiConnectionTestResult
+import com.joont.loseweight.domain.ai.AiImageInput
 import com.joont.loseweight.domain.ai.AiModelsResult
 import com.joont.loseweight.domain.ai.AiProvider
 import com.joont.loseweight.domain.ai.AiProviderConfig
@@ -66,6 +67,68 @@ class OpenAiCompatibleProvider(
                 ChatRequest(
                     model = config.model,
                     messages = messages.map { ChatMessageDto(it.role, it.content) },
+                    temperature = 0.2,
+                    reasoningEffort = if (includeReasoning) DEFAULT_REASONING_EFFORT else null,
+                ),
+            )
+            when (val raw = request(config, endpoint, method = "POST", body = payload)) {
+                is RawResult.Failure -> {
+                    if (includeReasoning && raw.reasoningRejected) {
+                        includeReasoning = false
+                        continue
+                    }
+                    return@withContext AiCompletionResult.Failure(raw.kind)
+                }
+                is RawResult.Success -> {
+                    val root = parseJsonObject(raw.body)
+                        ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    errorEnvelopeKind(root)?.let { return@withContext AiCompletionResult.Failure(it) }
+                    val dto = runCatching { json.decodeFromString<ChatResponseDto>(raw.body) }.getOrNull()
+                        ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.INVALID_RESPONSE)
+                    val content = dto.choices.firstOrNull()?.message?.content?.trim().orEmpty()
+                    if (content.isBlank()) {
+                        val kind = when {
+                            isModelUnavailable(raw.body.lowercase()) -> AiProvider.ErrorKind.MODEL_UNAVAILABLE
+                            dto.choices.isEmpty() -> AiProvider.ErrorKind.INVALID_RESPONSE
+                            else -> AiProvider.ErrorKind.EMPTY_RESPONSE
+                        }
+                        return@withContext AiCompletionResult.Failure(kind)
+                    }
+                    return@withContext AiCompletionResult.Success(content, dto.model?.takeIf(String::isNotBlank) ?: config.model)
+                }
+            }
+        }
+        AiCompletionResult.Failure(AiProvider.ErrorKind.UNKNOWN)
+    }
+
+    override suspend fun completeWithImage(
+        config: AiProviderConfig,
+        prompt: String,
+        image: AiImageInput,
+    ): AiCompletionResult = withContext(Dispatchers.IO) {
+        if (image.mimeType !in setOf("image/jpeg", "image/png", "image/webp") || image.base64.isBlank()) {
+            return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.BAD_REQUEST)
+        }
+        val endpoint = endpoint(config.baseUrl, "/chat/completions")
+            ?: return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
+        if (config.model.isBlank()) return@withContext AiCompletionResult.Failure(AiProvider.ErrorKind.CONFIG)
+        var includeReasoning = true
+        while (true) {
+            val payload = json.encodeToString(
+                VisionChatRequest(
+                    model = config.model,
+                    messages = listOf(
+                        VisionMessageDto(
+                            role = "user",
+                            content = listOf(
+                                VisionContentPart(type = "text", text = prompt),
+                                VisionContentPart(
+                                    type = "image_url",
+                                    imageUrl = VisionImageUrl("data:${image.mimeType};base64,${image.base64}"),
+                                ),
+                            ),
+                        ),
+                    ),
                     temperature = 0.2,
                     reasoningEffort = if (includeReasoning) DEFAULT_REASONING_EFFORT else null,
                 ),
@@ -458,6 +521,22 @@ class OpenAiCompatibleProvider(
         val stream: Boolean? = null,
         @SerialName("reasoning_effort") val reasoningEffort: String? = null,
     )
+    @Serializable private data class VisionChatRequest(
+        val model: String,
+        val messages: List<VisionMessageDto>,
+        val temperature: Double,
+        @SerialName("reasoning_effort") val reasoningEffort: String? = null,
+    )
+    @Serializable private data class VisionMessageDto(
+        val role: String,
+        val content: List<VisionContentPart>,
+    )
+    @Serializable private data class VisionContentPart(
+        val type: String,
+        val text: String? = null,
+        @SerialName("image_url") val imageUrl: VisionImageUrl? = null,
+    )
+    @Serializable private data class VisionImageUrl(val url: String)
     @Serializable private data class ChatResponseDto(
         val model: String? = null,
         val choices: List<ChoiceDto> = emptyList(),

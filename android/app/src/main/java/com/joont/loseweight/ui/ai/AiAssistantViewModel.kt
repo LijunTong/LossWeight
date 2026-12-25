@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.joont.loseweight.data.ai.AiApplyResult
 import com.joont.loseweight.data.ai.AiMenuSaveResult
+import com.joont.loseweight.data.ai.AiPhotoResult
 import com.joont.loseweight.data.ai.AiRepository
 import com.joont.loseweight.data.diagnostics.DiagnosticLogArea
 import com.joont.loseweight.data.diagnostics.DiagnosticLogCode
@@ -53,6 +54,10 @@ import com.joont.loseweight.domain.ai.AiUserPreferences
 import com.joont.loseweight.domain.ai.DishResolution
 import com.joont.loseweight.domain.ai.DishResolutionResult
 import com.joont.loseweight.domain.ai.DishNutritionResolver
+import com.joont.loseweight.domain.photo.PhotoFailure
+import com.joont.loseweight.domain.photo.PhotoKind
+import com.joont.loseweight.domain.photo.PhotoNutritionPayload
+import com.joont.loseweight.domain.photo.PhotoStatus
 import com.joont.loseweight.domain.ai.LocalFoodSnapshot
 import com.joont.loseweight.domain.ai.AiRecordDraft
 import com.joont.loseweight.domain.rules.MealSuggestionRules
@@ -199,6 +204,7 @@ class AiAssistantViewModel(
     private val _state = MutableStateFlow(AiUiState())
     val state: StateFlow<AiUiState> = _state
     private var sendJob: Job? = null
+    private var photoJob: Job? = null
     private var messagesJob: Job? = null
     private var retryRequest: RetryRequest? = null
     private var conversationId: String = "default"
@@ -825,6 +831,65 @@ class AiAssistantViewModel(
 
     fun cancelStreaming() {
         sendJob?.cancel()
+        photoJob?.cancel()
+    }
+
+    /**
+     * 聊天内的拍照入口：只把当前照片、识别提示和所选模型发给服务商，
+     * 成功后将结果按 v4 存储信封落库；不创建饮食记录，也不读取聊天历史。
+     */
+    fun recognizePhoto(
+        kind: PhotoKind,
+        mimeType: String,
+        base64: String,
+        note: String = "",
+        onFinished: (String?) -> Unit,
+    ) {
+        val state = _state.value
+        if (state.sending) {
+            onFinished("正在处理上一条消息，请稍候再试")
+            return
+        }
+        if (!state.hasKey || state.baseUrl.isBlank() || state.model.isBlank()) {
+            onFinished("请先完成 AI 服务配置")
+            return
+        }
+        _state.update {
+            it.copy(sending = true, streamingReply = "", error = null, canRetry = false, lastActionMessage = null)
+        }
+        photoJob = viewModelScope.launch {
+            var outcome: String? = null
+            try {
+                val cleanNote = note.trim().take(120)
+                when (val result = repository.recognizePhoto(kind, mimeType, base64, cleanNote)) {
+                    is AiPhotoResult.Recognized -> {
+                        val payload = result.payload
+                        val reply = photoReplyText(payload)
+                        val envelope = AiEnvelope(
+                            kind = AiResponseKind.PHOTO_NUTRITION,
+                            text = reply,
+                            photo = payload,
+                        )
+                        repository.appendMessage(conversationId, "user", photoUserText(kind, cleanNote))
+                        repository.appendMessage(
+                            conversationId = conversationId,
+                            role = "assistant",
+                            text = reply,
+                            structuredJson = AiStoredEnvelopeCodec.encodePhoto(envelope),
+                        )
+                    }
+                    is AiPhotoResult.Failed -> outcome = photoFailureText(result)
+                }
+            } catch (cancelled: CancellationException) {
+                outcome = "已停止识别"
+                throw cancelled
+            } catch (_: Exception) {
+                outcome = "这次识别没有完成，请稍后重试"
+            } finally {
+                _state.update { it.copy(sending = false, streamingReply = "") }
+                onFinished(outcome)
+            }
+        }
     }
 
     fun dismissBanner() {
@@ -1442,3 +1507,44 @@ internal fun foodCandidateBundleFor(
     AiFoodCandidateSelector.selectForTask(task, enabled, rankedSources, avoidedFoodIds, preferences)
 
 internal fun adviceFeedbackKey(messageId: String, slot: String): String = "$messageId|$slot"
+
+private fun photoUserText(kind: PhotoKind, note: String): String {
+    val head = if (kind == PhotoKind.NUTRITION_LABEL) "拍了一张配料表" else "拍了一张食物照片"
+    return if (note.isBlank()) head else "$head\n$note"
+}
+
+private fun photoReplyText(payload: PhotoNutritionPayload): String {
+    val isLabel = payload.reading?.kind == PhotoKind.NUTRITION_LABEL || payload.kind == PhotoKind.NUTRITION_LABEL
+    return when (payload.status) {
+        PhotoStatus.NEEDS_RETAKE -> "这张图没法可靠识别，换一张更清楚的照片试试。"
+        PhotoStatus.NEEDS_CLARIFICATION -> "有些信息没看清，先列出能确认的部分。"
+        PhotoStatus.NEEDS_REVIEW -> "已按图片尽力识别，请核对下方标出的项目。"
+        PhotoStatus.ANALYZED ->
+            if (isLabel) "已读取这张配料表，数值来自标签。" else "已估算这一份。这是区间参考，不是精确值。"
+    }
+}
+
+private fun photoFailureText(result: AiPhotoResult.Failed): String {
+    val errorKind = result.errorKind
+    if (errorKind != null) {
+        return when (errorKind) {
+            AiProvider.ErrorKind.BAD_REQUEST -> "当前模型可能不支持图片输入，请切换到支持视觉的模型后重试。"
+            AiProvider.ErrorKind.MODEL_UNAVAILABLE,
+            AiProvider.ErrorKind.NOT_FOUND,
+            -> "当前模型不可用，请切换模型后重试。"
+            AiProvider.ErrorKind.AUTH -> "API Key 未被服务商接受，请更新 Key 后重试。"
+            AiProvider.ErrorKind.CONFIG -> "服务配置不完整，请检查 AI 服务设置后重试。"
+            AiProvider.ErrorKind.NETWORK -> "无法连接 AI 服务，请检查网络后重试。"
+            AiProvider.ErrorKind.RATE_LIMIT -> "服务商暂时限流，请稍后再试。"
+            else -> aiErrorMessageFor(errorKind)
+        }
+    }
+    return when (result.failure) {
+        PhotoFailure.WRONG_KIND -> "这张照片和所选类型对不上，请重新选择“拍配料表”或“拍实物”。"
+        PhotoFailure.NOT_JSON,
+        PhotoFailure.INVALID_JSON,
+        -> "模型没有按约定格式返回识别结果，可以重试或换一个支持图片的模型。"
+        PhotoFailure.MISSING_FIELDS -> "模型返回的识别信息不完整，可以重试或换一张更清楚的图片。"
+        null -> "这次没有拿到识别结果，请稍后重试。"
+    }
+}

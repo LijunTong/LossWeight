@@ -74,7 +74,7 @@ enum class AppGlyph {
     HOME, JOURNAL, MEAL, TREND, PERSON, LEAF, AI, PLUS, EXPAND, ARROW_RIGHT, ARROW_BACK, CHEVRON_RIGHT, CHEVRON_DOWN, SEND, STOP, SEARCH, DROP, SCALE,
     CALENDAR, EXERCISE, APPLE, STAR, BELL, SHIELD, LOCK, EDIT, EXPORT, OPEN_EXTERNAL, IMPORT, CLOCK, CHECK, SUN,
     CLOSE, TRASH, INFO, WALK, RUN, BIKE, SWIM, ROPE, STAIRS, HIIT, RACKET, LOTUS, STRETCH, DOTS, FILTER,
-    PROFILE, HABITS, LICENSE,
+    PROFILE, HABITS, LICENSE, PHOTO, LABEL,
 }
 
 /**
@@ -586,6 +586,18 @@ fun AppIcon(
                 line(.34f, .54f, .48f, .54f)
                 drawCircle(tint, w * .135f, at(.64f, .69f), style = stroke)
                 path { moveTo(w * .58f, h * .69f); lineTo(w * .625f, h * .74f); lineTo(w * .71f, h * .64f) }
+            }
+            AppGlyph.PHOTO -> {
+                drawRoundRect(tint, at(.12f, .18f), Size(w * .76f, h * .68f), CornerRadius(w * .12f), style = stroke)
+                drawCircle(tint, w * .07f, at(.34f, .38f), style = stroke)
+                path { moveTo(w * .2f, h * .74f); lineTo(w * .42f, h * .52f); lineTo(w * .55f, h * .64f); lineTo(w * .67f, h * .5f); lineTo(w * .82f, h * .68f) }
+            }
+            AppGlyph.LABEL -> {
+                drawRoundRect(tint, at(.2f, .12f), Size(w * .6f, h * .78f), CornerRadius(w * .1f), style = stroke)
+                line(.34f, .34f, .66f, .34f)
+                line(.34f, .5f, .58f, .5f)
+                line(.34f, .66f, .62f, .66f)
+                drawCircle(tint, w * .05f, at(.68f, .66f))
             }
         }
     }
