@@ -1834,7 +1834,7 @@ private fun TrendScreen(
                     drawCircle(averageColor, 2.dp.toPx(), Offset(size.width / 2, y))
                 }
                 Spacer(Modifier.width(4.dp))
-                Text("7 日均线", color = Muted, style = AppText.Caption, maxLines = 1)
+                Text("平均线", color = Muted, style = AppText.Caption, maxLines = 1)
                 val goal = s.profile?.currentWeightGoalKg
                 if (goal != null && goal.isFinite()) {
                     Spacer(Modifier.width(8.dp))

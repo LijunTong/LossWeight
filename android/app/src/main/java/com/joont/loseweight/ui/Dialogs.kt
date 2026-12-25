@@ -744,16 +744,7 @@ internal fun AddFoodPage(
                         size = 48.dp,
                     )
                     Spacer(Modifier.width(12.dp))
-                    val eyebrow = when {
-                        showReusePanel -> "不用从头选"
-                        creatingCustom -> if (editingFood != null) "改完只影响之后的记录" else "只保存在这台手机里"
-                        else -> null
-                    }
                     Column(Modifier.weight(1f)) {
-                        if (eyebrow != null) {
-                            LabelText(eyebrow)
-                            Spacer(Modifier.height(3.dp))
-                        }
                         Text(
                             when {
                                 showReusePanel -> "复用与组合"
@@ -1573,22 +1564,20 @@ private fun FoodReferenceCard(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onEdit != null) {
+            if (onEdit != null && sourceLabel != null) {
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit)
+                    Modifier.size(width = 55.dp, height = 56.dp).clickable(role = Role.Button, onClick = onEdit)
                         .semantics { contentDescription = "编辑$name" },
-                    contentAlignment = Alignment.Center,
                 ) {
-                    FoodIconTile(icon, tileSize = 44.dp)
+                    FoodIconTile(icon, tileSize = 44.dp, modifier = Modifier.align(Alignment.TopStart))
                     Box(
-                        Modifier.align(Alignment.BottomEnd).size(19.dp).clip(CircleShape).background(Amber)
+                        Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp).size(19.dp).clip(CircleShape).background(Amber)
                             .border(1.5.dp, Paper, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         AppIcon(AppGlyph.EDIT, AmberInk, Modifier.size(10.dp), strokeWidth = 2.dp)
                     }
                 }
-                Spacer(Modifier.width(7.dp))
             } else {
                 FoodIconTile(icon, tileSize = 46.dp)
                 Spacer(Modifier.width(11.dp))

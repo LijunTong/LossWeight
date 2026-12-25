@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1042,7 +1043,9 @@ fun QingheField(
             value = value,
             onValueChange = onValueChange,
             label = { Text(label, fontSize = 12.sp) },
-            placeholder = placeholder?.let { { Text(it, color = Muted, fontSize = 13.sp) } },
+            placeholder = placeholder?.let {
+                { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.offset(y = (-4).dp)) }
+            },
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             singleLine = singleLine,
             isError = isError,
