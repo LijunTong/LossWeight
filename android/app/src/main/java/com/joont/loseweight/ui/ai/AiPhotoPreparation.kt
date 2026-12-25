@@ -102,7 +102,8 @@ private fun preparePhotoBlocking(context: Context, uri: Uri): PhotoPreparationRe
     var resized: Bitmap? = null
     var handedOff = false
     try {
-        decoded = decodeSampledOriented(context, uri) ?: return PhotoPreparationResult.Failed(PhotoPrepareFailure.UNREADABLE)
+        decoded = decodeSampledOriented(context, uri)
+            ?: return PhotoPreparationResult.Failed(PhotoPrepareFailure.UNREADABLE)
         val maxEdge = max(decoded.width, decoded.height)
         resized = if (maxEdge > AI_PHOTO_MAX_EDGE) {
             val ratio = AI_PHOTO_MAX_EDGE / maxEdge.toFloat()
@@ -161,9 +162,9 @@ private fun preparePhotoBlocking(context: Context, uri: Uri): PhotoPreparationRe
 
 private fun decodeSampledOriented(context: Context, uri: Uri): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, bounds)
-    } ?: return null
+    // 只探测尺寸时 decodeStream 固定返回 null，不能拿它的返回值判断流是否打开。
+    val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+    boundsStream.use { stream -> BitmapFactory.decodeStream(stream, null, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
     var sample = 1
