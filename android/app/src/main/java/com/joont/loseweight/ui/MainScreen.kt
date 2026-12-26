@@ -93,8 +93,10 @@ import com.joont.loseweight.data.ThemePalette
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodWithPortions
+import com.joont.loseweight.data.local.DailyStepsEntity
 import com.joont.loseweight.data.local.PlanEntity
 import com.joont.loseweight.data.local.WaistEntryEntity
+import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.data.local.WeightEntryEntity
 import com.joont.loseweight.domain.model.MealType
 import com.joont.loseweight.domain.model.FoodIcon
@@ -107,6 +109,7 @@ import com.joont.loseweight.domain.rules.EnergyPlanCalculator
 import com.joont.loseweight.domain.rules.PlanOutlook
 import com.joont.loseweight.domain.rules.PlanOutlookCalculator
 import com.joont.loseweight.domain.rules.PlanPhaseCalculator
+import com.joont.loseweight.domain.rules.RecordTimeRules
 import com.joont.loseweight.domain.rules.WeightGoalProgress
 import com.joont.loseweight.domain.rules.WeightReading
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
@@ -217,8 +220,11 @@ fun MainScreen(
     var selectedEpochDay by rememberSaveable { mutableLongStateOf(s.today.toEpochDay()) }
     var showRecordMenu by rememberSaveable { mutableStateOf(false) }
     var weightDialogDay by remember { mutableStateOf<LocalDate?>(null) }
-    var showExercise by remember { mutableStateOf(false) }
-    var showSteps by remember { mutableStateOf(false) }
+    var exerciseDialogDay by remember { mutableStateOf<LocalDate?>(null) }
+    var stepsDialogDay by remember { mutableStateOf<LocalDate?>(null) }
+    var waterDialogDay by remember { mutableStateOf<LocalDate?>(null) }
+    var editingWater by remember { mutableStateOf<WaterEntryEntity?>(null) }
+    var foodEntryDay by remember { mutableStateOf<LocalDate?>(null) }
     var showWaterServing by remember { mutableStateOf(false) }
     var promptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     val saveableStates = rememberSaveableStateHolder()
@@ -377,16 +383,21 @@ fun MainScreen(
                 is MainRoute.Food -> AddFoodPage(
                     s,
                     vm,
-                    s.today,
+                    foodEntryDay ?: s.today,
                     initialMeal = currentRoute.meal?.let { name -> MealType.entries.firstOrNull { it.name == name } },
-                    onDismiss = popRoute,
+                    onDismiss = {
+                        popRoute()
+                        foodEntryDay = null
+                    },
                     onAiEstimate = { prompt ->
                         aiVm.updateInput(prompt)
                         focusAiComposer = false
+                        foodEntryDay = null
                         routeStack = routeStack.pop().push(MainRoute.Ai)
                     },
                     onOpenAi = {
                         focusAiComposer = true
+                        foodEntryDay = null
                         routeStack = routeStack.pop().push(MainRoute.Ai)
                     },
                 )
@@ -401,8 +412,13 @@ fun MainScreen(
     val exercisesToday = remember(s.exercises, todayEpochDay) { s.exercises.filter { it.loggedEpochDay == todayEpochDay } }
     val selectedIsToday = selectedEpochDay == s.today.toEpochDay()
     val selectedEntries = remember(s.entries, selectedEpochDay) { s.entries.filter { it.loggedEpochDay == selectedEpochDay } }
-    val selectedWater = remember(s.water, selectedEpochDay) { s.water.filter { it.epochDay == selectedEpochDay }.sumOf { it.amountMl } }
+    val selectedWaterEntries = remember(s.water, selectedEpochDay) {
+        s.water.filter { it.epochDay == selectedEpochDay }.sortedBy { it.loggedAtMillis }
+    }
+    val selectedWater = remember(selectedWaterEntries) { selectedWaterEntries.sumOf { it.amountMl } }
     val selectedExercises = remember(s.exercises, selectedEpochDay) { s.exercises.filter { it.loggedEpochDay == selectedEpochDay } }
+    val selectedSteps = remember(s.steps, selectedEpochDay) { s.steps.firstOrNull { it.epochDay == selectedEpochDay }?.steps ?: 0 }
+    val selectedDate = remember(selectedEpochDay) { LocalDate.ofEpochDay(selectedEpochDay) }
     val openReview = { pushRoute(MainRoute.Review) }
     fun requestFoodDelete(id: String) {
         val entry = s.entries.firstOrNull { it.id == id } ?: return
@@ -410,6 +426,14 @@ fun MainScreen(
             title = "删除这条饮食记录？",
             message = "将删除「${entry.nameSnapshot}」这条记录，今日摄入与营养汇总会随之更新。删除后无法恢复。",
             onConfirm = { vm.deleteFood(id) },
+        )
+    }
+    fun requestWaterDelete(id: String) {
+        val entry = s.water.firstOrNull { it.id == id } ?: return
+        pendingDelete = DeleteRequest(
+            title = "删除这条饮水记录？",
+            message = "将删除 ${RecordTimeRules.clockText(entry.loggedAtMillis)} 的 ${entry.amountMl} ml 饮水记录，当日饮水与趋势汇总会随之更新。删除后无法恢复。",
+            onConfirm = { vm.deleteWater(id) },
         )
     }
     fun requestFoodEdit(id: String) {
@@ -437,7 +461,8 @@ fun MainScreen(
     }
     val availableUpdate = s.updateCheck.release
     val hasOpenOverlay = showRecordMenu || editingFood != null || weightDialogDay != null ||
-        showExercise || showSteps || editingExercise != null || pendingDelete != null || showWaterServing ||
+        exerciseDialogDay != null || stepsDialogDay != null || waterDialogDay != null || editingWater != null ||
+        editingExercise != null || pendingDelete != null || showWaterServing ||
         (availableUpdate != null && availableUpdate.version != promptedUpdateVersion)
     BackHandler(enabled = mainPageActive && !hasOpenOverlay) {
         if (exitBackGuard.onBack(SystemClock.elapsedRealtime())) {
@@ -515,17 +540,41 @@ fun MainScreen(
                                 exercisesToday,
                                 onRecord = { tab = MainTab.RECORD },
                                 onCreatePlan = { pushRoute(MainRoute.PlanSetup) },
-                                onSteps = { showSteps = true },
+                                onSteps = { stepsDialogDay = s.today },
                                 onAi = {
                                     focusAiComposer = false
                                     pushRoute(MainRoute.Ai)
                                 },
-                                onMeal = { meal -> pushRoute(MainRoute.Food(meal.name)) },
+                                onMeal = { meal ->
+                                    foodEntryDay = s.today
+                                    pushRoute(MainRoute.Food(meal.name))
+                                },
                                 onSuggestion = { pushRoute(MainRoute.Suggestions) },
                                 onBackup = { pushRoute(MainRoute.MeSection(MeSub.DATA)) },
                                 onDismissBackupReminder = { vm.dismissBackupReminder() },
                             )
-                            MainTab.RECORD -> RecordScreen(s, plan, selectedEntries, selectedWater, selectedExercises, s.foods, isToday = selectedIsToday, selectedEpochDay = selectedEpochDay, onDateSelected = { selectedEpochDay = it }, onFood = { meal -> pushRoute(foodEntryRoute(meal)) }, onExercise = { showExercise = true }, onWater = { vm.addWater(s.today, s.prefs.waterServingMl) }, onUndoWater = { vm.undoWater(s.today) }, onEditWaterServing = { showWaterServing = true }, onEditFood = ::requestFoodEdit, onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } })
+                            MainTab.RECORD -> RecordScreen(
+                                s, plan, selectedEntries, selectedWater, selectedExercises, s.foods,
+                                isToday = selectedIsToday,
+                                selectedEpochDay = selectedEpochDay,
+                                waterEntries = selectedWaterEntries,
+                                stepCount = selectedSteps,
+                                onDateSelected = { selectedEpochDay = it },
+                                onFood = { meal ->
+                                    foodEntryDay = selectedDate
+                                    pushRoute(foodEntryRoute(meal))
+                                },
+                                onExercise = { exerciseDialogDay = selectedDate },
+                                onAddWater = { waterDialogDay = selectedDate },
+                                onEditWater = { editingWater = it },
+                                onWater = { vm.addWater(s.today, s.prefs.waterServingMl) },
+                                onUndoWater = { vm.undoWater(s.today) },
+                                onEditWaterServing = { showWaterServing = true },
+                                onSteps = { stepsDialogDay = selectedDate },
+                                onBody = { weightDialogDay = selectedDate },
+                                onEditFood = ::requestFoodEdit,
+                                onEditExercise = { id -> editingExercise = s.exercises.firstOrNull { it.id == id } },
+                            )
         MainTab.TREND -> TrendScreen(s, onWeight = { weightDialogDay = s.today }, onEditBodyDate = { weightDialogDay = it })
                             MainTab.ME -> MeScreen(
                                 s,
@@ -543,7 +592,7 @@ fun MainScreen(
             RecordQuickMenu(
                 visible = showRecordMenu,
                 onDismiss = { showRecordMenu = false },
-                onFood = { showRecordMenu = false; pushRoute(MainRoute.Food()) },
+                onFood = { showRecordMenu = false; foodEntryDay = s.today; pushRoute(MainRoute.Food()) },
                 onAi = {
                     showRecordMenu = false
                     focusAiComposer = false
@@ -551,7 +600,7 @@ fun MainScreen(
                 },
                 onWater = { showRecordMenu = false; vm.addWater(s.today, s.prefs.waterServingMl) },
                 onWeight = { showRecordMenu = false; weightDialogDay = s.today },
-                onExercise = { showRecordMenu = false; showExercise = true },
+                onExercise = { showRecordMenu = false; exerciseDialogDay = s.today },
             )
             RootPageFooter(
                 tab = tab,
@@ -591,19 +640,37 @@ fun MainScreen(
         )
     }
     weightDialogDay?.let { day -> WeightDialog(s, vm, day) { weightDialogDay = null } }
-    if (showExercise) ExerciseDialog(s, vm, s.today, onDismiss = { showExercise = false })
+    exerciseDialogDay?.let { day -> ExerciseDialog(s, vm, day, onDismiss = { exerciseDialogDay = null }) }
     if (showWaterServing) WaterServingDialog(s.prefs.waterServingMl, onDismiss = { showWaterServing = false }) { ml ->
         vm.saveWaterServing(ml)
         showWaterServing = false
     }
-    if (showSteps) StepsDialog(
-        s = s,
-        day = s.today,
-        onDismiss = { showSteps = false },
-        onRequestAutoSteps = onRequestStepPermission,
-        onRetryAutoSteps = vm::retryAutoSteps,
-        onSave = { vm.saveSteps(s.today, it) },
-    )
+    stepsDialogDay?.let { day ->
+        StepsDialog(
+            s = s,
+            day = day,
+            onDismiss = { stepsDialogDay = null },
+            onRequestAutoSteps = onRequestStepPermission,
+            onRetryAutoSteps = vm::retryAutoSteps,
+            onSave = { pickedDay, value -> vm.saveSteps(pickedDay, value) },
+            onMove = { from, to, value -> vm.moveSteps(from, to, value) },
+        )
+    }
+    waterDialogDay?.let { day ->
+        WaterLogDialog(s, vm, day, onDismiss = { waterDialogDay = null })
+    }
+    editingWater?.let { entry ->
+        WaterLogDialog(
+            s, vm, LocalDate.ofEpochDay(entry.epochDay),
+            onDismiss = { editingWater = null },
+            existing = entry,
+            onDelete = {
+                val id = entry.id
+                editingWater = null
+                requestWaterDelete(id)
+            },
+        )
+    }
     editingExercise?.let { entry ->
         ExerciseDialog(
             s, vm, s.today,
@@ -1624,28 +1691,60 @@ private fun RecordScreen(
     foods: List<FoodWithPortions>,
     isToday: Boolean,
     selectedEpochDay: Long,
+    waterEntries: List<WaterEntryEntity>,
+    stepCount: Int,
     onDateSelected: (Long) -> Unit,
     onFood: (MealType?) -> Unit,
     onExercise: () -> Unit,
+    onAddWater: () -> Unit,
+    onEditWater: (WaterEntryEntity) -> Unit,
     onWater: () -> Unit,
     onUndoWater: () -> Unit,
     onEditWaterServing: () -> Unit,
+    onSteps: () -> Unit,
+    onBody: () -> Unit,
     onEditFood: (String) -> Unit,
     onEditExercise: (String) -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale >= 1.4f
     val selectedDate = LocalDate.ofEpochDay(selectedEpochDay)
+    var showDatePicker by remember { mutableStateOf(false) }
+    val selectedWeight = s.weights.firstOrNull { it.epochDay == selectedEpochDay }
+    val selectedWaist = s.waist.firstOrNull { it.epochDay == selectedEpochDay }
+    val stepsRecorded = s.steps.any { it.epochDay == selectedEpochDay }
+    val bodyMeta = buildList {
+        selectedWeight?.let { add("体重 ${"%.1f".format(Locale.US, it.weightKg)} kg") }
+        selectedWaist?.let { add("腰围 ${"%.1f".format(Locale.US, it.waistCm)} cm") }
+    }.joinToString(" · ").takeIf { it.isNotBlank() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
-        RootPageHeader("记录", subtitle = "${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}")
+        RootPageHeader(
+            "记录",
+            subtitle = "${selectedDate.cnMonthDay()} · ${if (isToday) "今天" else "回看"}",
+            action = {
+                Box(
+                    Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { showDatePicker = true }.padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("选日期", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
         WeekStrip(s, selectedEpochDay, onDateSelected)
         Spacer(Modifier.height(2.dp))
         RecordMetricsGrid(s, plan, entries, water, exercises, isToday, selectedEpochDay)
         Spacer(Modifier.height(12.dp))
         PageSectionHeader("饮食明细", meta = "${entries.size} 条")
         Spacer(Modifier.height(4.dp))
-        MealLedger(entries, foods, onEdit = onEditFood, onAdd = if (isToday) onFood else null)
+        MealLedger(entries, foods, onEdit = onEditFood, onAdd = onFood)
         Spacer(Modifier.height(14.dp))
-        PageSectionHeader("饮水", meta = "已喝 $water / ${s.prefs.waterGoalMl} ml")
+        PageSectionHeader(
+            "饮水",
+            meta = "已喝 $water / ${s.prefs.waterGoalMl} ml",
+            action = "补录",
+            onAction = onAddWater,
+            actionGlyph = AppGlyph.PLUS,
+        )
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth()) {
             WaterSegments(water = water, serving = s.prefs.waterServingMl, goal = s.prefs.waterGoalMl)
@@ -1672,7 +1771,8 @@ private fun RecordScreen(
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (isToday) "每杯 ${s.prefs.waterServingMl} ml，点一下记一杯。" else "只能记录今天的饮水。",
+                    if (isToday) "每杯 ${s.prefs.waterServingMl} ml，点一下记一杯；也可补录其他时间。"
+                    else "可补录或修改这一天的饮水。",
                     color = Muted, style = AppText.Caption, modifier = Modifier.weight(1f),
                 )
                 if (isToday) {
@@ -1685,13 +1785,39 @@ private fun RecordScreen(
                     }
                 }
             }
+            if (waterEntries.isNotEmpty()) {
+                HairlineDivider(Modifier.padding(vertical = 8.dp))
+                waterEntries.forEachIndexed { index, entry ->
+                    key(entry.id) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { onEditWater(entry) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                RecordTimeRules.clockText(entry.loggedAtMillis),
+                                color = Muted, style = AppText.Label, modifier = Modifier.width(52.dp),
+                            )
+                            Text(
+                                "${entry.amountMl} ml",
+                                color = InkSoft, style = AppText.Body, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("修改", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (index != waterEntries.lastIndex) HairlineDivider()
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         PageSectionHeader(
             "运动",
             meta = if (exercises.isNotEmpty()) "${exercises.size} 条" else null,
-            action = if (isToday) "添加" else null,
-            onAction = if (isToday) ({ onExercise() }) else null,
+            action = "添加",
+            onAction = onExercise,
             actionGlyph = AppGlyph.PLUS,
         )
         Spacer(Modifier.height(4.dp))
@@ -1716,7 +1842,10 @@ private fun RecordScreen(
                             Spacer(Modifier.width(9.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(e.nameSnapshot, color = InkSoft, fontWeight = FontWeight.Medium, style = AppText.Body)
-                                Text("${e.durationMin} 分钟", color = Muted, style = AppText.Caption)
+                                Text(
+                                    "${e.durationMin} 分钟 · ${RecordTimeRules.clockText(e.loggedAtMillis)}",
+                                    color = Muted, style = AppText.Caption,
+                                )
                             }
                             Text("${e.kcalEstimated} kcal", color = InkSoft, style = AppText.Label)
                         }
@@ -1730,7 +1859,80 @@ private fun RecordScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
+        Spacer(Modifier.height(14.dp))
+        PageSectionHeader(
+            "步数",
+            meta = if (stepsRecorded) "$stepCount 步" else null,
+            action = if (stepsRecorded) "修改" else "记录",
+            onAction = onSteps,
+            actionGlyph = AppGlyph.PLUS,
+        )
+        Spacer(Modifier.height(4.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onSteps() }
+                    .padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (stepsRecorded) "$stepCount 步" else "还没有步数记录",
+                        color = if (stepsRecorded) InkSoft else Muted,
+                        fontWeight = if (stepsRecorded) FontWeight.Medium else FontWeight.Normal,
+                        style = AppText.Body,
+                    )
+                    Text("步数只作活动记录，不加回摄入预算。", color = Muted, style = AppText.Caption)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        PageSectionHeader(
+            "身体记录",
+            meta = bodyMeta,
+            action = if (selectedWeight != null || selectedWaist != null) "修改" else "记录",
+            onAction = onBody,
+            actionGlyph = AppGlyph.PLUS,
+        )
+        Spacer(Modifier.height(4.dp))
+        SoftCard(Modifier.fillMaxWidth(), shape = AppShapes.Card, contentPadding = AppCardPadding.Group) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onBody() }
+                    .padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            selectedWeight != null && selectedWaist != null ->
+                                "体重 ${"%.1f".format(Locale.US, selectedWeight.weightKg)} kg · 腰围 ${"%.1f".format(Locale.US, selectedWaist.waistCm)} cm"
+                            selectedWeight != null -> "体重 ${"%.1f".format(Locale.US, selectedWeight.weightKg)} kg"
+                            selectedWaist != null -> "腰围 ${"%.1f".format(Locale.US, selectedWaist.waistCm)} cm"
+                            else -> "还没有体重或腰围记录"
+                        },
+                        color = if (selectedWeight != null || selectedWaist != null) InkSoft else Muted,
+                        fontWeight = if (selectedWeight != null || selectedWaist != null) FontWeight.Medium else FontWeight.Normal,
+                        style = AppText.Body,
+                    )
+                    Text("可补录或修改这一天的体重、腰围与备注。", color = Muted, style = AppText.Caption)
+                }
+            }
+        }
         Spacer(Modifier.height(20.dp))
+    }
+    if (showDatePicker) {
+        RecordDatePickerDialog(
+            initial = selectedDate,
+            today = s.today,
+            onDismiss = { showDatePicker = false },
+            onPick = { picked ->
+                showDatePicker = false
+                onDateSelected(picked.toEpochDay())
+            },
+        )
     }
 }
 
@@ -1743,6 +1945,7 @@ private fun TrendScreen(
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
     var chartRangeDays by rememberSaveable { mutableIntStateOf(7) }
+    var movementRangeDays by rememberSaveable { mutableIntStateOf(7) }
     val todayEpoch = s.today.toEpochDay()
     val latest = s.weights.lastOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, bottom = Dimens.FloatingNavClearance)) {
@@ -1861,7 +2064,7 @@ private fun TrendScreen(
         val intakeByDay = remember(s.entries, chartRangeDays, todayEpoch) {
             s.entries.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcal } }
         }
-        val burnByDay = remember(s.exercises, chartRangeDays, todayEpoch) {
+        val burnByDay = remember(s.exercises) {
             s.exercises.groupBy { it.loggedEpochDay }.mapValues { (_, list) -> list.sumOf { it.kcalEstimated } }
         }
         val waterByDay = remember(s.water, chartRangeDays, todayEpoch) {
@@ -1871,7 +2074,6 @@ private fun TrendScreen(
             "一二三四五六日"[LocalDate.ofEpochDay(epoch).dayOfWeek.value - 1].toString()
         } else emptyList()
         val intakeValues = chartEpochs.map { (intakeByDay[it] ?: 0).toFloat() }
-        val burnValues = chartEpochs.map { (burnByDay[it] ?: 0).toFloat() }
         val waterValues = chartEpochs.map { (waterByDay[it] ?: 0).toFloat() }
         val budgetKcal = activePlan?.targetKcal?.toFloat() ?: 2000f
         val waterGoalMl = s.prefs.waterGoalMl.toFloat()
@@ -1894,15 +2096,6 @@ private fun TrendScreen(
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
-                title = "运动",
-                meta = if (burnValues.any { it > 0f }) "共 ${burnValues.sum().toInt()} kcal" else "还没有运动记录",
-                values = burnValues,
-                maxValue = maxOf(1f, burnValues.max() * 1.12f),
-                barColor = Amber,
-                labels = dayLabels,
-            )
-            HairlineDivider(Modifier.padding(vertical = 12.dp))
-            WeekMetricBlock(
                 title = "饮水",
                 meta = waterAverageText,
                 values = waterValues,
@@ -1910,6 +2103,42 @@ private fun TrendScreen(
                 barColor = MistInk,
                 goalValue = waterGoalMl,
                 labels = dayLabels,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        PageSectionHeader(
+            "运动与步数",
+            trailing = { TrendRangePicker("运动与步数范围", movementRangeDays) { movementRangeDays = it } },
+        )
+        Spacer(Modifier.height(4.dp))
+        val movementEpochs = (todayEpoch - movementRangeDays + 1)..todayEpoch
+        val movementDayLabels = if (movementRangeDays <= 7) movementEpochs.map { epoch ->
+            "一二三四五六日"[LocalDate.ofEpochDay(epoch).dayOfWeek.value - 1].toString()
+        } else emptyList()
+        val burnValues = movementEpochs.map { (burnByDay[it] ?: 0).toFloat() }
+        val stepsByDay = remember(s.steps) { s.steps.associate { it.epochDay to it.steps } }
+        val stepsValues = movementEpochs.map { (stepsByDay[it] ?: 0).toFloat() }
+        val hasSteps = s.steps.any { it.epochDay in movementEpochs }
+        val stepsTotal = movementEpochs.sumOf { (stepsByDay[it] ?: 0).toLong() }
+        SoftCard(Modifier.fillMaxWidth()) {
+            Text("最近 $movementRangeDays 天", color = Muted, style = AppText.Caption)
+            Spacer(Modifier.height(12.dp))
+            WeekMetricBlock(
+                title = "运动",
+                meta = if (burnValues.any { it > 0f }) "共 ${burnValues.sum().toInt()} kcal" else "还没有运动记录",
+                values = burnValues,
+                maxValue = maxOf(1f, burnValues.max() * 1.12f),
+                barColor = Amber,
+                labels = movementDayLabels,
+            )
+            HairlineDivider(Modifier.padding(vertical = 12.dp))
+            WeekMetricBlock(
+                title = "步数",
+                meta = if (hasSteps) "共 $stepsTotal 步" else "还没有步数记录",
+                values = stepsValues,
+                maxValue = maxOf(1f, stepsValues.max() * 1.12f),
+                barColor = MistInk,
+                labels = movementDayLabels,
             )
         }
         Spacer(Modifier.height(16.dp))

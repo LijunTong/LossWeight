@@ -114,14 +114,15 @@ class HealthRepository(
     val foodsFlow get() = db.foodDao().observeAvailable()
     val favoritesFlow get() = db.foodDao().observeFavorites()
     val foodUsageFlow get() = db.foodEntryDao().observeUsageSummary()
-    private val recentStartEpochDay get() = LocalDate.now().minusDays(120).toEpochDay()
-    val entriesFlow get() = db.foodEntryDao().observeRange(recentStartEpochDay, Long.MAX_VALUE)
-    val exercisesFlow get() = db.exerciseDao().observeRange(recentStartEpochDay, Long.MAX_VALUE)
+    /** 观察范围覆盖全部历史，补录任意过去日期后当日与趋势都能立即收到更新。 */
+    private val historyStartEpochDay get() = Long.MIN_VALUE
+    val entriesFlow get() = db.foodEntryDao().observeRange(historyStartEpochDay, Long.MAX_VALUE)
+    val exercisesFlow get() = db.exerciseDao().observeRange(historyStartEpochDay, Long.MAX_VALUE)
     val catalogFlow get() = db.exerciseDao().observeCatalog()
     val weightsFlow get() = db.weightDao().observeAll()
     val waistFlow get() = db.bodyMetricDao().observeWaist()
-    val waterFlow get() = db.bodyMetricDao().observeWater(recentStartEpochDay, Long.MAX_VALUE)
-    val stepsFlow get() = db.bodyMetricDao().observeSteps(recentStartEpochDay, Long.MAX_VALUE)
+    val waterFlow get() = db.bodyMetricDao().observeWater(historyStartEpochDay, Long.MAX_VALUE)
+    val stepsFlow get() = db.bodyMetricDao().observeSteps(historyStartEpochDay, Long.MAX_VALUE)
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         importDemoFoodsIfNeeded()
@@ -368,7 +369,16 @@ class HealthRepository(
         }
     }
 
-    suspend fun addFoodEntry(entryId: String, foodId: String, grams: Double, meal: String, day: Long, nowMillis: Long, portionLabel: String?): String? {
+    suspend fun addFoodEntry(
+        entryId: String,
+        foodId: String,
+        grams: Double,
+        meal: String,
+        day: Long,
+        nowMillis: Long,
+        portionLabel: String?,
+        loggedAtMillis: Long = nowMillis,
+    ): String? {
         if (!grams.isFinite() || grams !in 1.0..2000.0) return "份量需在 1–2000 克之间。"
         val item = db.foodDao().getItem(foodId) ?: return "食物不存在或已下架。"
         if (item.isArchived) return "该食物已归档，不能再添加。"
@@ -377,14 +387,21 @@ class HealthRepository(
         )
         db.foodEntryDao().upsert(FoodEntryEntity(
             entryId, day, meal, item.id, item.name, grams, kcal.kcal,
-            kcal.proteinG, kcal.fatG, kcal.carbsG, portionLabel, null, nowMillis, nowMillis, nowMillis,
+            kcal.proteinG, kcal.fatG, kcal.carbsG, portionLabel, null, loggedAtMillis, nowMillis, nowMillis,
             source = item.source,
         ))
         return null
     }
 
     /** 多项食物一次写入；先全部校验，再在同一事务内保存，避免只加入一部分。 */
-    suspend fun addFoodEntries(entryIds: List<String>, items: List<FoodBatchItem>, meal: String, day: Long, nowMillis: Long): String? {
+    suspend fun addFoodEntries(
+        entryIds: List<String>,
+        items: List<FoodBatchItem>,
+        meal: String,
+        day: Long,
+        nowMillis: Long,
+        loggedAtMillis: Long = nowMillis,
+    ): String? {
         if (items.isEmpty()) return "请至少选择一种食物。"
         if (entryIds.size != items.size) return "记录参数不完整，请重试。"
         if (MealType.entries.none { it.name == meal }) return "请选择要放进哪一餐。"
@@ -398,7 +415,7 @@ class HealthRepository(
             )
             entities += FoodEntryEntity(
                 entryIds[index], day, meal, item.id, item.name, draft.grams, kcal.kcal,
-                kcal.proteinG, kcal.fatG, kcal.carbsG, draft.portionLabel, null, nowMillis, nowMillis, nowMillis,
+                kcal.proteinG, kcal.fatG, kcal.carbsG, draft.portionLabel, null, loggedAtMillis, nowMillis, nowMillis,
                 source = item.source,
             )
         }
@@ -479,7 +496,14 @@ class HealthRepository(
         if (ids.isEmpty()) return
         db.withTransaction { db.foodEntryDao().deleteByIds(ids) }
     }
-    suspend fun updateFoodEntry(id: String, grams: Double, meal: String, nowMillis: Long): String? {
+    suspend fun updateFoodEntry(
+        id: String,
+        grams: Double,
+        meal: String,
+        nowMillis: Long,
+        epochDay: Long? = null,
+        loggedAtMillis: Long? = null,
+    ): String? {
         val existing = db.foodEntryDao().getById(id) ?: return "这条记录已不存在，可能已被删除。"
         val edit = if (existing.foodId == null) {
             when (val result = FoodEntryEditRules.evaluateFromRecordedSnapshot(
@@ -500,9 +524,16 @@ class HealthRepository(
                 is FoodEntryEditValidation.Valid -> result
             }
         }
-        if (edit.mealType.name == existing.mealType && grams == existing.grams) return null
-        val changed = db.foodEntryDao().updateServing(
-            id = id, mealType = edit.mealType.name, grams = grams, kcal = edit.snapshot.kcal,
+        val targetDay = epochDay ?: existing.loggedEpochDay
+        val targetLoggedAt = loggedAtMillis ?: existing.loggedAtMillis
+        if (edit.mealType.name == existing.mealType && grams == existing.grams &&
+            targetDay == existing.loggedEpochDay && targetLoggedAt == existing.loggedAtMillis
+        ) {
+            return null
+        }
+        val changed = db.foodEntryDao().updateEntry(
+            id = id, loggedEpochDay = targetDay, loggedAtMillis = targetLoggedAt,
+            mealType = edit.mealType.name, grams = grams, kcal = edit.snapshot.kcal,
             proteinG = edit.snapshot.proteinG, fatG = edit.snapshot.fatG, carbsG = edit.snapshot.carbsG,
             portionLabel = edit.portionLabel, updatedAtMillis = nowMillis,
         )
@@ -513,15 +544,42 @@ class HealthRepository(
         else db.foodDao().addFavorite(com.joont.loseweight.data.local.FavoriteFoodEntity(foodId, nowMillis))
     }
 
-    suspend fun addWater(day: Long, amountMl: Int, nowMillis: Long) {
+    suspend fun addWater(day: Long, amountMl: Int, nowMillis: Long, loggedAtMillis: Long = nowMillis) {
         if (amountMl !in 50..1000) return
-        db.bodyMetricDao().insertWater(com.joont.loseweight.data.local.WaterEntryEntity(UUID.randomUUID().toString(), day, amountMl, nowMillis))
+        db.bodyMetricDao().insertWater(com.joont.loseweight.data.local.WaterEntryEntity(UUID.randomUUID().toString(), day, amountMl, loggedAtMillis))
+    }
+    suspend fun updateWater(id: String, day: Long, amountMl: Int, loggedAtMillis: Long): String? {
+        if (amountMl !in 50..1000) return "饮水量需在 50–1000 毫升之间。"
+        val changed = db.bodyMetricDao().updateWater(id, day, amountMl, loggedAtMillis)
+        return if (changed == 0) "这条饮水记录已不存在，可能已被删除。" else null
+    }
+    suspend fun deleteWater(id: String): String? {
+        val existing = db.bodyMetricDao().getWaterById(id) ?: return "这条饮水记录已不存在，可能已被删除。"
+        db.bodyMetricDao().deleteWater(existing)
+        return null
     }
     suspend fun removeLastWaterToday(day: Long) {
         db.bodyMetricDao().getWaterRange(day, day).lastOrNull()?.let { db.bodyMetricDao().deleteWater(it) }
     }
     suspend fun saveSteps(day: Long, steps: Int, nowMillis: Long) {
         db.bodyMetricDao().upsertSteps(DailyStepsEntity(day, steps.coerceIn(0, 200000), "manual", nowMillis))
+    }
+    /** 修改已有步数记录的日期：原日期清空，目标日期沿用原记录标识并写为新值。 */
+    suspend fun moveSteps(fromDay: Long, toDay: Long, steps: Int, nowMillis: Long): String? {
+        if (steps !in 0..200000) return "步数需在 0–200000 步之间。"
+        if (fromDay == toDay) {
+            saveSteps(toDay, steps, nowMillis)
+            return null
+        }
+        return db.withTransaction {
+            db.bodyMetricDao().getStepsByDay(fromDay) ?: return@withTransaction "原步数记录不存在。"
+            if (db.bodyMetricDao().getStepsByDay(toDay) != null) {
+                return@withTransaction "这一天已有步数记录，请直接编辑那一条。"
+            }
+            db.bodyMetricDao().deleteStepsByDay(fromDay)
+            db.bodyMetricDao().upsertSteps(DailyStepsEntity(toDay, steps, "manual", nowMillis))
+            null
+        }
     }
 
     /**
@@ -547,6 +605,7 @@ class HealthRepository(
         nowMillis: Long,
         note: String? = null,
         confirmedAnomaly: Boolean = false,
+        measuredAtMillis: Long = nowMillis,
     ): String? {
         if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
         val rounded = com.joont.loseweight.domain.rules.NutritionCalculator.round1(kg)
@@ -562,8 +621,41 @@ class HealthRepository(
             }
         }
         db.weightDao().upsert(com.joont.loseweight.data.local.WeightEntryEntity(
-            existing?.id ?: UUID.randomUUID().toString(), day, rounded, nowMillis, cleanNote(note),
+            existing?.id ?: UUID.randomUUID().toString(), day, rounded, measuredAtMillis, cleanNote(note),
             existing?.createdAtMillis ?: nowMillis, nowMillis,
+        ))
+        return null
+    }
+    suspend fun updateWeight(
+        id: String,
+        day: Long,
+        kg: Double,
+        nowMillis: Long,
+        note: String?,
+        confirmedAnomaly: Boolean,
+        measuredAtMillis: Long,
+    ): String? {
+        if (!kg.isFinite() || kg !in 20.0..300.0) return "体重需在 20–300 kg 之间。"
+        val existing = db.weightDao().getById(id) ?: return "这条体重记录已不存在，可能已被删除。"
+        val targetOnDay = db.weightDao().getByDay(day)
+        if (targetOnDay != null && targetOnDay.id != id) return "这一天已有体重记录，请直接编辑那一条。"
+        val rounded = com.joont.loseweight.domain.rules.NutritionCalculator.round1(kg)
+        val changed = existing.epochDay != day ||
+            com.joont.loseweight.domain.rules.NutritionCalculator.round1(existing.weightKg) != rounded
+        if (!confirmedAnomaly && changed) {
+            val previous = db.weightDao().getAll()
+                .filter { it.id != id }
+                .maxByOrNull { it.epochDay }
+            if (WeightTrendCalculator.needsAnomalyConfirmation(rounded, previous?.weightKg, previous == null)) {
+                return "这次体重与最近记录相差超过 3 kg。请确认是真实读数后再保存。"
+            }
+        }
+        db.weightDao().upsert(existing.copy(
+            epochDay = day,
+            weightKg = rounded,
+            measuredAtMillis = measuredAtMillis,
+            note = cleanNote(note),
+            updatedAtMillis = nowMillis,
         ))
         return null
     }
@@ -574,6 +666,18 @@ class HealthRepository(
         db.bodyMetricDao().upsertWaist(com.joont.loseweight.data.local.WaistEntryEntity(
             existing?.id ?: UUID.randomUUID().toString(), day, com.joont.loseweight.domain.rules.NutritionCalculator.round1(cm),
             existing?.createdAtMillis ?: nowMillis, nowMillis,
+        ))
+        return null
+    }
+    suspend fun updateWaist(id: String, day: Long, cm: Double, nowMillis: Long): String? {
+        if (!cm.isFinite() || cm !in 30.0..250.0) return "腰围需在 30–250 cm 之间。"
+        val existing = db.bodyMetricDao().getWaistById(id) ?: return "这条腰围记录已不存在，可能已被删除。"
+        val targetOnDay = db.bodyMetricDao().getWaistByDay(day)
+        if (targetOnDay != null && targetOnDay.id != id) return "这一天已有腰围记录，请直接编辑那一条。"
+        db.bodyMetricDao().upsertWaist(existing.copy(
+            epochDay = day,
+            waistCm = com.joont.loseweight.domain.rules.NutritionCalculator.round1(cm),
+            updatedAtMillis = nowMillis,
         ))
         return null
     }
@@ -588,6 +692,7 @@ class HealthRepository(
         manualKcal: Int? = null,
         note: String? = null,
         strengthCompleted: Boolean = false,
+        loggedAtMillis: Long = nowMillis,
     ): String? {
         if (durationMin !in 1..1440) return "运动时长需在 1–1440 分钟之间。"
         val type = db.exerciseDao().getType(typeId) ?: return "运动类型不存在。"
@@ -600,7 +705,7 @@ class HealthRepository(
         db.exerciseDao().upsert(ExerciseEntryEntity(
             UUID.randomUUID().toString(), day, type.id, type.name, durationMin, intensity.name,
             if (usesManual) 0.0 else type.met, if (usesManual) 0.0 else (measuredWeight ?: 0.0), kcal,
-            type.id == "strength" && strengthCompleted, cleanNote(note), nowMillis, nowMillis, nowMillis,
+            type.id == "strength" && strengthCompleted, cleanNote(note), loggedAtMillis, nowMillis, nowMillis,
         ))
         return null
     }
@@ -615,6 +720,8 @@ class HealthRepository(
         note: String? = null,
         strengthCompleted: Boolean = false,
         nowMillis: Long = System.currentTimeMillis(),
+        epochDay: Long? = null,
+        loggedAtMillis: Long? = null,
     ): String? {
         val old = db.exerciseDao().getById(id) ?: return "没有找到这条运动记录。"
         if (durationMin !in 1..1440) return "运动时长需在 1–1440 分钟之间。"
@@ -626,6 +733,8 @@ class HealthRepository(
         if (usesManual && manualKcal == null) return "这类运动请手动填写消耗。"
         val kcal = if (usesManual) manualKcal ?: return "请填写运动消耗。" else ExerciseCalculator.estimateKcal(type.met, weight ?: return "请先记录一次体重。", durationMin)
         db.exerciseDao().upsert(old.copy(
+            loggedEpochDay = epochDay ?: old.loggedEpochDay,
+            loggedAtMillis = loggedAtMillis ?: old.loggedAtMillis,
             exerciseTypeId = type.id, nameSnapshot = type.name, durationMin = durationMin, intensity = intensity.name,
             met = if (usesManual) 0.0 else type.met, weightSnapshotKg = if (usesManual) 0.0 else (weight ?: 0.0),
             kcalEstimated = kcal, isStrength = type.id == "strength" && strengthCompleted,

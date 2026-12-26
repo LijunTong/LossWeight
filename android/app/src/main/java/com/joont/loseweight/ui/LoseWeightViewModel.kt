@@ -349,16 +349,16 @@ class LoseWeightViewModel(
         repo.revisePlan(input, targets, _state.value.today, now(), confirmedAnomaly)
     }
 
-    fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate): Unit {
+    fun addFood(foodId: String, grams: Double, meal: String, label: String?, day: LocalDate, loggedAtMillis: Long = now()): Unit {
         val entryId = UUID.randomUUID().toString()
         act("已记入摄入", foodUndoIds = listOf(entryId)) {
-            repo.addFoodEntry(entryId, foodId, grams, meal, day.toEpochDay(), now(), label)
+            repo.addFoodEntry(entryId, foodId, grams, meal, day.toEpochDay(), now(), label, loggedAtMillis)
         }
     }
-    fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate): Unit {
+    fun addFoods(items: List<FoodBatchItem>, meal: String, day: LocalDate, loggedAtMillis: Long = now()): Unit {
         val entryIds = items.map { UUID.randomUUID().toString() }
         act("已将 ${items.size} 种食物记入摄入", foodUndoIds = entryIds) {
-            repo.addFoodEntries(entryIds, items, meal, day.toEpochDay(), now())
+            repo.addFoodEntries(entryIds, items, meal, day.toEpochDay(), now(), loggedAtMillis)
         }
     }
     fun undoFoodAdd() {
@@ -371,8 +371,8 @@ class LoseWeightViewModel(
         }
     }
     fun deleteFood(id: String) = act("已删除这条记录") { repo.deleteFoodEntry(id); null }
-    fun updateFood(id: String, grams: Double, meal: String) =
-        act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now()) }
+    fun updateFood(id: String, grams: Double, meal: String, day: LocalDate? = null, loggedAtMillis: Long? = null) =
+        act("已更新这条记录") { repo.updateFoodEntry(id, grams, meal, now(), day?.toEpochDay(), loggedAtMillis) }
     fun toggleFavorite(foodId: String) = act("收藏已更新") { repo.toggleFavorite(foodId, now()); null }
     fun saveMealCombo(name: String, items: List<SavedMealItem>) = act("已保存为我的组合") {
         val cleanName = name.trim().take(30)
@@ -409,18 +409,61 @@ class LoseWeightViewModel(
         repo.updateCustomFood(foodId, draft, now())
     }
     fun addWater(day: LocalDate, ml: Int) = act("已记下 $ml ml 水", canUndo = true) { repo.addWater(day.toEpochDay(), ml, now()); null }
+    fun addWaterAt(day: LocalDate, ml: Int, loggedAtMillis: Long) =
+        act("已记下 $ml ml 水") { repo.addWater(day.toEpochDay(), ml, now(), loggedAtMillis); null }
     fun undoWater(day: LocalDate) = act("已撤回最近一杯") { repo.removeLastWaterToday(day.toEpochDay()); null }
+    fun updateWater(id: String, day: LocalDate, ml: Int, loggedAtMillis: Long) =
+        act("饮水记录已更新") { repo.updateWater(id, day.toEpochDay(), ml, loggedAtMillis) }
+    fun deleteWater(id: String) = act("已删除这条饮水记录") { repo.deleteWater(id) }
     fun saveSteps(day: LocalDate, steps: Int) = act("步数已更新") { repo.saveSteps(day.toEpochDay(), steps, now()); null }
-    fun saveWeight(day: LocalDate, kg: Double, note: String? = null, confirmedAnomaly: Boolean = false) =
-        act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now(), note, confirmedAnomaly) }
+    fun moveSteps(from: LocalDate, to: LocalDate, steps: Int) =
+        act("步数已更新") { repo.moveSteps(from.toEpochDay(), to.toEpochDay(), steps, now()) }
+    fun saveWeight(
+        day: LocalDate,
+        kg: Double,
+        note: String? = null,
+        confirmedAnomaly: Boolean = false,
+        measuredAtMillis: Long = now(),
+    ) = act("体重已记录") { repo.saveWeight(day.toEpochDay(), kg, now(), note, confirmedAnomaly, measuredAtMillis) }
+    fun updateWeight(
+        id: String,
+        day: LocalDate,
+        kg: Double,
+        note: String? = null,
+        confirmedAnomaly: Boolean = false,
+        measuredAtMillis: Long = now(),
+    ) = act("体重记录已更新") {
+        repo.updateWeight(id, day.toEpochDay(), kg, now(), note, confirmedAnomaly, measuredAtMillis)
+    }
     fun deleteWeight(id: String) = act("已删除这条体重记录") { repo.deleteWeight(id); null }
     fun saveWaist(day: LocalDate, cm: Double) = act("腰围已记录") { repo.saveWaist(day.toEpochDay(), cm, now()) }
+    fun updateWaist(id: String, day: LocalDate, cm: Double) =
+        act("腰围记录已更新") { repo.updateWaist(id, day.toEpochDay(), cm, now()) }
     fun deleteWaist(id: String) = act("已删除这条腰围记录") { repo.deleteWaist(id); null }
-    fun addExercise(typeId: String, minutes: Int, intensity: ExerciseIntensity, day: LocalDate, manualKcal: Int? = null, note: String? = null, strengthCompleted: Boolean = false) =
-        act("运动已记录") { repo.addExercise(typeId, minutes, intensity, day.toEpochDay(), now(), manualKcal, note, strengthCompleted) }
+    fun addExercise(
+        typeId: String,
+        minutes: Int,
+        intensity: ExerciseIntensity,
+        day: LocalDate,
+        manualKcal: Int? = null,
+        note: String? = null,
+        strengthCompleted: Boolean = false,
+        loggedAtMillis: Long = now(),
+    ) = act("运动已记录") { repo.addExercise(typeId, minutes, intensity, day.toEpochDay(), now(), manualKcal, note, strengthCompleted, loggedAtMillis) }
     fun deleteExercise(id: String) = act("已删除这条运动记录") { repo.deleteExercise(id); null }
-    fun updateExercise(id: String, typeId: String, minutes: Int, intensity: ExerciseIntensity, manualKcal: Int? = null, note: String? = null, strengthCompleted: Boolean = false) =
-        act("已更新这条运动记录") { repo.updateExercise(id, typeId, minutes, intensity, manualKcal, note, strengthCompleted, now()) }
+    fun updateExercise(
+        id: String,
+        typeId: String,
+        minutes: Int,
+        intensity: ExerciseIntensity,
+        manualKcal: Int? = null,
+        note: String? = null,
+        strengthCompleted: Boolean = false,
+        day: LocalDate? = null,
+        loggedAtMillis: Long? = null,
+    ) = act("已更新这条运动记录") {
+        repo.updateExercise(id, typeId, minutes, intensity, manualKcal, note, strengthCompleted, now(), day?.toEpochDay(), loggedAtMillis)
+    }
 
     fun saveName(name: String) = act("称呼已保存") { repo.saveDisplayName(name); null }
     fun notifyUser(message: String) = _state.update { it.copy(message = message, canUndoWater = false, canUndoFood = false) }

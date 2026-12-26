@@ -210,6 +210,21 @@ interface FoodEntryDao {
         updatedAtMillis: Long,
     ): Int
 
+    @Query("UPDATE food_entry SET logged_epoch_day = :loggedEpochDay, logged_at_millis = :loggedAtMillis, meal_type = :mealType, grams = :grams, kcal = :kcal, protein_g = :proteinG, fat_g = :fatG, carbs_g = :carbsG, portion_label = :portionLabel, updated_at_millis = :updatedAtMillis WHERE id = :id")
+    suspend fun updateEntry(
+        id: String,
+        loggedEpochDay: Long,
+        loggedAtMillis: Long,
+        mealType: String,
+        grams: Double,
+        kcal: Int,
+        proteinG: Double,
+        fatG: Double,
+        carbsG: Double,
+        portionLabel: String?,
+        updatedAtMillis: Long,
+    ): Int
+
     @Query("UPDATE food_entry SET food_id = :foodId WHERE id = :id AND food_id IS NULL")
     suspend fun linkFood(id: String, foodId: String): Int
 
@@ -273,6 +288,9 @@ interface WeightDao {
     @Query("SELECT * FROM weight_entry WHERE epoch_day = :day LIMIT 1")
     suspend fun getByDay(day: Long): WeightEntryEntity?
 
+    @Query("SELECT * FROM weight_entry WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): WeightEntryEntity?
+
     @Query("SELECT * FROM weight_entry ORDER BY epoch_day DESC, measured_at_millis DESC LIMIT 1")
     suspend fun getLatest(): WeightEntryEntity?
 
@@ -293,6 +311,9 @@ interface BodyMetricDao {
 
     @Query("SELECT * FROM waist_entry WHERE epoch_day = :day LIMIT 1")
     suspend fun getWaistByDay(day: Long): WaistEntryEntity?
+
+    @Query("SELECT * FROM waist_entry WHERE id = :id LIMIT 1")
+    suspend fun getWaistById(id: String): WaistEntryEntity?
 
     @Query("DELETE FROM waist_entry WHERE id = :id")
     suspend fun deleteWaistById(id: String)
@@ -327,11 +348,20 @@ interface BodyMetricDao {
     @Query("SELECT * FROM water_entry WHERE id = :id LIMIT 1")
     suspend fun getWaterById(id: String): WaterEntryEntity?
 
+    @Query("UPDATE water_entry SET epoch_day = :epochDay, amount_ml = :amountMl, logged_at_millis = :loggedAtMillis WHERE id = :id")
+    suspend fun updateWater(id: String, epochDay: Long, amountMl: Int, loggedAtMillis: Long): Int
+
     @Query("SELECT * FROM daily_steps WHERE epoch_day BETWEEN :startDay AND :endDay ORDER BY epoch_day")
     fun observeSteps(startDay: Long, endDay: Long): Flow<List<DailyStepsEntity>>
 
     @Upsert
     suspend fun upsertSteps(steps: DailyStepsEntity)
+
+    @Query("SELECT * FROM daily_steps WHERE epoch_day = :epochDay LIMIT 1")
+    suspend fun getStepsByDay(epochDay: Long): DailyStepsEntity?
+
+    @Query("DELETE FROM daily_steps WHERE epoch_day = :epochDay")
+    suspend fun deleteStepsByDay(epochDay: Long)
 
     @Query("SELECT * FROM daily_steps ORDER BY epoch_day")
     suspend fun getAllSteps(): List<DailyStepsEntity>

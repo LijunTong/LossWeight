@@ -48,6 +48,8 @@ import com.joont.loseweight.data.local.ExerciseCatalogEntity
 import com.joont.loseweight.data.local.ExerciseEntryEntity
 import com.joont.loseweight.data.local.FoodEntryEntity
 import com.joont.loseweight.data.local.FoodWithPortions
+import com.joont.loseweight.data.local.DailyStepsEntity
+import com.joont.loseweight.data.local.WaterEntryEntity
 import com.joont.loseweight.data.local.UserProfileEntity
 import com.joont.loseweight.domain.model.ActivityLevel
 import com.joont.loseweight.domain.model.EnergySex
@@ -80,12 +82,15 @@ import com.joont.loseweight.domain.rules.MealFoodUsage
 import com.joont.loseweight.domain.rules.MealSuggestionRules
 import com.joont.loseweight.domain.rules.NutritionCalculator
 import com.joont.loseweight.domain.rules.PlanOutlookCalculator
+import com.joont.loseweight.domain.rules.RecordTimeRules
 import com.joont.loseweight.domain.rules.WeightTrendCalculator
 import com.joont.loseweight.domain.model.FoodSourceLabels
 import com.joont.loseweight.ui.ai.AiMark
 import com.joont.loseweight.ui.theme.*
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneOffset
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -93,6 +98,116 @@ import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private fun Double.toDisplayText(): String = if (this == toLong().toDouble()) toLong().toString() else "%.1f".format(Locale.US, this)
+
+internal fun recordDateLabel(day: LocalDate, today: LocalDate): String {
+    val prefix = if (day == today) "今天 · " else ""
+    val date = if (day.year == today.year) "${day.monthValue}月${day.dayOfMonth}日"
+    else "${day.year}年${day.monthValue}月${day.dayOfMonth}日"
+    return prefix + date
+}
+
+private fun LocalDate.toUtcDateMillis(): Long =
+    atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.toUtcLocalDate(): LocalDate =
+    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RecordDatePickerDialog(
+    initial: LocalDate,
+    today: LocalDate,
+    onDismiss: () -> Unit,
+    onPick: (LocalDate) -> Unit,
+) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.toUtcDateMillis(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                utcTimeMillis < today.plusDays(1).toUtcDateMillis()
+
+            override fun isSelectableYear(year: Int): Boolean = year <= today.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    state.selectedDateMillis?.let { onPick(it.toUtcLocalDate()) }
+                },
+                enabled = state.selectedDateMillis != null,
+            ) { Text("确定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    ) {
+        DatePicker(state = state, showModeToggle = false)
+    }
+}
+
+@Composable
+internal fun RecordDateField(
+    day: LocalDate,
+    today: LocalDate,
+    onDayChange: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "日期",
+) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clip(shape).background(Paper).border(1.dp, Line, shape)
+            .clickable(role = Role.Button) { open = true }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, style = AppText.Caption, modifier = Modifier.width(42.dp))
+        Text(
+            recordDateLabel(day, today),
+            color = Ink,
+            style = AppText.Body,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        Text("更改", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+    }
+    if (open) {
+        RecordDatePickerDialog(initial = day, today = today, onDismiss = { open = false }, onPick = {
+            onDayChange(it)
+            open = false
+        })
+    }
+}
+
+@Composable
+internal fun RecordDateTimeFields(
+    day: LocalDate,
+    timeText: String,
+    today: LocalDate,
+    nowMinute: Int,
+    onDayChange: (LocalDate) -> Unit,
+    onTimeChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    dateLabel: String = "日期",
+) {
+    val error = RecordTimeRules.validate(day, timeText, today, nowMinute)
+    Column(modifier) {
+        RecordDateField(day = day, today = today, onDayChange = onDayChange, label = dateLabel)
+        Spacer(Modifier.height(8.dp))
+        QingheField(
+            value = timeText,
+            onValueChange = { raw ->
+                onTimeChange(raw.filter { c -> c.isDigit() || c == ':' || c == '：' }.take(5))
+            },
+            label = "时间",
+            modifier = Modifier.fillMaxWidth(),
+            keyboardType = KeyboardType.Text,
+            helperText = error ?: "24 小时制，例如 08:30",
+            isError = error != null,
+        )
+    }
+}
 
 @Composable
 private fun DialogTitle(label: String, title: String) {
@@ -258,6 +373,95 @@ internal fun WaterServingDialog(currentMl: Int, onDismiss: () -> Unit, onSave: (
         },
         confirmButton = {
             ActionButton("保存杯量", { if (parsed != null && valid) onSave(parsed) }, enabled = valid)
+        },
+        dismissButton = { ActionButton("取消", onDismiss, filled = false) },
+    )
+}
+
+@Composable
+internal fun WaterLogDialog(
+    s: AppUiState,
+    vm: LoseWeightViewModel,
+    day: LocalDate,
+    onDismiss: () -> Unit,
+    existing: WaterEntryEntity? = null,
+    onDelete: (() -> Unit)? = null,
+) {
+    val initialDay = remember(existing?.id, day) {
+        existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: day
+    }
+    val nowMillis = remember(existing?.id, day) { System.currentTimeMillis() }
+    val nowMinute = remember(existing?.id, day) { RecordTimeRules.minuteOfDay(nowMillis) }
+    val initialMinute = remember(existing?.id, day) {
+        existing?.let { RecordTimeRules.minuteOfDay(it.loggedAtMillis) }
+    }
+    var recordDay by remember(existing?.id, day) { mutableStateOf(initialDay) }
+    var timeText by remember(existing?.id, day) {
+        mutableStateOf(existing?.let { RecordTimeRules.clockText(it.loggedAtMillis) } ?: RecordTimeRules.clockText(nowMillis))
+    }
+    var value by remember(existing?.id, day) {
+        mutableStateOf((existing?.amountMl ?: s.prefs.waterServingMl).toString())
+    }
+    val parsed = value.toIntOrNull()
+    val amountValid = parsed != null && parsed in 50..1000
+    val recordMinute = RecordTimeRules.parseClock(timeText)
+    val timeError = RecordTimeRules.validate(recordDay, timeText, s.today, nowMinute)
+    val timeChanged = existing != null && (recordDay != initialDay || recordMinute != initialMinute)
+    val changed = existing == null || timeChanged || parsed != existing.amountMl
+    val canSave = amountValid && timeError == null && changed
+    val resolvedMillis = if (existing != null && !timeChanged && recordMinute == initialMinute) {
+        existing.loggedAtMillis
+    } else if (recordMinute != null) {
+        RecordTimeRules.millisAt(recordDay, recordMinute)
+    } else nowMillis
+    KeyboardAwareFormDialog(
+        onDismissRequest = onDismiss,
+        title = { DialogTitle("饮水", if (existing == null) "补录饮水" else "编辑饮水") },
+        text = {
+            RecordDateTimeFields(
+                day = recordDay,
+                timeText = timeText,
+                today = s.today,
+                nowMinute = nowMinute,
+                onDayChange = { recordDay = it },
+                onTimeChange = { timeText = it },
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(250, 300, 500).forEach { ml ->
+                    SelectPill("$ml ml", parsed == ml, { value = ml.toString() }, Modifier.weight(1f), compact = true)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            QingheField(
+                value = value,
+                onValueChange = { value = it.filter(Char::isDigit).take(4) },
+                label = "饮水量",
+                modifier = Modifier.fillMaxWidth(),
+                keyboardType = KeyboardType.Number,
+                suffix = "ml",
+                helperText = "可填 50–1000 ml",
+                isError = !amountValid,
+            )
+            if (existing != null && onDelete != null) {
+                Spacer(Modifier.height(8.dp))
+                DeleteLogButton("删除这条饮水记录", onDelete)
+            }
+        },
+        confirmButton = {
+            ActionButton(
+                if (existing == null) "记一笔" else "保存修改",
+                onClick = {
+                    val ml = parsed ?: return@ActionButton
+                    if (existing == null) {
+                        vm.addWaterAt(recordDay, ml, resolvedMillis)
+                    } else {
+                        vm.updateWater(existing.id, recordDay, ml, resolvedMillis)
+                    }
+                    onDismiss()
+                },
+                enabled = canSave,
+            )
         },
         dismissButton = { ActionButton("取消", onDismiss, filled = false) },
     )
@@ -556,6 +760,15 @@ internal fun AddFoodPage(
     var pendingRefreshAfterMillis by remember { mutableStateOf(0L) }
     var selected by remember { mutableStateOf<FoodWithPortions?>(null) }
     var grams by remember { mutableStateOf("100") }
+    val nowMillis = remember(day) { System.currentTimeMillis() }
+    var recordDay by remember(day) { mutableStateOf(day) }
+    var timeText by remember(day) { mutableStateOf(RecordTimeRules.clockText(nowMillis)) }
+    val nowMinute = remember(day) { RecordTimeRules.minuteOfDay(nowMillis) }
+    val timeError = RecordTimeRules.validate(recordDay, timeText, s.today, nowMinute)
+    val recordMinute = RecordTimeRules.parseClock(timeText)
+    val recordMillis = if (timeError == null && recordMinute != null) {
+        RecordTimeRules.millisAt(recordDay, recordMinute)
+    } else nowMillis
     var meal by remember(day, initialMeal) {
         mutableStateOf(
             initialMeal?.name
@@ -1182,6 +1395,15 @@ internal fun AddFoodPage(
                                 suffix = "g",
                                 helperText = "范围 1–2000 g",
                             )
+                            Spacer(Modifier.height(10.dp))
+                            RecordDateTimeFields(
+                                day = recordDay,
+                                timeText = timeText,
+                                today = s.today,
+                                nowMinute = nowMinute,
+                                onDayChange = { recordDay = it },
+                                onTimeChange = { timeText = it },
+                            )
                             Spacer(Modifier.height(14.dp))
                             val g = grams.toDoubleOrNull()
                             if (g != null && g in 1.0..2000.0) {
@@ -1196,11 +1418,23 @@ internal fun AddFoodPage(
                         PrimaryButton(
                             "记入摄入", onClick = {
                                 val g = grams.toDoubleOrNull()
-                                if (g != null && g in 1.0..2000.0) { vm.addFood(chosen.food.id, g, meal, label, day); onDismiss() }
-                            }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true,
+                                if (g != null && g in 1.0..2000.0 && timeError == null) {
+                                    vm.addFood(chosen.food.id, g, meal, label, recordDay, recordMillis)
+                                    onDismiss()
+                                }
+                            }, enabled = grams.toDoubleOrNull()?.let { it in 1.0..2000.0 } == true && timeError == null,
                         )
                     }
                     if (multiSelect && batchFoods.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        RecordDateTimeFields(
+                            day = recordDay,
+                            timeText = timeText,
+                            today = s.today,
+                            nowMinute = nowMinute,
+                            onDayChange = { recordDay = it },
+                            onTimeChange = { timeText = it },
+                        )
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton(
                             when {
@@ -1208,10 +1442,12 @@ internal fun AddFoodPage(
                                 else -> "记入摄入 · 已选 ${batchFoods.size} 种 · 约 $batchKcal kcal"
                             },
                             onClick = {
-                                vm.addFoods(batchItems, meal, day)
-                                onDismiss()
+                                if (timeError == null) {
+                                    vm.addFoods(batchItems, meal, recordDay, recordMillis)
+                                    onDismiss()
+                                }
                             },
-                            enabled = allBatchValid,
+                            enabled = allBatchValid && timeError == null,
                         )
                     }
                     }
@@ -1615,8 +1851,17 @@ internal fun EditFoodLogDialog(
     val usesRecordedSnapshot = entry.foodId == null
     val canEdit = source != null || usesRecordedSnapshot
     val initialMeal = remember(entry.id) { MealType.entries.firstOrNull { it.name == entry.mealType } ?: MealType.SNACK }
+    val initialDay = remember(entry.id) { LocalDate.ofEpochDay(entry.loggedEpochDay) }
+    val initialMinute = remember(entry.id) { RecordTimeRules.minuteOfDay(entry.loggedAtMillis) }
+    val initialTimeText = remember(entry.id) { RecordTimeRules.clockText(entry.loggedAtMillis) }
+    val nowMillis = remember(entry.id) { System.currentTimeMillis() }
+    val nowMinute = remember(entry.id) { RecordTimeRules.minuteOfDay(nowMillis) }
     var meal by remember(entry.id) { mutableStateOf(initialMeal) }
     var grams by remember(entry.id) { mutableStateOf(entry.grams.toDisplayText()) }
+    var recordDay by remember(entry.id) { mutableStateOf(initialDay) }
+    var timeText by remember(entry.id) { mutableStateOf(initialTimeText) }
+    val recordMinute = RecordTimeRules.parseClock(timeText)
+    val timeError = RecordTimeRules.validate(recordDay, timeText, s.today, nowMinute)
     val parsedGrams = grams.toDoubleOrNull()
     val validation = when {
         parsedGrams == null -> null
@@ -1633,7 +1878,13 @@ internal fun EditFoodLogDialog(
         else -> null
     }
     val valid = validation is FoodEntryEditValidation.Valid
-    val changed = meal != initialMeal || parsedGrams != entry.grams
+    val timeChanged = recordDay != initialDay || recordMinute != initialMinute
+    val resolvedLoggedAtMillis = if (timeChanged && timeError == null && recordMinute != null) {
+        RecordTimeRules.millisAt(recordDay, recordMinute)
+    } else {
+        entry.loggedAtMillis
+    }
+    val changed = meal != initialMeal || parsedGrams != entry.grams || timeChanged
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1649,7 +1900,7 @@ internal fun EditFoodLogDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconCircleButton(AppGlyph.CLOSE, "关闭", onClick = onDismiss, background = Paper, tint = Amber, size = 48.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("选择份量", style = MaterialTheme.typography.headlineMedium, color = Ink)
+                        Text("编辑饮食记录", style = MaterialTheme.typography.headlineMedium, color = Ink)
                     }
                     Spacer(Modifier.height(12.dp))
                     if (!canEdit) {
@@ -1698,6 +1949,15 @@ internal fun EditFoodLogDialog(
                                 helperText = (validation as? FoodEntryEditValidation.Invalid)?.message ?: "范围 1–2000 g",
                                 isError = validation is FoodEntryEditValidation.Invalid,
                             )
+                            Spacer(Modifier.height(10.dp))
+                            RecordDateTimeFields(
+                                day = recordDay,
+                                timeText = timeText,
+                                today = s.today,
+                                nowMinute = nowMinute,
+                                onDayChange = { recordDay = it },
+                                onTimeChange = { timeText = it },
+                            )
                             Spacer(Modifier.height(12.dp))
                             if (validation is FoodEntryEditValidation.Valid) {
                                 val n = validation.snapshot
@@ -1712,7 +1972,7 @@ internal fun EditFoodLogDialog(
                             }
                             if (!changed && valid) {
                                 Spacer(Modifier.height(10.dp))
-                                Text("调整餐次或克数后即可保存。", color = Muted, fontSize = 12.sp)
+                                Text("调整餐次、克数、日期或时间后即可保存。", color = Muted, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(8.dp))
                         }
@@ -1721,9 +1981,12 @@ internal fun EditFoodLogDialog(
                             if (changed) "保存修改" else "还没有改动",
                             onClick = {
                                 val current = validation as? FoodEntryEditValidation.Valid ?: return@PrimaryButton
-                                parsedGrams?.let { vm.updateFood(entry.id, it, current.mealType.name); onDismiss() }
+                                parsedGrams?.let {
+                                    vm.updateFood(entry.id, it, current.mealType.name, recordDay, resolvedLoggedAtMillis)
+                                    onDismiss()
+                                }
                             },
-                            enabled = valid && changed,
+                            enabled = valid && timeError == null && changed,
                         )
                         if (onDelete != null) {
                             Spacer(Modifier.height(4.dp))
@@ -1886,13 +2149,14 @@ private fun SectionTitle(text: String) {
 
 @Composable
 internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate, onDismiss: () -> Unit) {
-    var recordDay by remember { mutableStateOf(day) }
-    val existing = s.weights.lastOrNull { it.epochDay == recordDay.toEpochDay() }
-    val existingWaist = s.waist.lastOrNull { it.epochDay == recordDay.toEpochDay() }
-    var kg by remember { mutableStateOf((existing?.weightKg ?: s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg ?: 60.0).toDisplayText()) }
-    var note by remember { mutableStateOf(existing?.note ?: "") }
-    var confirmAnomaly by remember { mutableStateOf(false) }
-    var waist by remember { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
+    val initialDay = remember(day) { day }
+    val existing = remember(day) { s.weights.firstOrNull { it.epochDay == initialDay.toEpochDay() } }
+    val existingWaist = remember(day) { s.waist.firstOrNull { it.epochDay == initialDay.toEpochDay() } }
+    var recordDay by remember(day) { mutableStateOf(initialDay) }
+    var kg by remember(day) { mutableStateOf((existing?.weightKg ?: s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg ?: 60.0).toDisplayText()) }
+    var note by remember(day) { mutableStateOf(existing?.note ?: "") }
+    var confirmAnomaly by remember(day) { mutableStateOf(false) }
+    var waist by remember(day) { mutableStateOf(existingWaist?.waistCm?.toDisplayText() ?: "") }
     var confirmDelete by remember(recordDay) { mutableStateOf(false) }
     val value = kg.toDoubleOrNull()
     val valid = value != null && value in 20.0..300.0
@@ -1900,35 +2164,30 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
     val waistValid = waist.isBlank() || (waistValue != null && waistValue in 30.0..250.0)
     val previous = s.weights.filter { it.id != existing?.id }.maxByOrNull { it.epochDay }
     val changed = existing == null ||
-        (value != null && NutritionCalculator.round1(value) != NutritionCalculator.round1(existing.weightKg))
+        (value != null && NutritionCalculator.round1(value) != NutritionCalculator.round1(existing.weightKg)) ||
+        recordDay != initialDay
+    val targetWeight = s.weights.firstOrNull { it.epochDay == recordDay.toEpochDay() && it.id != existing?.id }
+    val targetWaist = s.waist.firstOrNull { it.epochDay == recordDay.toEpochDay() && it.id != existingWaist?.id }
+    val weightConflict = targetWeight != null
+    val waistConflict = !waist.isBlank() && targetWaist != null
+    val dayConflict = weightConflict || waistConflict
     val anomaly = valid && changed &&
         WeightTrendCalculator.needsAnomalyConfirmation(NutritionCalculator.round1(value!!), previous?.weightKg, previous == null)
-    fun chooseDay(candidate: LocalDate) {
-        recordDay = candidate
-        val weight = s.weights.lastOrNull { it.epochDay == candidate.toEpochDay() }
-        kg = (weight?.weightKg ?: s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg ?: 60.0).toDisplayText()
-        note = weight?.note ?: ""
-        waist = s.waist.lastOrNull { it.epochDay == candidate.toEpochDay() }?.waistCm?.toDisplayText() ?: ""
-        confirmAnomaly = false
+    val nowMillis = System.currentTimeMillis()
+    val resolvedMeasuredAt = when {
+        existing != null && recordDay == initialDay -> existing.measuredAtMillis
+        existing != null -> RecordTimeRules.millisAt(recordDay, RecordTimeRules.minuteOfDay(existing.measuredAtMillis))
+        recordDay == s.today -> nowMillis
+        else -> RecordTimeRules.millisAt(recordDay, RecordTimeRules.minuteOfDay(nowMillis))
     }
     KeyboardAwareFormDialog(
         onDismissRequest = onDismiss,
-        title = { DialogTitle("身体的变化", "记录体重和腰围") },
+        title = { DialogTitle("身体的变化", if (existing == null && existingWaist == null) "记录体重和腰围" else "编辑身体记录") },
         text = {
             Column {
-                Text("记录日期 · 可补记 30 天", color = Muted, fontSize = 12.sp)
+                Text("记录日期 · 可补录任意历史日期", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    for (offset in 0..29) {
-                        val candidate = s.today.minusDays(offset.toLong())
-                        SelectPill(
-                            when (offset) { 0 -> "今天"; 1 -> "昨天"; else -> candidate.cnMonthDay() },
-                            recordDay == candidate,
-                            { chooseDay(candidate) },
-                            compact = true,
-                        )
-                    }
-                }
+                RecordDateField(day = recordDay, today = s.today, onDayChange = { recordDay = it })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QingheField(
@@ -1957,6 +2216,17 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                         color = Amber, fontSize = 12.sp,
                     )
                 }
+                if (dayConflict) {
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        when {
+                            weightConflict && waistConflict -> "目标日期已有体重和腰围记录，请直接编辑那天的记录，或换一天。"
+                            weightConflict -> "目标日期已有体重记录，请直接编辑那天的记录，或换一天。"
+                            else -> "目标日期已有腰围记录，请直接编辑那天的记录，或换一天。"
+                        },
+                        color = Danger, fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                }
                 if (anomaly && !confirmAnomaly) { Spacer(Modifier.height(9.dp)); NoteBox("和上次相差超过 3 kg", "可能是一次波动或输入错误。确认是真实读数后再保存，不会因为单次数值改变预算。", ApricotSoft.copy(alpha = .66f)) }
                 if (confirmAnomaly) { Spacer(Modifier.height(8.dp)); Text("已确认这是实际称重读数，仍按单日记录保存；调整判断会等待完整趋势。", color = ApricotInk, fontSize = 12.sp, lineHeight = 18.sp) }
                 Spacer(Modifier.height(10.dp))
@@ -1980,10 +2250,17 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
             }
         },
         confirmButton = {
-            ConfirmButton("保存", enabled = valid && waistValid && (!anomaly || confirmAnomaly)) {
+            ConfirmButton("保存", enabled = valid && waistValid && !dayConflict && (!anomaly || confirmAnomaly)) {
                 if (valid && waistValid) {
-                    vm.saveWeight(recordDay, value!!, note, confirmedAnomaly = confirmAnomaly)
-                    if (!waist.isBlank()) waistValue?.let { vm.saveWaist(recordDay, it) }
+                    if (existing != null) {
+                        vm.updateWeight(existing.id, recordDay, value!!, note, confirmedAnomaly = confirmAnomaly, measuredAtMillis = resolvedMeasuredAt)
+                    } else {
+                        vm.saveWeight(recordDay, value!!, note, confirmedAnomaly = confirmAnomaly, measuredAtMillis = resolvedMeasuredAt)
+                    }
+                    if (!waist.isBlank() && waistValue != null) {
+                        if (existingWaist != null) vm.updateWaist(existingWaist.id, recordDay, waistValue)
+                        else vm.saveWaist(recordDay, waistValue)
+                    }
                     onDismiss()
                 }
             }
@@ -2000,7 +2277,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
         }.joinToString("、")
         DeleteConfirmDialog(
             title = "删除这天的身体记录？",
-            message = "将删除 ${recordDay.cnMonthDay()} 的 $summary。趋势曲线与摘要会重新计算，删除后无法恢复。",
+            message = "将删除 ${initialDay.cnMonthDay()} 的 $summary。趋势曲线与摘要会重新计算，删除后无法恢复。",
             onDismiss = { confirmDelete = false },
             onConfirm = {
                 existing?.let { vm.deleteWeight(it.id) }
@@ -2021,6 +2298,22 @@ internal fun ExerciseDialog(
     onDismiss: () -> Unit,
     onDelete: (() -> Unit)? = null,
 ) {
+    val initialDay = remember(existing?.id, day) { existing?.let { LocalDate.ofEpochDay(it.loggedEpochDay) } ?: day }
+    val nowMillis = remember(existing?.id, day) { System.currentTimeMillis() }
+    val nowMinute = remember(existing?.id, day) { RecordTimeRules.minuteOfDay(nowMillis) }
+    val initialMinute = remember(existing?.id, day) { existing?.let { RecordTimeRules.minuteOfDay(it.loggedAtMillis) } }
+    var recordDay by remember(existing?.id, day) { mutableStateOf(initialDay) }
+    var timeText by remember(existing?.id, day) {
+        mutableStateOf(existing?.let { RecordTimeRules.clockText(it.loggedAtMillis) } ?: RecordTimeRules.clockText(nowMillis))
+    }
+    val recordMinute = RecordTimeRules.parseClock(timeText)
+    val timeError = RecordTimeRules.validate(recordDay, timeText, s.today, nowMinute)
+    val timeUnchanged = existing != null && recordDay == initialDay && recordMinute == initialMinute
+    val resolvedLoggedAt = if (timeUnchanged) {
+        existing?.loggedAtMillis ?: nowMillis
+    } else if (recordMinute != null) {
+        RecordTimeRules.millisAt(recordDay, recordMinute)
+    } else nowMillis
     var selected by remember(existing?.id) { mutableStateOf(s.catalog.firstOrNull { it.id == existing?.exerciseTypeId }) }
     var minutes by remember(existing?.id) { mutableStateOf(existing?.durationMin?.toString() ?: "30") }
     var intensity by remember(existing?.id) { mutableStateOf(runCatching { ExerciseIntensity.valueOf(existing?.intensity ?: "") }.getOrDefault(ExerciseIntensity.MODERATE)) }
@@ -2034,7 +2327,7 @@ internal fun ExerciseDialog(
     else s.weights.lastOrNull()?.weightKg ?: s.profile?.startWeightKg
     val needsManual = manualEntry || selected?.id == "other"
     val manualValue = manualKcal.toIntOrNull()
-    val valid = selected != null && mins != null && mins in 1..1440 &&
+    val valid = timeError == null && selected != null && mins != null && mins in 1..1440 &&
         if (needsManual) manualValue != null && manualValue in 1..3000 else weight != null
     val exerciseScroll = rememberScrollState()
     LaunchedEffect(selected?.id) {
@@ -2051,6 +2344,15 @@ internal fun ExerciseDialog(
         title = { Text(if (existing == null) "记录运动" else "编辑运动", style = MaterialTheme.typography.headlineMedium, color = Ink) },
         text = {
             Column {
+                RecordDateTimeFields(
+                    day = recordDay,
+                    timeText = timeText,
+                    today = s.today,
+                    nowMinute = nowMinute,
+                    onDayChange = { recordDay = it },
+                    onTimeChange = { timeText = it },
+                )
+                Spacer(Modifier.height(12.dp))
                 Text("选择运动", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(7.dp))
                 s.catalog.chunked(2).forEach { rowItems ->
@@ -2159,11 +2461,13 @@ internal fun ExerciseDialog(
             ConfirmButton("保存记录", enabled = valid) {
                 selected?.let {
                     if (existing == null) vm.addExercise(
-                        it.id, mins!!, intensity, day, manualKcal = if (needsManual) manualValue else null,
+                        it.id, mins!!, intensity, recordDay, manualKcal = if (needsManual) manualValue else null,
                         note = note, strengthCompleted = it.id == "strength" && strengthCompleted,
+                        loggedAtMillis = resolvedLoggedAt,
                     ) else vm.updateExercise(
                         existing.id, it.id, mins!!, intensity, manualKcal = if (needsManual) manualValue else null,
                         note = note, strengthCompleted = it.id == "strength" && strengthCompleted,
+                        day = recordDay, loggedAtMillis = resolvedLoggedAt,
                     )
                     onDismiss()
                 }
@@ -2198,14 +2502,22 @@ internal fun StepsDialog(
     onDismiss: () -> Unit,
     onRequestAutoSteps: () -> Unit,
     onRetryAutoSteps: () -> Unit = {},
-    onSave: (Int) -> Unit,
+    onSave: (LocalDate, Int) -> Unit,
+    onMove: (LocalDate, LocalDate, Int) -> Unit = { _, day, value -> onSave(day, value) },
 ) {
-    val saved = s.steps.firstOrNull { it.epochDay == day.toEpochDay() }
-    var text by remember(day) { mutableStateOf(saved?.steps?.toString().orEmpty()) }
+    var recordDay by remember(day) { mutableStateOf(day) }
+    val isToday = recordDay == s.today
+    val originalSaved = s.steps.firstOrNull { it.epochDay == day.toEpochDay() }
+    val saved = s.steps.firstOrNull { it.epochDay == recordDay.toEpochDay() }
+    val moveConflict = originalSaved != null && recordDay != day && saved != null
+    var text by remember(recordDay) { mutableStateOf(saved?.steps?.toString().orEmpty()) }
     val value = text.toIntOrNull()
-    val valid = value != null && value in 0..200000
+    val valid = value != null && value in 0..200000 && !moveConflict
     val updatedClock = saved?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.updatedAtMillis)) }.orEmpty()
-    val noteTitle = when {
+    val noteTitle = if (!isToday) {
+        if (saved != null) "${recordDateLabel(recordDay, s.today)} · 已记录 ${saved.steps} 步"
+        else "${recordDateLabel(recordDay, s.today)} · 还没有步数"
+    } else when {
         s.stepAuto && saved?.source == "system" -> "已读取设备计步：今日 ${saved.steps} 步（$updatedClock 更新）"
         s.stepAuto && saved?.source == "manual" -> "今日已手动记录 ${saved.steps} 步"
         s.stepAuto -> "尚未读取到设备步数"
@@ -2213,7 +2525,9 @@ internal fun StepsDialog(
         s.stepSensorAvailable -> "手动填写或开启自动计步"
         else -> "手动记录步数"
     }
-    val noteBody = when {
+    val noteBody = if (!isToday) {
+        "可以补录或修改这一天的步数；步数不会加回摄入预算，原始数据不上传。"
+    } else when {
         s.stepAuto && saved?.source == "system" ->
             "已在本机自动读取设备计步；手动修改并保存会覆盖自动值。步数不会加回摄入预算。"
         s.stepAuto && saved?.source == "manual" ->
@@ -2228,9 +2542,20 @@ internal fun StepsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
-        title = { DialogTitle("日常活动", "记录今日步数") },
+        title = { DialogTitle("日常活动", if (isToday) "记录今日步数" else "记录步数") },
         text = {
             Column {
+                RecordDateField(
+                    day = recordDay,
+                    today = s.today,
+                    onDayChange = { recordDay = it },
+                    label = "日期",
+                )
+                if (moveConflict) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("这一天已有步数记录，请直接编辑那一条。", color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
+                }
+                Spacer(Modifier.height(9.dp))
                 QingheField(
                     value = text,
                     onValueChange = { text = it.filter(Char::isDigit).take(6) },
@@ -2246,7 +2571,7 @@ internal fun StepsDialog(
                     noteTitle,
                     noteBody,
                 )
-                if (s.stepSensorAvailable && !s.stepAuto) {
+                if (isToday && s.stepSensorAvailable && !s.stepAuto) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(
                         text = if (s.stepPermissionDenied) "重新授权自动计步" else "开启自动计步",
@@ -2254,7 +2579,7 @@ internal fun StepsDialog(
                         leadingGlyph = AppGlyph.WALK,
                     )
                 }
-                if (s.stepAuto && saved?.source != "system") {
+                if (isToday && s.stepAuto && saved?.source != "system") {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(
                         text = "重新读取设备计步",
@@ -2264,7 +2589,14 @@ internal fun StepsDialog(
                 }
             }
         },
-        confirmButton = { ConfirmButton("保存步数", enabled = valid) { value?.let(onSave); onDismiss() } },
+        confirmButton = {
+            ConfirmButton(if (originalSaved == null) "保存步数" else "保存修改", enabled = valid) {
+                value?.let {
+                    if (originalSaved != null && recordDay != day) onMove(day, recordDay, it) else onSave(recordDay, it)
+                }
+                onDismiss()
+            }
+        },
         dismissButton = { CancelButton("取消", onClick = onDismiss) },
     )
 }
