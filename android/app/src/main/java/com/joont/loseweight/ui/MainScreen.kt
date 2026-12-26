@@ -1077,24 +1077,24 @@ private fun TodayRhythm(
             RhythmSmallCard(
                 modifier = Modifier.fillMaxWidth(), glyph = AppGlyph.DROP, glyphTint = MistInk, badgeColor = InfoSoft,
                 title = "饮水", value = formatKcal(waterMl), goal = "/ ${formatKcal(waterGoal)} ml",
-                fraction = waterMl.toFloat() / waterGoal, stacked = true, onClick = onRecord,
+                fraction = waterMl.toFloat() / waterGoal, onClick = onRecord,
             )
             RhythmSmallCard(
                 modifier = Modifier.fillMaxWidth(), glyph = AppGlyph.WALK, glyphTint = WarmInk, badgeColor = WarmSoft,
                 title = "步数", value = formatKcal(steps), goal = "/ ${formatKcal(stepsGoal)} 步",
-                fraction = steps.toFloat() / stepsGoal, stacked = true, onClick = onSteps,
+                fraction = steps.toFloat() / stepsGoal, onClick = onSteps,
             )
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 RhythmSmallCard(
                     modifier = Modifier.weight(1f), glyph = AppGlyph.DROP, glyphTint = MistInk, badgeColor = InfoSoft,
                     title = "饮水", value = formatKcal(waterMl), goal = "/ ${formatKcal(waterGoal)} ml",
-                    fraction = waterMl.toFloat() / waterGoal, stacked = false, onClick = onRecord,
+                    fraction = waterMl.toFloat() / waterGoal, onClick = onRecord,
                 )
                 RhythmSmallCard(
                     modifier = Modifier.weight(1f), glyph = AppGlyph.WALK, glyphTint = WarmInk, badgeColor = WarmSoft,
                     title = "步数", value = formatKcal(steps), goal = "/ ${formatKcal(stepsGoal)} 步",
-                    fraction = steps.toFloat() / stepsGoal, stacked = false, onClick = onSteps,
+                    fraction = steps.toFloat() / stepsGoal, onClick = onSteps,
                 )
             }
         }
@@ -1118,7 +1118,6 @@ private fun RhythmSmallCard(
     value: String,
     goal: String,
     fraction: Float,
-    stacked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1139,19 +1138,23 @@ private fun RhythmSmallCard(
             Text(title, color = Ink, style = AppText.Subtitle, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             AppIcon(AppGlyph.CHEVRON_RIGHT, Faint, Modifier.size(16.dp), 2.dp)
         }
-        Spacer(Modifier.height(11.dp))
-        if (stacked) {
-            Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                value,
+                color = Ink,
+                fontFamily = DisplayFont,
+                fontSize = 27.sp,
+                lineHeight = 31.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(1.dp))
-            Text(goal, color = Muted, style = AppText.Label)
-        } else {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(value, color = Ink, fontFamily = DisplayFont, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.width(5.dp))
-                Text(goal, color = Muted, style = AppText.Micro, modifier = Modifier.padding(bottom = 3.dp))
-            }
+            Text(goal, color = Muted, style = AppText.Label, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(9.dp))
         TodayProgressLine(fraction, Amber)
     }
 }
