@@ -347,13 +347,6 @@ internal fun WaterServingDialog(currentMl: Int, onDismiss: () -> Unit, onSave: (
         onDismissRequest = onDismiss,
         title = { DialogTitle("喝水", "每杯记多少") },
         text = {
-            Text(
-                "点一下「喝水」就按这里选的数量记。常用 250、300 或 500 ml，也可以填你常喝的水杯容量。只改变之后的记录，已有的饮水记录不会变。",
-                color = InkSoft,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-            )
-            Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(250, 300, 500).forEach { ml ->
                     SelectPill("$ml ml", parsed == ml, { value = ml.toString() }, Modifier.weight(1f), compact = true)
@@ -367,7 +360,7 @@ internal fun WaterServingDialog(currentMl: Int, onDismiss: () -> Unit, onSave: (
                 modifier = Modifier.fillMaxWidth(),
                 keyboardType = KeyboardType.Number,
                 suffix = "ml",
-                helperText = "可填 50–1000 ml",
+                helperText = if (!valid) "范围 50–1000 ml" else null,
                 isError = !valid,
             )
         },
@@ -440,7 +433,7 @@ internal fun WaterLogDialog(
                 modifier = Modifier.fillMaxWidth(),
                 keyboardType = KeyboardType.Number,
                 suffix = "ml",
-                helperText = "可填 50–1000 ml",
+                helperText = if (!amountValid) "范围 50–1000 ml" else null,
                 isError = !amountValid,
             )
             if (existing != null && onDelete != null) {
@@ -612,8 +605,7 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
     }
     Spacer(Modifier.height(10.dp))
     when {
-        !hasChanges && !nameChanged -> Text("没有修改时不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        !hasChanges -> Text("称呼会立即保存；身体信息未改动，不会重新计算预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        !hasChanges -> Unit
         outcome is PlanOutcome.Eligible -> Column {
             BudgetPreview(outcome.targets.kcal, outcome.targets.proteinG)
             if (outlook != null) {
@@ -651,11 +643,6 @@ internal fun ProfileEditContent(s: AppUiState, vm: LoseWeightViewModel) {
             }
         },
         enabled = canSave,
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "称呼会立即保存；身体档案改动会重新估算每日预算，只影响之后的建议。",
-        color = Muted, style = AppText.Caption, modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
 
@@ -1338,7 +1325,7 @@ internal fun AddFoodPage(
                                 icon = FoodIcon.fromStored(chosen.food.icon),
                                 name = chosen.food.name,
                                 source = chosen.food.source,
-                                referenceLabel = "每 100 g 的营养参考",
+                                referenceLabel = "每 100 g 参考",
                                 nutritionText = "${chosen.food.kcalPer100g.toDisplayText()} kcal · 蛋白 ${chosen.food.proteinPer100g.toDisplayText()}g · 碳水 ${chosen.food.carbsPer100g.toDisplayText()}g · 脂肪 ${chosen.food.fatPer100g.toDisplayText()}g",
                                 onEdit = {
                                     editingFood = chosen
@@ -1358,7 +1345,7 @@ internal fun AddFoodPage(
                                 role = Role.Checkbox,
                             )
                             Spacer(Modifier.height(14.dp))
-                            SectionTitle("选一份量")
+                            SectionTitle("常用份量")
                             Spacer(Modifier.height(8.dp))
                             val household = HouseholdPortionCatalog.presetsFor(chosen.food.id)
                             if (household.isEmpty()) {
@@ -1382,7 +1369,7 @@ internal fun AddFoodPage(
                                             onClick = { grams = preset.grams.toDisplayText(); label = preset.label },
                                         )
                                     }
-                                    Text("家常份量按常见家用碗估算，仅作份量参考；仍可在下面改实际克数。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                    Text("份量仅供参考，可在下面改克数。", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
@@ -1393,7 +1380,6 @@ internal fun AddFoodPage(
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardType = KeyboardType.Number,
                                 suffix = "g",
-                                helperText = "范围 1–2000 g",
                             )
                             Spacer(Modifier.height(10.dp))
                             RecordDateTimeFields(
@@ -1408,7 +1394,7 @@ internal fun AddFoodPage(
                             val g = grams.toDoubleOrNull()
                             if (g != null && g in 1.0..2000.0) {
                                 val n = com.joont.loseweight.domain.rules.NutritionCalculator.forEntry(chosen.food.kcalPer100g, chosen.food.proteinPer100g, chosen.food.fatPer100g, chosen.food.carbsPer100g, g)
-                                NoteBox("这一份约 ${n.kcal} kcal", "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g。加入后会保存当时的营养快照。")
+                                NoteBox("这一份约 ${n.kcal} kcal", "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g")
                             } else if (g != null) {
                                 Text("请输入 1–2000 g 之间的份量。", color = Danger, fontSize = 12.sp)
                             }
@@ -1529,10 +1515,7 @@ private fun FoodReusePanel(
     }
     val combos = s.prefs.mealCombos
     Column(modifier.verticalScroll(rememberScrollState())) {
-        Text(
-            "从最近吃过的或我的组合带入。先确认餐次和份量，再点记入；不会直接保存一条记录。",
-            color = Muted, fontSize = 13.sp, lineHeight = 19.sp,
-        )
+        Text("带入后确认份量与餐次，再记入。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         if (recentReuse != null || yesterdayReuse != null) {
             Spacer(Modifier.height(14.dp))
             SectionTitle("最近吃过的")
@@ -1571,7 +1554,7 @@ private fun FoodReusePanel(
         Spacer(Modifier.height(4.dp))
         if (combos.isEmpty()) {
             SoftCard(modifier = Modifier.fillMaxWidth(), shape = AppShapes.CardInset) {
-                Text("还没有保存的组合。多选几样一起吃的食物后，把底部出现的搭配存下来，之后在这里就能一键带入。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                Text("还没有组合。多选食物后，可在底部存为组合。", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
             }
         } else {
             SoftCard(
@@ -1676,7 +1659,7 @@ private fun MealComboNameDialog(
         title = { DialogTitle("我的组合", if (isRename) "给组合改名" else "把这份搭配存为组合") },
         text = {
             Text(
-                if (isRename) "只改名字，组合里的食物和份量不变。" else "只保存食物、份量和餐次；之后可一键带入，改完份量再记入。",
+                if (isRename) "只改名字，食物和份量不变。" else "保存后可一键带入，份量仍可调整。",
                 color = InkSoft, fontSize = 14.sp, lineHeight = 22.sp,
             )
             Spacer(Modifier.height(12.dp))
@@ -1905,7 +1888,7 @@ internal fun EditFoodLogDialog(
                     Spacer(Modifier.height(12.dp))
                     if (!canEdit) {
                         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
-                            NoteBox("这条记录暂时不能修改", "原始食物资料已不可用，无法可靠地重算营养。可以先删除这条记录，再重新记一次。")
+                            NoteBox("无法修改这条记录", "原始食物资料不可用，无法重算营养；可删除后重新记录。")
                         }
                         Spacer(Modifier.height(8.dp))
                         PrimaryButton("关闭", onDismiss)
@@ -1919,7 +1902,7 @@ internal fun EditFoodLogDialog(
                                 icon = FoodIcon.fromStored(source?.icon),
                                 name = entry.nameSnapshot,
                                 source = entry.source,
-                                referenceLabel = if (source != null) "每 100 g 的营养参考" else "原记录营养 · 按克数折算",
+                                referenceLabel = if (source != null) "每 100 g 参考" else "原记录营养 · 按克数折算",
                                 nutritionText = if (source != null) {
                                     "${source.kcalPer100g.toDisplayText()} kcal · 蛋白 ${source.proteinPer100g.toDisplayText()}g · 碳水 ${source.carbsPer100g.toDisplayText()}g · 脂肪 ${source.fatPer100g.toDisplayText()}g"
                                 } else {
@@ -1931,13 +1914,13 @@ internal fun EditFoodLogDialog(
                                 Text(stringResource(R.string.food_edit_snapshot_hint), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             }
                             Spacer(Modifier.height(14.dp))
-                            SectionTitle("放进哪一餐")
+                            SectionTitle("餐次")
                             Spacer(Modifier.height(6.dp))
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MealType.entries.forEach { option -> SelectPill(option.label, meal == option, onClick = { meal = option }) }
                             }
                             Spacer(Modifier.height(14.dp))
-                            SectionTitle("这次吃了多少")
+                            SectionTitle("份量")
                             Spacer(Modifier.height(6.dp))
                             QingheField(
                                 value = grams,
@@ -1946,7 +1929,7 @@ internal fun EditFoodLogDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardType = KeyboardType.Number,
                                 suffix = "g",
-                                helperText = (validation as? FoodEntryEditValidation.Invalid)?.message ?: "范围 1–2000 g",
+                                helperText = (validation as? FoodEntryEditValidation.Invalid)?.message,
                                 isError = validation is FoodEntryEditValidation.Invalid,
                             )
                             Spacer(Modifier.height(10.dp))
@@ -1962,17 +1945,13 @@ internal fun EditFoodLogDialog(
                             if (validation is FoodEntryEditValidation.Valid) {
                                 val n = validation.snapshot
                                 NoteBox(
-                                    "${FoodSourceLabels.textOrNull(entry.source)?.let { "$it · " }.orEmpty()}调整后约 ${n.kcal} kcal",
-                                    "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g。保存后会按新份量重算并写入营养快照。",
+                                    "调整后约 ${n.kcal} kcal",
+                                    "蛋白质 ${n.proteinG.toDisplayText()} g · 碳水 ${n.carbsG.toDisplayText()} g · 脂肪 ${n.fatG.toDisplayText()} g",
                                 )
                                 if (entry.portionLabel != null && parsedGrams != entry.grams) {
                                     Spacer(Modifier.height(8.dp))
-                                    Text("克数改变后，原份量标记「${entry.portionLabel}」会被清除，避免把新份量误标成原份量。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                    Text("改克数后清除原份量标记「${entry.portionLabel}」。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                                 }
-                            }
-                            if (!changed && valid) {
-                                Spacer(Modifier.height(10.dp))
-                                Text("调整餐次、克数、日期或时间后即可保存。", color = Muted, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(8.dp))
                         }
@@ -2033,13 +2012,13 @@ private fun ColumnScope.CustomFoodForm(
     Column(Modifier.fillMaxWidth().weight(1f)) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
             Text(
-                if (initial != null) "营养和份量都能改，已有记录保持当时的快照" else "照着你手边的包装或食谱填",
+                if (initial != null) "修改食物" else "自定义食物",
                 color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp,
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                if (initial != null) "之后记这条食物时按新营养计算；修改内置于手机里的食物后，会转成你自己的食物，不再随食物库更新。"
-                else "营养值按每 100 g 填写；热量取整数，蛋白质、脂肪、碳水保留到 0.1 g。",
+                if (initial != null) "已有记录保持原营养；内置食物会转为自定义。"
+                else "按每 100 g 填写；热量取整，其他保留 0.1 g。",
                 color = Muted, fontSize = 12.sp, lineHeight = 17.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -2185,8 +2164,6 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
         title = { DialogTitle("身体的变化", if (existing == null && existingWaist == null) "记录体重和腰围" else "编辑身体记录") },
         text = {
             Column {
-                Text("记录日期 · 可补录任意历史日期", color = Muted, fontSize = 12.sp)
-                Spacer(Modifier.height(7.dp))
                 RecordDateField(day = recordDay, today = s.today, onDayChange = { recordDay = it })
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2212,7 +2189,7 @@ internal fun WeightDialog(s: AppUiState, vm: LoseWeightViewModel, day: LocalDate
                 if (existing != null || existingWaist != null) {
                     Spacer(Modifier.height(5.dp))
                     Text(
-                        if (existing != null) "这一天已有记录，保存会更新它。" else "这一天已有腰围记录，保存会更新它。",
+                        if (existing != null) "这一天已有记录，保存后更新。" else "这一天已有腰围记录，保存后更新。",
                         color = Amber, fontSize = 12.sp,
                     )
                 }
@@ -2422,19 +2399,20 @@ internal fun ExerciseDialog(
                             modifier = Modifier.fillMaxWidth(),
                             keyboardType = KeyboardType.Number,
                             suffix = "kcal",
-                            helperText = "手动填写，范围 1–3000 kcal",
+                            helperText = if (manualKcal.isNotEmpty() && (manualValue == null || manualValue !in 1..3000)) "范围 1–3000 kcal" else null,
+                            isError = manualKcal.isNotEmpty() && (manualValue == null || manualValue !in 1..3000),
                         )
                         Spacer(Modifier.height(7.dp))
-                        Text("手动数值来自你的设备或自己的估计，可能存在误差；不计入每日摄入预算。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Text("手动值 · 不计入今日预算", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
                 val m = mins
                 if (selected != null && m != null && m in 1..1440 && !needsManual && weight != null) {
                     val estimate = ExerciseCalculator.estimateKcal(selected!!.met, weight, m)
-                    NoteBox("估算消耗约 $estimate kcal", "按体重 ${"%.1f".format(Locale.US, weight)} kg、目录 MET ${selected!!.met} 与时长估算。强度仅作记录，结果只是粗略值，不增加今日预算。")
+                    NoteBox("估算消耗约 $estimate kcal", "体重 ${"%.1f".format(Locale.US, weight)} kg · MET ${selected!!.met} · $m 分钟 · 不计入今日预算")
                 } else if (!needsManual) {
                     Text(
-                        if (weight == null) "请先记录体重或建立身体档案，再估算运动消耗。" else "选好运动与时长，就会看到本次的粗略消耗估算。",
+                        if (weight == null) "记录体重后才能估算消耗。" else "选好运动与时长后显示估算。",
                         color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
@@ -2514,31 +2492,15 @@ internal fun StepsDialog(
     val value = text.toIntOrNull()
     val valid = value != null && value in 0..200000 && !moveConflict
     val updatedClock = saved?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.updatedAtMillis)) }.orEmpty()
-    val noteTitle = if (!isToday) {
-        if (saved != null) "${recordDateLabel(recordDay, s.today)} · 已记录 ${saved.steps} 步"
-        else "${recordDateLabel(recordDay, s.today)} · 还没有步数"
-    } else when {
-        s.stepAuto && saved?.source == "system" -> "已读取设备计步：今日 ${saved.steps} 步（$updatedClock 更新）"
-        s.stepAuto && saved?.source == "manual" -> "今日已手动记录 ${saved.steps} 步"
+    val numberValid = value != null && value in 0..200000
+    val statusText = when {
+        !isToday -> null
+        s.stepAuto && saved?.source == "system" -> "设备计步 · $updatedClock 更新"
+        s.stepAuto && saved?.source == "manual" -> "手动记录"
         s.stepAuto -> "尚未读取到设备步数"
-        s.stepPermissionDenied -> "未获得计步权限，尚未读取设备步数"
-        s.stepSensorAvailable -> "手动填写或开启自动计步"
-        else -> "手动记录步数"
-    }
-    val noteBody = if (!isToday) {
-        "可以补录或修改这一天的步数；步数不会加回摄入预算，原始数据不上传。"
-    } else when {
-        s.stepAuto && saved?.source == "system" ->
-            "已在本机自动读取设备计步；手动修改并保存会覆盖自动值。步数不会加回摄入预算。"
-        s.stepAuto && saved?.source == "manual" ->
-            "已开启自动计步，但当天手动值优先，自动读数不会覆盖它。步数不会加回摄入预算。"
-        s.stepAuto ->
-            "已允许读取，但还没有收到设备回传的计步数据。可以重新读取，或直接手动填写今天的步数；手动值保存后会覆盖自动值。步数不会加回摄入预算。"
-        s.stepPermissionDenied ->
-            "你可以重新授权读取设备计步，或直接手动填写；步数不会加回摄入预算，原始数据不上传。"
-        s.stepSensorAvailable ->
-            "可以直接填写今天的步数；也可以在本机读取设备计步，原始数据不上传。步数不会加回摄入预算。"
-        else -> "当前设备不支持自动计步，可以手动填写；步数不会加回摄入预算。"
+        s.stepPermissionDenied -> "未获得计步权限"
+        !s.stepSensorAvailable -> "当前设备不支持自动计步"
+        else -> null
     }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Paper, shape = RoundedCornerShape(20.dp),
@@ -2553,7 +2515,7 @@ internal fun StepsDialog(
                 )
                 if (moveConflict) {
                     Spacer(Modifier.height(6.dp))
-                    Text("这一天已有步数记录，请直接编辑那一条。", color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
+                    Text("这一天已有步数记录。", color = Danger, fontSize = 12.sp, lineHeight = 17.sp)
                 }
                 Spacer(Modifier.height(9.dp))
                 QingheField(
@@ -2563,14 +2525,13 @@ internal fun StepsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     keyboardType = KeyboardType.Number,
                     suffix = "步",
-                    helperText = "范围 0–200000 步",
-                    isError = text.isNotEmpty() && !valid,
+                    helperText = if (text.isNotEmpty() && !numberValid) "范围 0–200000 步" else null,
+                    isError = text.isNotEmpty() && !numberValid,
                 )
-                Spacer(Modifier.height(9.dp))
-                NoteBox(
-                    noteTitle,
-                    noteBody,
-                )
+                if (statusText != null) {
+                    Spacer(Modifier.height(9.dp))
+                    Text(statusText, color = Muted, fontSize = 12.sp)
+                }
                 if (isToday && s.stepSensorAvailable && !s.stepAuto) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton(

@@ -498,7 +498,7 @@ private fun IdentityPage(
     val canContinue = validAge && name.isNotBlank()
     OnboardingScaffold(
         "先认识你",
-        "年龄、性别和称呼，只用于估算每天的能量。",
+        "用于估算每日能量。",
         step = 1,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, enabled = canContinue) },
     ) {
@@ -560,7 +560,7 @@ private fun BodyPage(
 ) {
     OnboardingScaffold(
         "填一下身体数据",
-        "用来估算每日预算。结果只是起点，之后可以调整。",
+        "用于估算每日预算。",
         step = 2,
         footer = { OnboardingFooter(primaryText = "下一步", onPrimary = { if (canContinue) onNext() }, onBack = onBack, enabled = canContinue) },
     ) {
@@ -601,7 +601,7 @@ private fun BodyPage(
                     AppIcon(AppGlyph.CHECK, SageTint, Modifier.size(14.dp), 2.2.dp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("目标可设置，下面是按当前计划的估算。", color = SageTint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("估算预览", color = SageTint, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             if (outlook != null) {
                 Spacer(Modifier.height(8.dp))
@@ -620,7 +620,7 @@ private fun LifestylePage(
 ) {
     OnboardingScaffold(
         "平常，你动得多吗？",
-        "选最接近平常一周的状态，用来估算日常消耗。",
+        "选最接近平常一周的状态。",
         step = 3,
         footer = { OnboardingFooter(primaryText = "下一步：安全筛查", onPrimary = onNext, onBack = onBack) },
     ) {
@@ -757,7 +757,7 @@ internal fun ScreeningPage(
     }
     OnboardingScaffold(
         "最后一步，确认健康状况",
-        "只用来判断是否适合生成计划，原始回答不会保存。",
+        "仅用于判断是否适合生成计划，不保存逐题回答。",
         step = 4,
         footer = {
             OnboardingFooter(
@@ -842,7 +842,7 @@ private fun PlanReadyPage(
     val eligible = outcome is PlanOutcome.Eligible
     OnboardingScaffold(
         if (eligible) "计划已准备好" else "还不能开始计划",
-        if (eligible) "这是根据你的资料估算的每日预算。" else "先看看下面的原因，再决定下一步。",
+        if (eligible) "按当前资料估算。" else "原因如下。",
         step = 4,
         footer = {
             if (outcome is PlanOutcome.Eligible) {
@@ -886,7 +886,10 @@ private fun PlanReadyPage(
                     PlanOutlookDetails(outlook)
                 }
                 Spacer(Modifier.height(14.dp))
-                InfoCard("估算依据", "Mifflin–St Jeor 公式 · 基础代谢约 ${t.bmrKcal.toInt()} kcal，日常消耗约 ${t.tdeeKcal.toInt()} kcal，计划缺口约 ${t.deficitKcal.toInt()} kcal/天。${if (t.isConservativeEstimate) "已采用保守估算。" else ""}")
+                InfoCard(
+                    "估算依据",
+                    "基础代谢 ${t.bmrKcal.toInt()} kcal · 日常消耗 ${t.tdeeKcal.toInt()} kcal · 缺口 ${t.deficitKcal.toInt()} kcal/天${if (t.isConservativeEstimate) " · 保守估算" else ""}",
+                )
             }
             is PlanOutcome.Rejected -> InfoCard("为什么还不能生成？", outcome.message)
         }
@@ -897,7 +900,6 @@ private data class ReminderSetupOption(
     val kind: String,
     val label: String,
     val time: String,
-    val description: String,
     val glyph: AppGlyph,
     val tintBg: Color,
     val tint: Color,
@@ -912,13 +914,13 @@ private fun ReminderSetupPage(vm: LoseWeightViewModel, onBack: () -> Unit, onDon
     var notice by remember { mutableStateOf<String?>(null) }
     var noticeIsError by remember { mutableStateOf(false) }
     val reminderSetupOptions = listOf(
-        ReminderSetupOption("BREAKFAST", "早餐", "08:00", "记早餐时提醒我", AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk),
-        ReminderSetupOption("LUNCH", "午餐", "12:15", "别忙过饭点", AppGlyph.MEAL, AccentSoft, Amber),
-        ReminderSetupOption("DINNER", "晚餐", "18:30", "晚饭前后记一下", AppGlyph.MEAL, AccentSoft, Amber),
-        ReminderSetupOption("WATER", "喝水", "10:00", "喝点水，按自己的节奏", AppGlyph.DROP, Mist, MistInk),
-        ReminderSetupOption("WEIGHT", "称重", "09:00", "选个相近的时间，数字只是一条线索", AppGlyph.SCALE, ApricotSoft, ApricotInk),
-        ReminderSetupOption("WAIST", "腰围（周日）", "09:00", "每周日最多一次，按你的节奏", AppGlyph.SCALE, Mist, MistInk),
-        ReminderSetupOption("WEEKLY", "周回顾", "10:00", "每 14 天看看这段时间的变化", AppGlyph.CALENDAR, AccentSoft, Amber),
+        ReminderSetupOption("BREAKFAST", "早餐", "08:00", AppGlyph.SUN, Butter.copy(alpha = .62f), ApricotInk),
+        ReminderSetupOption("LUNCH", "午餐", "12:15", AppGlyph.MEAL, AccentSoft, Amber),
+        ReminderSetupOption("DINNER", "晚餐", "18:30", AppGlyph.MEAL, AccentSoft, Amber),
+        ReminderSetupOption("WATER", "喝水", "10:00", AppGlyph.DROP, Mist, MistInk),
+        ReminderSetupOption("WEIGHT", "称重", "09:00", AppGlyph.SCALE, ApricotSoft, ApricotInk),
+        ReminderSetupOption("WAIST", "腰围（周日）", "09:00", AppGlyph.SCALE, Mist, MistInk),
+        ReminderSetupOption("WEEKLY", "周回顾", "10:00", AppGlyph.CALENDAR, AccentSoft, Amber),
     )
 
     fun enableSelected() {
@@ -967,7 +969,7 @@ private fun ReminderSetupPage(vm: LoseWeightViewModel, onBack: () -> Unit, onDon
 
     OnboardingScaffold(
         title = "要不要我按时提醒你？",
-        subtitle = "记东西容易忘。可以让我在饭点、喝水和称重时轻轻提醒你。",
+        subtitle = "选需要提醒的时段。",
         step = 5,
         totalSteps = 5,
         footer = {
@@ -1012,7 +1014,6 @@ private fun ReminderSetupPage(vm: LoseWeightViewModel, onBack: () -> Unit, onDon
                                 TinyTag("推荐", Amber.copy(alpha = .14f), Amber)
                             }
                         }
-                        Text(option.description, color = Muted, style = AppText.Caption)
                     }
                     CompactSwitch(checked) {
                         if (!busy) {
@@ -1025,7 +1026,7 @@ private fun ReminderSetupPage(vm: LoseWeightViewModel, onBack: () -> Unit, onDon
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text("现在没有替你开启任何一项。只有点下面的按钮并允许系统通知后才生效；提醒只在这台手机上调度，之后可在「我的 → 目标与偏好 → 通知提醒」修改或关闭。", color = Muted, style = AppText.Subtitle, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("允许系统通知后才会生效；可在「我的 → 目标与偏好 → 通知提醒」修改或关闭。", color = Muted, style = AppText.Subtitle, modifier = Modifier.padding(horizontal = 4.dp))
         if (notice != null) {
             Spacer(Modifier.height(10.dp))
             Text(notice!!, color = if (noticeIsError) Danger else InkSoft, style = AppText.Body, modifier = Modifier.padding(horizontal = 4.dp))

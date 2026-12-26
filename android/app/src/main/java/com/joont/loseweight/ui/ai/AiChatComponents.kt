@@ -164,7 +164,7 @@ internal fun AiEmptyState() {
         Text("今天想聊点什么？", color = Ink, fontFamily = DisplayFont, fontSize = 23.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         Text(
-            "吃饭、体重或最近进度，都可以直接告诉我。",
+            "可以直接问，也可以拍照。",
             color = Muted,
             style = AppText.Body,
             textAlign = TextAlign.Center,

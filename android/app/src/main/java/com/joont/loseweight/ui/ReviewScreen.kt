@@ -38,31 +38,31 @@ import kotlin.math.ceil
 private data class ReviewHeroCopy(val kicker: String, val first: String, val accent: String, val detail: String)
 
 private fun heroCopy(session: ReviewSession, advance: ReviewAdvice, selectedPast: Boolean): ReviewHeroCopy {
-    if (selectedPast) return ReviewHeroCopy("历史行为 · 只读", "那一周，", "只作回顾。", "不会改动现在的计划，也不会生成新的建议。")
+    if (selectedPast) return ReviewHeroCopy("历史行为 · 只读", "那一周，", "只作回顾。", "仅作回顾，不改当前计划。")
     return when {
-        session.status == "MANUAL" -> ReviewHeroCopy("记录模式", "不设热量目标，", "只看自己的节奏。", "这里只回顾行为，不给出增减预算的建议。")
-        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 已生效", "新的节奏，", "从今天开始。", "新的每日预算已生效，原计划已留在历史。")
+        session.status == "MANUAL" -> ReviewHeroCopy("记录模式", "不设热量目标，", "只看自己的节奏。", "仅回顾行为，不调整预算。")
+        session.status == "ACCEPTED" -> ReviewHeroCopy("已采纳 · 已生效", "新的节奏，", "从今天开始。", "今日生效，原计划已保留。")
         session.status == "SKIPPED" -> ReviewHeroCopy(
             "本期不调整", "按自己的节奏，", "慢慢来。",
-            "${WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)} 天内不会重复提醒，想回看时随时可以回来。",
+            "${WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)} 天内不重复提醒。",
         )
         else -> when (advance.code) {
             RuleCode.UNDERWEIGHT -> ReviewHeroCopy(
                 "BMI 偏低 · 先暂停减脂",
                 "先照顾好", "身体。",
-                "当前 BMI 已低于 18.5。建议先维持体重，并咨询医生或注册营养师；记录仍可以继续。",
+                "BMI 低于 18.5；建议维持体重并咨询医生或注册营养师。",
             )
             RuleCode.TOO_FAST -> if (advance.proposal != null)
-                ReviewHeroCopy("连续两次偏快 · 可选调整", "慢一点，", "反而更稳。", "建议把每日预算加回 100 千卡；要不要采纳，由你决定。")
-            else ReviewHeroCopy("单次偏快 · 本期先观察", "先确认，", "别急着少吃。", "单次下降超过 1%，可能只是称重波动。下一次仍偏快再调整。")
-            RuleCode.PLATEAU_CONFIRMED -> ReviewHeroCopy("平台期已确认 · 可选调整", "平台期，", "不是失败。", "连续两次周变化在 0.2% 内。先看看数据，再决定是否调整。")
-            RuleCode.PLATEAU_WATCH -> ReviewHeroCopy("本期先观察", "先观察，", "暂时不改。", "周变化落在平台区间，继续记录两周看看。")
-            RuleCode.PROTEIN_FIRST -> ReviewHeroCopy("平台期 · 先补蛋白质", "先把蛋白质，", "吃够。", "达标天数还偏少，先补足再考虑调整热量。")
-            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限", "先多一点活动，", "不减摄入。", "预算到下限了，这期不减热量，只给日常活动一点温和的推动。")
-            RuleCode.ON_TRACK -> ReviewHeroCopy("温和下降 · 本期不调整", "稳稳地，", "就很好。", "周变化在 0.2%–1% 的温和区间，保持现在的节奏。")
+                ReviewHeroCopy("连续两次偏快 · 可选调整", "慢一点，", "反而更稳。", "建议每日预算增加 100 千卡。")
+            else ReviewHeroCopy("单次偏快 · 本期先观察", "先确认，", "别急着少吃。", "单次下降 >1%，先观察。")
+            RuleCode.PLATEAU_CONFIRMED -> ReviewHeroCopy("平台期已确认 · 可选调整", "平台期，", "不是失败。", "连续两次周变化 ≤0.2%。")
+            RuleCode.PLATEAU_WATCH -> ReviewHeroCopy("本期先观察", "先观察，", "暂时不改。", "再记录两周。")
+            RuleCode.PROTEIN_FIRST -> ReviewHeroCopy("平台期 · 先补蛋白质", "先把蛋白质，", "吃够。", "蛋白质达标天数偏少。")
+            RuleCode.INCREASE_ACTIVITY -> ReviewHeroCopy("已到安全下限", "先多一点活动，", "不减摄入。", "预算已到下限，不减摄入。")
+            RuleCode.ON_TRACK -> ReviewHeroCopy("温和下降 · 本期不调整", "稳稳地，", "就很好。", "周变化 0.2%–1%。")
             RuleCode.INSUFFICIENT_DATA -> ReviewHeroCopy("记录还不完整", "数据不足，", "本期不判断。", "先按原来的节奏记录，不改目标。")
-            RuleCode.NEEDS_PROFESSIONAL -> ReviewHeroCopy("不自行再减 · 建议咨询", "别一个人硬扛，", "找专业人士聊聊。", "连续两周持平且预算已到下限，建议带着记录咨询医生或注册营养师。")
-            RuleCode.TOO_EARLY -> ReviewHeroCopy("计划刚开始", "给变化一点时间，", "先照常记录。", "计划满 14 天后评估；现在也可以回看这一周的行为。")
+            RuleCode.NEEDS_PROFESSIONAL -> ReviewHeroCopy("不自行再减 · 建议咨询", "别一个人硬扛，", "找专业人士聊聊。", "连续两周持平且预算已到下限。")
+            RuleCode.TOO_EARLY -> ReviewHeroCopy("计划刚开始", "给变化一点时间，", "先照常记录。", "计划满 14 天后评估。")
         }
     }
 }
@@ -73,14 +73,14 @@ private fun signed(value: Double, digits: Int = 2, unit: String = ""): String {
 }
 
 private fun statusLabel(session: ReviewSession): String = when (session.status) {
-    "PROPOSED" -> "本期建议 · 等你决定"
+    "PROPOSED" -> "本期建议"
     "OBSERVED" -> "本期观察 · 不调整热量"
     "ACCEPTED" -> "已采纳 · 已生效"
     "SKIPPED" -> {
         val days = WeeklyReviewEvaluator.reviewCooldownDays(session.advice.code)
         if (session.advice.code == RuleCode.INSUFFICIENT_DATA) "已选择先不改 · $days 天后可再回顾" else "已选择先不改 · $days 天后再说"
     }
-    "MANUAL" -> "记录模式 · 只看行为"
+    "MANUAL" -> "记录模式"
     else -> "提前预览 · 尚未到评估日"
 }
 
@@ -132,8 +132,10 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                             Spacer(Modifier.height(13.dp))
                             Text(copy.first, color = Ink, fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
                             Text(copy.accent, color = Amber, fontFamily = DisplayFont, fontSize = 29.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(9.dp))
-                            Text(copy.detail, color = Muted, fontSize = 12.5.sp, lineHeight = 21.sp)
+                            if (copy.detail.isNotBlank()) {
+                                Spacer(Modifier.height(9.dp))
+                                Text(copy.detail, color = Muted, fontSize = 12.5.sp, lineHeight = 21.sp)
+                            }
                         }
                     }
 
@@ -150,14 +152,6 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                             SelectPill(label, selectedOffset == offset, onClick = { selectedOffset = offset })
                         }
                     }
-                    Text(
-                        "按今天向前滚动取数，不按自然周；体重变化比较最近 7 天与前 7 天。",
-                        color = Muted,
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(start = AppSpacing.PageHorizontal, end = AppSpacing.PageHorizontal, top = 8.dp),
-                    )
-
                     val statsChange = if (selectedOffset == 0) advice.evidence.weeklyChangeKg else summary?.weightChangeKg
                     val statsChangeSub = when {
                         session.status == "MANUAL" -> "记录模式"
@@ -187,12 +181,12 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         )
                         ReviewStat(
                             "有效饮食日", statsEffective.toString(), "/$windowSize 天",
-                            if (windowSize == 14) "≥2 主餐且够 60%" else "这一周的行为",
+                            "",
                             statsEffective >= if (windowSize == 14) 7 else 4, Modifier.weight(1f),
                         )
                         ReviewStat(
                             "蛋白质达标", if (session.status == "MANUAL") "—" else statsProtein.toString(), if (session.status == "MANUAL") "" else "天",
-                            if (session.status == "MANUAL") "记录模式不评估" else if (statsEffective == 0) "有有效记录后评估" else "有效日的 $requiredProtein 天起",
+                            if (session.status == "MANUAL") "未评估" else if (statsEffective == 0) "—" else "目标 ≥ $requiredProtein 天",
                             session.status != "MANUAL" && statsEffective > 0 && statsProtein >= requiredProtein, Modifier.weight(1f),
                         )
                     }
@@ -201,35 +195,31 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                         Modifier.padding(horizontal = AppSpacing.PageHorizontal, vertical = 12.dp).fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 8.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (selectedOffset == 0) "这期我们看了什么" else "那一周的行为", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text("只使用你的记录", color = Muted, fontSize = 10.5.sp)
-                        }
+                        Text(if (selectedOffset == 0) "本期数据" else "历史数据", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Spacer(Modifier.height(4.dp))
                         if (selectedOffset == 0) {
                             val e = advice.evidence
                             EvidenceLine("最近 7 天均重 · ${e.recentWeightReadings} 次称重", e.recentAverageWeightKg?.let { "${String.format(Locale.US, "%.2f", it)} kg" } ?: "记录不足")
                             EvidenceLine("前 7 天均重 · ${e.priorWeightReadings} 次称重", e.priorAverageWeightKg?.let { "${String.format(Locale.US, "%.2f", it)} kg" } ?: "记录不足")
-                            EvidenceLine("周均变化率", e.weeklyChangePercent?.let { signed(it, 2, "%") + " · " + (if (it < -1.0) "下降偏快" else if (it < -0.2) "温和下降区间" else "平台区间 ±0.2%") } ?: "称重不足")
-                            EvidenceLine("有效饮食记录", "${e.effectiveDietDays} / 14 天 · ${if (e.effectiveDietDays >= 7) "足够评估" else "还不够，不调整"}")
+                            EvidenceLine("周均变化率", e.weeklyChangePercent?.let { signed(it, 2, "%") + " · " + (if (it < -1.0) "下降偏快" else if (it < -0.2) "温和下降" else "平台") } ?: "称重不足")
+                            EvidenceLine("有效饮食记录", "${e.effectiveDietDays} / 14 天")
                             EvidenceLine(
                                 "蛋白质达标天数",
                                 when {
-                                    session.status == "MANUAL" -> "记录模式不评估"
-                                    e.effectiveDietDays == 0 -> "暂无可评估的有效日"
-                                    e.proteinTargetDays >= e.requiredProteinTargetDays -> "${e.proteinTargetDays} / ${e.effectiveDietDays} 天 · 达标良好"
-                                    else -> "${e.proteinTargetDays} / ${e.effectiveDietDays} 天 · 还需要多注意"
+                                    session.status == "MANUAL" -> "未评估"
+                                    e.effectiveDietDays == 0 -> "—"
+                                    else -> "${e.proteinTargetDays} / ${e.effectiveDietDays} 天"
                                 },
                             )
-                            EvidenceLine("近 7 天活动", "${e.exerciseMinutes} 分钟 · 不计入摄入预算")
+                            EvidenceLine("近 7 天活动", "${e.exerciseMinutes} 分钟")
                         } else {
                             val w = summary
                             EvidenceLine("这一周平均体重", w?.averageWeightKg?.let { "${String.format(Locale.US, "%.2f", it)} kg" } ?: "记录不足")
                             EvidenceLine("7 日均重变化", w?.weightChangeKg?.let { signed(it) + " kg" } ?: "称重不足")
-                            EvidenceLine("有饮食记录的天数", "已记录 ${w?.trackedDays ?: 0} 天 · 有效 ${w?.effectiveDietDays ?: 0} 天")
+                            EvidenceLine("饮食记录", "${w?.trackedDays ?: 0} 天 · 有效 ${w?.effectiveDietDays ?: 0} 天")
                             EvidenceLine("平均每日摄入", w?.averageKcal?.let { "$it 千卡" } ?: "记录不足")
                             EvidenceLine("蛋白质达标", if ((w?.effectiveDietDays ?: 0) == 0) "暂无有效饮食日" else "${w?.proteinTargetDays ?: 0} 天")
-                            EvidenceLine("活动", "${w?.exerciseSessions ?: 0} 次 · ${w?.exerciseMinutes ?: 0} 分钟 · 不计入摄入预算")
+                            EvidenceLine("活动", "${w?.exerciseSessions ?: 0} 次 · ${w?.exerciseMinutes ?: 0} 分钟")
                         }
                     }
 
@@ -278,7 +268,7 @@ fun ReviewScreen(s: AppUiState, vm: LoseWeightViewModel, onClose: () -> Unit) {
                                 Spacer(Modifier.height(8.dp))
                                 SecondaryButton("先不改，保持现在", { vm.skipReview() }, enabled = !s.reviewBusy)
                                 Spacer(Modifier.height(8.dp))
-                                Text("新目标今天起生效，原计划会作为历史保留。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                Text("今天生效，原计划保留为历史。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                             } else if (advice.code == RuleCode.INCREASE_ACTIVITY && session.status != "ACCEPTED" && session.status != "SKIPPED") {
                                 proposal?.alternativeActivity?.let {
                                     Spacer(Modifier.height(11.dp))
@@ -329,8 +319,10 @@ private fun ReviewStat(label: String, value: String, unit: String, sub: String, 
                 Text(unit, color = Muted, fontSize = 10.5.sp, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Text(sub, color = Muted, fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 2)
+        if (sub.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(sub, color = Muted, fontSize = 9.5.sp, lineHeight = 13.sp, maxLines = 2)
+        }
     }
 }
 
