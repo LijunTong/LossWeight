@@ -12,6 +12,7 @@ class PlanOutlookTextTest {
         val text = planOutlookText(outlook)
 
         assertTrue(text.trajectory.contains("每周约减 0.3 kg"))
+        assertTrue(text.trajectory.contains("\n12 周约 61.7 kg"))
         assertTrue(text.trajectory.contains("12 周约 61.7 kg"))
         assertTrue(text.goalGap.contains("目标 59.0 kg"))
         assertTrue(text.goalGap.contains("12 周后约差 2.7 kg"))

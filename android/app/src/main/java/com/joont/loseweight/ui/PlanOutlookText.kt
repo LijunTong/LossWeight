@@ -18,7 +18,7 @@ internal fun planOutlookText(outlook: PlanOutlook): PlanOutlookText {
         "目标 $goal kg · 12 周后约差 ${"%.1f".format(Locale.US, outlook.remainingAfter12WeeksKg)} kg"
     }
     return PlanOutlookText(
-        trajectory = "每周约减 ${"%.1f".format(Locale.US, outlook.predictedWeeklyKg)} kg · 12 周约 $estimated kg · 累计约减 ${"%.1f".format(Locale.US, outlook.predicted12WeekLossKg)} kg",
+        trajectory = "每周约减 ${"%.1f".format(Locale.US, outlook.predictedWeeklyKg)} kg\n12 周约 $estimated kg · 累计约减 ${"%.1f".format(Locale.US, outlook.predicted12WeekLossKg)} kg",
         goalGap = gap,
         disclaimer = "仅为估算，不保证实际变化。",
     )

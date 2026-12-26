@@ -1637,10 +1637,10 @@ private fun MealLedger(
 
 /** 饮水：把目标按每杯切成小段，满一段就是一杯。 */
 @Composable
-private fun WaterSegments(water: Int, serving: Int, goal: Int) {
+private fun WaterSegments(water: Int, serving: Int, goal: Int, modifier: Modifier = Modifier) {
     if (serving <= 0 || goal <= 0) return
     val cups = (goal + serving - 1) / serving
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(cups) { index ->
             val filled = water >= (index + 1) * serving
             val partial = !filled && water > index * serving
@@ -1654,6 +1654,17 @@ private fun WaterSegments(water: Int, serving: Int, goal: Int) {
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun WaterServingAction(onEdit: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = Dimens.TouchMin).clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onEdit).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("改杯量", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1719,10 +1730,24 @@ private fun RecordScreen(
         )
         Spacer(Modifier.height(4.dp))
         SoftCard(Modifier.fillMaxWidth()) {
-            WaterSegments(water = water, serving = s.prefs.waterServingMl, goal = s.prefs.waterGoalMl)
-            Spacer(Modifier.height(10.dp))
-            if (isToday) {
-                if (largeText) {
+            if (isToday && !largeText) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WaterSegments(water, s.prefs.waterServingMl, s.prefs.waterGoalMl, Modifier.weight(1f))
+                    WaterServingAction(onEditWaterServing)
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompactButton("${s.prefs.waterServingMl} ml 喝水", onWater, modifier = Modifier.weight(1f), leadingGlyph = AppGlyph.PLUS, filled = true, fillWidth = true)
+                    if (water > 0) CompactButton("撤回", onUndoWater, modifier = Modifier.weight(1f), fillWidth = true)
+                }
+            } else {
+                WaterSegments(water = water, serving = s.prefs.waterServingMl, goal = s.prefs.waterGoalMl)
+                Spacer(Modifier.height(10.dp))
+                if (isToday) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CompactButton(
                             "${s.prefs.waterServingMl} ml 喝水",
@@ -1733,22 +1758,9 @@ private fun RecordScreen(
                         )
                         if (water > 0) CompactButton("撤回", onUndoWater, fillWidth = true)
                     }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CompactButton("${s.prefs.waterServingMl} ml 喝水", onWater, modifier = Modifier.weight(1f), leadingGlyph = AppGlyph.PLUS, filled = true, fillWidth = true)
-                        if (water > 0) CompactButton("撤回", onUndoWater, modifier = Modifier.weight(1f), fillWidth = true)
-                    }
-                }
-                Spacer(Modifier.height(7.dp))
-            }
-            if (isToday) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = onEditWaterServing).padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("改杯量", color = Amber, style = AppText.Label, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(7.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        WaterServingAction(onEditWaterServing)
                     }
                 }
             }
@@ -2112,6 +2124,7 @@ private fun TrendScreen(
                 maxValue = maxOf(1f, burnValues.max() * 1.12f),
                 barColor = Amber,
                 labels = movementDayLabels,
+                collapseWhenEmpty = true,
             )
             HairlineDivider(Modifier.padding(vertical = 12.dp))
             WeekMetricBlock(
@@ -2121,6 +2134,7 @@ private fun TrendScreen(
                 maxValue = maxOf(1f, stepsValues.max() * 1.12f),
                 barColor = MistInk,
                 labels = movementDayLabels,
+                collapseWhenEmpty = true,
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -2239,6 +2253,7 @@ private fun WeekMetricBlock(
     goalValue: Float? = null,
     overMaxColor: Color? = null,
     todayIndex: Int = values.lastIndex,
+    collapseWhenEmpty: Boolean = false,
 ) {
     val targetColor = ApricotStrong
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2246,6 +2261,7 @@ private fun WeekMetricBlock(
         Spacer(Modifier.weight(1f))
         Text(meta, color = Muted, style = AppText.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    if (collapseWhenEmpty && values.all { it <= 0f }) return
     Spacer(Modifier.height(8.dp))
     val gap = when {
         values.size <= 7 -> 6.dp
