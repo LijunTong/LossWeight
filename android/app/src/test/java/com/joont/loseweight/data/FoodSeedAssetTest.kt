@@ -21,21 +21,36 @@ class FoodSeedAssetTest {
     private val manifestFile = File(foodsFile.parentFile, "manifest.json")
 
     @Test
-    fun `新种子库仅保留两百条中餐西餐AI估算菜品`() {
+    fun `新种子库包含二百八十三条规定来源和图标`() {
         val manifest = Json.parseToJsonElement(manifestFile.readText()).jsonObject
         val root = Json.parseToJsonElement(foodsFile.readText()).jsonObject
         val items = root["items"]!!.jsonArray
         assertEquals(manifest["count"]!!.jsonPrimitive.int, items.size)
-        assertEquals(200, items.size)
+        assertEquals(283, items.size)
+        assertEquals("foods-2026.12.28-v7", root["version"]!!.jsonPrimitive.content)
+        assertEquals(root["version"]!!.jsonPrimitive.content, manifest["version"]!!.jsonPrimitive.content)
         val categories = items.groupingBy { it.jsonObject["category"]!!.jsonPrimitive.content }.eachCount()
-        assertEquals(setOf("CN_DISH", "WEST_DISH"), categories.keys)
+        assertEquals(setOf("CN_DISH", "WEST_DISH", "FRUIT", "SNACK", "BEVERAGE"), categories.keys)
         assertEquals(100, categories["CN_DISH"])
-        assertEquals(100, categories["WEST_DISH"])
-        items.filter { it.jsonObject["category"]!!.jsonPrimitive.content in setOf("CN_DISH", "WEST_DISH") }
-            .forEach { item ->
-                assertEquals("ai_estimate", item.jsonObject["source"]!!.jsonPrimitive.content)
-                assertTrue(item.jsonObject["portions"]!!.jsonArray.isNotEmpty())
-            }
+        assertEquals(106, categories["WEST_DISH"])
+        assertEquals(29, categories["FRUIT"])
+        assertEquals(24, categories["SNACK"])
+        assertEquals(24, categories["BEVERAGE"])
+
+        val aiItems = items.filter { it.jsonObject["source"]!!.jsonPrimitive.content == "ai_estimate" }
+        assertEquals(200, aiItems.size)
+        assertTrue(aiItems.all { it.jsonObject["category"]!!.jsonPrimitive.content in setOf("CN_DISH", "WEST_DISH") })
+
+        val usdaItems = items.filter { it.jsonObject["source"]!!.jsonPrimitive.content == "usda_fdc" }
+        assertEquals(77, usdaItems.size)
+        assertTrue(usdaItems.all { it.jsonObject["category"]!!.jsonPrimitive.content in setOf("FRUIT", "SNACK", "BEVERAGE") })
+
+        val recipeItems = items.filter { it.jsonObject["source"]!!.jsonPrimitive.content == "recipe_estimate" }
+        assertEquals(6, recipeItems.size)
+        assertTrue(recipeItems.all { it.jsonObject["category"]!!.jsonPrimitive.content == "WEST_DISH" })
+        assertTrue(recipeItems.all { it.jsonObject["icon"]!!.jsonPrimitive.content == "FAST_FOOD" })
+        assertTrue(recipeItems.all { it.jsonObject["portions"]!!.jsonArray.size == 1 })
+        assertTrue(items.all { it.jsonObject["portions"]!!.jsonArray.isNotEmpty() })
     }
 
     @Test
@@ -47,7 +62,7 @@ class FoodSeedAssetTest {
     }
 
     @Test
-    fun `两百条内置食物的图标都属于已设计的类型且没有遗漏`() {
+    fun `二百八十三条内置食物的图标都属于已设计的类型且没有遗漏`() {
         val root = Json.parseToJsonElement(foodsFile.readText()).jsonObject
         val items = root["items"]!!.jsonArray
         val allowed = FoodIcon.entries.map { it.name }.toSet()

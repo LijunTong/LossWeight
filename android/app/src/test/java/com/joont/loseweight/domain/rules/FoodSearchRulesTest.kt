@@ -44,6 +44,10 @@ class FoodSearchRulesTest {
     @Test
     fun `中文类别有可读名称`() {
         assertEquals("中餐菜品（AI估算）", FoodSearchRules.labelForCategory("CN_DISH"))
+        assertEquals("西餐菜品（估算）", FoodSearchRules.labelForCategory("WEST_DISH"))
+        assertEquals("水果", FoodSearchRules.labelForCategory("FRUIT"))
+        assertEquals("零食", FoodSearchRules.labelForCategory("SNACK"))
+        assertEquals("饮料", FoodSearchRules.labelForCategory("BEVERAGE"))
         assertEquals("我的菜品", FoodSearchRules.labelForCategory("DISH"))
         assertEquals("其他", FoodSearchRules.labelForCategory("UNKNOWN"))
         assertEquals("其他", FoodSearchRules.labelForCategory("GRAIN"))
@@ -54,6 +58,9 @@ class FoodSearchRulesTest {
         assertEquals("全部类别", FoodSearchRules.categoryButtonLabel(null))
         assertEquals("中餐", FoodSearchRules.categoryButtonLabel("CN_DISH"))
         assertEquals("西餐", FoodSearchRules.categoryButtonLabel("WEST_DISH"))
+        assertEquals("水果", FoodSearchRules.categoryButtonLabel("FRUIT"))
+        assertEquals("零食", FoodSearchRules.categoryButtonLabel("SNACK"))
+        assertEquals("饮料", FoodSearchRules.categoryButtonLabel("BEVERAGE"))
         assertEquals("我的菜品", FoodSearchRules.categoryButtonLabel("DISH"))
         assertEquals("自定义", FoodSearchRules.categoryButtonLabel("OTHER"))
         assertEquals("其他", FoodSearchRules.categoryButtonLabel("GRAIN"))
@@ -140,6 +147,6 @@ class FoodSearchRulesTest {
         assertEquals(listOf("fav", "dish", "rice"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, null))
         assertEquals(listOf("dish"), FoodSearchRules.filterAndSort(list, "", FoodFilter.ALL, "CN_DISH"))
         assertEquals("中餐菜品（AI估算）", FoodSearchRules.labelForCategory("CN_DISH"))
-        assertEquals("西餐菜品（AI估算）", FoodSearchRules.labelForCategory("WEST_DISH"))
+        assertEquals("西餐菜品（估算）", FoodSearchRules.labelForCategory("WEST_DISH"))
     }
 }

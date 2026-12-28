@@ -1312,7 +1312,7 @@ internal fun AddFoodPage(
                                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.Top) {
                                             AppIcon(AppGlyph.INFO, Muted, Modifier.padding(top = 1.dp).size(14.dp), 1.6.dp)
                                             Spacer(Modifier.width(6.dp))
-                                            Text("内置菜品均为项目生成的 AI 粗略估算，不是权威检测数据，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                                            Text("内置食物包含 AI/配方估算和 USDA 公开数据，均非临床依据，仅供参考。", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                                         }
                                     }
                                 }

@@ -18,7 +18,10 @@ data class FoodSearchCandidate(
 object FoodSearchRules {
     val categoryLabels: List<Pair<String, String>> = listOf(
         "CN_DISH" to "中餐菜品（AI估算）",
-        "WEST_DISH" to "西餐菜品（AI估算）",
+        "WEST_DISH" to "西餐菜品（估算）",
+        "FRUIT" to "水果",
+        "SNACK" to "零食",
+        "BEVERAGE" to "饮料",
         "DISH" to "我的菜品",
         "OTHER" to "自定义",
     )
@@ -30,6 +33,9 @@ object FoodSearchRules {
         null -> "全部类别"
         "CN_DISH" -> "中餐"
         "WEST_DISH" -> "西餐"
+        "FRUIT" -> "水果"
+        "SNACK" -> "零食"
+        "BEVERAGE" -> "饮料"
         "DISH" -> "我的菜品"
         "OTHER" -> "自定义"
         else -> labelForCategory(category)

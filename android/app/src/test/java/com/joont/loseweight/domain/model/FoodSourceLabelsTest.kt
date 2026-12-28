@@ -10,6 +10,10 @@ class FoodSourceLabelsTest {
     fun aiEstimateAlwaysCarriesReferenceOnlyLabel() {
         assertTrue(FoodSourceLabels.isAiEstimate("ai_estimate"))
         assertEquals("AI 估算 · 仅供参考", FoodSourceLabels.text("ai_estimate"))
+        assertEquals("USDA 数据 · 仅供参考", FoodSourceLabels.text("usda_fdc"))
+        assertEquals("配方估算 · 仅供参考", FoodSourceLabels.text("recipe_estimate"))
+        assertFalse(FoodSourceLabels.isAiEstimate("usda_fdc"))
+        assertFalse(FoodSourceLabels.isAiEstimate("recipe_estimate"))
     }
 
     @Test
@@ -24,6 +28,8 @@ class FoodSourceLabelsTest {
     @Test
     fun recordRowsOmitSourcesThatWereNeverStored() {
         assertEquals("AI 估算 · 仅供参考", FoodSourceLabels.textOrNull("ai_estimate"))
+        assertEquals("USDA 数据 · 仅供参考", FoodSourceLabels.textOrNull("usda_fdc"))
+        assertEquals("配方估算 · 仅供参考", FoodSourceLabels.textOrNull("recipe_estimate"))
         assertEquals("我的自定义食物", FoodSourceLabels.textOrNull("user_input"))
         assertEquals("其他来源", FoodSourceLabels.textOrNull("imported"))
         assertEquals(null, FoodSourceLabels.textOrNull(null))

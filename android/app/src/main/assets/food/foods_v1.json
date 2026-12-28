@@ -1,5 +1,5 @@
 {
-  "version": "ai-dishes-only-2026.12.25-v6",
+  "version": "foods-2026.12.28-v7",
   "items": [
     {
       "id": "ai_cn_001",
@@ -4404,6 +4404,2356 @@
       ],
       "source": "ai_estimate",
       "sourceVersion": "ai-estimate-2026.12-v1"
+    },
+    {
+      "id": "recipe_burger_spicy_chicken",
+      "name": "香辣鸡腿堡",
+      "aliases": [
+        "香辣鸡腿汉堡",
+        "辣鸡腿堡",
+        "spicy chicken burger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 254,
+      "proteinPer100g": 14.1,
+      "fatPer100g": 12.9,
+      "carbsPer100g": 19.7,
+      "portions": [
+        {
+          "id": "recipe_burger_spicy_chicken__p1",
+          "label": "1个",
+          "grams": 225.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "recipe_burger_grilled_chicken",
+      "name": "烤鸡腿堡",
+      "aliases": [
+        "烤鸡腿汉堡",
+        "grilled chicken burger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 186,
+      "proteinPer100g": 15.0,
+      "fatPer100g": 6.2,
+      "carbsPer100g": 16.9,
+      "portions": [
+        {
+          "id": "recipe_burger_grilled_chicken__p1",
+          "label": "1个",
+          "grams": 232.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "recipe_burger_bacon_cheese_beef",
+      "name": "培根芝士牛肉堡",
+      "aliases": [
+        "培根芝士汉堡",
+        "培根牛肉堡",
+        "bacon cheeseburger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 251,
+      "proteinPer100g": 15.4,
+      "fatPer100g": 12.4,
+      "carbsPer100g": 19.0,
+      "portions": [
+        {
+          "id": "recipe_burger_bacon_cheese_beef__p1",
+          "label": "1个",
+          "grams": 221.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "recipe_burger_double_cheese_beef",
+      "name": "双层芝士牛肉堡",
+      "aliases": [
+        "双层芝士汉堡",
+        "双层牛肉芝士堡",
+        "double cheeseburger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 258,
+      "proteinPer100g": 18.0,
+      "fatPer100g": 13.1,
+      "carbsPer100g": 16.1,
+      "portions": [
+        {
+          "id": "recipe_burger_double_cheese_beef__p1",
+          "label": "1个",
+          "grams": 252.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "recipe_burger_chicken_cheese",
+      "name": "鸡肉芝士堡",
+      "aliases": [
+        "鸡肉芝士汉堡",
+        "鸡胸芝士堡",
+        "chicken cheeseburger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 193,
+      "proteinPer100g": 17.6,
+      "fatPer100g": 6.4,
+      "carbsPer100g": 16.4,
+      "portions": [
+        {
+          "id": "recipe_burger_chicken_cheese__p1",
+          "label": "1个",
+          "grams": 242.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "recipe_burger_spicy_grilled_chicken",
+      "name": "辣味鸡腿堡",
+      "aliases": [
+        "辣味烤鸡腿堡",
+        "spicy roasted chicken burger"
+      ],
+      "category": "WEST_DISH",
+      "icon": "FAST_FOOD",
+      "kcalPer100g": 214,
+      "proteinPer100g": 14.7,
+      "fatPer100g": 9.6,
+      "carbsPer100g": 16.5,
+      "portions": [
+        {
+          "id": "recipe_burger_spicy_grilled_chicken__p1",
+          "label": "1个",
+          "grams": 250.0,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "recipe_estimate",
+      "sourceVersion": "recipe-2026.12.28-v1"
+    },
+    {
+      "id": "cn_fruit_apple_raw",
+      "name": "苹果（带皮，生）",
+      "aliases": [
+        "红苹果",
+        "富士苹果",
+        "apple with skin"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 52,
+      "proteinPer100g": 0.3,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 13.8,
+      "portions": [
+        {
+          "id": "cn_fruit_apple_raw__p1",
+          "label": "1个（中等）",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_apple_raw__p2",
+          "label": "半个",
+          "grams": 90,
+          "sortOrder": 1,
+          "isDefault": false
+        },
+        {
+          "id": "cn_fruit_apple_raw__p3",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 2,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_banana_raw",
+      "name": "香蕉（去皮，生）",
+      "aliases": [
+        "甘蕉",
+        "蕉",
+        "banana raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 89,
+      "proteinPer100g": 1.1,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 22.8,
+      "portions": [
+        {
+          "id": "cn_fruit_banana_raw__p1",
+          "label": "1根（可食部）",
+          "grams": 120,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_banana_raw__p2",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_orange_raw",
+      "name": "橙子（生）",
+      "aliases": [
+        "甜橙",
+        "脐橙",
+        "orange raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 47,
+      "proteinPer100g": 0.9,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 11.8,
+      "portions": [
+        {
+          "id": "cn_fruit_orange_raw__p1",
+          "label": "1个（中等）",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_orange_raw__p2",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_tangerine_raw",
+      "name": "橘子/柑橘（生）",
+      "aliases": [
+        "蜜橘",
+        "宽皮橘",
+        "tangerine raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 53,
+      "proteinPer100g": 0.8,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 13.3,
+      "portions": [
+        {
+          "id": "cn_fruit_tangerine_raw__p1",
+          "label": "1个（中等）",
+          "grams": 120,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_pear_raw",
+      "name": "梨（西洋梨类，生）",
+      "aliases": [
+        "雪梨",
+        "梨子",
+        "pear raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 57,
+      "proteinPer100g": 0.4,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 15.2,
+      "portions": [
+        {
+          "id": "cn_fruit_pear_raw__p1",
+          "label": "1个（中等）",
+          "grams": 180,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_pear_asian_raw",
+      "name": "亚洲梨（鸭梨/雪梨类，生）",
+      "aliases": [
+        "鸭梨",
+        "雪梨",
+        "香梨",
+        "沙梨",
+        "asian pear"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 42,
+      "proteinPer100g": 0.5,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 10.7,
+      "portions": [
+        {
+          "id": "cn_fruit_pear_asian_raw__p1",
+          "label": "1个（中等）",
+          "grams": 200,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_peach_raw",
+      "name": "桃（黄肉，生）",
+      "aliases": [
+        "水蜜桃",
+        "黄桃",
+        "peach raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 39,
+      "proteinPer100g": 0.9,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 9.5,
+      "portions": [
+        {
+          "id": "cn_fruit_peach_raw__p1",
+          "label": "1个（中等）",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_nectarine_raw",
+      "name": "油桃（生）",
+      "aliases": [
+        "蜜桃",
+        "李光桃",
+        "nectarine raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 44,
+      "proteinPer100g": 1.1,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 10.6,
+      "portions": [
+        {
+          "id": "cn_fruit_nectarine_raw__p1",
+          "label": "1个（中等）",
+          "grams": 140,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_grapes_raw",
+      "name": "葡萄/提子（生）",
+      "aliases": [
+        "红提",
+        "青提",
+        "无籽葡萄",
+        "grapes raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 69,
+      "proteinPer100g": 0.7,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 18.1,
+      "portions": [
+        {
+          "id": "cn_fruit_grapes_raw__p1",
+          "label": "10颗",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_grapes_raw__p2",
+          "label": "1串（小）",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_watermelon_raw",
+      "name": "西瓜（生）",
+      "aliases": [
+        "寒瓜",
+        "西瓜瓤",
+        "watermelon raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 30,
+      "proteinPer100g": 0.6,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 7.6,
+      "portions": [
+        {
+          "id": "cn_fruit_watermelon_raw__p1",
+          "label": "1块",
+          "grams": 200,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_watermelon_raw__p2",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_cantaloupe_raw",
+      "name": "甜瓜（哈密瓜/香瓜类）",
+      "aliases": [
+        "哈密瓜",
+        "香瓜",
+        "网纹瓜",
+        "cantaloupe"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 34,
+      "proteinPer100g": 0.8,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 8.2,
+      "portions": [
+        {
+          "id": "cn_fruit_cantaloupe_raw__p1",
+          "label": "1份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_strawberry_raw",
+      "name": "草莓（生）",
+      "aliases": [
+        "士多啤梨",
+        "草莓果",
+        "strawberries raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 32,
+      "proteinPer100g": 0.7,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 7.7,
+      "portions": [
+        {
+          "id": "cn_fruit_strawberry_raw__p1",
+          "label": "1颗（中等）",
+          "grams": 12,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_strawberry_raw__p2",
+          "label": "1份",
+          "grams": 150,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_blueberry_raw",
+      "name": "蓝莓（生）",
+      "aliases": [
+        "越橘",
+        "blueberries raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 57,
+      "proteinPer100g": 0.7,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 14.5,
+      "portions": [
+        {
+          "id": "cn_fruit_blueberry_raw__p1",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_raspberry_raw",
+      "name": "树莓（生）",
+      "aliases": [
+        "覆盆子",
+        "红树莓",
+        "raspberries raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 52,
+      "proteinPer100g": 1.2,
+      "fatPer100g": 0.7,
+      "carbsPer100g": 11.9,
+      "portions": [
+        {
+          "id": "cn_fruit_raspberry_raw__p1",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_cherry_sweet_raw",
+      "name": "甜樱桃（生）",
+      "aliases": [
+        "车厘子",
+        "大樱桃",
+        "cherries raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 63,
+      "proteinPer100g": 1.1,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 16,
+      "portions": [
+        {
+          "id": "cn_fruit_cherry_sweet_raw__p1",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_cherry_sweet_raw__p2",
+          "label": "10颗",
+          "grams": 80,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_mango_raw",
+      "name": "芒果（生）",
+      "aliases": [
+        "檬果",
+        "芒果肉",
+        "mango raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 60,
+      "proteinPer100g": 0.8,
+      "fatPer100g": 0.4,
+      "carbsPer100g": 15,
+      "portions": [
+        {
+          "id": "cn_fruit_mango_raw__p1",
+          "label": "1份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_mango_raw__p2",
+          "label": "半个（小）",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_pineapple_raw",
+      "name": "菠萝（生）",
+      "aliases": [
+        "凤梨",
+        "pineapple raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 50,
+      "proteinPer100g": 0.5,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 13.1,
+      "portions": [
+        {
+          "id": "cn_fruit_pineapple_raw__p1",
+          "label": "1份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_pineapple_raw__p2",
+          "label": "1片",
+          "grams": 80,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_kiwi_green_raw",
+      "name": "猕猴桃（绿肉，生）",
+      "aliases": [
+        "奇异果",
+        "绿心猕猴桃",
+        "kiwi green raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 61,
+      "proteinPer100g": 1.1,
+      "fatPer100g": 0.5,
+      "carbsPer100g": 14.7,
+      "portions": [
+        {
+          "id": "cn_fruit_kiwi_green_raw__p1",
+          "label": "1个",
+          "grams": 75,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_kiwi_green_raw__p2",
+          "label": "1份",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_papaya_raw",
+      "name": "木瓜（生）",
+      "aliases": [
+        "番木瓜",
+        "万寿果",
+        "papaya raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 43,
+      "proteinPer100g": 0.5,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 10.8,
+      "portions": [
+        {
+          "id": "cn_fruit_papaya_raw__p1",
+          "label": "1份",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_plum_raw",
+      "name": "李子（生）",
+      "aliases": [
+        "黑布林",
+        "布朗",
+        "plum raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 46,
+      "proteinPer100g": 0.7,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 11.4,
+      "portions": [
+        {
+          "id": "cn_fruit_plum_raw__p1",
+          "label": "1个（中等）",
+          "grams": 65,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_apricot_raw",
+      "name": "杏（生）",
+      "aliases": [
+        "杏子",
+        "杏儿",
+        "apricot raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 48,
+      "proteinPer100g": 1.4,
+      "fatPer100g": 0.4,
+      "carbsPer100g": 11.1,
+      "portions": [
+        {
+          "id": "cn_fruit_apricot_raw__p1",
+          "label": "1个",
+          "grams": 35,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_pomegranate_raw",
+      "name": "石榴（生）",
+      "aliases": [
+        "安石榴",
+        "红石榴",
+        "pomegranate raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 83,
+      "proteinPer100g": 1.7,
+      "fatPer100g": 1.2,
+      "carbsPer100g": 18.7,
+      "portions": [
+        {
+          "id": "cn_fruit_pomegranate_raw__p1",
+          "label": "半个（可食部）",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_pomegranate_raw__p2",
+          "label": "1份（可食部）",
+          "grams": 100,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_persimmon_japanese_raw",
+      "name": "甜柿（日本柿，生）",
+      "aliases": [
+        "柿子",
+        "脆柿",
+        "persimmon raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 70,
+      "proteinPer100g": 0.6,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 18.6,
+      "portions": [
+        {
+          "id": "cn_fruit_persimmon_japanese_raw__p1",
+          "label": "1个（中等）",
+          "grams": 150,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_avocado_raw",
+      "name": "牛油果（生）",
+      "aliases": [
+        "鳄梨",
+        "油梨",
+        "avocado"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 160,
+      "proteinPer100g": 2,
+      "fatPer100g": 14.7,
+      "carbsPer100g": 8.5,
+      "portions": [
+        {
+          "id": "cn_fruit_avocado_raw__p1",
+          "label": "半个（果肉）",
+          "grams": 100,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_avocado_raw__p2",
+          "label": "1个（果肉）",
+          "grams": 200,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_lychee_raw",
+      "name": "荔枝（生）",
+      "aliases": [
+        "离枝",
+        "丹荔",
+        "lychee raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 66,
+      "proteinPer100g": 0.8,
+      "fatPer100g": 0.4,
+      "carbsPer100g": 16.5,
+      "portions": [
+        {
+          "id": "cn_fruit_lychee_raw__p1",
+          "label": "5颗（去壳去核）",
+          "grams": 80,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_longan_raw",
+      "name": "龙眼（生）",
+      "aliases": [
+        "桂圆",
+        "圆眼",
+        "longan raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 60,
+      "proteinPer100g": 1.3,
+      "fatPer100g": 0.1,
+      "carbsPer100g": 15.1,
+      "portions": [
+        {
+          "id": "cn_fruit_longan_raw__p1",
+          "label": "10颗（去壳去核）",
+          "grams": 50,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_durian_raw",
+      "name": "榴莲（生）",
+      "aliases": [
+        "榴梿",
+        "金枕榴莲",
+        "durian"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 147,
+      "proteinPer100g": 1.5,
+      "fatPer100g": 5.3,
+      "carbsPer100g": 27.1,
+      "portions": [
+        {
+          "id": "cn_fruit_durian_raw__p1",
+          "label": "1份",
+          "grams": 80,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_passionfruit_raw",
+      "name": "百香果（生）",
+      "aliases": [
+        "西番莲",
+        "鸡蛋果",
+        "passion fruit"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 97,
+      "proteinPer100g": 2.2,
+      "fatPer100g": 0.7,
+      "carbsPer100g": 23.4,
+      "portions": [
+        {
+          "id": "cn_fruit_passionfruit_raw__p1",
+          "label": "1个（果肉）",
+          "grams": 18,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_passionfruit_raw__p2",
+          "label": "1份（果肉）",
+          "grams": 50,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_lemon_raw",
+      "name": "柠檬（去皮果肉，生）",
+      "aliases": [
+        "黄柠檬",
+        "lemon raw"
+      ],
+      "category": "FRUIT",
+      "icon": "FRUIT",
+      "kcalPer100g": 29,
+      "proteinPer100g": 1.1,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 9.3,
+      "portions": [
+        {
+          "id": "cn_fruit_lemon_raw__p1",
+          "label": "1个（果肉）",
+          "grams": 58,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_lemon_raw__p2",
+          "label": "1片",
+          "grams": 5,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_potato_chips_salted",
+      "name": "薯片（原味加盐）",
+      "aliases": [
+        "炸薯片",
+        "土豆片",
+        "potato chips"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 532,
+      "proteinPer100g": 6.4,
+      "fatPer100g": 34,
+      "carbsPer100g": 53.8,
+      "portions": [
+        {
+          "id": "cn_snack_potato_chips_salted__p1",
+          "label": "1小包",
+          "grams": 30,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_potato_chips_salted__p2",
+          "label": "1份（约10片）",
+          "grams": 20,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_popcorn_air_popped",
+      "name": "爆米花（空气爆，无油无盐）",
+      "aliases": [
+        "原味爆米花",
+        "popcorn air-popped"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 387,
+      "proteinPer100g": 12.9,
+      "fatPer100g": 4.5,
+      "carbsPer100g": 77.8,
+      "portions": [
+        {
+          "id": "cn_snack_popcorn_air_popped__p1",
+          "label": "1份",
+          "grams": 25,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_popcorn_air_popped__p2",
+          "label": "1小碗",
+          "grams": 20,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_crackers_saltine",
+      "name": "苏打饼干（加盐）",
+      "aliases": [
+        "咸饼干",
+        "梳打饼干",
+        "saltine crackers"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 418,
+      "proteinPer100g": 9.5,
+      "fatPer100g": 8.6,
+      "carbsPer100g": 74.1,
+      "portions": [
+        {
+          "id": "cn_snack_crackers_saltine__p1",
+          "label": "3片",
+          "grams": 15,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_crackers_whole_wheat",
+      "name": "全麦饼干（脆饼）",
+      "aliases": [
+        "全麦脆饼",
+        "whole wheat crackers"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 427,
+      "proteinPer100g": 10.6,
+      "fatPer100g": 14.1,
+      "carbsPer100g": 69.6,
+      "portions": [
+        {
+          "id": "cn_snack_crackers_whole_wheat__p1",
+          "label": "3片",
+          "grams": 15,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_cookie_chocolate_chip",
+      "name": "曲奇饼干（巧克力豆）",
+      "aliases": [
+        "巧克力豆曲奇",
+        "chocolate chip cookies"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 492,
+      "proteinPer100g": 4.9,
+      "fatPer100g": 22.6,
+      "carbsPer100g": 68.2,
+      "portions": [
+        {
+          "id": "cn_snack_cookie_chocolate_chip__p1",
+          "label": "2块",
+          "grams": 30,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_chocolate_milk",
+      "name": "牛奶巧克力",
+      "aliases": [
+        "巧克力",
+        "奶巧",
+        "milk chocolate"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 535,
+      "proteinPer100g": 7.7,
+      "fatPer100g": 29.7,
+      "carbsPer100g": 59.4,
+      "portions": [
+        {
+          "id": "cn_snack_chocolate_milk__p1",
+          "label": "1小块",
+          "grams": 10,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_chocolate_milk__p2",
+          "label": "1排",
+          "grams": 40,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_chocolate_semisweet",
+      "name": "黑巧克力（半甜，约50-60%可可）",
+      "aliases": [
+        "半甜巧克力",
+        "黑巧",
+        "dark chocolate semisweet"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 480,
+      "proteinPer100g": 4.2,
+      "fatPer100g": 30,
+      "carbsPer100g": 63.9,
+      "portions": [
+        {
+          "id": "cn_snack_chocolate_semisweet__p1",
+          "label": "1小块",
+          "grams": 10,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_chocolate_semisweet__p2",
+          "label": "2块",
+          "grams": 20,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_protein_bar_chocolate",
+      "name": "蛋白棒（巧克力味，配方棒）",
+      "aliases": [
+        "高蛋白棒",
+        "蛋白能量棒",
+        "protein bar"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 412,
+      "proteinPer100g": 30.3,
+      "fatPer100g": 15.2,
+      "carbsPer100g": 38.4,
+      "portions": [
+        {
+          "id": "cn_snack_protein_bar_chocolate__p1",
+          "label": "1根",
+          "grams": 40,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_almonds_raw",
+      "name": "杏仁（生）",
+      "aliases": [
+        "巴旦木",
+        "美国大杏仁",
+        "almonds raw"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 579,
+      "proteinPer100g": 21.2,
+      "fatPer100g": 49.9,
+      "carbsPer100g": 21.6,
+      "portions": [
+        {
+          "id": "cn_snack_almonds_raw__p1",
+          "label": "1小把",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_almonds_raw__p2",
+          "label": "10颗",
+          "grams": 12,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_walnuts_raw",
+      "name": "核桃（英国核桃，生）",
+      "aliases": [
+        "胡桃",
+        "核桃仁",
+        "walnuts raw"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 654,
+      "proteinPer100g": 15.2,
+      "fatPer100g": 65.2,
+      "carbsPer100g": 13.7,
+      "portions": [
+        {
+          "id": "cn_snack_walnuts_raw__p1",
+          "label": "1小把",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_walnuts_raw__p2",
+          "label": "2个（核桃仁）",
+          "grams": 10,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_cashews_raw",
+      "name": "腰果（生）",
+      "aliases": [
+        "鸡腰果",
+        "腰果仁",
+        "cashews raw"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 553,
+      "proteinPer100g": 18.2,
+      "fatPer100g": 43.9,
+      "carbsPer100g": 30.2,
+      "portions": [
+        {
+          "id": "cn_snack_cashews_raw__p1",
+          "label": "1小把",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_cashews_raw__p2",
+          "label": "10颗",
+          "grams": 16,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_pistachios_raw",
+      "name": "开心果（生）",
+      "aliases": [
+        "阿月浑子",
+        "开心果仁",
+        "pistachios raw"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 560,
+      "proteinPer100g": 20.2,
+      "fatPer100g": 45.3,
+      "carbsPer100g": 27.2,
+      "portions": [
+        {
+          "id": "cn_snack_pistachios_raw__p1",
+          "label": "1小把",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_pistachios_raw__p2",
+          "label": "20颗（仁）",
+          "grams": 16,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_peanuts_raw",
+      "name": "花生（生）",
+      "aliases": [
+        "落花生",
+        "花生米",
+        "peanuts raw"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 567,
+      "proteinPer100g": 25.8,
+      "fatPer100g": 49.2,
+      "carbsPer100g": 16.1,
+      "portions": [
+        {
+          "id": "cn_snack_peanuts_raw__p1",
+          "label": "1小把",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_peanuts_raw__p2",
+          "label": "10颗",
+          "grams": 8,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_sunflower_seeds",
+      "name": "葵花籽仁（干）",
+      "aliases": [
+        "葵瓜子仁",
+        "向日葵籽仁",
+        "sunflower seed kernels"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 584,
+      "proteinPer100g": 20.8,
+      "fatPer100g": 51.5,
+      "carbsPer100g": 20,
+      "portions": [
+        {
+          "id": "cn_snack_sunflower_seeds__p1",
+          "label": "1汤匙",
+          "grams": 10,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_pumpkin_seeds_raw",
+      "name": "南瓜子仁（干）",
+      "aliases": [
+        "白瓜子",
+        "南瓜仁",
+        "pumpkin seed kernels"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 559,
+      "proteinPer100g": 30.2,
+      "fatPer100g": 49.1,
+      "carbsPer100g": 10.7,
+      "portions": [
+        {
+          "id": "cn_snack_pumpkin_seeds_raw__p1",
+          "label": "1汤匙",
+          "grams": 10,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_chestnuts_chinese_raw",
+      "name": "板栗（中国板栗，生）",
+      "aliases": [
+        "栗子",
+        "毛栗",
+        "鲜板栗",
+        "chestnuts"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 224,
+      "proteinPer100g": 4.2,
+      "fatPer100g": 1.1,
+      "carbsPer100g": 49.1,
+      "portions": [
+        {
+          "id": "cn_snack_chestnuts_chinese_raw__p1",
+          "label": "5颗",
+          "grams": 40,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_raisins_dark",
+      "name": "葡萄干（深色无籽）",
+      "aliases": [
+        "提子干",
+        "raisins"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 299,
+      "proteinPer100g": 3.3,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 79.3,
+      "portions": [
+        {
+          "id": "cn_fruit_raisins_dark__p1",
+          "label": "1汤匙",
+          "grams": 15,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_fruit_raisins_dark__p2",
+          "label": "1小把",
+          "grams": 30,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_cranberry_dried_sweetened",
+      "name": "蔓越莓干（加糖）",
+      "aliases": [
+        "甜蔓越莓干",
+        "dried cranberries sweetened"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 308,
+      "proteinPer100g": 0.2,
+      "fatPer100g": 1.1,
+      "carbsPer100g": 82.8,
+      "portions": [
+        {
+          "id": "cn_fruit_cranberry_dried_sweetened__p1",
+          "label": "1汤匙",
+          "grams": 12,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_prunes_dehydrated",
+      "name": "西梅干（脱水，低水分）",
+      "aliases": [
+        "李子干",
+        "加州西梅",
+        "prunes dried"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 339,
+      "proteinPer100g": 3.7,
+      "fatPer100g": 0.7,
+      "carbsPer100g": 89.1,
+      "portions": [
+        {
+          "id": "cn_fruit_prunes_dehydrated__p1",
+          "label": "3颗",
+          "grams": 28,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_fruit_apricot_dried",
+      "name": "杏干（无添加糖，日晒/硫熏）",
+      "aliases": [
+        "杏脯(无糖)",
+        "dried apricots"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 241,
+      "proteinPer100g": 3.4,
+      "fatPer100g": 0.5,
+      "carbsPer100g": 62.6,
+      "portions": [
+        {
+          "id": "cn_fruit_apricot_dried__p1",
+          "label": "3颗",
+          "grams": 25,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_peanut_butter_smooth",
+      "name": "花生酱（顺滑，无盐）",
+      "aliases": [
+        "花生抹酱",
+        "peanut butter smooth"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 598,
+      "proteinPer100g": 22.2,
+      "fatPer100g": 51.4,
+      "carbsPer100g": 22.3,
+      "portions": [
+        {
+          "id": "cn_snack_peanut_butter_smooth__p1",
+          "label": "1汤匙",
+          "grams": 16,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_snack_peanut_butter_smooth__p2",
+          "label": "1份",
+          "grams": 20,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_granola_bar_plain",
+      "name": "格兰诺拉燕麦棒（原味硬质）",
+      "aliases": [
+        "能量燕麦棒",
+        "granola bar plain"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 471,
+      "proteinPer100g": 10.1,
+      "fatPer100g": 19.8,
+      "carbsPer100g": 64.4,
+      "portions": [
+        {
+          "id": "cn_snack_granola_bar_plain__p1",
+          "label": "1根",
+          "grams": 40,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_rice_cakes_brown",
+      "name": "糙米饼（原味无盐）",
+      "aliases": [
+        "米饼",
+        "仙贝(近似)",
+        "brown rice cakes"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 387,
+      "proteinPer100g": 8.2,
+      "fatPer100g": 2.8,
+      "carbsPer100g": 81.5,
+      "portions": [
+        {
+          "id": "cn_snack_rice_cakes_brown__p1",
+          "label": "2片",
+          "grams": 16,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_snack_tortilla_chips_plain",
+      "name": "玉米脆片（原味加盐）",
+      "aliases": [
+        "墨西哥玉米片",
+        "多力多滋风味",
+        "tortilla chips"
+      ],
+      "category": "SNACK",
+      "icon": "DESSERT",
+      "kcalPer100g": 472,
+      "proteinPer100g": 7.1,
+      "fatPer100g": 20.7,
+      "carbsPer100g": 67.8,
+      "portions": [
+        {
+          "id": "cn_snack_tortilla_chips_plain__p1",
+          "label": "1小包",
+          "grams": 30,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_green_tea_brewed",
+      "name": "绿茶（冲泡，无糖）",
+      "aliases": [
+        "绿茶水",
+        "清茶",
+        "brewed green tea"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 1,
+      "proteinPer100g": 0.2,
+      "fatPer100g": 0,
+      "carbsPer100g": 0,
+      "portions": [
+        {
+          "id": "cn_bev_green_tea_brewed__p1",
+          "label": "1杯",
+          "grams": 240,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_black_tea_brewed",
+      "name": "红茶（冲泡，无糖）",
+      "aliases": [
+        "红茶汤",
+        "brewed black tea"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 1,
+      "proteinPer100g": 0,
+      "fatPer100g": 0,
+      "carbsPer100g": 0.3,
+      "portions": [
+        {
+          "id": "cn_bev_black_tea_brewed__p1",
+          "label": "1杯",
+          "grams": 240,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_bottled_iced_black_tea",
+      "name": "冰红茶饮料（瓶装，加糖）",
+      "aliases": [
+        "瓶装冰红茶",
+        "甜冰红茶",
+        "bottled iced tea"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 45,
+      "proteinPer100g": 0,
+      "fatPer100g": 0.2,
+      "carbsPer100g": 10.8,
+      "portions": [
+        {
+          "id": "cn_bev_bottled_iced_black_tea__p1",
+          "label": "1瓶",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_bev_bottled_iced_black_tea__p2",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_bubble_tea",
+      "name": "奶茶（珍珠/泡沫奶茶，加糖）",
+      "aliases": [
+        "珍珠奶茶",
+        "波霸奶茶",
+        "泡沫红茶",
+        "bubble tea"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 55,
+      "proteinPer100g": 0.4,
+      "fatPer100g": 1.4,
+      "carbsPer100g": 10.4,
+      "portions": [
+        {
+          "id": "cn_bev_bubble_tea__p1",
+          "label": "1杯",
+          "grams": 450,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_coffee_brewed",
+      "name": "美式黑咖啡（冲泡，无糖无奶）",
+      "aliases": [
+        "清咖啡",
+        "滴滤咖啡",
+        "brewed coffee"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 1,
+      "proteinPer100g": 0.1,
+      "fatPer100g": 0,
+      "carbsPer100g": 0,
+      "portions": [
+        {
+          "id": "cn_bev_coffee_brewed__p1",
+          "label": "1杯",
+          "grams": 240,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_latte",
+      "name": "拿铁咖啡（加奶，未加糖）",
+      "aliases": [
+        "牛奶咖啡",
+        "cafe latte"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 43,
+      "proteinPer100g": 2.8,
+      "fatPer100g": 1.6,
+      "carbsPer100g": 4.4,
+      "portions": [
+        {
+          "id": "cn_bev_latte__p1",
+          "label": "1杯",
+          "grams": 300,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_cappuccino",
+      "name": "卡布奇诺（加奶，未加糖）",
+      "aliases": [
+        "奶泡咖啡",
+        "cappuccino"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 27,
+      "proteinPer100g": 1.7,
+      "fatPer100g": 1,
+      "carbsPer100g": 2.8,
+      "portions": [
+        {
+          "id": "cn_bev_cappuccino__p1",
+          "label": "1杯",
+          "grams": 240,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_cafe_mocha",
+      "name": "摩卡咖啡（加巧克力，甜）",
+      "aliases": [
+        "巧克力咖啡",
+        "cafe mocha"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 64,
+      "proteinPer100g": 2.6,
+      "fatPer100g": 1.5,
+      "carbsPer100g": 10.2,
+      "portions": [
+        {
+          "id": "cn_bev_cafe_mocha__p1",
+          "label": "1杯",
+          "grams": 360,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_hot_cocoa",
+      "name": "热可可（牛奶巧克力饮品）",
+      "aliases": [
+        "热巧克力",
+        "hot chocolate",
+        "cocoa"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 72,
+      "proteinPer100g": 1.8,
+      "fatPer100g": 1,
+      "carbsPer100g": 13.9,
+      "portions": [
+        {
+          "id": "cn_bev_hot_cocoa__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_orange_juice",
+      "name": "橙汁（100%，NFS）",
+      "aliases": [
+        "鲜橙汁",
+        "纯橙汁",
+        "orange juice"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 47,
+      "proteinPer100g": 0.8,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 10.2,
+      "portions": [
+        {
+          "id": "cn_bev_orange_juice__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_apple_juice",
+      "name": "苹果汁（100%）",
+      "aliases": [
+        "纯苹果汁",
+        "apple juice"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 48,
+      "proteinPer100g": 0.1,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 11.3,
+      "portions": [
+        {
+          "id": "cn_bev_apple_juice__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_grape_juice",
+      "name": "葡萄汁（100%）",
+      "aliases": [
+        "纯葡萄汁",
+        "grape juice"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 66,
+      "proteinPer100g": 0.2,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 15.7,
+      "portions": [
+        {
+          "id": "cn_bev_grape_juice__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_tomato_juice",
+      "name": "番茄汁（100%）",
+      "aliases": [
+        "西红柿汁",
+        "tomato juice"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 23,
+      "proteinPer100g": 0.9,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 4.3,
+      "portions": [
+        {
+          "id": "cn_bev_tomato_juice__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_lemonade",
+      "name": "柠檬水（果汁饮料，加糖）",
+      "aliases": [
+        "柠檬汁饮料",
+        "lemonade"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 46,
+      "proteinPer100g": 0,
+      "fatPer100g": 0,
+      "carbsPer100g": 12.1,
+      "portions": [
+        {
+          "id": "cn_bev_lemonade__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_cola",
+      "name": "可乐（常规含糖）",
+      "aliases": [
+        "可乐汽水",
+        "可口可乐类(常规)",
+        "cola"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 42,
+      "proteinPer100g": 0,
+      "fatPer100g": 0.3,
+      "carbsPer100g": 10.4,
+      "portions": [
+        {
+          "id": "cn_bev_cola__p1",
+          "label": "1罐",
+          "grams": 330,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_bev_cola__p2",
+          "label": "1瓶",
+          "grams": 500,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_cola_diet",
+      "name": "无糖可乐（含咖啡因）",
+      "aliases": [
+        "零度可乐",
+        "健怡可乐",
+        "diet cola"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 2,
+      "proteinPer100g": 0.1,
+      "fatPer100g": 0,
+      "carbsPer100g": 0.3,
+      "portions": [
+        {
+          "id": "cn_bev_cola_diet__p1",
+          "label": "1罐",
+          "grams": 330,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_bev_cola_diet__p2",
+          "label": "1瓶",
+          "grams": 500,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_lemon_lime_soda",
+      "name": "柠檬味汽水（无咖啡因，含糖）",
+      "aliases": [
+        "雪碧类",
+        "七喜类",
+        "lemon-lime soda"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 41,
+      "proteinPer100g": 0.1,
+      "fatPer100g": 0,
+      "carbsPer100g": 10.4,
+      "portions": [
+        {
+          "id": "cn_bev_lemon_lime_soda__p1",
+          "label": "1罐",
+          "grams": 330,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_orange_soda",
+      "name": "橙味汽水（含糖）",
+      "aliases": [
+        "芬达类",
+        "橙味碳酸饮料",
+        "orange soda"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 48,
+      "proteinPer100g": 0,
+      "fatPer100g": 0,
+      "carbsPer100g": 12.3,
+      "portions": [
+        {
+          "id": "cn_bev_orange_soda__p1",
+          "label": "1罐",
+          "grams": 330,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_sports_drink",
+      "name": "运动饮料（含电解质和糖）",
+      "aliases": [
+        "电解质饮料",
+        "sports drink"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 26,
+      "proteinPer100g": 0,
+      "fatPer100g": 0,
+      "carbsPer100g": 6.4,
+      "portions": [
+        {
+          "id": "cn_bev_sports_drink__p1",
+          "label": "1瓶",
+          "grams": 500,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_energy_drink",
+      "name": "能量饮料（含糖，含咖啡因）",
+      "aliases": [
+        "功能饮料",
+        "能量饮品",
+        "energy drink"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 43,
+      "proteinPer100g": 0.5,
+      "fatPer100g": 0,
+      "carbsPer100g": 10.2,
+      "portions": [
+        {
+          "id": "cn_bev_energy_drink__p1",
+          "label": "1罐",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_soymilk_unsweetened",
+      "name": "豆浆（无糖）",
+      "aliases": [
+        "原味豆浆",
+        "现磨无糖豆浆",
+        "unsweetened soy milk"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 38,
+      "proteinPer100g": 3.6,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 1.3,
+      "portions": [
+        {
+          "id": "cn_bev_soymilk_unsweetened__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_soymilk_sweetened",
+      "name": "甜豆浆（加糖）",
+      "aliases": [
+        "加糖豆浆",
+        "sweetened soy milk"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 53,
+      "proteinPer100g": 3.4,
+      "fatPer100g": 2.1,
+      "carbsPer100g": 5.2,
+      "portions": [
+        {
+          "id": "cn_bev_soymilk_sweetened__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_oat_milk",
+      "name": "燕麦奶",
+      "aliases": [
+        "燕麦植物奶",
+        "oat milk"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 45,
+      "proteinPer100g": 0.7,
+      "fatPer100g": 2.3,
+      "carbsPer100g": 5.4,
+      "portions": [
+        {
+          "id": "cn_bev_oat_milk__p1",
+          "label": "1杯",
+          "grams": 250,
+          "sortOrder": 0,
+          "isDefault": true
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
+    },
+    {
+      "id": "cn_bev_coconut_water",
+      "name": "椰子水（无糖即饮）",
+      "aliases": [
+        "椰青水",
+        "天然椰子水",
+        "coconut water"
+      ],
+      "category": "BEVERAGE",
+      "icon": "DRINK",
+      "kcalPer100g": 18,
+      "proteinPer100g": 0.2,
+      "fatPer100g": 0,
+      "carbsPer100g": 4.2,
+      "portions": [
+        {
+          "id": "cn_bev_coconut_water__p1",
+          "label": "1瓶",
+          "grams": 330,
+          "sortOrder": 0,
+          "isDefault": true
+        },
+        {
+          "id": "cn_bev_coconut_water__p2",
+          "label": "1杯",
+          "grams": 240,
+          "sortOrder": 1,
+          "isDefault": false
+        }
+      ],
+      "source": "usda_fdc",
+      "sourceVersion": "usda-fdc-sr-legacy-2018-fndds-2021-2023"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
-  "version": "ai-dishes-only-2026.12.25-v6",
-  "count": 200,
-  "sha256": "b44048c1c34de5e4953af5838b9a75f1b678ce8ee7b44c12019caa639203b096",
-  "source": "全部内置菜品均为项目按用户要求生成的中餐/西餐 AI 估算，非权威检测数据。",
-  "license": "AI estimate dishes are project-generated rough estimates, not clinical references."
+  "version": "foods-2026.12.28-v7",
+  "count": 283,
+  "sha256": "1c35001de3541bcee74650fc7364d682e5be62b7b7c678159d73a6be888bc97d",
+  "source": "水果、零食、饮料与配方食材来自 USDA FoodData Central 公开数据；中餐/西餐菜品为项目 AI 粗略估算，6 款汉堡为库内食材配方估算，均非临床依据。",
+  "license": "USDA FoodData Central data is public domain; AI and recipe estimates are project-generated rough estimates, not clinical references."
 }
